@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.6.2">
+<link rel="stylesheet" href="style.css?v=0.6.3">
 </head>
 <body>
 <div id="app">
@@ -141,7 +141,7 @@
   </div>
   <div class="panel-body menu">
     <label>Volume <input id="volSlider" type="range" min="0" max="15" step="1"></label>
-    <label>Key style <select id="keyStyleOpt"><option value="glow">Glowing orange</option><option value="classic">Classic oval</option></select></label>
+    <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="classic">Classic oval</option></select></label>
     <label class="check"><input id="beepsOpt" type="checkbox"> Key beeps</label>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
     <p id="awakeNote" class="panel-note"></p>
@@ -152,6 +152,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.6.2"></script>
+<script type="module" src="app.js?v=0.6.3"></script>
 </body>
 </html>

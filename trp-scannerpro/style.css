@@ -87,24 +87,28 @@ button { font: inherit; color: inherit; }
 .history tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
 .history tr.empty td { color: transparent; }
 
-/* ---- keys: backlit black faces with a glowing orange rim, raised (v0.5.3) ---- */
-:root { --key-glow: #e07f12; --key-glow-soft: rgba(224, 120, 15, .45); --key-ink: #e8922e; }
+/* ---- keys: backlit black faces with a glowing rim, raised. Colour set by the Key style menu ---- */
+:root, body.keys-orange { --k: 224, 120, 15; --k-top: #f0973a; --k-bot: #a85a08; --k-ink: #e8922e; --k-small: #f0b066; --k-base: #3a1f04; --k-base2: #120a02; }
+body.keys-green { --k: 40, 190, 70; --k-top: #5fdc7a; --k-bot: #1c7a33; --k-ink: #4fd06a; --k-small: #8fe6a0; --k-base: #0c3a16; --k-base2: #04120a; }
+body.keys-blue { --k: 50, 115, 235; --k-top: #6a9cf0; --k-bot: #1e4aa0; --k-ink: #5f92f2; --k-small: #9dbdf5; --k-base: #0c1e44; --k-base2: #040a18; }
+body.keys-cyan { --k: 20, 190, 210; --k-top: #5adbe8; --k-bot: #0e7c88; --k-ink: #3fd0e0; --k-small: #8fe6ef; --k-base: #063a40; --k-base2: #021316; }
+body.keys-red { --k: 220, 40, 40; --k-top: #f06a6a; --k-bot: #9a1c1c; --k-ink: #ec5a5a; --k-small: #f39a9a; --k-base: #3a0808; --k-base2: #120202; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 22px; padding: 12px 10px 4px; justify-items: center; }
 .keys .key { width: 100%; max-width: 104px; }
 .key {
   position: relative; height: clamp(50px, 6.8vh, 62px); border-radius: 11px;
-  border: 2px solid var(--key-glow); border-top-color: #f0973a; border-bottom-color: #a85a08; cursor: pointer;
-  font-size: 12px; font-weight: 800; letter-spacing: .06em; line-height: 1.1; color: var(--key-ink);
+  border: 2px solid rgb(var(--k)); border-top-color: var(--k-top); border-bottom-color: var(--k-bot); cursor: pointer;
+  font-size: 12px; font-weight: 800; letter-spacing: .06em; line-height: 1.1; color: var(--k-ink);
   /* domed face: lit from above, darker toward the bottom edge */
   background:
     radial-gradient(ellipse 85% 60% at 50% 22%, rgba(255,255,255,.13) 0%, rgba(255,255,255,0) 70%),
     linear-gradient(to bottom, #2a2a2d 0%, #141416 45%, #08080a 80%, #020203 100%);
   box-shadow:
-    0 0 5px var(--key-glow-soft), 0 0 12px rgba(200, 100, 0, .2),          /* rim glow */
-    0 4px 0 #3a1f04, 0 5px 0 #120a02, 0 8px 12px rgba(0,0,0,.75),           /* raised base and drop shadow */
+    0 0 5px rgba(var(--k), .45), 0 0 12px rgba(var(--k), .2),          /* rim glow */
+    0 4px 0 var(--k-base), 0 5px 0 var(--k-base2), 0 8px 12px rgba(0,0,0,.75),           /* raised base and drop shadow */
     inset 0 2px 1px rgba(255,255,255,.18), inset 0 -4px 6px rgba(0,0,0,.7), /* top highlight, bottom shade */
-    inset 0 0 6px rgba(224, 120, 15, .3);                                   /* inner backlight */
-  text-shadow: 0 0 4px rgba(224, 120, 15, .55), 0 1px 1px #000;
+    inset 0 0 6px rgba(var(--k), .3);                                   /* inner backlight */
+  text-shadow: 0 0 4px rgba(var(--k), .55), 0 1px 1px #000;
   transition: transform .06s, box-shadow .06s;
   -webkit-touch-callout: none; touch-action: manipulation; overflow: visible;
   display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px;
@@ -112,11 +116,11 @@ button { font: inherit; color: inherit; }
 .key:active, .key.pressed {
   transform: translateY(4px);
   box-shadow:
-    0 0 8px var(--key-glow), 0 0 18px rgba(220, 110, 0, .4),
-    0 1px 0 #3a1f04, 0 2px 4px rgba(0,0,0,.7),
-    inset 0 1px 1px rgba(255,255,255,.1), inset 0 -2px 4px rgba(0,0,0,.6), inset 0 0 10px rgba(230, 125, 20, .5);
+    0 0 8px rgb(var(--k)), 0 0 18px rgba(var(--k), .4),
+    0 1px 0 var(--k-base), 0 2px 4px rgba(0,0,0,.7),
+    inset 0 1px 1px rgba(255,255,255,.1), inset 0 -2px 4px rgba(0,0,0,.6), inset 0 0 10px rgba(var(--k), .5);
 }
-.key small { font-size: 10px; color: #f0b066; letter-spacing: .08em; }
+.key small { font-size: 10px; color: var(--k-small); letter-spacing: .08em; }
 /* indicator lights sit just above their key */
 .led { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); width: 20px; height: 6px; border-radius: 3px; background: #4a0d0d; box-shadow: inset 0 1px 1px #000; pointer-events: none; }
 .led.off { background: var(--led-red); box-shadow: 0 0 6px var(--led-red), inset 0 1px 1px rgba(255,255,255,.4); }
@@ -204,4 +208,4 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: #23272d; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 13px; transition: .25s; z-index: 50; max-width: 90vw; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
-.about a { color: #e8922e; }
+.about a { color: var(--k-ink); }

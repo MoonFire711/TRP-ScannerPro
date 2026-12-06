@@ -1,12 +1,14 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.6.2";
-import { StreamPlayer } from "./player.js?v=0.6.2";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.6.3";
+import { StreamPlayer } from "./player.js?v=0.6.3";
 
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
+const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "classic"];
 function applyKeyStyle(v) {
-  document.body.classList.toggle("keys-classic", v === "classic");
+  if (v === "glow") v = "orange"; // the name used before v0.6.3
+  for (const c of KEY_STYLES) document.body.classList.toggle(`keys-${c}`, v === c);
 }
 const $ = (id) => document.getElementById(id);
 const pref = {
@@ -26,7 +28,7 @@ const pref = {
     }
   },
 };
-applyKeyStyle(pref.get("keyStyle", "glow"));
+applyKeyStyle(pref.get("keyStyle", "orange"));
 
 // ---------- recorder link ----------
 const rec = new TrunkClient({ historyLimit: 500 });
@@ -911,9 +913,12 @@ function drawMenu() {
   $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Layout and features inspired by <a href="https://github.com/chuot/rdio-scanner" target="_blank" rel="noopener">Rdio Scanner</a>. Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. Built with Claude Opus 5.5. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
 $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
-$("keyStyleOpt").value = pref.get("keyStyle", "glow");
+{
+  const saved = pref.get("keyStyle", "orange");
+  $("keyStyleOpt").value = saved === "glow" ? "orange" : saved;
+}
 $("keyStyleOpt").addEventListener("change", (e) => {
-  const v = e.target.value === "classic" ? "classic" : "glow";
+  const v = KEY_STYLES.includes(e.target.value) ? e.target.value : "orange";
   pref.set("keyStyle", v);
   applyKeyStyle(v);
 });

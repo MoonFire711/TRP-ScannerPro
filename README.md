@@ -24,7 +24,7 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
 - A history of the last 50 calls. Double-tap a line to play it again.
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, REPLAY LAST, SKIP NEXT, AVOID, PAUSE, SELECT TG, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights.
-- Two key styles: glowing orange (default) or classic oval, chosen in ⚙ Menu.
+- Key styles: glowing orange (default), green, blue, cyan or red, or classic oval, chosen in ⚙ Menu.
 - Search by date, system, talkgroup, tag, group, unit, length, emergency and encrypted. Results
   update as you change the filters, and playback runs on through newer results, then the queue,
   then live.
@@ -85,7 +85,7 @@ the portrait lock), which browsers only allow after a tap.
 | SEARCH | Filters update the results as you change them. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. |
 | VOL − / VOL + | 16 steps. |
-| ⚙ Menu | Volume, key style, key beeps, keep the screen on (HTTPS only), fullscreen, version and connection info. |
+| ⚙ Menu | Volume, key style (five glowing colours or classic oval), key beeps, keep the screen on (HTTPS only), fullscreen, version and connection info. |
 
 The Android back button or back swipe closes Search, Select TG and Menu. Encrypted calls with no
 usable audio are skipped. Lock-screen and headset next/previous buttons work as SKIP and REPLAY.
