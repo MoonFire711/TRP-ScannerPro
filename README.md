@@ -41,6 +41,12 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
 You need a running Trunk Recorder Pro (v0.6.5 or later) with its call store turned on, so that
 Search can look back through recordings.
 
+**Easiest:** in TRP's web page (port 8080), open **Interfaces → Install from GitHub…** and enter
+`MoonFire711/TRP-ScannerPro`. TRP downloads the latest release, checks it and serves it on its own
+port with listen access. Then skip to step 3.
+
+**By hand:**
+
 1. **Download** the latest release from [Releases](https://github.com/MoonFire711/TRP-ScannerPro/releases)
    (or **Code → Download ZIP** on the [repository page](https://github.com/MoonFire711/TRP-ScannerPro)), and unzip it.
    Then **copy the `trp-scannerpro` folder** to the server, for example:
@@ -102,6 +108,12 @@ autoplay for the site: tap the icon left of the address → **Autoplay** → **A
 - Everything from the recorder is escaped before it's shown. No outside scripts, fonts, analytics
   or ads, and nothing is sent anywhere except to your own recorder.
 - Preferences (volume, key style, talkgroup choices) stay in the phone's browser storage.
+
+## Releasing (for maintainers)
+
+Pushing a tag `v<version>` that matches `trp-scannerpro/interface.json`'s version runs
+`.github/workflows/release.yml` (TRP's interface template workflow). It builds the zip,
+screenshots and `SHA256SUMS` that TRP's installer and interface store expect.
 
 ## Development
 
