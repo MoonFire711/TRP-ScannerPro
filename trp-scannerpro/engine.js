@@ -1,0 +1,397 @@
+// TRP ScannerPro: the playback engine.
+//
+// Everything here happens on the phone only. It decides which finished recordings
+// get played, in what order, and keeps the queue, holds, avoids and talkgroup
+// selection. It never sends anything to the recorder, so it can't affect recording.
+
+export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
+export const entryKey = (e) => tgKey(e.record.short_name ?? "", e.record.talkgroup);
+
+const PLAYED_KEEP = 50;
+const REPLAY_STEP_MS = 1500;
+
+export class Scanner {
+  /**
+   * @param {object} o
+   * @param {import("./player.js").StreamPlayer} o.player  the one stream every call plays through
+   * @param {(entry) => string} o.urlFor  a recording's audio URL
+   * @param {Storage} [o.store]  where the talkgroup selection is remembered
+   * @param {() => void} [o.onChange]
+   * @param {(msg: string) => void} [o.onError]
+   */
+  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {} }) {
+    Object.assign(this, { player, urlFor, store, onChange, onError });
+    this.blocked = false; // a call is waiting for the first tap to start sound
+    this.liveFeed = false;
+    this.paused = false;
+    this.holdSys = null; // a system's short name
+    this.holdTg = null; // a tgKey
+    this.avoided = new Set(); // tgKeys: this session only, never saved
+    this.disabled = new Set(this._loadSelection()); // tgKeys turned off in Select Talkgroups (saved)
+    this.queue = []; // entries waiting, oldest first
+    this.current = null; // { entry, from: "live" | "replay" | "search", resumeAt? }
+    this.display = null; // the entry the screen shows (stays after it ends)
+    this.played = []; // entries listened to, newest first
+    this.endedAt = null; // seconds into `display` where it stopped (for the talk time after it ends)
+    this._seen = new Set(); // paths already offered to the queue
+    this._replayIdx = 0;
+    this._replayAt = 0;
+    this.search = null; // search playback: { list (oldest first), next (index to play next) }
+
+    player.addEventListener("ended", () => this._finished());
+    player.addEventListener("playing", () => {
+      if (this.blocked) {
+        this.blocked = false;
+        this.onChange();
+      }
+    });
+    player.addEventListener("blocked", () => {
+      this.blocked = true;
+      this.onChange();
+    });
+    player.addEventListener("error", () => {
+      if (!this.current) return;
+      this.onError("Couldn't play that recording");
+      setTimeout(() => this._finished(), 400);
+    });
+  }
+
+  // ---- what may play ----
+
+  allowed(e) {
+    const r = e.record;
+    if (r.encrypted && !r.decrypted) return false;
+    const k = entryKey(e);
+    if (this.disabled.has(k) || this.avoided.has(k)) return false;
+    if (this.holdSys && r.short_name !== this.holdSys) return false;
+    if (this.holdTg && k !== this.holdTg) return false;
+    return true;
+  }
+
+  /** The call the hold / avoid keys act on: the one playing, else the one on screen. */
+  get target() {
+    return this.current?.entry ?? this.display;
+  }
+
+  get playing() {
+    return !!this.current && !this.paused;
+  }
+
+  // ---- recordings arriving ----
+
+  /** The recordings there were when the app opened: none of them is queued. */
+  prime(entries) {
+    for (const e of entries) this._seen.add(e.path);
+  }
+
+  /** After a reconnect: offer the recordings made while the link was down, oldest first. */
+  catchUp(entries) {
+    const missed = entries.filter((e) => !this._seen.has(e.path));
+    missed.sort((a, b) => (a.record.start_time_ms ?? a.record.start_time * 1000) - (b.record.start_time_ms ?? b.record.start_time * 1000));
+    for (const e of missed) this.offer(e, false);
+    this._kick();
+    this.onChange();
+  }
+
+  /** A recording just finished on the recorder. */
+  offer(e, kick = true) {
+    if (this._seen.has(e.path)) return;
+    this._seen.add(e.path);
+    // Live Feed off: nothing is queued, unless Pause is on (then calls stack up).
+    if (!this.liveFeed && !this.paused) return;
+    if (!this.allowed(e)) return;
+    this.queue.push(e);
+    if (kick) {
+      this._kick();
+      this.onChange();
+    }
+  }
+
+  // ---- keys ----
+
+  toggleLiveFeed() {
+    if (this.liveFeed) {
+      this.liveFeed = false;
+      if (!this.paused) {
+        this.queue = [];
+        // Turning LIVE FEED off also ends a run through search results.
+        if (this.search) this.search = null;
+        if (this.current?.from === "live" || this.current?.from === "search") this._stop();
+      }
+    } else {
+      // Calls stacked while paused play first; then each new recording.
+      this.liveFeed = true;
+      this._kick();
+    }
+    this.onChange();
+    return true;
+  }
+
+  togglePause() {
+    this.paused = !this.paused;
+    if (this.paused) {
+      if (this.current) this.current.resumeAt = this.player.stop(); // remember where it stopped
+    } else if (this.current) {
+      this._play(this.current);
+    } else {
+      this._kick();
+    }
+    this.onChange();
+    return true;
+  }
+
+  skip() {
+    if (!this.current) {
+      if (!this.queue.length) return false;
+      // Nothing playing but calls waiting (paused): drop the next one.
+      this.queue.shift();
+      this.onChange();
+      return true;
+    }
+    this._stop();
+    this._kick();
+    this.onChange();
+    return true;
+  }
+
+  /** Replay: restarts the call playing (or the last one). Pressed again quickly, one further back each time. */
+  replay() {
+    const now = Date.now();
+    const stepping = now - this._replayAt < REPLAY_STEP_MS;
+    this._replayAt = now;
+    let idx = stepping ? this._replayIdx + 1 : 0;
+    if (idx >= this.played.length) idx = this.played.length - 1;
+    if (idx < 0) return false;
+    this._replayIdx = idx;
+    this.playEntry(this.played[idx]);
+    return true;
+  }
+
+  /** Play one recording again (REPLAY LAST, or a double-tapped history line). The queue carries on after it. */
+  playEntry(e) {
+    // A live call cut short goes back to the front of the queue.
+    if (this.current?.from === "live" && this.current.entry !== e) this.queue.unshift(this.current.entry);
+    // A search call cut short plays again once the replay ends.
+    if (this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
+    this._start(e, "replay");
+  }
+
+  /** Where the call on screen is, in seconds. */
+  get position() {
+    if (this.current) return this.current.resumeAt ?? this.player.position;
+    return this.endedAt ?? 0;
+  }
+
+  /** The first tap: start the stream, and anything that was waiting for it. */
+  start() {
+    return this.player.unlock().then(() => this.nudge());
+  }
+
+  /** Make the player do what it should be doing now (after a block, a tap, the screen coming on). */
+  nudge() {
+    this.player.resume();
+    if (this.current && !this.paused && !this.player.playing && this.player.unlocked && this.blocked) this._play(this.current);
+  }
+
+  setVolume(v) {
+    this.player.volume = v;
+  }
+
+  holdSystem() {
+    if (this.holdSys) {
+      this.holdSys = null;
+    } else {
+      const t = this.target;
+      if (!t) return false;
+      this.holdSys = t.record.short_name;
+      this._filterQueue();
+    }
+    this.onChange();
+    return true;
+  }
+
+  holdTalkgroup() {
+    if (this.holdTg) {
+      this.holdTg = null;
+    } else {
+      const t = this.target;
+      if (!t) return false;
+      this.holdTg = entryKey(t);
+      this._filterQueue();
+    }
+    this.onChange();
+    return true;
+  }
+
+  /** Avoid the talkgroup on screen until the app is closed; pressed on an avoided one, lets it back. */
+  avoid() {
+    const t = this.target;
+    if (!t) return false;
+    const k = entryKey(t);
+    if (this.avoided.has(k)) {
+      this.avoided.delete(k);
+    } else {
+      this.avoided.add(k);
+      if (this.holdTg === k) this.holdTg = null;
+      this._filterQueue();
+      if (this.current && entryKey(this.current.entry) === k && this.current.from === "live") {
+        this._stop();
+        this._kick();
+      }
+    }
+    this.onChange();
+    return true;
+  }
+
+  clearAvoid(k) {
+    this.avoided.delete(k);
+    this.onChange();
+  }
+
+  /** Long press on AVOID: every avoided talkgroup comes back. */
+  clearAllAvoids() {
+    const n = this.avoided.size;
+    this.avoided.clear();
+    this.onChange();
+    return n;
+  }
+
+  // ---- Select Talkgroups ----
+
+  isEnabled(k) {
+    return !this.disabled.has(k);
+  }
+
+  setEnabled(keys, on) {
+    for (const k of keys) {
+      if (on) {
+        this.disabled.delete(k);
+        this.avoided.delete(k);
+      } else this.disabled.add(k);
+    }
+    this._saveSelection();
+    this._filterQueue();
+    if (this.current?.from === "live" && !this.allowed(this.current.entry)) {
+      this._stop();
+      this._kick();
+    }
+    this.onChange();
+  }
+
+  enableAll() {
+    this.disabled.clear();
+    this._saveSelection();
+    this.onChange();
+  }
+
+  // ---- Search ----
+
+  /** Play a recording found in Search. Live Feed turns off, as in Rdio Scanner. */
+  /**
+   * Play search results from `list[start]` on, oldest to newest, then whatever queued up
+   * meanwhile, then live. `list` is the results oldest first. `backfill`: recordings made
+   * since Search was opened that weren't queued (LIVE FEED was off): they join the queue.
+   * Starting from another line keeps the queue as it is.
+   */
+  playSearchFrom(list, start, backfill = []) {
+    this.liveFeed = true; // the queue collects from now, and live follows the results
+    const have = new Set([...this.queue.map((e) => e.path), ...this.played.map((e) => e.path), ...list.map((e) => e.path)]);
+    this.queue = this.queue.filter((e) => !list.some((x) => x.path === e.path)); // played as results instead
+    const add = backfill.filter((e) => !have.has(e.path) && this.allowed(e));
+    if (add.length) {
+      const t = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
+      this.queue = [...this.queue, ...add].sort((a, b) => t(a) - t(b));
+    }
+    if (this.current?.from === "live") this.queue.unshift(this.current.entry);
+    this.search = { list, next: start + 1 };
+    for (const e of list) this._seen.add(e.path);
+    this._start(list[start], "search");
+    return true;
+  }
+
+  /** Stop the run through search results; the queue and live carry on. */
+  stopSearchPlayback() {
+    this.search = null;
+    if (this.current?.from === "search") this._stop();
+    this._kick();
+    this.onChange();
+  }
+
+  // ---- inside ----
+
+  _kick() {
+    if (this.paused || this.current) return;
+    // A run through search results comes first: the next newer result, until the newest.
+    while (this.search) {
+      const { list, next } = this.search;
+      if (next >= list.length) {
+        this.search = null;
+        break;
+      }
+      this.search.next = next + 1;
+      const r = list[next].record;
+      if (r.encrypted && !r.decrypted) continue;
+      this._start(list[next], "search");
+      return;
+    }
+    while (this.queue.length) {
+      const e = this.queue.shift();
+      if (this.allowed(e)) {
+        this._start(e, "live");
+        return;
+      }
+    }
+  }
+
+  _start(e, from) {
+    this.current = { entry: e, from };
+    this.display = e;
+    this.endedAt = null;
+    if (from !== "replay") {
+      this.played = [e, ...this.played.filter((p) => p.path !== e.path)].slice(0, PLAYED_KEEP);
+      this._replayIdx = 0;
+    }
+    this._play(this.current);
+    this.onChange();
+  }
+
+  _play(cur) {
+    const at = cur.resumeAt ?? 0;
+    cur.resumeAt = undefined;
+    this.player.play(this.urlFor(cur.entry), at);
+  }
+
+  _stop() {
+    if (!this.current) return;
+    this.endedAt = this.player.stop();
+    this.current = null;
+  }
+
+  _finished() {
+    if (!this.current) return;
+    this.endedAt = this.player.duration || this.player.position;
+    this.current = null;
+    this._kick();
+    this.onChange();
+  }
+
+  _filterQueue() {
+    this.queue = this.queue.filter((e) => this.allowed(e));
+  }
+
+  _loadSelection() {
+    try {
+      return JSON.parse(this.store?.getItem("ts.disabled") ?? "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  _saveSelection() {
+    try {
+      this.store?.setItem("ts.disabled", JSON.stringify([...this.disabled]));
+    } catch {
+      /* private mode: kept for this session only */
+    }
+  }
+}

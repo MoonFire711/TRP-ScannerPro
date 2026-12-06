@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+._*
+# Node (only used by the dev tools)
+node_modules/
+package-lock.json
+# Test output
+dev/*.png
+*.log
+/*.png

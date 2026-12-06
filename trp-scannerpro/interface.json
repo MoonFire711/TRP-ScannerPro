@@ -1,0 +1,25 @@
+{
+  "id": "trp-scannerpro",
+  "name": "TRP ScannerPro",
+  "version": "0.6.2",
+  "description": "A handheld-scanner style player for phones: live feed, queue, hold, avoid, replay, talkgroup selection and search.",
+  "api": 1,
+  "access": "listen",
+  "license": "MIT",
+  "homepage": "https://github.com/MoonFire711/TRP-ScannerPro",
+  "repository": "https://github.com/MoonFire711/TRP-ScannerPro",
+  "screenshots": [
+    {
+      "path": "screenshots/main.png",
+      "caption": "Main screen with the glowing orange keys"
+    },
+    {
+      "path": "screenshots/search.png",
+      "caption": "Search, with the playing line scrolling"
+    },
+    {
+      "path": "screenshots/classic-keys.png",
+      "caption": "Classic oval key style"
+    }
+  ]
+}

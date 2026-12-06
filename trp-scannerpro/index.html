@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111316">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TRP ScannerPro">
+<title>TRP ScannerPro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=0.6.2">
+</head>
+<body>
+<div id="app">
+  <header class="brand">
+    <img src="icons/icon-192.png" alt="" class="brand-icon">
+    <span class="brand-name">TRP ScannerPro <small id="ver" class="ver"></small></span>
+    <span id="linkLed" class="link-led" title="Connection to the recorder"></span>
+    <button id="menuBtn" class="icon-btn" aria-label="Menu">⚙</button>
+  </header>
+
+  <section class="face">
+    <div id="lcd" class="lcd" aria-live="polite">
+      <div class="lcd-row lcd-top">
+        <span id="clock" class="clock">--:--:--</span>
+        <span id="link" class="lcd-link"></span>
+        <span id="queue" class="queue">Q:0</span>
+      </div>
+      <div class="lcd-row">
+        <span id="system" class="system">SYSTEM</span>
+        <span id="systype" class="systype"></span>
+      </div>
+      <div class="lcd-row"><span id="tag" class="tag">TAG</span></div>
+      <div class="lcd-row"><span id="tgname" class="tgname">TALKGROUP</span></div>
+      <div class="lcd-row lcd-ids">
+        <span>TGID <b id="tgid">0</b></span>
+        <span>UID <b id="uid">0</b></span>
+      </div>
+      <div class="lcd-row"><span id="unitname" class="unitname"></span></div>
+      <div class="lcd-row lcd-freq">
+        <span>F <b id="freq">0 Hz</b></span>
+        <span id="talk" class="talk">0:00</span>
+      </div>
+      <div class="lcd-row lcd-when">
+        <span id="when"></span>
+        <span id="vol" class="vol"></span>
+      </div>
+      <div id="flags" class="flags"></div>
+    </div>
+
+    <div id="soundAsk" class="bar" hidden>Tap anywhere to turn on sound</div>
+    <div id="tgAsk" class="bar" hidden>
+      <span id="tgAskText"></span>
+      <button class="small-key" data-ask="all">ENABLE ALL</button>
+      <button class="small-key" data-ask="keep">KEEP</button>
+    </div>
+
+    <div class="history-wrap">
+      <table class="history">
+        <thead><tr><th>Time</th><th>System</th><th>TG</th><th>Name</th><th>Dur</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <nav class="keys">
+    <button class="key" data-act="live"><i class="led"></i>LIVE FEED</button>
+    <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS</button>
+    <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG</button>
+    <button class="key" data-act="replay">REPLAY LAST</button>
+    <button class="key" data-act="skip">SKIP NEXT</button>
+    <button class="key" data-act="avoid"><i class="led"></i>AVOID</button>
+    <button class="key" data-act="pause"><i class="led"></i>PAUSE</button>
+    <button class="key" data-act="select">SELECT TG</button>
+    <button class="key" data-act="search">SEARCH</button>
+    <button class="key" data-act="orient" id="orientKey">ROTATE<small id="orientLabel">PORTRAIT</small></button>
+    <button class="key" data-act="volDown">VOL −</button>
+    <button class="key" data-act="volUp">VOL +</button>
+  </nav>
+</div>
+
+<!-- Select Talkgroups -->
+<div id="selectPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>Select Talkgroups</h2>
+    <button class="icon-btn close" data-close="selectPanel" aria-label="Close">✕</button>
+  </div>
+  <div class="panel-tools">
+    <input id="tgFilter" type="search" placeholder="Filter by name, number or tag">
+    <button id="tgAllOn" class="small-key">ALL ON</button>
+    <button id="tgAllOff" class="small-key">ALL OFF</button>
+  </div>
+  <p class="panel-note">Only changes what this phone plays. Recording is not affected.</p>
+  <div id="tgList" class="panel-body"></div>
+</div>
+
+<!-- Search -->
+<div id="searchPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>Search Recordings</h2>
+    <button class="icon-btn close" data-close="searchPanel" aria-label="Close">✕</button>
+  </div>
+  <form id="searchForm" class="search-form">
+    <label>From <input type="datetime-local" name="from"></label>
+    <label>To <input type="datetime-local" name="to"></label>
+    <label>System <select name="system"></select></label>
+    <label>Talkgroup <select name="talkgroup"></select></label>
+    <label>Tag <select name="tag"></select></label>
+    <label>Group <select name="group"></select></label>
+    <label>Unit ID <input type="number" name="unit" inputmode="numeric" min="0"></label>
+    <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
+    <label>Sort <select name="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
+    <label class="check"><input type="checkbox" name="emergency"> Emergency only</label>
+    <label class="check"><input type="checkbox" name="encrypted"> Include encrypted</label>
+    <label class="check"><input type="checkbox" name="download"> Download mode</label>
+    <div class="search-buttons">
+      <button type="button" id="searchReset" class="small-key">RESET</button>
+    </div>
+  </form>
+  <div class="search-bar">
+    <div id="searchStatus" class="panel-note"></div>
+    <span id="searchQueue" class="search-q">Q:0</span>
+  </div>
+  <div class="panel-body">
+    <table class="results">
+      <thead><tr><th></th><th>Date</th><th>Time</th><th>Dur</th><th>System</th><th>TG</th><th>Name</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+    <button id="searchMore" class="small-key more" hidden>LOAD MORE</button>
+  </div>
+</div>
+
+<!-- Menu -->
+<div id="menuPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>Menu</h2>
+    <button class="icon-btn close" data-close="menuPanel" aria-label="Close">✕</button>
+  </div>
+  <div class="panel-body menu">
+    <label>Volume <input id="volSlider" type="range" min="0" max="15" step="1"></label>
+    <label>Key style <select id="keyStyleOpt"><option value="glow">Glowing orange</option><option value="classic">Classic oval</option></select></label>
+    <label class="check"><input id="beepsOpt" type="checkbox"> Key beeps</label>
+    <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
+    <p id="awakeNote" class="panel-note"></p>
+    <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
+    <div id="about" class="panel-note about"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+<audio id="player" preload="auto"></audio>
+<script type="module" src="app.js?v=0.6.2"></script>
+</body>
+</html>
