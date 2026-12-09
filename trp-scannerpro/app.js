@@ -1,11 +1,11 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.6.3";
-import { StreamPlayer } from "./player.js?v=0.6.3";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.0";
+import { StreamPlayer } from "./player.js?v=0.7.0";
 
-const VERSION = "0.6.3";
+const VERSION = "0.7.0";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
-const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "classic"];
+const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
   if (v === "glow") v = "orange"; // the name used before v0.6.3
   for (const c of KEY_STYLES) document.body.classList.toggle(`keys-${c}`, v === c);
@@ -133,11 +133,31 @@ function currentUnit(r, t) {
   return u;
 }
 
+// The backlight stays on for 3 s after the last call ends when nothing is queued to play next.
+// A call starting in that time takes over; the timer then only clears itself.
+const AFTERGLOW_MS = 3000;
+let wasPlaying = false;
+let afterglowUntil = 0;
+let afterglowTimer = null;
+function backlightOn() {
+  const playing = !!scanner.current;
+  if (wasPlaying && !playing && !scanner.queue.length) {
+    afterglowUntil = Date.now() + AFTERGLOW_MS;
+    clearTimeout(afterglowTimer);
+    afterglowTimer = setTimeout(() => {
+      afterglowUntil = 0;
+      draw();
+    }, AFTERGLOW_MS + 20);
+  }
+  if (playing) afterglowUntil = 0;
+  wasPlaying = playing;
+  return playing || Date.now() < afterglowUntil;
+}
 function draw() {
   const e = scanner.display;
   const r = e?.record;
   const lcd = $("lcd");
-  lcd.classList.toggle("lit", !!scanner.current);
+  lcd.classList.toggle("lit", backlightOn());
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
 
   $("linkLed").classList.toggle("up", rec.connected);
@@ -218,14 +238,41 @@ function drawHistory() {
   while (rows.length < 3) rows.push(`<tr class="empty"><td>-</td><td></td><td></td><td></td><td></td></tr>`);
   const html = rows.join("");
   if ($("history").innerHTML !== html) $("history").innerHTML = html;
+  followHistory();
+}
+// While calls from the history replay, each one that starts is scrolled to the middle of the
+// list (newest at the top, so near the top the list can't scroll further and the line moves up
+// instead). Only when a call starts: scrolling by hand in between is left alone. The first call
+// after a run (the newest, at the top) brings the list back to the top.
+let followed = { path: null, from: null, run: false };
+function followHistory() {
+  const cur = scanner.current;
+  if (!cur || (cur.entry.path === followed.path && cur.from === followed.from)) return;
+  // Only a run through the history moves the list: a single call replayed (a double-tap with
+  // LIVE FEED off, or REPLAY LAST restarting the last call) leaves it where it is.
+  const wasRun = followed.run;
+  const run = cur.from === "replay" && scanner.history;
+  followed = { path: cur.entry.path, from: cur.from, run };
+  if (!run && !wasRun) return;
+  const row = $("history").querySelector("tr.now");
+  const wrap = document.querySelector(".history-wrap");
+  if (!row || !wrap) return;
+  const head = wrap.querySelector("thead")?.offsetHeight ?? 0;
+  const rowTop = row.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop;
+  const middle = rowTop - head - (wrap.clientHeight - head - row.offsetHeight) / 2;
+  wrap.scrollTo({ top: Math.max(0, middle), behavior: "smooth" });
 }
 
+// on: true (green), false (red) or "some" (amber, as in Select Talkgroups).
 function led(act, on) {
   const el = document.querySelector(`[data-act="${act}"] .led`);
-  if (el) el.className = `led ${on ? "on" : "off"}`;
+  if (el) el.className = `led ${on === "some" ? "some" : on ? "on" : "off"}`;
 }
 function drawKeys() {
-  led("live", scanner.liveFeed);
+  // LIVE FEED goes amber while PAUSE holds playback and new calls stack in the queue, while
+  // calls from the history replay, and while search results play on with Search closed; green again once live or queued calls play.
+  const waiting = scanner.paused || scanner.current?.from === "replay" || (scanner.current?.from === "search" && $("searchPanel").hidden);
+  led("live", scanner.liveFeed && waiting ? "some" : scanner.liveFeed);
   led("holdSys", !!scanner.holdSys);
   led("holdTg", !!scanner.holdTg);
   led("pause", scanner.paused);
@@ -285,52 +332,129 @@ const actions = {
   volDown: () => (setVol(vol - 1), true),
   volUp: () => (setVol(vol + 1), true),
 };
-// Long press on AVOID clears every avoid; the tap that ends it does nothing else.
+// Long presses (0.6 s): AVOID clears every avoid, SELECT TG turns every talkgroup back on,
+// REPLAY LAST goes 10 recordings back, ROTATE moves to the next key style. The tap that ends a long press does nothing else.
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
-let avoidHold = null;
-let swallowClick = false;
+const holdActions = {
+  avoid() {
+    const n = scanner.clearAllAvoids();
+    toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
+    return true;
+  },
+  select() {
+    const n = scanner.disabled.size;
+    scanner.enableAll();
+    if (!$("selectPanel").hidden) drawTalkgroups();
+    toast(n ? `All talkgroups on (${n} turned back on)` : "All talkgroups were already on");
+    return true;
+  },
+  replay() {
+    const ok = scanner.replayBack(10);
+    if (!ok) toast("Nothing played yet");
+    return ok;
+  },
+  // ROTATE held: the next key style, saved as if picked in ⚙ Menu.
+  orient() {
+    const cur = pref.get("keyStyle", "orange");
+    const v = KEY_STYLES[(KEY_STYLES.indexOf(cur === "glow" ? "orange" : cur) + 1) % KEY_STYLES.length];
+    pref.set("keyStyle", v);
+    applyKeyStyle(v);
+    $("keyStyleOpt").value = v;
+    toast(`Keys: ${$("keyStyleOpt").selectedOptions[0]?.textContent ?? v}`);
+    return true;
+  },
+};
+let holdTimer = null;
+let holdKey = null;
+let swallowKey = null;
 let holdFired = false;
-const avoidKey = document.querySelector('[data-act="avoid"]');
-function avoidLongPress() {
-  if (holdFired) return;
+function longPress() {
+  if (holdFired || !holdKey) return;
   holdFired = true;
-  clearTimeout(avoidHold);
-  swallowClick = true;
-  const n = scanner.clearAllAvoids();
-  beep(true);
-  setTimeout(() => beep(true), 90);
-  toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
+  clearTimeout(holdTimer);
+  swallowKey = holdKey;
+  const ok = holdActions[holdKey.dataset.act]() !== false;
+  beep(ok);
+  if (ok) setTimeout(() => beep(true), 90);
   navigator.vibrate?.(40);
+  scheduleDraw();
 }
 let holdStartedAt = 0;
-function holdStart() {
-  if (performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
+function holdStart(ev) {
+  const k = ev.currentTarget;
+  if (k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
   holdStartedAt = performance.now();
+  holdKey = k;
   holdFired = false;
-  swallowClick = false;
-  clearTimeout(avoidHold);
-  avoidHold = setTimeout(avoidLongPress, 600);
+  swallowKey = null;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(longPress, 600);
 }
 function holdEnd() {
-  clearTimeout(avoidHold);
+  clearTimeout(holdTimer);
   holdStartedAt = 0;
 }
-avoidKey.addEventListener("pointerdown", holdStart);
-avoidKey.addEventListener("touchstart", holdStart, { passive: true });
-avoidKey.addEventListener("pointerup", holdEnd);
-avoidKey.addEventListener("touchend", holdEnd);
-avoidKey.addEventListener("contextmenu", (ev) => {
-  ev.preventDefault(); // no long-press menu
-  avoidLongPress();
-});
+for (const act of Object.keys(holdActions)) {
+  const k = document.querySelector(`[data-act="${act}"]`);
+  k.addEventListener("pointerdown", holdStart);
+  k.addEventListener("touchstart", holdStart, { passive: true });
+  k.addEventListener("pointerup", holdEnd);
+  k.addEventListener("pointercancel", () => clearTimeout(holdTimer) /* Firefox: contextmenu follows */);
+  k.addEventListener("touchend", holdEnd);
+  k.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault(); // no long-press menu
+    holdKey = k;
+    longPress();
+  });
+}
+
+// VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
+// or it reaches 0 or 15. A tap is still one step (the click below).
+let volRepeat = null;
+let volHeldAt = 0;
+function volHoldStart(ev) {
+  const k = ev.currentTarget;
+  if (performance.now() - volHeldAt < 300) return; // pointerdown and touchstart for the same press
+  volHeldAt = performance.now();
+  const step = k.dataset.act === "volUp" ? 1 : -1;
+  clearInterval(volRepeat);
+  clearTimeout(volRepeat);
+  volRepeat = setTimeout(() => {
+    swallowKey = k; // the release that ends a hold is not a tap
+    const tick = () => {
+      const before = vol;
+      setVol(vol + step);
+      if (vol === before) clearInterval(volRepeat); // at 0 or 15
+    };
+    tick();
+    volRepeat = setInterval(tick, 100);
+  }, 400);
+}
+function volHoldEnd() {
+  volHeldAt = 0;
+  clearTimeout(volRepeat);
+  clearInterval(volRepeat);
+  volRepeat = null;
+}
+for (const act of ["volDown", "volUp"]) {
+  const k = document.querySelector(`[data-act="${act}"]`);
+  // Touch ends with touchend: Firefox on Android cancels the pointer at its long-press point.
+  k.addEventListener("pointerdown", volHoldStart);
+  k.addEventListener("touchstart", volHoldStart, { passive: true });
+  k.addEventListener("pointerup", volHoldEnd);
+  for (const e of ["pointercancel", "pointerleave"]) k.addEventListener(e, (ev) => ev.pointerType === "mouse" && volHoldEnd());
+  for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, volHoldEnd);
+  k.addEventListener("contextmenu", (ev) => ev.preventDefault()); // no long-press menu
+}
 
 document.querySelector(".keys").addEventListener("click", (ev) => {
   const k = ev.target.closest(".key");
   if (!k) return;
-  if (swallowClick) {
-    swallowClick = false;
-    if (k === avoidKey) return; // the release after a long press is not a tap
+  if (swallowKey) {
+    const was = swallowKey;
+    swallowKey = null;
+    if (k === was) return; // the release after a long press is not a tap
   }
   const ok = actions[k.dataset.act]?.() !== false;
   beep(ok);
@@ -355,6 +479,7 @@ document.addEventListener("click", (ev) => {
     beep();
     if (history.state?.panel) history.back(); // closes it through popstate
     else $(c.dataset.close).hidden = true;
+    scheduleDraw();
   }
 });
 $("menuBtn").onclick = () => (beep(), openPanel("menuPanel"));
@@ -409,21 +534,60 @@ function visibleTalkgroups() {
   }
   return all;
 }
+// The tag and group keys above the systems: one per tag (talkgroup_group_tag) and per group
+// (Category) used by a recorded talkgroup, across every system. Same lights as a system.
+function tagGroupSets(full) {
+  const sets = new Map(); // "tag:Fire" / "group:EMS" → { kind, name, keys[] }
+  for (const list of full.values()) {
+    for (const t of list) {
+      for (const kind of ["tag", "group"]) {
+        const name = (t[kind] ?? "").trim();
+        if (!name) continue;
+        const id = `${kind}:${name}`;
+        if (!sets.has(id)) sets.set(id, { kind, name, keys: [] });
+        sets.get(id).keys.push(t.key);
+      }
+    }
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+  const all = [...sets.entries()];
+  return [...all.filter(([, v]) => v.kind === "tag").sort((a, b) => byName(a[1], b[1])), ...all.filter(([, v]) => v.kind === "group").sort((a, b) => byName(a[1], b[1]))];
+}
+function drawTagGroupKeys(full) {
+  const sets = tagGroupSets(full);
+  if (!sets.length) return "";
+  let html = `<div class="tg-sets"><div class="tag-head">Tags${sets.some(([, v]) => v.kind === "group") ? " and groups" : ""}</div><div class="set-grid">`;
+  for (const [id, v] of sets) {
+    const on = v.keys.filter((k) => scanner.isEnabled(k) && !scanner.avoided.has(k)).length;
+    const light = on === v.keys.length ? "on" : on === 0 ? "off" : "some";
+    html += `<button class="set-btn" data-set="${esc(id)}" title="${on} of ${v.keys.length} on"><i class="sys-led ${light}"></i><b>${esc(v.name)}</b><span>${v.kind === "group" ? "Group · " : ""}${on}/${v.keys.length} on</span></button>`;
+  }
+  return html + `</div></div>`;
+}
+// Systems folded away in Select Talkgroups (remembered on this phone).
+const collapsed = new Set(pref.get("tgCollapsed", []));
 function drawTalkgroups() {
   const all = visibleTalkgroups();
   if (!all.size) {
     $("tgList").innerHTML = `<p class="panel-note">No talkgroups yet. They appear here from the recorder's talkgroup files and as calls are heard.</p>`;
     return;
   }
-  let html = "";
   const full = allTalkgroups(true);
+  const filtering = !!$("tgFilter").value.trim();
+  let html = drawTagGroupKeys(full);
   for (const [sys, list] of all) {
     // The system's light: green all on, yellow some, red none (avoided ones count as off).
     const every = full.get(sys) ?? list;
     const on = every.filter((t) => scanner.isEnabled(t.key) && !scanner.avoided.has(t.key)).length;
     const light = on === every.length ? "on" : on === 0 ? "off" : "some";
-    html += `<div class="sys-block"><div class="sys-head"><i class="sys-led ${light}" title="${on} of ${every.length} on"></i><h3>${esc(systemLabel(sys))}<small>${on}/${every.length} on</small></h3>
+    // Collapsed systems show only their bar; while the filter box has text, every match shows.
+    const shut = collapsed.has(sys) && !filtering;
+    html += `<div class="sys-block${shut ? " shut" : ""}"><div class="sys-head"><button class="chev" data-chev="${esc(sys)}" aria-expanded="${!shut}" aria-label="${shut ? "Show" : "Hide"} ${esc(systemLabel(sys))} talkgroups">▾</button><i class="sys-led ${light}" title="${on} of ${every.length} on"></i><h3>${esc(systemLabel(sys))}<small>${on}/${every.length} on</small></h3>
       <button class="small-key" data-sys-on="${esc(sys)}">ON</button><button class="small-key" data-sys-off="${esc(sys)}">OFF</button></div>`;
+    if (shut) {
+      html += `</div>`;
+      continue;
+    }
     let lastTag = null;
     for (const t of list) {
       if (t.tag !== lastTag) {
@@ -439,13 +603,30 @@ function drawTalkgroups() {
   $("tgList").innerHTML = html;
 }
 $("tgList").addEventListener("click", (ev) => {
-  const b = ev.target.closest("button");
+  // A tap anywhere on a system's bar but its ON and OFF keys works its chevron.
+  const head = ev.target.closest(".sys-head");
+  const b = head && !ev.target.closest("[data-sys-on], [data-sys-off]") ? head.querySelector(".chev") : ev.target.closest("button");
   if (!b) return;
-  if (b.dataset.tg) {
+  if (b.dataset.chev) {
+    const sys = b.dataset.chev;
+    if (collapsed.has(sys)) collapsed.delete(sys);
+    else collapsed.add(sys);
+    pref.set("tgCollapsed", [...collapsed]); // no beep: folding isn't a scanner key
+  } else if (b.dataset.tg) {
     const k = b.dataset.tg;
     if (scanner.avoided.has(k)) scanner.clearAvoid(k);
     else scanner.setEnabled([k], !scanner.isEnabled(k));
     beep(scanner.isEnabled(k));
+  } else if (b.dataset.set) {
+    // Green: all of the tag's (or group's) talkgroups go off. Yellow or red: all come on, and,
+    // as a tap on an avoided talkgroup does, any avoided ones among them are let back.
+    const v = new Map(tagGroupSets(allTalkgroups(true))).get(b.dataset.set);
+    if (v) {
+      const turnOn = !v.keys.every((k) => scanner.isEnabled(k) && !scanner.avoided.has(k));
+      if (turnOn) for (const k of v.keys) if (scanner.avoided.has(k)) scanner.clearAvoid(k);
+      scanner.setEnabled(v.keys, turnOn);
+      beep(turnOn);
+    }
   } else if (b.dataset.sysOn || b.dataset.sysOff) {
     const sys = b.dataset.sysOn || b.dataset.sysOff;
     const list = ($("tgFilter").value.trim() ? visibleTalkgroups() : allTalkgroups(true)).get(sys) ?? [];
@@ -486,8 +667,9 @@ function fillSearchSelects() {
   const tgOpts = tgs
     .map((t) => [String(t.talkgroup), `${t.alphaTag || "TG"} (${t.talkgroup})`])
     .sort((x, y) => x[1].localeCompare(y[1], undefined, { numeric: true, sensitivity: "base" }));
-  fillSelect(form.talkgroup, [["", sysSel ? "All talkgroups" : "Pick a system first"], ...tgOpts], true);
-  form.talkgroup.disabled = !sysSel;
+  fillChecks($("tgPick"), "talkgroup", tgOpts, "talkgroup", sysSel ? "" : "Pick a system first");
+  $("tgPick").classList.toggle("off", !sysSel);
+  if (!sysSel) $("tgPick").open = false;
   const tags = new Set();
   const groups = new Set();
   for (const [sys, list] of all) {
@@ -497,9 +679,32 @@ function fillSearchSelects() {
       if (t.group) groups.add(t.group);
     }
   }
-  fillSelect(form.tag, [["", "All tags"], ...[...tags].sort().map((t) => [t, t])], true);
-  fillSelect(form.group, [["", "All groups"], ...[...groups].sort().map((t) => [t, t])], true);
+  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  fillChecks($("tagPick"), "tag", [...tags].sort(byName).map((t) => [t, t]), "tag");
+  fillChecks($("groupPick"), "group", [...groups].sort(byName).map((t) => [t, t]), "group");
 }
+// Talkgroup, Tag and Group filters: a drop-down of checkboxes, any number ticked.
+// options: [value, label] in the order shown. Ticks still offered are kept.
+function fillChecks(box, name, options, noun, empty = "") {
+  const keep = new Set([...box.querySelectorAll("input:checked")].map((c) => c.value));
+  box.querySelector(".multi-list").innerHTML = empty
+    ? `<span class="multi-none">${esc(empty)}</span>`
+    : options.length
+      ? options.map(([v, label]) => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}" data-label="${esc(label)}"${keep.has(v) ? " checked" : ""}> ${esc(label)}</label>`).join("")
+      : `<span class="multi-none">No ${noun}s in use</span>`;
+  summarizeChecks(box, noun, empty);
+}
+function summarizeChecks(box, noun, empty = "") {
+  const on = [...box.querySelectorAll("input:checked")].map((c) => c.dataset.label);
+  box.querySelector("summary").textContent = empty || (!on.length ? `All ${noun}s` : on.length <= 2 ? on.join(", ") : `${on.length} ${noun}s`);
+}
+for (const [id, noun] of [["tgPick", "talkgroup"], ["tagPick", "tag"], ["groupPick", "group"]]) {
+  $(id).addEventListener("change", () => summarizeChecks($(id), noun));
+}
+// Tapping anywhere else closes an open list.
+document.addEventListener("click", (ev) => {
+  for (const d of document.querySelectorAll("details.multi[open]")) if (!d.contains(ev.target)) d.open = false;
+});
 form.system.addEventListener("change", fillSearchSelects);
 
 // When Search was opened: recordings made after this join the queue if you play from Search.
@@ -511,16 +716,18 @@ function openSearch() {
 }
 
 function readFilters() {
-  const f = Object.fromEntries(new FormData(form));
+  const fd = new FormData(form);
+  const f = Object.fromEntries(fd);
   const ms = (v) => (v ? new Date(v).getTime() : undefined);
   return {
     system: f.system || undefined,
-    talkgroup: f.talkgroup ? Number(f.talkgroup) : undefined,
+    // One ticked talkgroup is asked of the call store; several are picked out of the system's calls here.
+    talkgroups: f.system ? fd.getAll("talkgroup").map(Number) : [],
     unit: f.unit ? Number(f.unit) : undefined,
     from: ms(f.from),
     to: ms(f.to),
-    tag: f.tag || "",
-    group: f.group || "",
+    tags: fd.getAll("tag"),
+    groups: fd.getAll("group"),
     minLen: f.minLen ? Number(f.minLen) : 0,
     emergency: !!f.emergency,
     encrypted: !!f.encrypted,
@@ -529,15 +736,16 @@ function readFilters() {
 }
 function matches(f, e) {
   const r = e.record;
-  if (f.tag && tgTag(r) !== f.tag) return false;
-  if (f.group && tgGroup(r) !== f.group) return false;
+  if (f.talkgroups.length > 1 && !f.talkgroups.includes(r.talkgroup)) return false;
+  // Ticked tags and groups together: a call passes with any one of them.
+  if ((f.tags.length || f.groups.length) && !f.tags.includes(tgTag(r)) && !f.groups.includes(tgGroup(r))) return false;
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
   if (!f.encrypted && r.encrypted && !r.decrypted) return false;
   // Without a call store, the recent list is filtered here for everything.
   if (!rec.capabilities.includes("calls")) {
     if (f.system && r.short_name !== f.system) return false;
-    if (f.talkgroup != null && r.talkgroup !== f.talkgroup) return false;
+    if (f.talkgroups.length && !f.talkgroups.includes(r.talkgroup)) return false;
     if (f.unit != null && !(r.srcList ?? []).some((s) => s.src === f.unit)) return false;
     const t = r.start_time_ms ?? r.start_time * 1000;
     if (f.from != null && t < f.from) return false;
@@ -556,7 +764,8 @@ async function fetchMatches(f, cursor, want, maxPages) {
   }
   for (let page = 0; page < maxPages; page++) {
     const q = { limit: 500 };
-    for (const k of ["system", "talkgroup", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
+    for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
+    if (f.talkgroups.length === 1) q.talkgroup = f.talkgroups[0];
     if (cursor) q.cursor = cursor;
     const res = await rec.queryCalls(q);
     if (res.error) throw new Error(res.error);
@@ -739,6 +948,7 @@ form.download.addEventListener("change", () => search && drawResults());
 $("searchReset").onclick = () => {
   form.reset();
   fillSearchSelects();
+  for (const d of document.querySelectorAll("details.multi")) d.open = false;
   beep();
   searchSoon(0);
 };
@@ -987,11 +1197,8 @@ $("history").addEventListener("click", (ev) => {
   const i = Number(tr.dataset.i);
   const now = Date.now();
   if (lastTap.i === i && now - lastTap.t < 450) {
-    const e = scanner.played[i];
-    if (e) {
-      scanner.playEntry(e);
-      beep();
-    }
+    // LIVE FEED on: then on through the newer lines, the queue and live. Off: that one call only.
+    if (scanner.playHistory(i, { run: scanner.liveFeed })) beep();
     lastTap = { i: -1, t: 0 };
   } else lastTap = { i, t: now };
 });
@@ -1001,6 +1208,7 @@ const panels = ["searchPanel", "selectPanel", "menuPanel"];
 addEventListener("popstate", () => {
   for (const id of panels) $(id).hidden = true;
   if (history.state?.panel) history.replaceState(null, "");
+  scheduleDraw(); // LIVE FEED's light depends on whether Search is open
 });
 
 $("ver").textContent = `v${VERSION}`;

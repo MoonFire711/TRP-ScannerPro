@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.6.3">
+<link rel="stylesheet" href="style.css?v=0.7.0">
 </head>
 <body>
 <div id="app">
@@ -70,11 +70,11 @@
     <button class="key" data-act="live"><i class="led"></i>LIVE FEED</button>
     <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS</button>
     <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG</button>
-    <button class="key" data-act="replay">REPLAY LAST</button>
-    <button class="key" data-act="skip">SKIP NEXT</button>
-    <button class="key" data-act="avoid"><i class="led"></i>AVOID</button>
     <button class="key" data-act="pause"><i class="led"></i>PAUSE</button>
-    <button class="key" data-act="select">SELECT TG</button>
+    <button class="key" data-act="avoid"><i class="led"></i>AVOID<small class="hold">hold to clear</small></button>
+    <button class="key" data-act="select">SELECT TG<small class="hold">hold to clear</small></button>
+    <button class="key" data-act="replay">REPLAY LAST<small class="hold">hold +10</small></button>
+    <button class="key" data-act="skip">SKIP NEXT</button>
     <button class="key" data-act="search">SEARCH</button>
     <button class="key" data-act="orient" id="orientKey">ROTATE<small id="orientLabel">PORTRAIT</small></button>
     <button class="key" data-act="volDown">VOL −</button>
@@ -107,9 +107,9 @@
     <label>From <input type="datetime-local" name="from"></label>
     <label>To <input type="datetime-local" name="to"></label>
     <label>System <select name="system"></select></label>
-    <label>Talkgroup <select name="talkgroup"></select></label>
-    <label>Tag <select name="tag"></select></label>
-    <label>Group <select name="group"></select></label>
+    <div class="multi-field">Talkgroups <details class="multi" id="tgPick"><summary>Pick a system first</summary><div class="multi-list"></div></details></div>
+    <div class="multi-field">Tags <details class="multi" id="tagPick"><summary>All tags</summary><div class="multi-list"></div></details></div>
+    <div class="multi-field">Groups <details class="multi" id="groupPick"><summary>All groups</summary><div class="multi-list"></div></details></div>
     <label>Unit ID <input type="number" name="unit" inputmode="numeric" min="0"></label>
     <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
     <label>Sort <select name="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
@@ -141,7 +141,7 @@
   </div>
   <div class="panel-body menu">
     <label>Volume <input id="volSlider" type="range" min="0" max="15" step="1"></label>
-    <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="classic">Classic oval</option></select></label>
+    <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="purple">Glowing purple</option><option value="yellow">Glowing yellow</option><option value="classic">Classic oval</option></select></label>
     <label class="check"><input id="beepsOpt" type="checkbox"> Key beeps</label>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
     <p id="awakeNote" class="panel-note"></p>
@@ -152,6 +152,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.6.3"></script>
+<script type="module" src="app.js?v=0.7.0"></script>
 </body>
 </html>

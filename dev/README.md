@@ -10,7 +10,9 @@ Not needed on the server. These let you try the app without a real recorder.
   EVERY=4000 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/trunk-recorder-pro/docs/api/client.js
   ```
   Then open http://localhost:8099/.
-- `*-test.mjs`: browser tests run with [Playwright](https://playwright.dev/) against the mock:
+- `*-test.mjs`: browser tests (`search-test` run-on playback, `live-filter-test` the search filters,
+  `tag-group-test` the tag and group keys and multi-select filters, `collapse-test` and `system-bar-test` folding systems, `avoid-test`, `backlight-test`, `live-light-test`, `hold-keys-test`, `history-run-test`, `history-single-test`, `history-scroll-test`, `history-noscroll-test`, `rotate-hold-test`, `volume-hold-test`,
+  `scroll-line-test`, `firefox-touch-test`) run with [Playwright](https://playwright.dev/) against the mock:
   ```bash
   npm install playwright && npx playwright install chromium
   node dev/search-test.mjs

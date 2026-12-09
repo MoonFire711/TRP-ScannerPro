@@ -87,12 +87,14 @@ button { font: inherit; color: inherit; }
 .history tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
 .history tr.empty td { color: transparent; }
 
-/* ---- keys: backlit black faces with a glowing rim, raised. Colour set by the Key style menu ---- */
+/* ---- keys: backlit black faces with a glowing rim, raised. Color set by the Key style menu ---- */
 :root, body.keys-orange { --k: 224, 120, 15; --k-top: #f0973a; --k-bot: #a85a08; --k-ink: #e8922e; --k-small: #f0b066; --k-base: #3a1f04; --k-base2: #120a02; }
 body.keys-green { --k: 40, 190, 70; --k-top: #5fdc7a; --k-bot: #1c7a33; --k-ink: #4fd06a; --k-small: #8fe6a0; --k-base: #0c3a16; --k-base2: #04120a; }
 body.keys-blue { --k: 50, 115, 235; --k-top: #6a9cf0; --k-bot: #1e4aa0; --k-ink: #5f92f2; --k-small: #9dbdf5; --k-base: #0c1e44; --k-base2: #040a18; }
 body.keys-cyan { --k: 20, 190, 210; --k-top: #5adbe8; --k-bot: #0e7c88; --k-ink: #3fd0e0; --k-small: #8fe6ef; --k-base: #063a40; --k-base2: #021316; }
 body.keys-red { --k: 220, 40, 40; --k-top: #f06a6a; --k-bot: #9a1c1c; --k-ink: #ec5a5a; --k-small: #f39a9a; --k-base: #3a0808; --k-base2: #120202; }
+body.keys-purple { --k: 150, 60, 230; --k-top: #b47cf2; --k-bot: #5e1fa0; --k-ink: #b07af0; --k-small: #cfa8f6; --k-base: #24093f; --k-base2: #0b0316; }
+body.keys-yellow { --k: 235, 200, 20; --k-top: #f5dc55; --k-bot: #a08608; --k-ink: #f0d43a; --k-small: #f6e48a; --k-base: #3a3104; --k-base2: #131002; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 22px; padding: 12px 10px 4px; justify-items: center; }
 .keys .key { width: 100%; max-width: 104px; }
 .key {
@@ -125,6 +127,7 @@ body.keys-red { --k: 220, 40, 40; --k-top: #f06a6a; --k-bot: #9a1c1c; --k-ink: #
 .led { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); width: 20px; height: 6px; border-radius: 3px; background: #4a0d0d; box-shadow: inset 0 1px 1px #000; pointer-events: none; }
 .led.off { background: var(--led-red); box-shadow: 0 0 6px var(--led-red), inset 0 1px 1px rgba(255,255,255,.4); }
 .led.on { background: var(--led-green); box-shadow: 0 0 7px var(--led-green), inset 0 1px 1px rgba(255,255,255,.5); }
+.led.some { background: #ffd21f; box-shadow: 0 0 7px #ffd21f, inset 0 1px 1px rgba(255,255,255,.5); }
 
 /* ---- classic oval keys (menu: Key style → Classic oval) ---- */
 body.keys-classic .keys { gap: 20px 22px; }
@@ -163,9 +166,9 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .small-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #0c0d0f; }
 
 .sys-block { margin: 10px 0 16px; }
-.sys-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; margin: 0 -2px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(180deg, #23272d, #1a1d21); border: 1px solid #2f343b; box-shadow: 0 4px 10px rgba(0,0,0,.55); }
-.sys-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #9fd0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sys-head h3 small { display: block; font-size: 10px; color: #8b9099; letter-spacing: .04em; text-transform: none; font-weight: 600; }
+.sys-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; margin: 0 -2px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(180deg, #4a515b, #3a4049); border: 1px solid #5c646f; box-shadow: 0 4px 10px rgba(0,0,0,.55); }
+.sys-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #bfe0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sys-head h3 small { display: block; font-size: 10px; color: #c4c9d0; letter-spacing: .04em; text-transform: none; font-weight: 600; }
 .sys-led { flex: none; width: 14px; height: 14px; border-radius: 50%; }
 .sys-led.on { background: var(--led-green); box-shadow: 0 0 8px var(--led-green); }
 .sys-led.some { background: #ffd21f; box-shadow: 0 0 8px #ffd21f; }
@@ -209,3 +212,44 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: #23272d; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 13px; transition: .25s; z-index: 50; max-width: 90vw; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 .about a { color: var(--k-ink); }
+
+/* Tag and group keys above the systems on Select Talkgroups */
+.tg-sets { margin: 4px 0 12px; }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.set-btn { position: relative; text-align: left; padding: 8px 8px 8px 30px; border-radius: 10px; border: 1px solid #2f343b; background: linear-gradient(180deg, #23272d, #1a1d21); box-shadow: 0 3px 8px rgba(0,0,0,.45); cursor: pointer; min-height: 44px; }
+.set-btn:active { transform: translateY(1px); }
+.set-btn .sys-led { position: absolute; left: 9px; top: 50%; margin-top: -7px; }
+.set-btn b { display: block; font-size: 13px; color: #9fd0ff; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-btn span { font-size: 10px; color: #8b9099; font-weight: 600; }
+
+/* Search: Tag and Group filters as drop-down checkbox lists */
+.multi-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; position: relative; }
+.multi { position: relative; }
+.multi summary { list-style: none; cursor: pointer; background: #1d2025; color: #e8e8e8; border: 1px solid #343840; border-radius: 8px; padding: 7px 24px 7px 8px; font-size: inherit; min-height: 33px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.multi summary::-webkit-details-marker { display: none; }
+.multi summary::after { content: "▾"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #8b9099; }
+.multi[open] summary { border-color: #5a8fc0; }
+.multi-list { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 5; max-height: 45vh; overflow: auto; background: #1d2025; border: 1px solid #5a8fc0; border-radius: 8px; padding: 4px 8px; box-shadow: 0 8px 18px rgba(0,0,0,.6); min-width: 160px; }
+.multi-list label.check { padding: 7px 0; font-size: 13px; color: #e8e8e8; }
+.multi-none { display: block; padding: 7px 0; color: #8b9099; }
+.multi.off summary { color: #6f747c; pointer-events: none; }
+
+/* Select Talkgroups: the chevron that folds a system away */
+.sys-head { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.chev { flex: none; width: 34px; height: 34px; margin: -4px 0 -4px -4px; border: 0; border-radius: 8px; background: transparent; color: #e3e8ee; font-size: 20px; line-height: 34px; cursor: pointer; transition: transform .15s; }
+.chev:active { background: rgba(255,255,255,.12); }
+.sys-block.shut .chev { transform: rotate(-90deg); }
+.sys-block.shut { margin-bottom: 8px; }
+
+/* Hold hints sit near the key's bottom edge; the key's own name stays centered */
+.key small.hold { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 9px; line-height: 1; pointer-events: none; }
+body.keys-classic .key small.hold { bottom: 9px; }
+/* REPLAY LAST's name takes two lines: centered like its neighbors, set a little tighter, with its
+   hint a little lower so the two don't crowd */
+.keys .key[data-act="replay"] { line-height: .95; }
+.keys .key[data-act="replay"] small.hold { bottom: 3px; }
+/* Shorter phones have shorter keys: tighten REPLAY LAST's two lines and its hint a touch more */
+@media (max-height: 860px) {
+  .keys .key[data-act="replay"] { line-height: .9; }
+  .keys .key[data-act="replay"] small.hold { bottom: 2px; font-size: 8.5px; }
+}

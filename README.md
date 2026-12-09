@@ -19,33 +19,47 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
 
 ## Features
 
-- An LCD-style display: 24-hour clock, system, tag, talkgroup name, TGID, unit ID, frequency, talk
-  time and a Q:count of waiting calls. It lights up during a call.
-- A history of the last 50 calls. Double-tap a line to play it again.
-- Keys: LIVE FEED, HOLD SYS, HOLD TG, REPLAY LAST, SKIP NEXT, AVOID, PAUSE, SELECT TG, SEARCH,
-  ROTATE, VOL − and VOL +, with red/green status lights.
-- Key styles: glowing orange (default), green, blue, cyan or red, or classic oval, chosen in ⚙ Menu.
-- Search by date, system, talkgroup, tag, group, unit, length, emergency and encrypted. Results
-  update as you change the filters, and playback runs on through newer results, then the queue,
-  then live.
+- An LCD-style display: 24-hour clock, system, tag, talkgroup name, TGID, unit ID and name,
+  frequency, talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
+  3 seconds after the last one when nothing else is waiting.
+- A history of the last 50 calls. Double-tap a line to play from there on through the newer calls,
+  then the queue, then live. With LIVE FEED off, a double-tap plays just that one call.
+- Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
+  ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
+- Key styles: glowing orange (default), green, blue, cyan, red, purple or yellow, or classic oval,
+  chosen in ⚙ Menu.
+- Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
+  turn all of their talkgroups on or off at once.
+- Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
+  many talkgroups, tags and groups as you like. Results update as you change the filters, and
+  playback runs on through newer results, then the queue, then live. Download mode saves calls as
+  WAV files.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
   lock screen.
 - Portrait lock and fullscreen on phones. ROTATE cycles portrait, landscape and auto.
 
-| Search | Classic keys |
-|---|---|
-| ![Search](trp-scannerpro/screenshots/search.png) | ![Classic keys](trp-scannerpro/screenshots/classic-keys.png) |
+| Select Talkgroups | Search | Classic keys |
+|---|---|---|
+| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) | ![Classic keys](trp-scannerpro/screenshots/classic-keys.png) |
 
 ## Install
 
 You need a running Trunk Recorder Pro (v0.6.5 or later) with its call store turned on, so that
 Search can look back through recordings.
 
-**Easiest:** in TRP's web page (port 8080), open **Interfaces → Install from GitHub…** and enter
-`MoonFire711/TRP-ScannerPro`. TRP downloads the latest release, checks it and serves it on its own
-port with listen access. Then skip to step 3.
+**Easiest: from TRP's interface store.** TRP ScannerPro is listed in Trunk Recorder Pro's
+interface store ([TrunkRecorder/interfaces](https://github.com/TrunkRecorder/interfaces)), so there's
+no folder to copy or add by hand. In TRP, open **Interfaces**, find **TRP ScannerPro** under
+**Find interfaces**, and click **Install**. TRP downloads the reviewed release, checks it against
+the store's checksum and serves it on the next free port (usually **8081**) with listen access. When
+a newer version is listed, its card on the Interfaces page shows **Update to v…**. Then skip to
+step 3 below.
 
-**By hand:**
+**From GitHub:** to get a release before the store lists it, open **Interfaces → Install from
+GitHub…** and enter `MoonFire711/TRP-ScannerPro`. TRP downloads the latest release, checks it
+against the release's own checksums and serves it with listen access. Then skip to step 3.
+
+**By hand (adding the folder yourself):**
 
 1. **Download** the latest release from [Releases](https://github.com/MoonFire711/TRP-ScannerPro/releases)
    (or **Code → Download ZIP** on the [repository page](https://github.com/MoonFire711/TRP-ScannerPro)), and unzip it.
@@ -71,27 +85,91 @@ port with listen access. Then skip to step 3.
 Over plain `http://` this makes a home-screen shortcut. Over HTTPS the same files install as a
 full app with no changes.
 
-**Updating:** copy the new files over the old ones and reload the page. TRP reads interface files
+**Updating:** installed from the store, click **Update to v…** on its card on the Interfaces page. Installed by hand, copy the new files over the old ones and reload the page. TRP reads interface files
 from disk on every request, so no restart is needed. The version shows next to the name at the top.
 
 ## Using it
 
 The app opens with **LIVE FEED off**. Your first tap turns on sound (and, on phones, fullscreen and
-the portrait lock), which browsers only allow after a tap.
+the portrait lock), which browsers only allow after a tap. If talkgroups were turned off last
+time, a bar asks whether to turn them all back on. Ignore it and your choices stay as they were.
+
+The keys are laid out like this:
+
+| | | |
+|---|---|---|
+| LIVE FEED | HOLD SYS | HOLD TG |
+| PAUSE | AVOID | SELECT TG |
+| REPLAY LAST | SKIP NEXT | SEARCH |
+| ROTATE | VOL − | VOL + |
 
 | Key | What it does |
 |---|---|
-| LIVE FEED (light) | Green: new recordings are queued and played in order. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. |
+| LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. |
 | HOLD SYS / HOLD TG (lights) | Only the system or talkgroup on screen plays. Other calls are dropped. Press again to release. |
-| REPLAY LAST | Restarts the current call. Press again quickly to step further back. |
-| SKIP NEXT | Ends the current call and plays the next one. |
-| AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. Hold for about half a second to clear every avoid. |
 | PAUSE (light) | Stops mid-call while the queue keeps filling. Press again to carry on where it stopped. |
-| SELECT TG | Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. |
-| SEARCH | Filters update the results as you change them. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
-| ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. |
-| VOL − / VOL + | 16 steps. |
-| ⚙ Menu | Volume, key style (five glowing colours or classic oval), key beeps, keep the screen on (HTTPS only), fullscreen, version and connection info. |
+| SELECT TG | Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen. Avoids are left as they are. |
+| AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
+| REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
+| SKIP NEXT | Ends the current call and plays the next one. |
+| SEARCH | Filters update the results as you change them. See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
+| ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Menu). The choice is remembered. |
+| VOL − / VOL + | 16 steps. **Hold** to keep stepping until you let go or the volume reaches 0 or 15. |
+| ⚙ Menu | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), fullscreen, version and connection info. |
+
+### Select Talkgroups
+
+At the top, **Tags and groups** has one key for each tag and each group used by a talkgroup TRP
+records, across all systems (group keys say "Group" under the name). Below them, each system has
+its own bar with ON and OFF keys, then its talkgroups listed under their tags. Tap a system's bar
+anywhere but its ON and OFF keys (the chevron ▾, the name, the light or the gray background) to
+fold its talkgroups away behind the bar, and tap it again to bring them back. Folding makes no
+beep. Folded systems stay folded the next time you open the screen, and their ON, OFF and
+light still work. While there's text in the filter box, every matching talkgroup shows, folded or
+not.
+
+The light on a tag, group or system key shows its talkgroups: **green** all on, **yellow** some on,
+**red** all off. An avoided talkgroup counts as off. Pressing a tag or group key turns all of its
+talkgroups **off** when its light is green, and all of them **on** when it's yellow or red. Turning
+them on also lets back any of them that were avoided, as tapping an avoided talkgroup does. A
+talkgroup with both a tag and a group is changed by either key.
+
+### Playing back the history
+
+Going back with REPLAY LAST (quick repeated taps or a hold) or double-tapping a line in the
+history (with LIVE FEED on) starts a run through the history: that call, then each newer one in the order you first
+heard them, up to the newest. Then any Search results still to play, the queue and live carry on.
+While it runs:
+
+- The recently played list follows along: as each call starts, its highlighted line is scrolled
+  to the middle of the list. Near the top (the newest calls) the list can't scroll further, so the
+  line moves up to the top instead. You can scroll the list yourself at any time; it only moves
+  again when the next call starts.
+- With LIVE FEED off, double-tapping a history line plays only that call, LIVE FEED stays off, and
+  the list stays where you scrolled it.
+  Going back with REPLAY LAST still starts a run, and turns LIVE FEED on.
+- LIVE FEED turns on (if it was off) so new recordings join the queue, and its light shows amber
+  until queued or live calls are playing again.
+- SKIP NEXT goes to the next newer call in the history.
+- PAUSE stops where you are; new calls keep queuing. Press again to carry on.
+- AVOID skips the call playing and leaves out that talkgroup's other calls in the run. Calls from
+  talkgroups turned off, or outside HOLD SYS / HOLD TG, are left out too.
+- REPLAY LAST restarts the call playing, or steps further back with quick taps or a hold.
+- Turning LIVE FEED off ends the run and empties the queue, as it does any other time.
+
+### Search
+
+- **Talkgroups** lists the system's talkgroups once a **System** is picked. Tick any number of
+  them. One talkgroup is looked up directly in TRP's call store. With several, the app pages
+  through that system's calls and keeps the ticked ones, so a search of a large store can take a
+  little longer.
+- **Tags** and **Groups** are lists of checkboxes too. A call shows if it has any ticked tag or any
+  ticked group. With a system picked, they list only that system's tags and groups.
+- Talkgroups, tags and groups only list what TRP records, as in Select Talkgroups.
+- **Download mode** turns each ▶ into ⬇, which saves the call as a WAV file.
+- Different filters narrow each other: with talkgroups ticked and a tag ticked, a call has to be
+  one of those talkgroups and have that tag.
+- **RESET** clears every filter.
 
 The Android back button or back swipe closes Search, Select TG and Menu. Encrypted calls with no
 usable audio are skipped. Lock-screen and headset next/previous buttons work as SKIP and REPLAY.
@@ -101,6 +179,37 @@ battery use to **Unrestricted**: Android **Settings → Apps →** your browser 
 **→ Battery → Unrestricted**. The exact menu names vary a little between phone makers. Without
 this, Android may stop the browser a short while after the screen turns off. In Firefox, also allow
 autoplay for the site: tap the icon left of the address → **Autoplay** → **Allow audio and video**.
+
+## How the talkgroup file is used
+
+Everything the app knows about talkgroups comes from the talkgroup file of each system in TRP
+(**Setup → Systems → Talkgroups**, loaded from a Trunk Recorder style `talkgroups.csv` or pasted
+from RadioReference). The app never changes that file. These are the columns it uses:
+
+| `talkgroups.csv` column | In the app |
+|---|---|
+| `Decimal` | The TGID on the display, in the history and on each talkgroup in Select Talkgroups. |
+| `Alpha Tag` | The talkgroup's name: the large line on the display, the Name column in the history and search results, and the name on its Select Talkgroups key and in the Talkgroups filter. Without one, the app shows `TG <number>`. |
+| `Tag` | The line above the name on the display, the headings that talkgroups are sorted under in Select Talkgroups, the **tag keys** at the top of Select Talkgroups, and the **Tags** filter in Search. |
+| `Category` | The app calls this **Group**: the **group keys** at the top of Select Talkgroups and the **Groups** filter in Search. A RadioReference paste or a CSV with a `Group` header is read by TRP as `Category`, so either works. |
+| `Priority` | `-1` (or any negative number) means TRP ignores the talkgroup, so the app leaves it out of Select Talkgroups, the tag and group keys and the Search lists. |
+| `Ignore` | TRP's own column (`x`, `yes`, `1`…): same as `Priority -1`. |
+| `Mode` | A mode with a capital `E` (`E`, `DE`, `TE`) is encrypted, which TRP doesn't record unless `recordEncrypted` is on. Unless it is, the app leaves those talkgroups out too. `De` and `Te` (encrypted only sometimes) are recorded and listed. In Search, encrypted calls are hidden unless **Include encrypted** is ticked. |
+| `Description`, `Hex`, `Preferred Site`, `Preferred NAC` | Not used by the app. |
+
+Other things to know:
+
+- Empty Tag or Category cells just mean no key for that talkgroup. Talkgroups without a tag are
+  listed under **No tag**. If no talkgroup has a Category, no group keys appear and the Groups
+  filter says "No groups in use".
+- The same tag or group name on more than one system makes one key that covers all of them.
+- Tag and group names must match exactly (letters, spaces and punctuation) to be counted as the
+  same, though upper and lower case only change the sort order.
+- Talkgroups not in the file are recorded only when TRP's `recordUnknown` is on. The app then adds
+  each one it hears to Select Talkgroups, marked "heard", using the names the call carried.
+- A system switched off in TRP's Setup isn't listed at all.
+- TRP sends a changed file (or a talkgroup edited on its page) to the app straight away. Select
+  Talkgroups and Search show it the next time you open them.
 
 ## Security
 
@@ -113,7 +222,8 @@ autoplay for the site: tap the icon left of the address → **Autoplay** → **A
 
 Pushing a tag `v<version>` that matches `trp-scannerpro/interface.json`'s version runs
 `.github/workflows/release.yml` (TRP's interface template workflow). It builds the zip,
-screenshots and `SHA256SUMS` that TRP's installer and interface store expect.
+screenshots and `SHA256SUMS` that TRP's installer and interface store expect. Its release notes are that version's
+section of [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 

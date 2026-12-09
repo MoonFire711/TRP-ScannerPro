@@ -37,6 +37,7 @@ export class Scanner {
     this._replayIdx = 0;
     this._replayAt = 0;
     this.search = null; // search playback: { list (oldest first), next (index to play next) }
+    this.history = false; // playing on through `played` toward the newest (after going back with REPLAY LAST or a history line)
 
     player.addEventListener("ended", () => this._finished());
     player.addEventListener("playing", () => {
@@ -114,6 +115,11 @@ export class Scanner {
       this.liveFeed = false;
       if (!this.paused) {
         this.queue = [];
+        // ...and a run through the history.
+        if (this.history) {
+          this.history = false;
+          if (this.current?.from === "replay") this._stop();
+        }
         // Turning LIVE FEED off also ends a run through search results.
         if (this.search) this.search = null;
         if (this.current?.from === "live" || this.current?.from === "search") this._stop();
@@ -159,21 +165,42 @@ export class Scanner {
     const now = Date.now();
     const stepping = now - this._replayAt < REPLAY_STEP_MS;
     this._replayAt = now;
-    let idx = stepping ? this._replayIdx + 1 : 0;
+    const here = this.current?.from === "replay" ? this._replayIdx : 0;
+    let idx = stepping ? this._replayIdx + 1 : here;
     if (idx >= this.played.length) idx = this.played.length - 1;
     if (idx < 0) return false;
-    this._replayIdx = idx;
-    this.playEntry(this.played[idx]);
+    this.playHistory(idx);
     return true;
   }
 
-  /** Play one recording again (REPLAY LAST, or a double-tapped history line). The queue carries on after it. */
-  playEntry(e) {
-    // A live call cut short goes back to the front of the queue.
-    if (this.current?.from === "live" && this.current.entry !== e) this.queue.unshift(this.current.entry);
-    // A search call cut short plays again once the replay ends.
+  /** Held REPLAY LAST: `n` recordings further back in the played list than the one playing now (or the last one), stopping at the oldest. */
+  replayBack(n) {
+    if (!this.played.length) return false;
+    const base = this.current?.from === "replay" ? this._replayIdx : 0;
+    const idx = Math.min(base + n, this.played.length - 1);
+    this._replayAt = Date.now();
+    this.playHistory(idx);
+    return true;
+  }
+
+  /**
+   * Play `played[idx]` (REPLAY LAST, its hold, or a double-tapped history line), then on through
+   * the history in the order it was first heard, up to the newest; then search results still to
+   * play, the queue and live. LIVE FEED turns on so new recordings queue meanwhile.
+   * `run: false`: just that one call, LIVE FEED left as it is.
+   */
+  playHistory(idx, { run = true } = {}) {
+    const e = this.played[idx];
+    if (!e) return false;
+    // A live call cut short needn't be queued again: it's the newest in the history, so a run
+    // comes back to it (and idx 0 is that call itself, restarted).
+    // A search call cut short plays again once the history run ends.
     if (this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
+    this.history = run && idx > 0;
+    if (this.history) this.liveFeed = true;
+    this._replayIdx = idx;
     this._start(e, "replay");
+    return true;
   }
 
   /** Where the call on screen is, in seconds. */
@@ -234,7 +261,8 @@ export class Scanner {
       this.avoided.add(k);
       if (this.holdTg === k) this.holdTg = null;
       this._filterQueue();
-      if (this.current && entryKey(this.current.entry) === k && this.current.from === "live") {
+      const skipIt = this.current?.from === "live" || (this.current?.from === "replay" && this.history);
+      if (this.current && entryKey(this.current.entry) === k && skipIt) {
         this._stop();
         this._kick();
       }
@@ -321,6 +349,19 @@ export class Scanner {
 
   _kick() {
     if (this.paused || this.current) return;
+    // A run through the history comes first: the next newer call heard, until the newest.
+    while (this.history) {
+      const next = this._replayIdx - 1;
+      if (next < 0 || next >= this.played.length) {
+        this.history = false;
+        break;
+      }
+      this._replayIdx = next;
+      const e = this.played[next];
+      if (!this.allowed(e)) continue; // avoided, turned off or outside a hold since
+      this._start(e, "replay");
+      return;
+    }
     // A run through search results comes first: the next newer result, until the newest.
     while (this.search) {
       const { list, next } = this.search;
