@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.0";
-import { StreamPlayer } from "./player.js?v=0.7.0";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.1";
+import { StreamPlayer } from "./player.js?v=0.7.1";
 
-const VERSION = "0.7.0";
+const VERSION = "0.7.1";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -947,6 +947,9 @@ form.addEventListener("change", (ev) => {
 form.download.addEventListener("change", () => search && drawResults());
 $("searchReset").onclick = () => {
   form.reset();
+  // The Talkgroup, Tag and Group checkboxes are redrawn with ticks kept, so form.reset() alone
+  // would put them back: untick them all here.
+  for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
   fillSearchSelects();
   for (const d of document.querySelectorAll("details.multi")) d.open = false;
   beep();

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1]
+
+### Fixed
+- Search: RESET now clears the Tags, Groups and Talkgroups checkboxes too, along with every other
+  filter. Before, ticked tags and groups stayed ticked after RESET.
+
 ## [0.7.0]
 
 A big update to how the scanner feels in the hand: quicker talkgroup control, multi-pick search
