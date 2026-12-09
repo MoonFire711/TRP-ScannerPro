@@ -1,0 +1,42 @@
+import { chromium } from "playwright";
+// Menu > Fullscreen (phones): on by default (a tap goes fullscreen, and again after leaving it);
+// off exits and no tap goes back until it's turned on again; remembered after a reload.
+// Desktop keeps the FULLSCREEN button instead.
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const URL = process.env.URL ?? "http://localhost:8099/";
+const UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+const ctx = await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, userAgent: UA });
+const p = await ctx.newPage(); const errs=[]; p.on("pageerror", e=>errs.push(e.message));
+let bad = 0; const is = (what, got, want) => { const ok = got === want; if (!ok) bad++; console.log(ok ? "PASS" : "FAIL", what, "->", got); };
+const full = () => p.evaluate(() => !!document.fullscreenElement);
+const tapKey = async (sel) => { await p.tap(sel); await p.waitForTimeout(400); };
+await p.goto(URL); await p.waitForTimeout(800);
+await tapKey('[data-act="live"]'); is("default: first tap goes fullscreen", await full(), true);
+await p.evaluate(() => document.exitFullscreen()); await p.waitForTimeout(300);
+await tapKey('[data-act="pause"]'); is("default: tap after leaving goes fullscreen again", await full(), true);
+await tapKey("#menuBtn");
+is("menu: Fullscreen checkbox shown", await p.isVisible("#fullscreenOpt"), true);
+is("menu: old button hidden on phones", await p.isVisible("#fullscreenBtn"), false);
+is("menu: Fullscreen ticked by default", await p.isChecked("#fullscreenOpt"), true);
+await p.tap("#fullscreenOptRow"); await p.waitForTimeout(400);
+is("turned off: left fullscreen", await full(), false);
+await tapKey('[data-close="menuPanel"]'); is("off: closing the menu stays out", await full(), false);
+for (const k of ["pause", "pause", "skip", "avoid"]) await tapKey(`[data-act="${k}"]`);
+await p.tap(".lcd"); await p.waitForTimeout(300);
+is("off: taps anywhere stay out", await full(), false);
+await p.reload(); await p.waitForTimeout(800);
+await tapKey('[data-act="live"]'); is("off after reload: first tap stays out", await full(), false);
+await tapKey("#menuBtn"); is("off after reload: checkbox unticked", await p.isChecked("#fullscreenOpt"), false);
+await p.tap("#fullscreenOptRow"); await p.waitForTimeout(400);
+is("turned on: fullscreen right away", await full(), true);
+await tapKey('[data-close="menuPanel"]');
+await p.evaluate(() => document.exitFullscreen()); await p.waitForTimeout(300);
+await tapKey('[data-act="pause"]'); is("on again: tap after leaving goes fullscreen", await full(), true);
+await p.close();
+// Desktop: the button, no checkbox.
+const d = await (await b.newContext({ viewport:{width:1200,height:900} })).newPage();
+await d.goto(URL); await d.waitForTimeout(800); await d.click("#menuBtn"); await d.waitForTimeout(300);
+is("desktop: FULLSCREEN button shown", await d.isVisible("#fullscreenBtn"), true);
+is("desktop: checkbox hidden", await d.isVisible("#fullscreenOpt"), false);
+console.log(errs.length ? "page errors: " + errs : "no page errors"); console.log(bad ? `${bad} FAILED` : "ALL PASS");
+await b.close();

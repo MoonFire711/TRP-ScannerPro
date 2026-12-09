@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2]
+
+### Changed
+- Menu: the EXIT FULLSCREEN button on phones is now a **Fullscreen** setting, on by default. Off leaves
+  fullscreen and stops taps from going back into it, until you turn it on again, and it's
+  remembered. On a computer, the FULLSCREEN button stays as it was.
+
 ## [0.7.1]
 
 ### Fixed

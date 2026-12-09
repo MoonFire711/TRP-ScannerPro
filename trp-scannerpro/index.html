@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.7.1">
+<link rel="stylesheet" href="style.css?v=0.7.2">
 </head>
 <body>
 <div id="app">
@@ -145,6 +145,7 @@
     <label class="check"><input id="beepsOpt" type="checkbox"> Key beeps</label>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
     <p id="awakeNote" class="panel-note"></p>
+    <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
     <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
     <div id="about" class="panel-note about"></div>
   </div>
@@ -152,6 +153,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.7.1"></script>
+<script type="module" src="app.js?v=0.7.2"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.1";
-import { StreamPlayer } from "./player.js?v=0.7.1";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.2";
+import { StreamPlayer } from "./player.js?v=0.7.2";
 
-const VERSION = "0.7.1";
+const VERSION = "0.7.2";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -964,6 +964,9 @@ $("searchMore").onclick = () => (beep(), runSearch(true));
 let orient = pref.get("orient2", "portrait");
 // Fullscreen and the rotation lock are for phones only, never a desktop browser.
 const IS_PHONE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+// Menu > Fullscreen (phones, saved): on, a tap goes fullscreen (and back, after leaving it); off,
+// taps never do, and only the rotation lock is tried (installed apps allow it without fullscreen).
+let fullscreenOn = pref.get("fullscreen", true);
 let needsTapForLock = IS_PHONE;
 async function lockNow(mode) {
   try {
@@ -987,7 +990,7 @@ function applyOrientation() {
     return Promise.resolve(false);
   }
   const el = document.documentElement;
-  const full = document.fullscreenElement
+  const full = document.fullscreenElement || !fullscreenOn
     ? Promise.resolve()
     : el.requestFullscreen
       ? el.requestFullscreen({ navigationUI: "hide" })
@@ -1005,7 +1008,8 @@ function applyOrientation() {
     })
     .then(() => true)
     .catch(() => {
-      needsTapForLock = true;
+      // Fullscreen off: a lock refused without fullscreen stays refused, so don't ask on every tap.
+      needsTapForLock = fullscreenOn;
       return false;
     })
     .finally(layout);
@@ -1023,14 +1027,14 @@ function cycleOrientation() {
     toast("Rotation lock works on phones only");
     return true;
   }
-  applyOrientation().then((ok) => toast(orient === "auto" ? "Rotation unlocked: follows the phone" : ok ? `Locked to ${orient}` : "This browser won't lock rotation here"));
+  applyOrientation().then((ok) => toast(orient === "auto" ? "Rotation unlocked: follows the phone" : ok ? `Locked to ${orient}` : fullscreenOn ? "This browser won't lock rotation here" : "Rotation lock needs fullscreen here (Menu)"));
   return true;
 }
 addEventListener("resize", layout);
 screen.orientation?.addEventListener?.("change", layout);
 document.addEventListener("fullscreenchange", () => {
   // Leaving fullscreen (back gesture, switching apps) ends the lock: make it again on the next tap.
-  if (!document.fullscreenElement && IS_PHONE) needsTapForLock = true;
+  if (!document.fullscreenElement && IS_PHONE && fullscreenOn) needsTapForLock = true;
   layout();
 });
 
@@ -1122,6 +1126,10 @@ function drawMenu() {
   const canAwake = "wakeLock" in navigator && isSecureContext;
   $("awakeOpt").disabled = !canAwake;
   $("awakeNote").textContent = canAwake ? "" : "Keeping the screen on needs the app opened over https://. Not available on this address.";
+  // Phones: a saved On/Off setting. Desktop: a button, since taps never go fullscreen there.
+  $("fullscreenOptRow").hidden = !IS_PHONE;
+  $("fullscreenOpt").checked = fullscreenOn;
+  $("fullscreenBtn").hidden = IS_PHONE;
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
   $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Layout and features inspired by <a href="https://github.com/chuot/rdio-scanner" target="_blank" rel="noopener">Rdio Scanner</a>. Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. Built with Claude Opus 5.5. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
@@ -1137,6 +1145,24 @@ $("keyStyleOpt").addEventListener("change", (e) => {
 });
 $("beepsOpt").addEventListener("change", (e) => (beeps = e.target.checked, pref.set("beeps", beeps)));
 $("awakeOpt").addEventListener("change", (e) => (awake = e.target.checked, pref.set("awake", awake), updateWakeLock()));
+$("fullscreenOpt").addEventListener("change", async (e) => {
+  fullscreenOn = e.target.checked;
+  pref.set("fullscreen", fullscreenOn);
+  if (fullscreenOn) {
+    // This tap counts: go fullscreen and lock now.
+    if (!(await applyOrientation())) toast("This browser won't go fullscreen here");
+  } else {
+    needsTapForLock = false;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+    } catch {
+      /* already out */
+    }
+    // Keep ROTATE's lock where the browser allows it without fullscreen (an installed app).
+    if (orient !== "auto") lockNow(orient).catch(() => {});
+    layout();
+  }
+});
 $("fullscreenBtn").onclick = async () => {
   beep();
   try {
@@ -1162,7 +1188,7 @@ function toast(msg) {
 // anything else) is what browsers need before they allow sound and the portrait lock.
 function firstTouch(ev) {
   // Fullscreen first: it must be the first thing a tap asks for.
-  if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"]')) applyOrientation(); // ROTATE makes its own
+  if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"], #fullscreenOptRow')) applyOrientation(); // ROTATE and Fullscreen make their own
   if (!player.unlocked) scanner.start();
   actx = player.ctx; // key beeps share the stream's audio context
   scanner.nudge();

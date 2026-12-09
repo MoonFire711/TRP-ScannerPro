@@ -36,7 +36,7 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
   WAV files.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
   lock screen.
-- Portrait lock and fullscreen on phones. ROTATE cycles portrait, landscape and auto.
+- Portrait lock and fullscreen on phones (fullscreen can be turned off in the Menu). ROTATE cycles portrait, landscape and auto.
 
 | Select Talkgroups | Search | Classic keys |
 |---|---|---|
@@ -91,7 +91,11 @@ from disk on every request, so no restart is needed. The version shows next to t
 ## Using it
 
 The app opens with **LIVE FEED off**. Your first tap turns on sound (and, on phones, fullscreen and
-the portrait lock), which browsers only allow after a tap. If talkgroups were turned off last
+the portrait lock), which browsers only allow after a tap. If you leave fullscreen, the next tap
+goes back to it. To stay out of fullscreen, turn off **Fullscreen** in the Menu (remembered until you
+turn it on again). In a browser tab the rotation lock needs fullscreen, so with Fullscreen off the
+screen follows the phone's own rotation. As an installed app, the lock keeps working without
+fullscreen and only the phone's status and navigation bars come back. If talkgroups were turned off last
 time, a bar asks whether to turn them all back on. Ignore it and your choices stay as they were.
 
 The keys are laid out like this:
@@ -115,7 +119,7 @@ The keys are laid out like this:
 | SEARCH | Filters update the results as you change them. See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Menu). The choice is remembered. |
 | VOL − / VOL + | 16 steps. **Hold** to keep stepping until you let go or the volume reaches 0 or 15. |
-| ⚙ Menu | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), fullscreen, version and connection info. |
+| ⚙ Menu | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info. |
 
 ### Select Talkgroups
 
