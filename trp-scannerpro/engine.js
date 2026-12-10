@@ -7,7 +7,7 @@
 export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
 export const entryKey = (e) => tgKey(e.record.short_name ?? "", e.record.talkgroup);
 
-const PLAYED_KEEP = 50;
+const PLAYED_KEEP = 100;
 const REPLAY_STEP_MS = 1500;
 
 export class Scanner {

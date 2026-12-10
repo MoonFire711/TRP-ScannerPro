@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.2";
-import { StreamPlayer } from "./player.js?v=0.7.2";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.3";
+import { StreamPlayer } from "./player.js?v=0.7.3";
 
-const VERSION = "0.7.2";
+const VERSION = "0.7.3";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -231,7 +231,7 @@ function drawFlags() {
 
 function drawHistory() {
   const now = scanner.current?.entry.path;
-  const rows = scanner.played.slice(0, 50).map((e, i) => {
+  const rows = scanner.played.slice(0, 100).map((e, i) => {
     const r = e.record;
     return `<tr data-i="${i}" class="${e.path === now ? "now" : ""}"><td>${hm(startOf(r))}</td><td>${esc(r.short_name)}</td><td>${r.talkgroup}</td><td>${esc(tgName(r))}</td><td>${dur(r.call_length)}</td></tr>`;
   });
@@ -278,6 +278,8 @@ function drawKeys() {
   led("pause", scanner.paused);
   const t = scanner.target;
   led("avoid", !!t && scanner.avoided.has(entryKey(t)));
+  // SELECT TG: red while every talkgroup is on, yellow while some are turned off.
+  led("select", scanner.disabled.size ? "some" : false);
   setText("orientLabel", { auto: "AUTO", portrait: "PORTRAIT", landscape: "LANDSCAPE" }[orient]);
 }
 
@@ -710,8 +712,10 @@ form.system.addEventListener("change", fillSearchSelects);
 // When Search was opened: recordings made after this join the queue if you play from Search.
 let searchOpenedAt = 0;
 function openSearch() {
+  showFilters(false); // Search opens with its filters folded away, so more lines fit
   if (!scanner.search) searchOpenedAt = Date.now();
   fillSearchSelects();
+  countFilters();
   if (!search) runSearch();
 }
 
@@ -830,7 +834,9 @@ function drawResults() {
       const btn = dl
         ? `<a class="play-btn" href="${esc(rec.callUrl(e, "wav"))}" download="${esc(`${r.short_name}-${r.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.wav`)}" aria-label="Download">⬇</a>`
         : `<button class="play-btn" data-i="${i}" aria-label="Play">▶</button>`;
-      return `<tr data-i="${i}" data-path="${esc(e.path)}"><td>${btn}</td><td>${mmdd(d)}</td><td>${hms(d)}</td><td>${dur(r.call_length)}</td><td>${esc(r.short_name)}</td><td>${r.talkgroup}</td><td>${esc(tgName(r))}</td></tr>`;
+      // A still line shows hh:mm and no TG; the playing line's scrolling text has hh:mm:ss and the TG.
+      const strip = [mmdd(d), hms(d), dur(r.call_length), r.short_name, tgName(r), r.talkgroup].join("   ");
+      return `<tr data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td><td>${mmdd(d)}</td><td>${hm(d)}</td><td>${dur(r.call_length)}</td><td>${esc(r.short_name)}</td><td>${esc(tgName(r))}</td></tr>`;
     })
     .join("");
   $("searchMore").hidden = search.done;
@@ -856,7 +862,7 @@ const SCROLL_PX_PER_SEC = 30; // fairly slow
 function startRowScroll(tr) {
   if (tr._scrollCells) return;
   const cells = [...tr.cells].slice(1);
-  const text = cells.map((td) => td.textContent).join("   ");
+  const text = tr.dataset.strip ?? cells.map((td) => td.textContent).join("   ");
   const width = tr.clientWidth;
   if (!width) return; // panel hidden: try again on the next tick
   tr._scrollCells = cells;
@@ -945,6 +951,26 @@ form.addEventListener("change", (ev) => {
   searchSoon(ev.target.type === "number" ? 600 : 150);
 });
 form.download.addEventListener("change", () => search && drawResults());
+// FILTER folds the whole form (From through RESET) away. While folded, the button shows how many
+// filters are set, so a filtered list is never mistaken for everything.
+function showFilters(open) {
+  form.hidden = !open;
+  $("filterToggle").setAttribute("aria-expanded", String(open));
+  $("filterToggle").classList.toggle("open", open);
+}
+function countFilters() {
+  const set = new Set();
+  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc")) set.add(k);
+  const n = set.size;
+  $("filterCount").hidden = !n;
+  $("filterCount").textContent = n;
+}
+$("filterToggle").onclick = () => {
+  beep();
+  showFilters(form.hidden);
+};
+form.addEventListener("input", countFilters);
+form.addEventListener("change", countFilters);
 $("searchReset").onclick = () => {
   form.reset();
   // The Talkgroup, Tag and Group checkboxes are redrawn with ticks kept, so form.reset() alone
@@ -952,6 +978,7 @@ $("searchReset").onclick = () => {
   for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
   fillSearchSelects();
   for (const d of document.querySelectorAll("details.multi")) d.open = false;
+  countFilters();
   beep();
   searchSoon(0);
 };
@@ -1131,7 +1158,7 @@ function drawMenu() {
   $("fullscreenOpt").checked = fullscreenOn;
   $("fullscreenBtn").hidden = IS_PHONE;
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
-  $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Layout and features inspired by <a href="https://github.com/chuot/rdio-scanner" target="_blank" rel="noopener">Rdio Scanner</a>. Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. Built with Claude Opus 5.5. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
+  $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
 $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
 {
@@ -1199,25 +1226,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") scanner.nudge();
 });
 
-// Talkgroups turned off last time: asked in a bar, not a pop-up. Ignored, the selection stays.
-function showTalkgroupQuestion() {
-  const off = scanner.disabled.size;
-  if (!off) return;
-  $("tgAskText").textContent = `${off} talkgroup${off === 1 ? " is" : "s are"} off from last time.`;
-  $("tgAsk").hidden = false;
-  setTimeout(() => ($("tgAsk").hidden = true), 30000);
-}
-$("tgAsk").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-ask]");
-  if (!b) return;
-  if (b.dataset.ask === "all") {
-    scanner.enableAll();
-    toast("All talkgroups on");
-  }
-  beep();
-  $("tgAsk").hidden = true;
-});
-
 // History: slide to scroll; double-tap a line to play it.
 let lastTap = { i: -1, t: 0 };
 $("history").addEventListener("click", (ev) => {
@@ -1233,15 +1241,229 @@ $("history").addEventListener("click", (ev) => {
 });
 
 // Back button / back swipe closes the panel that's open, instead of leaving the app.
-const panels = ["searchPanel", "selectPanel", "menuPanel"];
+// ---------- Button Layout ----------
+// The keys' order is the grid's order. A custom order is saved in this browser only (localStorage),
+// as a list of the keys' data-act names; each key keeps its own tap, hold and light wherever it sits.
+const keysNav = document.querySelector(".keys");
+const keyEls = () => [...keysNav.querySelectorAll(":scope > .key")];
+const DEFAULT_ORDER = keyEls().map((k) => k.dataset.act);
+function applyKeyOrder(order) {
+  const byAct = new Map(keyEls().map((k) => [k.dataset.act, k]));
+  for (const a of order) keysNav.append(byAct.get(a));
+}
+function savedKeyOrder() {
+  const o = pref.get("keyOrder", null);
+  const ok = Array.isArray(o) && o.length === DEFAULT_ORDER.length && DEFAULT_ORDER.every((a) => o.includes(a));
+  return ok ? o : DEFAULT_ORDER;
+}
+applyKeyOrder(savedKeyOrder());
+
+let layoutEditing = false;
+let layoutBefore = null; // the order when editing started, put back by CANCEL or back
+// Slide every key from where it was to where the DOM now puts it (FLIP).
+function slideKeys(change, ms = 260, skip = null) {
+  const before = new Map(keyEls().map((k) => [k, k.getBoundingClientRect()]));
+  change();
+  for (const k of keyEls()) {
+    if (k === skip) continue;
+    const a = before.get(k), b = k.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (dx || dy) k.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: ms, easing: "ease-out" });
+  }
+}
+function startLayout() {
+  beep();
+  $("menuPanel").hidden = true;
+  history.replaceState({ panel: "layout" }, ""); // back (or CANCEL / SAVE) leaves the editor
+  layoutBefore = keyEls().map((k) => k.dataset.act);
+  layoutEditing = true;
+  document.body.classList.add("layout-edit");
+}
+function endLayout(save) {
+  if (!layoutEditing) return;
+  dropDrag(false);
+  layoutEditing = false;
+  document.body.classList.remove("layout-edit");
+  const order = keyEls().map((k) => k.dataset.act);
+  if (save) {
+    if (order.join() === DEFAULT_ORDER.join()) {
+      try { localStorage.removeItem("ts.keyOrder"); } catch { /* private mode */ }
+    } else pref.set("keyOrder", order);
+    toast("Button layout saved");
+  } else applyKeyOrder(layoutBefore);
+  if (history.state?.panel === "layout") history.replaceState(null, "");
+  scheduleDraw();
+}
+$("layoutBtn").onclick = startLayout;
+$("layoutSave").onclick = () => (beep(true), endLayout(true));
+$("layoutCancel").onclick = () => (beep(), endLayout(false));
+$("layoutDefault").onclick = () => {
+  beep();
+  dropDrag(false);
+  slideKeys(() => applyKeyOrder(DEFAULT_ORDER), 450);
+};
+
+// Dragging: hold a key (0.4 s) to pick it up; it follows the finger. Resting over another key
+// for half a second slides that key into the picked-up key's place; letting go over a key swaps them at
+// once; letting go anywhere else puts the key back in its place.
+const LIFT_MS = 400, HOVER_MS = 500;
+let drag = null; // { key, id, x0, y0, liftTimer, lifted, over, hoverTimer }
+function slotOf(k) { return { x: k.offsetLeft, y: k.offsetTop }; }
+function keyUnder(x, y) {
+  return keyEls().find((k) => {
+    if (k === drag?.key) return false;
+    const r = k.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+}
+function swapWith(other) {
+  const k = drag.key;
+  slideKeys(() => {
+    const mark = document.createElement("i");
+    k.replaceWith(mark);
+    other.replaceWith(k);
+    mark.replaceWith(other);
+  }, 260, k);
+  navigator.vibrate?.(15);
+}
+function followPointer(x, y) {
+  const s = slotOf(drag.key);
+  drag.key.style.transform = `translate(${x - drag.grabX - s.x}px, ${y - drag.grabY - s.y}px) scale(1.06)`;
+}
+function dropDrag(swap = true) {
+  if (!drag) return;
+  clearTimeout(drag.liftTimer);
+  clearTimeout(drag.hoverTimer);
+  const { key, lifted, over } = drag;
+  if (lifted) {
+    if (swap && over) swapWith(over);
+    const from = key.style.transform;
+    key.style.transform = "";
+    key.classList.remove("dragging");
+    if (from) key.animate([{ transform: from }, { transform: "none" }], { duration: 200, easing: "ease-out" });
+  }
+  drag = null;
+}
+const navPoint = (cx, cy) => {
+  const r = keysNav.getBoundingClientRect();
+  return { x: cx - r.left, y: cy - r.top };
+};
+function dragStart(key, cx, cy) {
+  if (!key || drag) return;
+  const p = navPoint(cx, cy), s = slotOf(key);
+  drag = { key, grabX: p.x - s.x, grabY: p.y - s.y, startX: cx, startY: cy, lifted: false, over: null };
+  drag.liftTimer = setTimeout(() => {
+    if (!drag) return;
+    drag.lifted = true;
+    key.classList.add("dragging");
+    beep();
+    navigator.vibrate?.(30);
+  }, LIFT_MS);
+}
+function dragMove(cx, cy) {
+  if (!drag) return;
+  if (!drag.lifted) {
+    // Moving well before the hold time is up isn't a hold: forget it.
+    if (Math.hypot(cx - drag.startX, cy - drag.startY) > 12) dropDrag(false);
+    return;
+  }
+  const p = navPoint(cx, cy);
+  followPointer(p.x, p.y);
+  const over = keyUnder(cx, cy) ?? null;
+  if (over === drag.over) return;
+  drag.over?.classList.remove("swap-target");
+  clearTimeout(drag.hoverTimer);
+  drag.over = over;
+  if (!over) return;
+  over.classList.add("swap-target");
+  drag.hoverTimer = setTimeout(() => {
+    if (!drag || drag.over !== over) return;
+    over.classList.remove("swap-target");
+    swapWith(over);
+    drag.over = null;
+    followPointer(p.x, p.y); // its new place moved under the finger
+  }, HOVER_MS);
+}
+// Touch uses touch events: Firefox on Android cancels the pointer at its own long-press point,
+// but the touch carries on. A mouse or pen uses pointer events.
+const inBar = (ev) => !!ev.target.closest?.("#layoutBar");
+for (const type of ["click", "contextmenu"]) {
+  keysNav.addEventListener(type, (ev) => {
+    if (!layoutEditing || inBar(ev)) return;
+    ev.stopPropagation(); // while editing, the keys do nothing else
+    ev.preventDefault();
+  }, { capture: true });
+}
+keysNav.addEventListener("touchstart", (ev) => {
+  if (!layoutEditing || inBar(ev)) return;
+  ev.stopPropagation();
+  const t = ev.changedTouches[0];
+  dragStart(ev.target.closest(".key"), t.clientX, t.clientY);
+}, { capture: true, passive: true });
+keysNav.addEventListener("touchmove", (ev) => {
+  if (!layoutEditing || !drag) return;
+  ev.stopPropagation();
+  if (ev.cancelable) ev.preventDefault(); // no scrolling while a key is held
+  const t = ev.touches[0];
+  dragMove(t.clientX, t.clientY);
+}, { capture: true, passive: false });
+for (const type of ["touchend", "touchcancel"]) {
+  keysNav.addEventListener(type, (ev) => {
+    if (!layoutEditing || inBar(ev)) return;
+    ev.stopPropagation();
+    dropDrag(type === "touchend");
+  }, { capture: true });
+}
+keysNav.addEventListener("pointerdown", (ev) => {
+  if (!layoutEditing || inBar(ev)) return;
+  ev.stopPropagation();
+  if (ev.pointerType === "touch") return;
+  const key = ev.target.closest(".key");
+  key?.setPointerCapture?.(ev.pointerId);
+  dragStart(key, ev.clientX, ev.clientY);
+}, { capture: true });
+keysNav.addEventListener("pointermove", (ev) => {
+  if (!layoutEditing || ev.pointerType === "touch") return;
+  dragMove(ev.clientX, ev.clientY);
+}, { capture: true });
+for (const type of ["pointerup", "pointercancel"]) {
+  keysNav.addEventListener(type, (ev) => {
+    if (!layoutEditing || inBar(ev)) return;
+    ev.stopPropagation();
+    if (ev.pointerType !== "touch") dropDrag(type === "pointerup");
+  }, { capture: true });
+}
+
+const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel"];
 addEventListener("popstate", () => {
+  if (layoutEditing) endLayout(false); // back cancels Button Layout
   for (const id of panels) $(id).hidden = true;
-  if (history.state?.panel) history.replaceState(null, "");
+  // Back from the User's Guide returns to the Menu it was opened from.
+  if (history.state?.panel === "menuPanel" && history.state.guide) {
+    history.replaceState({ panel: "menuPanel" }, "");
+    $("menuPanel").hidden = false;
+    drawMenu();
+  } else if (history.state?.panel) history.replaceState(null, "");
   scheduleDraw(); // LIVE FEED's light depends on whether Search is open
+});
+// Menu > USER'S GUIDE: a page of its own, on top of the Menu; ✕ or back returns to the Menu.
+$("guideBtn").onclick = () => {
+  beep();
+  history.replaceState({ panel: "menuPanel", guide: true }, "");
+  history.pushState({ panel: "guidePanel" }, "");
+  $("menuPanel").hidden = true;
+  $("guidePanel").hidden = false;
+  $("guidePanel").querySelector(".panel-body").scrollTop = 0;
+};
+// The guide's contents links scroll within the page, without changing the address or history.
+$("guidePanel").addEventListener("click", (ev) => {
+  const a = ev.target.closest('a[href^="#g-"]');
+  if (!a) return;
+  ev.preventDefault();
+  $(a.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 $("ver").textContent = `v${VERSION}`;
-showTalkgroupQuestion();
 layout();
 draw();
 

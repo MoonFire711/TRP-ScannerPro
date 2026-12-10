@@ -22,12 +22,12 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
 - An LCD-style display: 24-hour clock, system, tag, talkgroup name, TGID, unit ID and name,
   frequency, talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
   3 seconds after the last one when nothing else is waiting.
-- A history of the last 50 calls. Double-tap a line to play from there on through the newer calls,
+- A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call.
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
 - Key styles: glowing orange (default), green, blue, cyan, red, purple or yellow, or classic oval,
-  chosen in ⚙ Menu.
+  chosen in ⚙ Settings.
 - Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
   turn all of their talkgroups on or off at once.
 - Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
@@ -36,7 +36,7 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
   WAV files.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
   lock screen.
-- Portrait lock and fullscreen on phones (fullscreen can be turned off in the Menu). ROTATE cycles portrait, landscape and auto.
+- Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings). ROTATE cycles portrait, landscape and auto.
 
 | Select Talkgroups | Search | Classic keys |
 |---|---|---|
@@ -92,34 +92,36 @@ from disk on every request, so no restart is needed. The version shows next to t
 
 The app opens with **LIVE FEED off**. Your first tap turns on sound (and, on phones, fullscreen and
 the portrait lock), which browsers only allow after a tap. If you leave fullscreen, the next tap
-goes back to it. To stay out of fullscreen, turn off **Fullscreen** in the Menu (remembered until you
+goes back to it. To stay out of fullscreen, turn off **Fullscreen** in Settings (remembered until you
 turn it on again). In a browser tab the rotation lock needs fullscreen, so with Fullscreen off the
 screen follows the phone's own rotation. As an installed app, the lock keeps working without
-fullscreen and only the phone's status and navigation bars come back. If talkgroups were turned off last
-time, a bar asks whether to turn them all back on. Ignore it and your choices stay as they were.
+fullscreen and only the phone's status and navigation bars come back. Talkgroups you turned off
+stay off when the app opens again: SELECT TG's light shows yellow while any are off.
 
-The keys are laid out like this:
+The keys are laid out like this by default. **⚙ Settings → BUTTON LAYOUT** rearranges them: hold a
+key and drag it, rest over another key for half a second (or let go on it) to swap the two, then **SAVE**.
+**DEFAULT** puts them back. The layout is saved in this browser on this device only.
 
 | | | |
 |---|---|---|
 | LIVE FEED | HOLD SYS | HOLD TG |
 | PAUSE | AVOID | SELECT TG |
-| REPLAY LAST | SKIP NEXT | SEARCH |
-| ROTATE | VOL − | VOL + |
+| REPLAY LAST | SKIP NEXT | VOL + |
+| ROTATE | SEARCH | VOL − |
 
 | Key | What it does |
 |---|---|
 | LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. |
 | HOLD SYS / HOLD TG (lights) | Only the system or talkgroup on screen plays. Other calls are dropped. Press again to release. |
 | PAUSE (light) | Stops mid-call while the queue keeps filling. Press again to carry on where it stopped. |
-| SELECT TG | Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen. Avoids are left as they are. |
+| SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen. Avoids are left as they are. |
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
 | SKIP NEXT | Ends the current call and plays the next one. |
 | SEARCH | Filters update the results as you change them. See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
-| ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Menu). The choice is remembered. |
+| ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. **Hold** to keep stepping until you let go or the volume reaches 0 or 15. |
-| ⚙ Menu | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info. |
+| ⚙ Settings | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 
@@ -174,8 +176,13 @@ While it runs:
 - Different filters narrow each other: with talkgroups ticked and a tag ticked, a call has to be
   one of those talkgroups and have that tag.
 - **RESET** clears every filter.
+- The filters fold away under **FILTER** (with a funnel icon) so more results fit on screen. Tap it
+  to open or fold them. Search always opens with them folded, and while folded a yellow number on
+  FILTER shows how many are set.
+- Each line shows the date, time (hh:mm), length, system and name. The playing line scrolls with
+  the full time (hh:mm:ss) and the TG number added.
 
-The Android back button or back swipe closes Search, Select TG and Menu. Encrypted calls with no
+The Android back button or back swipe closes Search, Select TG and Settings. Encrypted calls with no
 usable audio are skipped. Lock-screen and headset next/previous buttons work as SKIP and REPLAY.
 
 **Screen off (Android):** for playback to keep going with the screen off, set your browser's

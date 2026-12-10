@@ -28,13 +28,13 @@ const check = (when, s) => {
     && s.labels[0] === "Pick a system first" && s.labels[1] === "All tags" && s.labels[2] === "All groups";
   if (!ok) bad++; console.log(when, ok ? "PASS" : "FAIL", JSON.stringify(s));
 };
-await p.tap('[data-act="search"]'); await p.waitForTimeout(1200);
+await p.tap('[data-act="search"]'); await p.waitForTimeout(1200); await p.click("#filterToggle"); await p.waitForTimeout(200); // open the folded filters
 await fill(); const before = await state(); console.log("filled:", JSON.stringify(before));
 if (before.options.groups < 2 || before.options.tags < 2) { console.log("FAIL: mock data needs at least 2 tags and 2 groups"); bad++; }
 await p.click("#searchReset"); await p.waitForTimeout(600); check("after RESET:", await state());
 // Again after closing and reopening Search (the lists are redrawn on open).
 await fill(); await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
-await p.tap('[data-act="search"]'); await p.waitForTimeout(800);
+await p.tap('[data-act="search"]'); await p.waitForTimeout(800); await p.click("#filterToggle"); await p.waitForTimeout(200); // open the folded filters
 await p.click("#searchReset"); await p.waitForTimeout(600); check("after reopen + RESET:", await state());
 // Results go back to the unfiltered list.
 console.log("results rows:", await p.locator("#results tr").count());

@@ -23,9 +23,9 @@ const redTag = await p.evaluate(()=>[...document.querySelectorAll(".set-btn")].f
 for (const id of [redTag,"tag:Operations"]) { for (let k=0;k<2;k++){ await p.click(`.set-btn[data-set="${id}"]`); await p.waitForTimeout(150); console.log(id, "press", k+1, await p.$eval(`.set-btn[data-set="${id}"]`, x=>x.querySelector(".sys-led").className+" "+x.querySelector("span").textContent)); } }
 console.log("flags after:", await p.evaluate(()=>document.getElementById("flags").textContent)); await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
 // search
-await p.click('[data-act="search"]'); await p.waitForTimeout(2000);
+await p.click('[data-act="search"]'); await p.waitForTimeout(2000); await p.click("#filterToggle"); await p.waitForTimeout(200); // open the folded filters
 const st = () => p.textContent("#searchStatus");
-const tagsCol = () => p.$$eval('#results tr[data-i]', r=>[...new Set(r.map(x=>x.cells[6]?.textContent))].join(", "));
+const tagsCol = () => p.$$eval('#results tr[data-i]', r=>[...new Set(r.map(x=>x.cells[5]?.textContent))].join(", "));
 console.log("open:", await st());
 await p.click("#tagPick summary"); await p.waitForTimeout(200);
 console.log("tag options:", await p.$$eval("#tagPick input", i=>i.map(x=>x.value)));

@@ -190,7 +190,15 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .search-form input, .search-form select { width: 100%; min-width: 0; }
 .search-form .check input { width: auto; }
 .search-buttons { grid-column: 1 / -1; display: flex; gap: 8px; }
-.search-bar { display: flex; align-items: baseline; gap: 10px; }
+.search-form[hidden] { display: none; }
+.search-bar { display: flex; align-items: center; gap: 10px; }
+/* FILTER: folds the search filters away; a count shows how many are set */
+.filter-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #e8e8e8; padding: 7px 12px; }
+.filter-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.filter-btn b { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ffd21f; color: #111; font-size: 10px; line-height: 16px; text-align: center; letter-spacing: 0; }
+.filter-btn b[hidden] { display: none; }
+.filter-btn .chev-s { font-style: normal; font-size: 11px; transition: transform .15s; }
+.filter-btn.open .chev-s { transform: rotate(180deg); }
 .search-bar .panel-note { flex: 1; min-width: 0; }
 .search-q { font-family: var(--mono); font-weight: 800; font-size: 14px; color: #a9dcff; }
 .results { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
@@ -244,12 +252,54 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 /* Hold hints sit near the key's bottom edge; the key's own name stays centered */
 .key small.hold { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 9px; line-height: 1; pointer-events: none; }
 body.keys-classic .key small.hold { bottom: 9px; }
-/* REPLAY LAST's name takes two lines: centered like its neighbors, set a little tighter, with its
-   hint a little lower so the two don't crowd */
-.keys .key[data-act="replay"] { line-height: .95; }
-.keys .key[data-act="replay"] small.hold { bottom: 3px; }
-/* Shorter phones have shorter keys: tighten REPLAY LAST's two lines and its hint a touch more */
+/* REPLAY LAST's name takes two lines: set a little tighter and lifted a touch, so its hint can sit
+   at the same height as the other keys' hints without the two crowding */
+.keys .key[data-act="replay"] { line-height: .95; padding-bottom: 7px; }
+/* Shorter phones have shorter keys: tighten REPLAY LAST's two lines a touch more */
 @media (max-height: 860px) {
-  .keys .key[data-act="replay"] { line-height: .9; }
-  .keys .key[data-act="replay"] small.hold { bottom: 2px; font-size: 8.5px; }
+  .keys .key[data-act="replay"] { line-height: .9; padding-bottom: 8px; }
 }
+/* SELECT TG stays on one line on narrow phones, so it never runs into its hint: less side padding,
+   and on the narrowest screens slightly tighter letters */
+.keys .key[data-act="select"] { white-space: nowrap; padding-left: 3px; padding-right: 3px; }
+@media (max-width: 360px) {
+  .keys .key[data-act="select"] { letter-spacing: .02em; }
+}
+
+/* Menu > USER'S GUIDE */
+.guide-btn { align-self: flex-start; margin-top: 10px; }
+a.small-key { display: inline-block; color: inherit; text-decoration: none; }
+.guide { color: #d6dae0; font-size: 14px; line-height: 1.45; padding-bottom: 24px; }
+.guide h3 { margin: 22px 0 6px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #a9dcff; scroll-margin-top: 8px; }
+.guide p { margin: 8px 0; }
+.guide ul { margin: 4px 0; padding-left: 20px; }
+.guide li { margin: 4px 0; }
+.guide b { color: #fff; }
+.guide a { color: #a9dcff; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.guide-toc a { padding: 4px 10px; border: 1px solid #343840; border-radius: 999px; font-size: 12px; text-decoration: none; background: #1d2025; }
+.guide-keys { margin: 4px 0; }
+.guide-keys dt { margin-top: 10px; font-weight: 800; letter-spacing: .06em; color: #ffb347; }
+.guide-keys dd { margin: 2px 0 0 12px; }
+.guide-lights { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
+.guide-lights th, .guide-lights td { text-align: left; vertical-align: top; padding: 6px 5px; border-top: 1px solid #23262b; }
+.guide-lights th { color: #8b9099; font-weight: 600; white-space: nowrap; }
+.guide-lights td:first-child { font-weight: 700; color: #fff; }
+.guide .sw { display: inline-block; width: 14px; height: 5px; border-radius: 3px; vertical-align: middle; }
+.guide .sw.red { background: var(--led-red); box-shadow: 0 0 5px var(--led-red); }
+.guide .sw.green { background: var(--led-green); box-shadow: 0 0 5px var(--led-green); }
+.guide .sw.yellow { background: #ffd21f; box-shadow: 0 0 5px #ffd21f; }
+
+/* Settings > BUTTON LAYOUT: the main screen grayed out, only the keys can be moved */
+.layout-bar { display: none; grid-column: 1 / -1; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.layout-bar .layout-hint { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; color: #aab0b8; }
+.layout-bar .save { padding: 10px 26px; font-size: 14px; color: #fff; }
+body.layout-edit .layout-bar { display: flex; }
+body.layout-edit .brand, body.layout-edit .face { opacity: .25; filter: grayscale(1); pointer-events: none; }
+body.layout-edit .keys .key { transition: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+body.layout-edit .keys .key.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 10px 24px rgba(0,0,0,.6); opacity: .92; }
+body.layout-edit .keys .key.swap-target { outline: 2px dashed rgba(255,255,255,.7); outline-offset: 3px; }
+body.layout-edit .keys .key small.hold { opacity: .6; }
+body.layout-edit .keys { position: relative; }
+.settings-buttons { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 16px 0 6px; }
+.settings-buttons .guide-btn { margin: 0; min-width: 190px; text-align: center; }

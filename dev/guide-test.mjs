@@ -1,0 +1,32 @@
+import { chromium } from "playwright"; // npm install playwright
+// Menu > USER'S GUIDE: opens a scrollable page; ✕ and back both return to the Menu; contents links scroll.
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
+const errs=[]; p.on("pageerror", e=>errs.push(e.message));
+const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
+const shown = (id) => p.$eval("#" + id, (e) => !e.hidden);
+await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(1000);
+await p.click("#menuBtn"); await p.waitForTimeout(300);
+await p.click("#guideBtn"); await p.waitForTimeout(300);
+ok("guide open, menu hidden", (await shown("guidePanel")) && !(await shown("menuPanel")));
+if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/guide-top.png" });
+const sc = await p.$eval("#guidePanel .panel-body", (e) => ({ h: e.scrollHeight, c: e.clientHeight }));
+ok("guide scrolls", sc.h > sc.c * 2, JSON.stringify(sc));
+await p.click('#guidePanel a[href="#g-lights"]'); await p.waitForTimeout(900);
+const top = await p.$eval("#g-lights", (e) => e.getBoundingClientRect().top);
+ok("contents link scrolls to Lights", top < 120, String(top));
+ok("address unchanged", !(await p.evaluate(() => location.hash)));
+if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/guide-lights.png" });
+await p.click('[data-close="guidePanel"]'); await p.waitForTimeout(400);
+ok("✕ returns to the Menu", (await shown("menuPanel")) && !(await shown("guidePanel")));
+await p.click("#guideBtn"); await p.waitForTimeout(300);
+ok("opens again at the top", (await p.$eval("#guidePanel .panel-body", (e) => e.scrollTop)) === 0);
+await p.goBack(); await p.waitForTimeout(400);
+ok("back returns to the Menu", (await shown("menuPanel")) && !(await shown("guidePanel")));
+await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(400);
+ok("closing the Menu goes to the main screen", !(await shown("menuPanel")) && !(await shown("guidePanel")));
+await p.click("#menuBtn"); await p.waitForTimeout(300); await p.click("#guideBtn"); await p.waitForTimeout(300);
+await p.goBack(); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(300);
+ok("back twice: guide, then Menu closed", !(await shown("menuPanel")) && !(await shown("guidePanel")));
+ok("no page errors", !errs.length, errs.join("; "));
+await b.close();
