@@ -122,7 +122,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | SEARCH | Filters update the results as you change them. See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. **Hold** to keep stepping until you let go or the volume reaches 0 or 15. |
-| ⚙ Settings | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
+| ⚙ Settings | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 
@@ -149,6 +149,15 @@ stored since it filled, oldest first, so nothing is skipped and everything plays
 was recorded. Talkgroup choices, holds and avoids apply to those calls too. While calls that
 waited in the queue are playing, the display shows a **QUEUE** flag and Q: blinks. Without TRP's call store
 turned on, only the recent calls the recorder sends the app can be pulled in.
+
+### History columns
+
+**⚙ Settings → HISTORY COLUMNS** picks the fields of the history list under the display: up to 5,
+from the same list as Search's COLUMNS (date, time, length, system, site, system type, talkgroup
+name, TG number, description, tag, group, frequency, unit IDs, unit names, EMERG/ENC). Tick a field
+to add it and use ▲▼ to set the order, left to right. **DEFAULTS** puts back time, system, TG, name
+and length. The choice is saved in this browser and is used wherever the history shows, including
+beside Search in landscape.
 
 ### Playing back the history
 
@@ -188,6 +197,9 @@ While it runs:
 - Different filters narrow each other: with talkgroups ticked and a tag ticked, a call has to be
   one of those talkgroups and have that tag.
 - **RESET** clears every filter.
+- Search opens below the backlit display (beside it in landscape, with the history still under the
+  display), so the call playing stays in view. Opening the filters, or the COLUMNS screen, covers
+  the display until you close them.
 - The filters fold away under **FILTER** (with a funnel icon) so more results fit on screen. Tap it
   to open or fold them. Search always opens with them folded, and while folded a yellow number on
   FILTER shows how many are set.

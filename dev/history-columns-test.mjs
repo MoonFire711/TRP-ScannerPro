@@ -1,0 +1,47 @@
+import { chromium } from "playwright"; // npm install playwright
+// Settings > HISTORY COLUMNS: up to 5 fields for the history list, ordered with ▲▼, DEFAULTS, saved
+// across a reload, ✕/back to Settings, and the same columns under the display beside landscape Search.
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
+const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+const p = await ctx.newPage();
+const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+const heads = () => p.$$eval("#historyHead th", (t) => t.map((x) => x.textContent).join());
+const ticked = () => p.$$eval("#historyCols .col-row.on", (r) => r.map((x) => x.dataset.id).join());
+const row = (id) => `#historyCols .col-row[data-id="${id}"]`;
+await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(800);
+await p.tap('[data-act="live"]'); await p.waitForTimeout(5000);
+ok("default history columns as before", (await heads()) === "Time,System,TG,Name,Dur", await heads());
+await p.click("#menuBtn"); await p.waitForTimeout(200);
+const order = await p.$$eval(".settings-buttons > *", (b) => b.map((x) => x.id));
+ok("HISTORY COLUMNS sits above BUTTON LAYOUT", order.indexOf("historyColsBtn") === order.indexOf("layoutBtn") - 1, order.join());
+await p.click("#historyColsBtn"); await p.waitForTimeout(200);
+ok("opens over Settings", !(await p.$eval("#historyColsPanel", (x) => x.hidden)) && await p.$eval("#menuPanel", (x) => x.hidden));
+ok("defaults ticked, 5 of 5", (await ticked()) === "time,system,tg,name,len" && (await p.textContent("#historyCount")) === "5 of 5");
+ok("a 6th is disabled", await p.$eval(row("freq") + " input", (i) => i.disabled));
+await p.click(row("system") + " input");
+await p.click(row("freq") + " input");
+for (let i = 0; i < 3; i++) await p.click(row("freq") + ' [data-move="-1"]');
+ok("reordered", (await ticked()) === "time,freq,tg,name,len", await ticked());
+ok("history follows at once", (await heads()) === "Time,MHz,TG,Name,Dur", await heads());
+const cells = await p.$eval('#history tr[data-i="0"]', (r) => [...r.cells].map((c) => c.textContent));
+ok("rows follow", cells.length === 5 && /^\d+\.\d{4,5}$/.test(cells[1]), cells.join(" | "));
+await p.click('[data-close="historyColsPanel"]'); await p.waitForTimeout(300);
+ok("✕ returns to Settings", !(await p.$eval("#menuPanel", (x) => x.hidden)) && await p.$eval("#historyColsPanel", (x) => x.hidden));
+await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
+await p.reload(); await p.waitForTimeout(1500);
+ok("kept after a reload", (await heads()) === "Time,MHz,TG,Name,Dur", await heads());
+await p.setViewportSize({ width: 915, height: 412 }); await p.waitForTimeout(500);
+await p.tap('[data-act="search"]'); await p.waitForTimeout(800);
+const vis = await p.evaluate(() => { const w = document.querySelector(".history-wrap").getBoundingClientRect(); const el = document.elementFromPoint(w.left + 20, w.top + 10); return el?.closest("#historyHead") ? [...document.querySelectorAll("#historyHead th")].map((t) => t.textContent).join() : null; });
+ok("landscape Search: history beside it uses the same columns", vis === "Time,MHz,TG,Name,Dur", String(vis));
+await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
+await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(300);
+await p.click("#menuBtn"); await p.click("#historyColsBtn"); await p.waitForTimeout(200);
+await p.click('[data-col-defaults="history"]'); await p.waitForTimeout(200);
+ok("DEFAULTS restores them", (await ticked()) === "time,system,tg,name,len" && (await heads()) === "Time,System,TG,Name,Dur");
+ok("and nothing is saved", await p.evaluate(() => localStorage.getItem("ts.cols.history") === null));
+await p.goBack(); await p.waitForTimeout(300);
+ok("back returns to Settings", !(await p.$eval("#menuPanel", (x) => x.hidden)));
+ok("no page errors", !errs.length, errs.join("; "));
+await b.close();

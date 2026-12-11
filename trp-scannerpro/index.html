@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.7.4">
+<link rel="stylesheet" href="style.css?v=0.7.5">
 </head>
 <body>
 <div id="app">
@@ -55,7 +55,7 @@
 
     <div class="history-wrap">
       <table class="history">
-        <thead><tr><th>Time</th><th>System</th><th>TG</th><th>Name</th><th>Dur</th></tr></thead>
+        <thead id="historyHead"><tr><th class="c-time">Time</th><th class="c-system">System</th><th class="c-tg">TG</th><th class="c-name">Name</th><th class="c-len">Dur</th></tr></thead>
         <tbody id="history"></tbody>
       </table>
     </div>
@@ -159,6 +159,19 @@
   </div>
 </div>
 
+<!-- Settings > HISTORY COLUMNS: which fields the history list shows, and in what order -->
+<div id="historyColsPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>History Columns</h2>
+    <button class="icon-btn close" data-close="historyColsPanel" aria-label="Close">✕</button>
+  </div>
+  <div class="panel-body cols">
+    <div class="col-head"><h3>History list <small id="historyCount"></small></h3><button type="button" class="small-key" data-col-defaults="history">DEFAULTS</button></div>
+    <p class="panel-note">The list of calls under the display. Up to 5 fields. ▲▼ set the order, left to right.</p>
+    <ul id="historyCols" class="col-list" data-list="history"></ul>
+  </div>
+</div>
+
 <!-- Menu -->
 <div id="menuPanel" class="overlay panel" hidden>
   <div class="panel-head">
@@ -174,6 +187,7 @@
     <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
     <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
     <div class="settings-buttons">
+      <button id="historyColsBtn" class="small-key guide-btn">HISTORY COLUMNS</button>
       <button id="layoutBtn" class="small-key guide-btn">BUTTON LAYOUT</button>
       <button id="guideBtn" class="small-key guide-btn">USER'S GUIDE</button>
       <a id="issueBtn" class="small-key guide-btn issue-btn" href="https://github.com/MoonFire711/TRP-ScannerPro/issues" target="_blank" rel="noopener">REPORT AN ISSUE</a>
@@ -254,6 +268,7 @@
 
     <h3 id="g-search">Search</h3>
     <ul>
+      <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, talkgroups, tags, groups, unit, minimum length, sort, emergency, encrypted and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
       <li>Results update as you change filters. <b>RESET</b> clears them all.</li>
       <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups.</li>
@@ -268,6 +283,7 @@
       <li>Volume, key style (seven glowing colors or classic oval) and key beeps.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  App not currently built with https available.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button.</li>
+      <li><b>HISTORY COLUMNS</b> picks up to 5 fields for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, system, TG, name and length. ✕ or back returns to Settings.</li>
       <li>The version, the connection to the recorder, and how many talkgroups you've avoided.</li>
     </ul>
 
@@ -284,6 +300,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.7.4"></script>
+<script type="module" src="app.js?v=0.7.5"></script>
 </body>
 </html>

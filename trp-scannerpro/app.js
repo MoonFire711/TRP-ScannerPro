@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.4";
-import { StreamPlayer } from "./player.js?v=0.7.4";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.5";
+import { StreamPlayer } from "./player.js?v=0.7.5";
 
-const VERSION = "0.7.4";
+const VERSION = "0.7.5";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -239,13 +239,18 @@ function drawFlags() {
 
 function drawHistory() {
   const now = scanner.current?.entry.path;
+  // The fields picked under Settings > HISTORY COLUMNS (at first: time, system, TG, name, length).
+  const ids = cols.history;
   const rows = scanner.played.slice(0, 100).map((e, i) => {
     const r = e.record;
-    return `<tr data-i="${i}" class="${e.path === now ? "now" : ""}"><td>${hm(startOf(r))}</td><td>${esc(r.short_name)}</td><td>${r.talkgroup}</td><td>${esc(tgName(r))}</td><td>${dur(r.call_length)}</td></tr>`;
+    const d = startOf(r);
+    return `<tr data-i="${i}" class="${e.path === now ? "now" : ""}">${ids.map((id) => `<td class="c-${id}">${esc(String(COL[id].get(r, d) ?? ""))}</td>`).join("")}</tr>`;
   });
-  while (rows.length < 3) rows.push(`<tr class="empty"><td>-</td><td></td><td></td><td></td><td></td></tr>`);
+  while (rows.length < 3) rows.push(`<tr class="empty">${ids.map((id, k) => `<td class="c-${id}">${k ? "" : "-"}</td>`).join("")}</tr>`);
   const html = rows.join("");
   if ($("history").innerHTML !== html) $("history").innerHTML = html;
+  const head = `<tr>${ids.map((id) => `<th class="c-${id}">${esc(COL[id].head)}</th>`).join("")}</tr>`;
+  if ($("historyHead").innerHTML !== head) $("historyHead").innerHTML = head;
   followHistory();
 }
 // While calls from the history replay, each one that starts is scrolled to the middle of the
@@ -513,6 +518,7 @@ function openPanel(id) {
   $(id).hidden = false;
   if (id === "selectPanel") drawTalkgroups();
   if (id === "searchPanel") openSearch();
+  dockSearch();
   if (id === "menuPanel") drawMenu();
   return true;
 }
@@ -522,6 +528,7 @@ document.addEventListener("click", (ev) => {
     beep();
     if (history.state?.panel) history.back(); // closes it through popstate
     else $(c.dataset.close).hidden = true;
+    dockSearch();
     scheduleDraw();
   }
 });
@@ -1025,6 +1032,7 @@ form.download.addEventListener("change", () => search && drawResults());
 // filters are set, so a filtered list is never mistaken for everything.
 function showFilters(open) {
   form.hidden = !open;
+  dockSearch();
   $("filterToggle").setAttribute("aria-expanded", String(open));
   $("filterToggle").classList.toggle("open", open);
 }
@@ -1085,16 +1093,21 @@ const COLUMNS = [
   { id: "flags", label: "EMERG / ENC flags", head: "Flags", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
 ];
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
-const STILL_MAX = 5;
+const STILL_MAX = 5; // also the history's most
 // The defaults are the lines as they were before COLUMNS.
-const COL_DEFAULTS = { still: ["date", "time", "len", "system", "name"], strip: ["date", "timeSec", "len", "system", "name", "tg"] };
+const COL_DEFAULTS = {
+  still: ["date", "time", "len", "system", "name"],
+  strip: ["date", "timeSec", "len", "system", "name", "tg"],
+  history: ["time", "system", "tg", "name", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS)
+};
+const COL_MAX = { still: STILL_MAX, history: STILL_MAX, strip: Infinity };
 function savedCols(list) {
   const v = pref.get(`cols.${list}`, null);
   let ids = Array.isArray(v) ? [...new Set(v.filter((id) => COL[id]))] : [];
-  if (list === "still") ids = ids.slice(0, STILL_MAX);
+  ids = ids.slice(0, COL_MAX[list]);
   return ids.length ? ids : [...COL_DEFAULTS[list]];
 }
-const cols = { still: savedCols("still"), strip: savedCols("strip") };
+const cols = { still: savedCols("still"), strip: savedCols("strip"), history: savedCols("history") };
 function saveCols(list) {
   const same = cols[list].join() === COL_DEFAULTS[list].join();
   if (same) {
@@ -1102,15 +1115,15 @@ function saveCols(list) {
   } else pref.set(`cols.${list}`, cols[list]);
 }
 // Each list: the ticked fields in their order (▲▼ move them), then the unticked ones.
-function drawColumns() {
-  for (const list of ["still", "strip"]) {
+function drawColumns(lists = ["still", "strip"]) {
+  for (const list of lists) {
     const on = cols[list];
     const order = [...on, ...COLUMNS.map((c) => c.id).filter((id) => !on.includes(id))];
     $(`${list}Cols`).innerHTML = order
       .map((id) => {
         const i = on.indexOf(id);
         const ticked = i >= 0;
-        const full = list === "still" && !ticked && on.length >= STILL_MAX;
+        const full = !ticked && on.length >= COL_MAX[list];
         const last = ticked && on.length === 1; // a line keeps at least one field
         return `<li class="col-row${ticked ? " on" : ""}" data-id="${id}">
           <label><input type="checkbox" ${ticked ? "checked" : ""} ${full || last ? "disabled" : ""}><span>${esc(COL[id].label)}</span></label>
@@ -1120,6 +1133,7 @@ function drawColumns() {
       .join("");
   }
   $("stillCount").textContent = `${cols.still.length} of ${STILL_MAX}`;
+  $("historyCount").textContent = `${cols.history.length} of ${COL_MAX.history}`;
   for (const k of document.querySelectorAll("[data-speed]")) {
     const sel = k.dataset.speed === scrollSpeed;
     k.classList.toggle("sel", sel);
@@ -1133,22 +1147,30 @@ $("columnsBtn").onclick = () => {
   history.pushState({ panel: "columnsPanel" }, "");
   drawColumns();
   $("searchPanel").hidden = true;
+  dockSearch();
   $("columnsPanel").hidden = false;
   $("columnsPanel").querySelector(".panel-body").scrollTop = 0;
 };
-$("columnsPanel").addEventListener("change", (ev) => {
+function colsChange(ev) {
   const box = ev.target.closest('input[type="checkbox"]');
   if (!box) return;
   const list = box.closest(".col-list").dataset.list;
   const id = box.closest(".col-row").dataset.id;
   const on = cols[list];
-  if (box.checked && !on.includes(id) && !(list === "still" && on.length >= STILL_MAX)) on.push(id);
+  if (box.checked && !on.includes(id) && on.length < COL_MAX[list]) on.push(id);
   else if (!box.checked && on.length > 1) on.splice(on.indexOf(id), 1);
   saveCols(list);
   beep();
-  drawColumns();
-});
-$("columnsPanel").addEventListener("click", (ev) => {
+  redrawCols(list);
+}
+// Search Columns lists still and strip; History Columns lists history.
+function redrawCols(list) {
+  if (list === "history") {
+    drawColumns(["history"]);
+    drawHistory();
+  } else drawColumns();
+}
+function colsClick(ev) {
   const mv = ev.target.closest("[data-move]");
   const def = ev.target.closest("[data-col-defaults]");
   const sp = ev.target.closest("[data-speed]");
@@ -1168,8 +1190,22 @@ $("columnsPanel").addEventListener("click", (ev) => {
     pref.set("scrollSpeed", scrollSpeed);
   } else return;
   beep();
-  drawColumns();
-});
+  redrawCols(mv?.closest(".col-list").dataset.list ?? def?.dataset.colDefaults ?? "still");
+}
+for (const id of ["columnsPanel", "historyColsPanel"]) {
+  $(id).addEventListener("change", colsChange);
+  $(id).addEventListener("click", colsClick);
+}
+// Settings > HISTORY COLUMNS: a page of its own, on top of Settings; ✕ or back returns to Settings.
+$("historyColsBtn").onclick = () => {
+  beep();
+  history.replaceState({ panel: "menuPanel", histCols: true }, "");
+  history.pushState({ panel: "historyColsPanel" }, "");
+  drawColumns(["history"]);
+  $("menuPanel").hidden = true;
+  $("historyColsPanel").hidden = false;
+  $("historyColsPanel").querySelector(".panel-body").scrollTop = 0;
+};
 
 // ---------- orientation ----------
 // Portrait lock by default. ROTATE cycles PORTRAIT → LANDSCAPE → AUTO (follows the phone).
@@ -1232,7 +1268,26 @@ function layout() {
   // The layout follows the screen as it actually is, so nothing overlaps even if a lock fails.
   const landscape = innerWidth > innerHeight && Math.min(innerWidth, innerHeight) < 700;
   document.body.classList.toggle("landscape", landscape);
+  dockSearch();
   scheduleDraw();
+}
+// Search sits below the backlit display (beside it in landscape, where the history stays under the
+// display), so the call playing stays in view. The display is covered only while the filters are
+// open (and by the COLUMNS screen, which is a page of its own). The keys are under Search as before.
+function dockSearch() {
+  const open = !$("searchPanel").hidden;
+  const docked = open && form.hidden;
+  document.body.classList.toggle("search-docked", docked);
+  if (!docked) return;
+  const lcd = $("lcd").getBoundingClientRect();
+  const s = document.body.style;
+  if (document.body.classList.contains("landscape")) {
+    s.setProperty("--dock-top", `${Math.round(lcd.top)}px`);
+    s.setProperty("--dock-left", `${Math.round(lcd.right + 10)}px`);
+  } else {
+    s.setProperty("--dock-top", `${Math.round(lcd.bottom + 8)}px`);
+    s.setProperty("--dock-left", "0px");
+  }
 }
 function cycleOrientation() {
   orient = { portrait: "landscape", landscape: "auto", auto: "portrait" }[orient];
@@ -1621,12 +1676,12 @@ for (const type of ["pointerup", "pointercancel"]) {
   }, { capture: true });
 }
 
-const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel"];
+const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel"];
 addEventListener("popstate", () => {
   if (layoutEditing) endLayout(false); // back cancels Button Layout
   for (const id of panels) $(id).hidden = true;
   // Back from the User's Guide returns to the Menu it was opened from.
-  if (history.state?.panel === "menuPanel" && history.state.guide) {
+  if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols)) {
     history.replaceState({ panel: "menuPanel" }, "");
     $("menuPanel").hidden = false;
     drawMenu();
@@ -1634,8 +1689,10 @@ addEventListener("popstate", () => {
     // Back from COLUMNS returns to Search, with its lines redrawn in the new columns.
     history.replaceState({ panel: "searchPanel" }, "");
     $("searchPanel").hidden = false;
+    dockSearch();
     if (search) drawResults();
   } else if (history.state?.panel) history.replaceState(null, "");
+  dockSearch();
   scheduleDraw(); // LIVE FEED's light depends on whether Search is open
 });
 // Menu > USER'S GUIDE: a page of its own, on top of the Menu; ✕ or back returns to the Menu.

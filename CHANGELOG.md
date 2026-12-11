@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.5]
+
+### Added
+- Settings: a **HISTORY COLUMNS** button, above BUTTON LAYOUT, opens History Columns, where you
+  pick up to 5 fields for the history list under the display and put them in order with ▲▼. The
+  fields are the same as in Search Columns. **DEFAULTS** puts back time, system, TG, name and
+  length, the list as it was. The choice is kept in this browser, and the history beside Search in
+  landscape uses it too.
+
+### Changed
+- Search no longer covers the backlit display. In portrait it opens below the display, and in
+  landscape beside it, with the history still under the display, so you can watch the call playing
+  while you search. The display is covered only while the filters are open (FILTER) and on the
+  COLUMNS screen. The keys stay under Search as before.
+
 ## [0.7.4]
 
 ### Added
