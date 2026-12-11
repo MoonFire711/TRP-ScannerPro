@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.7.5">
+<link rel="stylesheet" href="style.css?v=0.7.6">
 </head>
 <body>
 <div id="app">
@@ -49,6 +49,7 @@
         <span id="vol" class="vol"></span>
       </div>
       <div id="flags" class="flags"></div>
+      <div id="lcdEgg" class="lcd-egg" hidden></div>
     </div>
 
     <div id="soundAsk" class="bar" hidden>Tap anywhere to turn on sound</div>
@@ -70,15 +71,15 @@
     </div>
     <button class="key" data-act="live"><i class="led"></i>LIVE FEED</button>
     <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS</button>
-    <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG</button>
+    <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG<small class="hold">Night</small></button>
     <button class="key" data-act="pause"><i class="led"></i>PAUSE</button>
     <button class="key" data-act="avoid"><i class="led"></i>AVOID<small class="hold">hold to clear</small></button>
     <button class="key" data-act="select"><i class="led"></i>SELECT TG<small class="hold">hold to reset</small></button>
     <button class="key" data-act="replay">REPLAY LAST<small class="hold">hold +10</small></button>
-    <button class="key" data-act="skip">SKIP NEXT</button>
+    <button class="key" data-act="skip">SKIP NEXT<small class="hold">hold +5</small></button>
     <button class="key" data-act="volUp">VOL +</button>
     <button class="key" data-act="orient" id="orientKey">ROTATE<small id="orientLabel">PORTRAIT</small></button>
-    <button class="key" data-act="search">SEARCH</button>
+    <button class="key" data-act="search">SEARCH<small class="hold">Reboot</small></button>
     <button class="key" data-act="volDown">VOL −</button>
   </nav>
 </div>
@@ -218,12 +219,12 @@
     <dl class="guide-keys">
       <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.</dd>
-      <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.</dd>
+      <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The choice is remembered.</dd>
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.</dd>
       <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
       <dt>SELECT TG</dt><dd><b>Tap:</b> open Select Talkgroups screen to choose which talkgroups play. Choices are remembered.<br><b>Hold:</b> turn every talkgroup back on without opening the Select Talkgroup screen.</dd>
       <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. Stepping back turns LIVE FEED on.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
-      <dt>SKIP NEXT</dt><dd><b>Tap:</b> end the call playing and go to the next one.</dd>
+      <dt>SKIP NEXT</dt><dd><b>Tap:</b> end the call playing and go to the next one.<br><b>Hold:</b> while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback then carries on from there. With live or queued calls, a hold skips one call, like a tap.</dd>
       <dt>SEARCH</dt><dd><b>Tap:</b> open Search Recordings to find and play recorded calls.</dd>
       <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT, then LANDSCAPE, then AUTO (follows the phone). Phones only.<br><b>Hold:</b> change to the next key color/style.</dd>
       <dt>VOL − / VOL +</dt><dd><b>Tap:</b> one step down or up (0 to 15).<br><b>Hold:</b> keep stepping until you let go.</dd>
@@ -253,7 +254,7 @@
     <ul>
       <li>The list under the display keeps the last 100 calls you heard, newest at the top. Slide it to scroll.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
-      <li>While the history plays back, SKIP NEXT goes to the next newer call, AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
+      <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
       <li>Tapping LIVE FEED during the playback leaves the history and plays the queue, then live. A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
 
@@ -275,7 +276,7 @@
       <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it, then the newer results, then calls queued since Search opened, then live. Tap <b>■</b> to stop: that also turns <b>PAUSE</b> on, so nothing else plays. LIVE FEED stays on and new calls keep stacking in the queue. Tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
       <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
       <li>Tap <b>⚙ COLUMNS</b> to choose what the lines show. The <b>still line</b> (lines that aren't playing) takes up to 5 fields, and the <b>scrolling line</b> (the one playing) can take any number, including <b>Unit names</b>, the names of the radios heard on the call. Tick a field to add it, and use <b>▲▼</b> to move it earlier or later. <b>DEFAULTS</b> puts a line back the way it came. <b>Scroll speed</b> sets how fast the playing line moves: Slow, Normal or Fast. ✕ or back returns to Search. Your choices are kept on this phone.</li>
-      <li>If the Search screen is exited while playback from the Search screen is ongoing, the playback of search results will continue, then the queue, then live.</li>
+      <li>If the Search screen is exited while playback from the Search screen is ongoing, the playback of search results will continue, then the queue, then live. Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
     </ul>
 
     <h3 id="g-settings">Settings</h3>
@@ -300,6 +301,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.7.5"></script>
+<script type="module" src="app.js?v=0.7.6"></script>
 </body>
 </html>

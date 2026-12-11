@@ -338,3 +338,35 @@ body.search-docked #searchPanel { top: var(--dock-top, 0px); left: var(--dock-le
 body.search-docked.landscape #searchPanel { border-top: 0; border-left: 1px solid #2c3036; border-radius: 14px 0 0 0; padding-top: calc(8px + env(safe-area-inset-top)); }
 body.search-docked #searchPanel .panel-head h2 { margin: 2px 0; font-size: 15px; }
 /* In landscape the history stays under the display, on the left, while Search fills the right. */
+
+/* Night mode (hold HOLD TG): a red-amber backlight, like an old dispatch-desk scanner. */
+body.night .lcd { color: #2a0c04; background: linear-gradient(180deg, rgba(120, 52, 30, .55), rgba(70, 28, 16, .55)), #4a2014; }
+body.night .lcd.lit, body.night .lcd.egg {
+  color: #2a0800;
+  background: linear-gradient(180deg, rgba(255, 196, 120, .8), rgba(240, 120, 50, .6)), #ff9a3c;
+  box-shadow: inset 0 2px 8px rgba(80, 20, 0, .4), 0 0 18px rgba(255, 130, 40, .5), 0 0 2px #ffc58a;
+}
+body.night .flag.alert { background: #2a0800; border-color: #2a0800; }
+body.night .history tr.now td, body.night .results tr.now td { background: rgba(255, 160, 80, .85); color: #2a0800; }
+
+/* Search held 3 s: the retro boot screen, then the lifetime stats, over the display. */
+.lcd.egg {
+  color: var(--lcd-on-ink);
+  background: linear-gradient(180deg, rgba(225, 245, 255, .75), rgba(150, 210, 250, .55)), var(--lcd-on);
+  box-shadow: inset 0 2px 8px rgba(0, 40, 80, .35), 0 0 18px rgba(120, 200, 255, .55), 0 0 2px #bfe6ff;
+  animation: none;
+}
+.lcd.egg.booting { animation: eggflicker .7s steps(1, end) 1; }
+@keyframes eggflicker { 0% { filter: brightness(.3); } 12% { filter: brightness(1.3); } 22% { filter: brightness(.45); } 34% { filter: brightness(1.1); } 46% { filter: brightness(.6); } 60% { filter: brightness(1); } }
+.lcd-egg {
+  position: absolute; inset: 0; z-index: 2; padding: 10px 12px; border-radius: 9px; overflow: hidden;
+  background: inherit; color: inherit; font-family: var(--mono); font-size: 12px; line-height: 1.35;
+  white-space: pre; display: flex; flex-direction: column;
+}
+.lcd-egg[hidden] { display: none; }
+.lcd-egg .eg-head { font-weight: 700; letter-spacing: .06em; }
+.lcd-egg .eg-row { display: flex; justify-content: space-between; gap: 10px; }
+.lcd-egg .eg-row b { overflow: hidden; text-overflow: ellipsis; }
+.lcd-egg .eg-cursor::after { content: "\2588"; animation: egcursor 1s steps(1, end) infinite; }
+@keyframes egcursor { 50% { opacity: 0; } }
+.lcd-egg .eg-foot { margin-top: auto; opacity: .7; font-size: 11px; }

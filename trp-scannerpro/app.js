@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.5";
-import { StreamPlayer } from "./player.js?v=0.7.5";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.6";
+import { StreamPlayer } from "./player.js?v=0.7.6";
 
-const VERSION = "0.7.5";
+const VERSION = "0.7.6";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -29,6 +29,8 @@ const pref = {
   },
 };
 applyKeyStyle(pref.get("keyStyle", "orange"));
+// Night mode (HOLD TG held): the red-amber backlight, kept in this browser.
+document.body.classList.toggle("night", pref.get("night", false));
 
 // ---------- recorder link ----------
 const rec = new TrunkClient({ historyLimit: 500 });
@@ -157,6 +159,7 @@ function backlightOn() {
 function draw() {
   const e = scanner.display;
   const r = e?.record;
+  countStats();
   const lcd = $("lcd");
   lcd.classList.toggle("lit", backlightOn());
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
@@ -334,6 +337,171 @@ setInterval(() => {
   if (!$("searchPanel").hidden) markSearchPlaying();
 }, 250);
 
+// ---------- lifetime stats ----------
+// Kept in this browser (ts.stats): calls heard (live, queued or search; history replays aren't
+// counted again), time spent listening, emergencies, the longest call, and calls per talkgroup
+// and per system. Shown by the Search easter egg.
+const stats = Object.assign({ since: Date.now(), calls: 0, secs: 0, emerg: 0, longest: 0, tg: {}, sys: {} }, pref.get("stats", {}));
+let statsCounted = null;
+let statsDirty = false;
+function countStats() {
+  const c = scanner.current;
+  if (!c || c.entry.path === statsCounted) return;
+  statsCounted = c.entry.path;
+  if (c.from === "replay") return;
+  const r = c.entry.record;
+  stats.calls++;
+  if (r.emergency) stats.emerg++;
+  stats.longest = Math.max(stats.longest, r.call_length ?? 0);
+  const k = tgKey(r.short_name, r.talkgroup);
+  const t = (stats.tg[k] ??= { n: 0, name: "" });
+  t.n++;
+  t.name = tgName(r);
+  stats.sys[r.short_name] = (stats.sys[r.short_name] ?? 0) + 1;
+  statsDirty = true;
+}
+function saveStats() {
+  if (!statsDirty) return;
+  statsDirty = false;
+  pref.set("stats", stats);
+}
+setInterval(() => {
+  if (scanner.current && !scanner.paused && player.playing) {
+    stats.secs++;
+    statsDirty = true;
+  }
+}, 1000);
+setInterval(saveStats, 10000);
+addEventListener("pagehide", saveStats);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveStats());
+
+// ---------- Search held 3 s: retro boot screen, then the stats ----------
+// PAUSE goes on as it starts. A tap on SEARCH or back closes it, turning PAUSE off again
+// (only if the boot screen turned it on); a tap on PAUSE closes it and turns PAUSE off. Releasing after the hold doesn't open Search.
+const EGG_HOLD_MS = 3000;
+let egg = null; // { pausedByEgg, timers }
+function eggLine(html, cls = "") {
+  const d = document.createElement("div");
+  d.className = cls;
+  d.innerHTML = html;
+  $("lcdEgg").append(d);
+}
+const eggRow = (a, b) => `<span>${esc(a)}</span><b>${esc(String(b))}</b>`;
+function fmtHours(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h ${pad(m)}m` : `${m}m ${pad(s % 60)}s`;
+}
+function openEgg() {
+  if (egg) return;
+  saveStats();
+  const pausedByEgg = !scanner.paused;
+  if (pausedByEgg) scanner.togglePause();
+  egg = { pausedByEgg, timers: [] };
+  history.pushState({ ...(history.state ?? {}), egg: true }, "");
+  const box = $("lcdEgg");
+  box.innerHTML = "";
+  box.hidden = false;
+  const lcd = $("lcd");
+  lcd.classList.add("egg", "booting");
+  const tgs = (rec.config?.systems ?? []).reduce((n, s) => n + rec.talkgroups(s.shortName).size, 0) || null;
+  const boot = [
+    [`<span class="eg-head">TRP SCANNERPRO BIOS v${VERSION}</span>`],
+    [eggRow("MEMORY TEST", "640K OK")],
+    [eggRow("ROM CHECKSUM", "OK")],
+    [eggRow("TRUNK DECODER", "OK")],
+    [eggRow("CONTROL CHANNEL", rec.connected ? "LOCKED" : "NO LINK")],
+    [eggRow("TALKGROUP TABLE", tgs ?? "OK")],
+    [eggRow("AUDIO DAC", "OK")],
+    [`<span class="eg-cursor">BOOT COMPLETE </span>`],
+  ];
+  const at = (ms, fn) => egg.timers.push(setTimeout(fn, ms));
+  at(700, () => lcd.classList.remove("booting"));
+  const BOOT_LINE_MS = 640; // one self-test line every 0.64 s (the stats come in faster)
+  const BOOT_DONE_WAIT_MS = 1000; // an extra second before BOOT COMPLETE
+  const last = boot.length - 1;
+  boot.forEach(([h], i) => at(700 + i * BOOT_LINE_MS + (i === last ? BOOT_DONE_WAIT_MS : 0), () => (eggLine(h, i && i < last ? "eg-row" : ""), beepTick())));
+  const statsAt = 700 + boot.length * BOOT_LINE_MS + BOOT_DONE_WAIT_MS + 900;
+  at(statsAt, showStats);
+}
+function beepTick() {
+  if (!beeps || !actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = 1800;
+    g.gain.value = 0.03;
+    o.connect(g).connect(actx.destination);
+    o.start();
+    o.stop(actx.currentTime + 0.02);
+  } catch {
+    /* no sound yet */
+  }
+}
+function showStats() {
+  if (!egg) return;
+  const box = $("lcdEgg");
+  box.innerHTML = "";
+  const top = (o, f) => Object.entries(o).sort((a, b) => f(b[1]) - f(a[1]))[0];
+  const tg = top(stats.tg, (t) => t.n);
+  const sys = top(stats.sys, (n) => n);
+  const rows = [
+    [`<span class="eg-head">LIFETIME STATS</span>`, ""],
+    [eggRow("Calls heard", stats.calls.toLocaleString()), "eg-row"],
+    [eggRow("Listening time", fmtHours(stats.secs)), "eg-row"],
+    [eggRow("Busiest TG", tg ? `${tg[1].name} (${tg[1].n})` : "—"), "eg-row"],
+    [eggRow("Busiest system", sys ? `${systemLabel(sys[0])} (${sys[1]})` : "—"), "eg-row"],
+    [eggRow("Emergencies", stats.emerg), "eg-row"],
+    [eggRow("Longest call", dur(stats.longest)), "eg-row"],
+    [eggRow("Since", ymd(new Date(stats.since))), "eg-row"],
+    [`TAP SEARCH TO EXIT`, "eg-foot"],
+  ];
+  rows.forEach(([h, c], i) => egg.timers.push(setTimeout(() => (eggLine(h, c), beepTick()), i * 220)));
+}
+function closeEgg(fromBack = false) {
+  if (!egg) return;
+  for (const t of egg.timers) clearTimeout(t);
+  const { pausedByEgg } = egg;
+  egg = null;
+  $("lcdEgg").hidden = true;
+  $("lcdEgg").innerHTML = "";
+  $("lcd").classList.remove("egg", "booting");
+  if (pausedByEgg && scanner.paused) scanner.togglePause();
+  if (!fromBack && history.state?.egg) history.back(); // its history entry goes too (popstate finds egg already closed)
+  scheduleDraw();
+}
+{
+  const k = document.querySelector('[data-act="search"]');
+  let timer = null;
+  let downAt = 0;
+  const start = (ev) => {
+    if (ev.type === "pointerdown" && ev.pointerType === "touch") return; // touch uses touch events (Firefox cancels the pointer)
+    if (performance.now() - downAt < 300) return;
+    downAt = performance.now();
+    // A phone may send no click when a long press ends, so the hold's "ignore the next tap" would
+    // still be waiting and eat this tap: a new press always starts fresh.
+    if (swallowKey === k) swallowKey = null;
+    clearTimeout(timer);
+    if (egg) return; // a tap closes it (the click)
+    timer = setTimeout(() => {
+      timer = null;
+      swallowKey = k; // the release that ends the hold doesn't open Search
+      openEgg();
+      beep(true);
+      navigator.vibrate?.(60);
+    }, EGG_HOLD_MS);
+  };
+  const end = () => {
+    clearTimeout(timer);
+    timer = null;
+    downAt = 0;
+  };
+  k.addEventListener("pointerdown", start);
+  k.addEventListener("touchstart", start, { passive: true });
+  k.addEventListener("pointerup", (ev) => ev.pointerType !== "touch" && end());
+  k.addEventListener("pointerleave", (ev) => ev.pointerType === "mouse" && end());
+  for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, end);
+  k.addEventListener("contextmenu", (ev) => ev.preventDefault()); // no long-press menu
+}
+
 // ---------- key beeps ----------
 let actx = null;
 let beeps = pref.get("beeps", true);
@@ -381,7 +549,8 @@ const actions = {
   volUp: () => (setVol(vol + 1), true),
 };
 // Long presses (0.6 s): AVOID clears every avoid, SELECT TG turns every talkgroup back on,
-// REPLAY LAST goes 10 recordings back, ROTATE moves to the next key style. The tap that ends a long press does nothing else.
+// HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
+// ROTATE moves to the next key style. The tap that ends a long press does nothing else.
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
 const holdActions = {
@@ -401,6 +570,23 @@ const holdActions = {
     const ok = scanner.replayBack(10);
     if (!ok) toast("Nothing played yet");
     return ok;
+  },
+  // HOLD TG held: Night mode on or off (a tap still holds the talkgroup).
+  holdTg() {
+    const on = !pref.get("night", false);
+    pref.set("night", on);
+    document.body.classList.toggle("night", on);
+    toast(on ? "Night mode on" : "Night mode off");
+    return true;
+  },
+  // SKIP NEXT held: 5 recordings forward in the history replay or the search results, or to the
+  // newest call / last result when fewer than 5 are left. With live or queued calls it's a plain
+  // SKIP NEXT, as a long press was before 0.7.6.
+  skip() {
+    const r = scanner.skipAhead(5);
+    if (r === "none") return scanner.skip();
+    if (r === "end") toast(scanner.current?.from === "search" ? "Already at the last result" : "Already at the newest call");
+    return r !== "end";
   },
   // ROTATE held: the next key style, saved as if picked in ⚙ Menu.
   orient() {
@@ -503,6 +689,15 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
     const was = swallowKey;
     swallowKey = null;
     if (k === was) return; // the release after a long press is not a tap
+  }
+  // While the boot screen / stats show, one tap on SEARCH closes them, and one tap on PAUSE closes
+  // them and plays on (PAUSE off).
+  if (egg && (k.dataset.act === "search" || k.dataset.act === "pause")) {
+    closeEgg();
+    if (k.dataset.act === "pause" && scanner.paused) scanner.togglePause();
+    beep();
+    scheduleDraw();
+    return;
   }
   const ok = actions[k.dataset.act]?.() !== false;
   beep(ok);
@@ -1678,6 +1873,10 @@ for (const type of ["pointerup", "pointercancel"]) {
 
 const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel"];
 addEventListener("popstate", () => {
+  if (egg) {
+    closeEgg(true); // back closes the boot screen / stats, and nothing else
+    return;
+  }
   if (layoutEditing) endLayout(false); // back cancels Button Layout
   for (const id of panels) $(id).hidden = true;
   // Back from the User's Guide returns to the Menu it was opened from.

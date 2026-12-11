@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.6]
+
+### Added
+- SKIP NEXT: **hold** (about half a second) to jump **5 recordings forward**, the opposite of
+  REPLAY LAST's hold. While the history plays back it goes 5 newer calls (5 more for each hold),
+  and while search results play it goes 5 results further on. If fewer than 5 are left, it goes to
+  the newest call or the last result; already there, it says so. Playback carries on from there.
+  The key shows **hold +5**.
+- HOLD TG: **hold** to turn **Night mode** on or off. The backlit display (and the playing line in
+  the history and Search) glows red-amber, like an old dispatch-desk scanner. The key shows
+  **Night**, and the choice is kept in this browser.
+
+### Changed
+- A long press on SKIP NEXT with live or queued calls playing still skips one call, as before; in a
+  history replay or search results it now jumps 5 instead of 1.
+- A long press on HOLD TG now turns Night mode on or off; before, it held the talkgroup like a tap.
+  A tap still holds the talkgroup.
+
 ## [0.7.5]
 
 ### Added

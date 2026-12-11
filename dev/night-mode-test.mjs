@@ -1,0 +1,23 @@
+import { chromium } from "playwright";
+// HOLD TG held: Night mode on/off (kept after reload); a tap still holds the talkgroup.
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
+const errs=[]; p.on("pageerror", e=>errs.push(e.message));
+const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
+const url = process.env.URL ?? "http://localhost:8099/";
+await p.goto(url); await p.waitForTimeout(800);
+const hold = async (act, ms = 900) => { const bx = await p.locator(`[data-act="${act}"]`).boundingBox(); await p.mouse.move(bx.x+bx.width/2, bx.y+bx.height/2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300); };
+const st = () => p.evaluate(() => ({ night: document.body.classList.contains("night"), holdTg: document.querySelector('[data-act="holdTg"] .led').className, toast: document.getElementById("toast").textContent }));
+ok("HOLD TG shows Night", (await p.textContent('[data-act="holdTg"] small.hold')) === "Night");
+await p.tap('[data-act="live"]'); await p.waitForTimeout(7000);
+await hold("holdTg"); let s = await st();
+ok("hold HOLD TG: Night mode on, TG not held", s.night && !/on/.test(s.holdTg.replace("led","")), `${s.toast} | ${s.holdTg}`);
+await p.reload(); await p.waitForTimeout(800);
+ok("Night mode kept after reload", (await st()).night);
+await hold("holdTg"); ok("hold again: Night mode off", !(await st()).night, (await st()).toast);
+await p.tap('[data-act="live"]'); await p.waitForTimeout(7000);
+await p.tap('[data-act="holdTg"]'); await p.waitForTimeout(300);
+ok("tap HOLD TG still holds", /on/.test((await st()).holdTg.replace("led","")), (await st()).holdTg);
+await p.tap('[data-act="holdTg"]'); await p.waitForTimeout(300);
+ok("no page errors", !errs.length, errs.join("; "));
+await b.close();

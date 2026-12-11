@@ -218,6 +218,36 @@ export class Scanner {
   }
 
   /**
+   * Held SKIP NEXT: `n` recordings forward. During a replay from the history, `n` newer calls in
+   * the played list (stopping at the newest), and the run carries on from there. While search
+   * results play, `n` results further on (stopping at the last one that can be played), and the
+   * results carry on from there. Live and queued calls aren't moved here (the app skips one instead).
+   * Returns "history" or "search" when it jumped, "end" when already at the newest call or the
+   * last result, "none" when neither a history replay nor search results are playing.
+   */
+  skipAhead(n) {
+    const cur = this.current;
+    if (cur?.from === "replay") {
+      if (this._replayIdx <= 0) return "end";
+      this._replayAt = 0; // a REPLAY LAST tap right after isn't a step further back
+      this.playHistory(Math.max(this._replayIdx - n, 0));
+      return "history";
+    }
+    if (cur?.from === "search" && this.search) {
+      const { list } = this.search;
+      const here = this.search.next - 1;
+      const ok = (i) => !(list[i].record.encrypted && !list[i].record.decrypted);
+      let to = Math.min(here + n, list.length - 1);
+      while (to > here && !ok(to)) to--; // encrypted results are passed over, as when results play on
+      if (to <= here) return "end";
+      this.search.next = to + 1;
+      this._start(list[to], "search");
+      return "search";
+    }
+    return "none";
+  }
+
+  /**
    * Play `played[idx]` (REPLAY LAST, its hold, or a double-tapped history line), then on through
    * the history in the order it was first heard, up to the newest; then search results still to
    * play, the queue and live. LIVE FEED turns on so new recordings queue meanwhile.
