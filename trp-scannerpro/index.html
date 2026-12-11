@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.7.3">
+<link rel="stylesheet" href="style.css?v=0.7.4">
 </head>
 <body>
 <div id="app">
@@ -106,6 +106,7 @@
   </div>
   <div class="search-bar">
     <button type="button" id="filterToggle" class="small-key filter-btn" aria-controls="searchForm" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>FILTER<b id="filterCount" hidden></b><i class="chev-s" aria-hidden="true">▾</i></button>
+    <button type="button" id="columnsBtn" class="small-key filter-btn cols-btn" aria-label="Columns"><i class="gear" aria-hidden="true">&#9881;&#xFE0E;</i>COLUMNS</button>
     <div id="searchStatus" class="panel-note"></div>
     <span id="searchQueue" class="search-q">Q:0</span>
   </div>
@@ -128,10 +129,33 @@
   </form>
   <div class="panel-body">
     <table class="results">
-      <thead><tr><th></th><th>Date</th><th>Time</th><th>Dur</th><th>System</th><th>Name</th></tr></thead>
+      <thead id="resultsHead"><tr><th></th><th>Date</th><th>Time</th><th>Dur</th><th>System</th><th>Name</th></tr></thead>
       <tbody id="results"></tbody>
     </table>
     <button id="searchMore" class="small-key more" hidden>LOAD MORE</button>
+  </div>
+</div>
+
+<!-- Search > COLUMNS: which fields the search lines show, in what order, and the scroll speed -->
+<div id="columnsPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>Search Columns</h2>
+    <button class="icon-btn close" data-close="columnsPanel" aria-label="Close">✕</button>
+  </div>
+  <div class="panel-body cols">
+    <div class="col-head"><h3>Scroll speed</h3></div>
+    <div class="speed-keys" role="group" aria-label="Scroll speed">
+      <button type="button" class="small-key" data-speed="slow">SLOW</button>
+      <button type="button" class="small-key" data-speed="normal">NORMAL</button>
+      <button type="button" class="small-key" data-speed="fast">FAST</button>
+    </div>
+    <p class="panel-note">How fast the playing line moves.</p>
+    <div class="col-head"><h3>Still line <small id="stillCount"></small></h3><button type="button" class="small-key" data-col-defaults="still">DEFAULTS</button></div>
+    <p class="panel-note">Lines that aren't playing. Up to 5 fields. ▲▼ set the order, left to right.</p>
+    <ul id="stillCols" class="col-list" data-list="still"></ul>
+    <div class="col-head"><h3>Scrolling line</h3><button type="button" class="small-key" data-col-defaults="strip">DEFAULTS</button></div>
+    <p class="panel-note">The playing line, which scrolls. ▲▼ set which comes first.</p>
+    <ul id="stripCols" class="col-list" data-list="strip"></ul>
   </div>
 </div>
 
@@ -178,7 +202,7 @@
 
     <h3 id="g-keys">Keys</h3>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback.</dd>
+      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.</dd>
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.</dd>
@@ -206,17 +230,17 @@
 
     <h3 id="g-display">Display</h3>
     <ul>
-      <li>From the top: the clock and Q: (calls waiting in the queue), the system, the tag, the talkgroup name, its TGID and the talking unit's ID, the frequency, the talk time, and when the call was recorded.</li>
+      <li>From the top: the clock and Q: (calls waiting in the queue, up to 100; <b>Q:100+</b> means more are waiting and will be pulled in, oldest first, as the queue plays down; Q: blinks while queued calls are playing down), the system, the tag, the talkgroup name, its TGID and the talking unit's ID, the frequency, the talk time, and when the call was recorded.</li>
       <li>The display lights up during a call and stays lit for 3 seconds after the last recording finishes if no other recording is queued.</li>
-      <li>The tags along the bottom show what's going on: LIVE, PAUSED, HOLD SYS, HOLD TG, AVOID (how many), REPLAY (playing from the history), SEARCH (playing search results), EMERGENCY, ENC (encrypted) and PATCH.</li>
+      <li>The tags along the bottom show what's going on: LIVE, PAUSED, HOLD SYS, HOLD TG, AVOID (how many), REPLAY (playing from the history), SEARCH (playing search results), QUEUE (playing a call that waited in the queue), EMERGENCY, ENC (encrypted) and PATCH.</li>
     </ul>
 
     <h3 id="g-history">History</h3>
     <ul>
       <li>The list under the display keeps the last 100 calls you heard, newest at the top. Slide it to scroll.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
-      <li>While the history plays back, SKIP NEXT goes to the next newer call, AVOID leaves out that talkgroup's other calls, and the list follows the call playing.</li>
-      <li>Turning LIVE FEED off ends the playback and empties the queue, but history stays on the screen until the app is reopened.</li>
+      <li>While the history plays back, SKIP NEXT goes to the next newer call, AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
+      <li>Tapping LIVE FEED during the playback leaves the history and plays the queue, then live. A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
 
     <h3 id="g-select-talkgroups">Select Talkgroups</h3>
@@ -233,8 +257,9 @@
       <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, talkgroups, tags, groups, unit, minimum length, sort, emergency, encrypted and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
       <li>Results update as you change filters. <b>RESET</b> clears them all.</li>
       <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups.</li>
-      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it, then the newer results, then calls queued since Search opened, then live. Tap <b>■</b> to stop. The playing line scrolls to show the full time and the TG number.</li>
+      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it, then the newer results, then calls queued since Search opened, then live. Tap <b>■</b> to stop: that also turns <b>PAUSE</b> on, so nothing else plays. LIVE FEED stays on and new calls keep stacking in the queue. Tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
       <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
+      <li>Tap <b>⚙ COLUMNS</b> to choose what the lines show. The <b>still line</b> (lines that aren't playing) takes up to 5 fields, and the <b>scrolling line</b> (the one playing) can take any number, including <b>Unit names</b>, the names of the radios heard on the call. Tick a field to add it, and use <b>▲▼</b> to move it earlier or later. <b>DEFAULTS</b> puts a line back the way it came. <b>Scroll speed</b> sets how fast the playing line moves: Slow, Normal or Fast. ✕ or back returns to Search. Your choices are kept on this phone.</li>
       <li>If the Search screen is exited while playback from the Search screen is ongoing, the playback of search results will continue, then the queue, then live.</li>
     </ul>
 
@@ -259,6 +284,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.7.3"></script>
+<script type="module" src="app.js?v=0.7.4"></script>
 </body>
 </html>

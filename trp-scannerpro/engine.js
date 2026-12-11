@@ -8,6 +8,12 @@ export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
 export const entryKey = (e) => tgKey(e.record.short_name ?? "", e.record.talkgroup);
 
 const PLAYED_KEEP = 100;
+// The queue holds at most this many calls. Calls that come in while it's full aren't lost: the
+// time the first one started is kept (overflowFrom), and as the queue empties it's topped up, oldest
+// first, from the recorder's stored calls since then (through o.fetchSince). Until it has caught
+// up, new calls join that way too, so the queue stays in time order.
+export const QUEUE_MAX = 100;
+const startMs = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
 const REPLAY_STEP_MS = 1500;
 
 export class Scanner {
@@ -18,9 +24,14 @@ export class Scanner {
    * @param {Storage} [o.store]  where the talkgroup selection is remembered
    * @param {() => void} [o.onChange]
    * @param {(msg: string) => void} [o.onError]
+   * @param {(fromMs: number) => Promise<object[]>} [o.fetchSince]  stored calls that started at or after
+   *   fromMs, oldest first (used to top the queue up after it was full)
    */
-  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {} }) {
-    Object.assign(this, { player, urlFor, store, onChange, onError });
+  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {}, fetchSince = null }) {
+    Object.assign(this, { player, urlFor, store, onChange, onError, fetchSince });
+    this.overflowFrom = null; // ms: calls from this time on missed the full queue and wait to be fetched
+    this._refilling = false;
+    this._held = []; // calls that came in while a fetch was under way
     this.blocked = false; // a call is waiting for the first tap to start sound
     this.liveFeed = false;
     this.paused = false;
@@ -29,11 +40,12 @@ export class Scanner {
     this.avoided = new Set(); // tgKeys: this session only, never saved
     this.disabled = new Set(this._loadSelection()); // tgKeys turned off in Select Talkgroups (saved)
     this.queue = []; // entries waiting, oldest first
-    this.current = null; // { entry, from: "live" | "replay" | "search", resumeAt? }
+    this.current = null; // { entry, from: "live" | "replay" | "search", queued?, resumeAt? }
     this.display = null; // the entry the screen shows (stays after it ends)
     this.played = []; // entries listened to, newest first
     this.endedAt = null; // seconds into `display` where it stopped (for the talk time after it ends)
     this._seen = new Set(); // paths already offered to the queue
+    this._fresh = new WeakSet(); // calls that start the moment they arrive (nothing ahead of them)
     this._replayIdx = 0;
     this._replayAt = 0;
     this.search = null; // search playback: { list (oldest first), next (index to play next) }
@@ -101,6 +113,15 @@ export class Scanner {
     // Live Feed off: nothing is queued, unless Pause is on (then calls stack up).
     if (!this.liveFeed && !this.paused) return;
     if (!this.allowed(e)) return;
+    if (this.overflowFrom != null || this.queue.length >= QUEUE_MAX) {
+      // Full, or still catching up after it was: this call is fetched in its turn later.
+      if (this.overflowFrom == null) this.overflowFrom = startMs(e);
+      if (this._refilling) this._held.push(e); // may be newer than what the fetch under way returns
+      this._refill();
+      if (kick) this.onChange();
+      return;
+    }
+    if (kick && !this.current && !this.paused && !this.queue.length && !this.history && !this.search) this._fresh.add(e);
     this.queue.push(e);
     if (kick) {
       this._kick();
@@ -111,10 +132,22 @@ export class Scanner {
   // ---- keys ----
 
   toggleLiveFeed() {
+    // During a replay from the history (paused or not): leave the history, turn PAUSE off and go
+    // straight to the queue, then live. LIVE FEED stays on and the queue is kept. Pressed again,
+    // it turns off.
+    if (this.liveFeed && (this.current?.from === "replay" || this.history)) {
+      this.history = false;
+      this.paused = false;
+      this._stop();
+      this._kick();
+      this.onChange();
+      return true;
+    }
     if (this.liveFeed) {
       this.liveFeed = false;
       if (!this.paused) {
         this.queue = [];
+        this.overflowFrom = null;
         // ...and a run through the history.
         if (this.history) {
           this.history = false;
@@ -151,6 +184,7 @@ export class Scanner {
       if (!this.queue.length) return false;
       // Nothing playing but calls waiting (paused): drop the next one.
       this.queue.shift();
+      this._refill();
       this.onChange();
       return true;
     }
@@ -323,12 +357,17 @@ export class Scanner {
    */
   playSearchFrom(list, start, backfill = []) {
     this.liveFeed = true; // the queue collects from now, and live follows the results
+    this.paused = false; // starting a line ends a PAUSE (such as the one ■ turns on)
     const have = new Set([...this.queue.map((e) => e.path), ...this.played.map((e) => e.path), ...list.map((e) => e.path)]);
     this.queue = this.queue.filter((e) => !list.some((x) => x.path === e.path)); // played as results instead
     const add = backfill.filter((e) => !have.has(e.path) && this.allowed(e));
     if (add.length) {
       const t = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
       this.queue = [...this.queue, ...add].sort((a, b) => t(a) - t(b));
+      if (this.queue.length > QUEUE_MAX) {
+        if (this.overflowFrom == null) this.overflowFrom = t(this.queue[QUEUE_MAX]);
+        this.queue = this.queue.slice(0, QUEUE_MAX);
+      }
     }
     if (this.current?.from === "live") this.queue.unshift(this.current.entry);
     this.search = { list, next: start + 1 };
@@ -337,11 +376,13 @@ export class Scanner {
     return true;
   }
 
-  /** Stop the run through search results; the queue and live carry on. */
+  /** ■ on the playing search line: stop the run through search results and turn PAUSE on, so
+   *  nothing else starts. LIVE FEED and the queue are kept: new calls keep stacking up, and
+   *  releasing PAUSE plays them. */
   stopSearchPlayback() {
     this.search = null;
     if (this.current?.from === "search") this._stop();
-    this._kick();
+    this.paused = true;
     this.onChange();
   }
 
@@ -379,9 +420,55 @@ export class Scanner {
       const e = this.queue.shift();
       if (this.allowed(e)) {
         this._start(e, "live");
+        this.current.queued = !this._fresh.has(e); // it waited in the queue: QUEUE on the display
+        this._refill();
         return;
       }
     }
+    this._refill();
+  }
+
+  /** Room in the queue again after it was full: fetch the calls it missed, oldest first. */
+  async _refill() {
+    if (this.overflowFrom == null || this._refilling || this.queue.length >= QUEUE_MAX || !this.fetchSince) return;
+    if (!this.liveFeed && !this.paused) {
+      this.overflowFrom = null; // LIVE FEED went off: nothing is queued now
+      return;
+    }
+    this._refilling = true;
+    this._held = [];
+    const from = this.overflowFrom;
+    try {
+      const got = [...(await this.fetchSince(from)), ...this._held];
+      if (this.overflowFrom !== from) return; // cleared or reset meanwhile
+      const have = new Set([...this.queue, ...this.played].map((e) => e.path));
+      if (this.current) have.add(this.current.entry.path);
+      const missed = [...new Map(got.map((e) => [e.path, e])).values()]
+        .filter((e) => startMs(e) >= from && !have.has(e.path))
+        .sort((a, b) => startMs(a) - startMs(b));
+      const room = QUEUE_MAX - this.queue.length;
+      const take = [];
+      let rest = null;
+      for (const e of missed) {
+        this._seen.add(e.path);
+        if (!this.allowed(e)) continue;
+        if (take.length >= room) {
+          rest = e;
+          break;
+        }
+        take.push(e);
+      }
+      this.queue.push(...take);
+      // More than there was room for: carry on from the first one left over. Otherwise caught up.
+      this.overflowFrom = rest ? startMs(rest) : null;
+    } catch {
+      /* the recorder didn't answer: try again when the queue next moves */
+    } finally {
+      this._refilling = false;
+      this._held = [];
+    }
+    this._kick();
+    this.onChange();
   }
 
   _start(e, from) {
@@ -418,6 +505,7 @@ export class Scanner {
 
   _filterQueue() {
     this.queue = this.queue.filter((e) => this.allowed(e));
+    this._refill();
   }
 
   _loadSelection() {

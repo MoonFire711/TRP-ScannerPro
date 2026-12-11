@@ -33,7 +33,8 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
 - Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
   many talkgroups, tags and groups as you like. Results update as you change the filters, and
   playback runs on through newer results, then the queue, then live. Download mode saves calls as
-  WAV files.
+  WAV files. ⚙ COLUMNS picks and orders the fields on each line and sets how fast the playing
+  line scrolls.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
   lock screen.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings). ROTATE cycles portrait, landscape and auto.
@@ -111,7 +112,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 
 | Key | What it does |
 |---|---|
-| LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. |
+| LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. During a replay from the history, a press goes straight to the queue, then live, instead of turning LIVE FEED off (it also ends a PAUSE); press again to turn it off. |
 | HOLD SYS / HOLD TG (lights) | Only the system or talkgroup on screen plays. Other calls are dropped. Press again to release. |
 | PAUSE (light) | Stops mid-call while the queue keeps filling. Press again to carry on where it stopped. |
 | SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen. Avoids are left as they are. |
@@ -140,6 +141,15 @@ talkgroups **off** when its light is green, and all of them **on** when it's yel
 them on also lets back any of them that were avoided, as tapping an avoided talkgroup does. A
 talkgroup with both a tag and a group is changed by either key.
 
+### The queue
+
+The queue (Q on the display) holds up to 100 calls. When it's full, Q shows **Q:100+** and newer
+calls wait on the recorder instead. As the queue plays down, it's topped up from the calls TRP
+stored since it filled, oldest first, so nothing is skipped and everything plays in the order it
+was recorded. Talkgroup choices, holds and avoids apply to those calls too. While calls that
+waited in the queue are playing, the display shows a **QUEUE** flag and Q: blinks. Without TRP's call store
+turned on, only the recent calls the recorder sends the app can be pulled in.
+
 ### Playing back the history
 
 Going back with REPLAY LAST (quick repeated taps or a hold) or double-tapping a line in the
@@ -161,7 +171,9 @@ While it runs:
 - AVOID skips the call playing and leaves out that talkgroup's other calls in the run. Calls from
   talkgroups turned off, or outside HOLD SYS / HOLD TG, are left out too.
 - REPLAY LAST restarts the call playing, or steps further back with quick taps or a hold.
-- Turning LIVE FEED off ends the run and empties the queue, as it does any other time.
+- LIVE FEED ends the run and goes straight to the queue, then live. LIVE FEED stays on (its light
+  turns green), the queue is kept, and a PAUSE is ended too. Press it again to turn it off, which
+  empties the queue as usual.
 
 ### Search
 
@@ -179,8 +191,18 @@ While it runs:
 - The filters fold away under **FILTER** (with a funnel icon) so more results fit on screen. Tap it
   to open or fold them. Search always opens with them folded, and while folded a yellow number on
   FILTER shows how many are set.
+- ■ on the playing line stops it and turns PAUSE on. LIVE FEED stays on and the queue keeps
+  filling. Release PAUSE to play the queue. Starting another line turns PAUSE off again.
+- Each line that starts playing is scrolled to the middle of the results, as in the history.
 - Each line shows the date, time (hh:mm), length, system and name. The playing line scrolls with
   the full time (hh:mm:ss) and the TG number added.
+- **⚙ COLUMNS** (next to FILTER) picks what the lines show. Tick fields for the **still line**
+  (lines that aren't playing, up to 5) and, separately, for the **scrolling line** (the one
+  playing). ▲▼ move a ticked field earlier or later. The fields are date, time (hh:mm or
+  hh:mm:ss), length, system, site, system type, talkgroup name, TG number, description, tag, group,
+  frequency (MHz), the unit IDs and unit names (radio aliases) heard on the call, and the EMERG and ENC flags. **DEFAULTS** puts a
+  line back to the lines described above. **Scroll speed** is Slow, Normal (the default) or Fast.
+  The choices are kept in this browser.
 
 The Android back button or back swipe closes Search, Select TG and Settings. Encrypted calls with no
 usable audio are skipped. Lock-screen and headset next/previous buttons work as SKIP and REPLAY.

@@ -25,5 +25,6 @@ await p.tap('[data-act="skip"]'); await p.waitForTimeout(400); s = await st(); c
 await p.tap('[data-act="avoid"]'); await p.waitForTimeout(400); s = await st(); console.log("AVOID -> skips to (expected", names[2], "unless same TG):", s.name, s.live);
 await p.tap('[data-act="pause"]'); await p.waitForTimeout(3500); s = await st(); console.log("PAUSE 3.5 s:", s.name, s.q, s.live);
 await p.tap('[data-act="pause"]'); await p.waitForTimeout(300); s = await st(); console.log("unpause:", s.name, s.q, s.live);
-await p.tap('[data-act="live"]'); await p.waitForTimeout(400); s = await st(); console.log("LIVE FEED off ends the run:", s.name, s.q, s.live, await p.evaluate(()=>document.getElementById("lcd").classList.contains("lit")));
+await p.tap('[data-act="live"]'); await p.waitForTimeout(400); s = await st(); console.log("LIVE FEED during the run jumps to the queue (expected light on):", s.name, s.q, s.live);
+await p.tap('[data-act="live"]'); await p.waitForTimeout(400); s = await st(); console.log("LIVE FEED again turns it off:", s.name, s.q, s.live, await p.evaluate(()=>document.getElementById("lcd").classList.contains("lit")));
 console.log(errs); await b.close();

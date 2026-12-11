@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.7.4]
+
+### Added
+- Search: a **⚙ COLUMNS** button next to FILTER opens Search Columns, where you pick the fields on
+  the still lines (up to 5) and, separately, on the playing line's scrolling text, and put them in
+  order with ▲▼. Fields: date, time (hh:mm or hh:mm:ss), length, system, site, system type,
+  talkgroup name, TG number, description, tag, group, frequency (MHz), unit IDs, unit names (the
+  radio aliases shown under TGID on the display) and the EMERG and ENC flags. Each line has a
+  **DEFAULTS** key, and the defaults are the lines as they were in 0.7.3. The choices are kept in
+  this browser.
+- Search Columns: a **Scroll speed** choice of Slow, Normal or Fast for the playing line.
+
+### Changed
+- Search: the playing line scrolls faster by default: Normal is 50 pixels a second (it was 30,
+  which is now Slow). Fast is 75.
+- Search: ■ on the playing line now also turns PAUSE on, so playback stops there. LIVE FEED stays
+  on and new calls keep stacking in the queue; release PAUSE to play them. Before, the queue and
+  live carried on playing after the search results were stopped.
+- Search: starting a line (▶ or a double-tap) turns PAUSE off, so after the search results the
+  queue and live play on.
+- Queue: holds up to 100 calls. Calls that come in while it's full aren't lost: Q shows **100+**,
+  and as the queue empties it's topped up, oldest first, from the calls the recorder stored since
+  it filled (with talkgroup choices, holds and avoids applied). Before, it had no limit.
+- LIVE FEED during a replay from the history no longer turns LIVE FEED off and empties the queue.
+  It leaves the history and plays the queue, then live; LIVE FEED stays on (its light turns
+  green), and a PAUSE is ended too. Pressed again, LIVE FEED turns off as before.
+- Display: a **QUEUE** flag shows while a call that waited in the queue plays, and the Q: count
+  blinks while queued calls are playing down.
+- Search: each line that starts playing is scrolled to the middle of the results, as the history
+  on the main screen does (near the top of the list it can't scroll further). Before, the list
+  scrolled only as far as needed to show the line.
+- History and Search: the list glides to the playing line instead of jumping: quickly (about a
+  quarter second) when you start playback on a line, more slowly (about 0.7 s) as each next call
+  starts. Touching or scrolling the list stops the glide.
+- Search: the fields on the playing line's scrolling text sit closer together (two spaces instead
+  of three). The wider gap before the text repeats is unchanged.
+
+### Fixed
+- Search: the playing line no longer draws over the column headings when it scrolls up under them.
+
 ## [0.7.3]
 
 ### Changed

@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.3";
-import { StreamPlayer } from "./player.js?v=0.7.3";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.4";
+import { StreamPlayer } from "./player.js?v=0.7.4";
 
-const VERSION = "0.7.3";
+const VERSION = "0.7.4";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -38,6 +38,7 @@ const scanner = new Scanner({
   urlFor: (e) => rec.callUrl(e, "wav"),
   onChange: () => scheduleDraw(),
   onError: (m) => toast(m),
+  fetchSince: callsSince,
 });
 
 let primed = false;
@@ -163,8 +164,14 @@ function draw() {
   $("linkLed").classList.toggle("up", rec.connected);
   $("soundAsk").hidden = !(scanner.blocked && (scanner.liveFeed || scanner.current));
   setText("link", !rec.connected ? "NO LINK" : rec.phase.phase !== "running" ? "REC IDLE" : "");
-  setText("queue", `Q:${scanner.queue.length}`);
-  setText("searchQueue", `Q:${scanner.queue.length}`);
+  // "+": the queue was full and more calls are waiting to be pulled in as it empties.
+  const q = `Q:${scanner.queue.length}${scanner.overflowFrom != null ? "+" : ""}`;
+  setText("queue", q);
+  setText("searchQueue", q);
+  // Q: blinks while queued calls are playing down; steady when it's empty or nothing plays from it.
+  const draining = !!scanner.current?.queued && !scanner.paused && scanner.queue.length > 0;
+  $("queue").classList.toggle("draining", draining);
+  $("searchQueue").classList.toggle("draining", draining);
 
   if (r) {
     setText("system", systemLabel(r.short_name));
@@ -222,6 +229,7 @@ function drawFlags() {
   if (scanner.avoided.size) f.push([`AVOID ${scanner.avoided.size}`]);
   if (scanner.current?.from === "replay") f.push(["REPLAY"]);
   if (scanner.current?.from === "search") f.push(["SEARCH"]);
+  if (scanner.current?.queued) f.push(["QUEUE"]);
   if (r?.emergency) f.push(["EMERGENCY", "alert"]);
   if (r?.encrypted) f.push(["ENC"]);
   if (r?.patched_talkgroups?.length) f.push(["PATCH"]);
@@ -254,13 +262,46 @@ function followHistory() {
   const run = cur.from === "replay" && scanner.history;
   followed = { path: cur.entry.path, from: cur.from, run };
   if (!run && !wasRun) return;
-  const row = $("history").querySelector("tr.now");
-  const wrap = document.querySelector(".history-wrap");
+  // Starting a run scrolls quickly; each next call of the run scrolls more slowly.
+  centerRow(document.querySelector(".history-wrap"), $("history").querySelector("tr.now"), run && !wasRun ? SCROLL_FAST_MS : SCROLL_NEXT_MS);
+}
+// Scrolls a list so `row` sits in the middle of it, below the sticky headings. Near the ends the
+// list can't scroll further, so the line sits higher or lower instead. Used by the history and
+// by Search's results.
+// It glides there over `ms` (eased, timed here so it's the same in every browser): quickly when
+// playback starts on a line, more slowly as each next call starts. Touching or scrolling the list
+// stops the glide where it is.
+const SCROLL_FAST_MS = 280;
+const SCROLL_NEXT_MS = 700;
+function centerRow(wrap, row, ms = SCROLL_FAST_MS) {
   if (!row || !wrap) return;
   const head = wrap.querySelector("thead")?.offsetHeight ?? 0;
   const rowTop = row.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop;
   const middle = rowTop - head - (wrap.clientHeight - head - row.offsetHeight) / 2;
-  wrap.scrollTo({ top: Math.max(0, middle), behavior: "smooth" });
+  glide(wrap, Math.min(Math.max(0, middle), wrap.scrollHeight - wrap.clientHeight), ms);
+}
+function glide(wrap, to, ms) {
+  wrap._glide?.stop();
+  const from = wrap.scrollTop;
+  if (Math.abs(to - from) < 1) return;
+  const t0 = performance.now();
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2); // ease in and out
+  let raf = 0;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    for (const e of ["wheel", "touchstart", "pointerdown"]) wrap.removeEventListener(e, stop);
+    if (wrap._glide === g) wrap._glide = null;
+  };
+  const g = { stop };
+  wrap._glide = g;
+  for (const e of ["wheel", "touchstart", "pointerdown"]) wrap.addEventListener(e, stop, { passive: true });
+  const step = (now) => {
+    const x = Math.min(1, (now - t0) / ms);
+    wrap.scrollTop = from + (to - from) * ease(x);
+    if (x < 1) raf = requestAnimationFrame(step);
+    else stop();
+  };
+  raf = requestAnimationFrame(step);
 }
 
 // on: true (green), false (red) or "some" (amber, as in Select Talkgroups).
@@ -758,6 +799,22 @@ function matches(f, e) {
   return true;
 }
 
+// The recorder's stored calls that started at or after `from` (ms), for topping up the queue after
+// it was full. Without a call store, the recent calls the recorder sent are all there is.
+async function callsSince(from) {
+  if (!rec.capabilities.includes("calls")) return rec.history.filter((e) => startMs(e) >= from);
+  const out = [];
+  let cursor;
+  for (let page = 0; page < 20; page++) {
+    const res = await rec.queryCalls({ from, limit: 500, ...(cursor ? { cursor } : {}) });
+    if (res.error) throw new Error(res.error);
+    out.push(...res.entries);
+    cursor = res.next;
+    if (!cursor) break;
+  }
+  return out;
+}
+
 async function fetchMatches(f, cursor, want, maxPages) {
   // Pages through the recorder's call store (server filters: system, talkgroup, unit, time),
   // keeping what also passes the filters it doesn't have (tag, group, length, …).
@@ -834,20 +891,29 @@ function drawResults() {
       const btn = dl
         ? `<a class="play-btn" href="${esc(rec.callUrl(e, "wav"))}" download="${esc(`${r.short_name}-${r.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.wav`)}" aria-label="Download">⬇</a>`
         : `<button class="play-btn" data-i="${i}" aria-label="Play">▶</button>`;
-      // A still line shows hh:mm and no TG; the playing line's scrolling text has hh:mm:ss and the TG.
-      const strip = [mmdd(d), hms(d), dur(r.call_length), r.short_name, tgName(r), r.talkgroup].join("   ");
-      return `<tr data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td><td>${mmdd(d)}</td><td>${hm(d)}</td><td>${dur(r.call_length)}</td><td>${esc(r.short_name)}</td><td>${esc(tgName(r))}</td></tr>`;
+      // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
+      const strip = cols.strip
+        .map((id) => COL[id])
+        .map((c) => (c.strip ?? c.get)(r, d))
+        .filter((v) => v != null && v !== "")
+        .join("  "); // two spaces between fields; the wider gap before it repeats is the strip's own padding
+      const cells = cols.still.map((id) => `<td>${esc(String(COL[id].get(r, d) ?? ""))}</td>`).join("");
+      return `<tr data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
     })
     .join("");
+  $("resultsHead").innerHTML = `<tr><th></th>${cols.still.map((id) => `<th>${esc(COL[id].head)}</th>`).join("")}</tr>`;
   $("searchMore").hidden = search.done;
   markSearchPlaying();
 }
 let lastMarked = null;
+let searchStarted = false; // set when a line is started by hand, until it's been scrolled to
 function markSearchPlaying() {
   const now = scanner.current?.from === "search" ? scanner.current.entry.path : null;
   for (const tr of $("results").rows) {
     const on = tr.dataset.path === now;
-    if (on && now !== lastMarked) tr.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // Each search call that starts is scrolled to the middle of the results, as the history does.
+    // Quickly when playback starts on a line (▶ or a double-tap), more slowly as the run moves on.
+    if (on && now !== lastMarked) centerRow($("searchPanel").querySelector(".panel-body"), tr, searchStarted ? SCROLL_FAST_MS : SCROLL_NEXT_MS);
     tr.classList.toggle("now", on);
     if (on) startRowScroll(tr);
     else stopRowScroll(tr);
@@ -855,10 +921,13 @@ function markSearchPlaying() {
     if (b) b.textContent = on ? "■" : "▶";
   }
   lastMarked = now;
+  if (now) searchStarted = false;
 }
 // The playing search line scrolls as one strip, right to left, so the whole line can be read.
 // Only the stop button stays put. The row's own cells are kept and put back when it stops.
-const SCROLL_PX_PER_SEC = 30; // fairly slow
+// Search > COLUMNS > Scroll speed (saved): pixels a second.
+const SCROLL_SPEEDS = { slow: 30, normal: 50, fast: 75 };
+let scrollSpeed = SCROLL_SPEEDS[pref.get("scrollSpeed", "normal")] ? pref.get("scrollSpeed", "normal") : "normal";
 function startRowScroll(tr) {
   if (tr._scrollCells) return;
   const cells = [...tr.cells].slice(1);
@@ -885,7 +954,7 @@ function startRowScroll(tr) {
   if (dist) {
     tr._scrollAnim = run.animate(
       [{ transform: "translateX(0)" }, { transform: `translateX(-${dist}px)` }],
-      { duration: (dist / SCROLL_PX_PER_SEC) * 1000, iterations: Infinity, easing: "linear" },
+      { duration: (dist / SCROLL_SPEEDS[scrollSpeed]) * 1000, iterations: Infinity, easing: "linear" },
     );
   }
 }
@@ -905,6 +974,7 @@ function playSearchRow(i) {
   const list = [...search.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
   const start = list.indexOf(e);
   const backfill = rec.history.filter((h) => startMs(h) >= searchOpenedAt);
+  searchStarted = true;
   scanner.playSearchFrom(list, start, backfill);
   beep();
   markSearchPlaying();
@@ -983,6 +1053,123 @@ $("searchReset").onclick = () => {
   searchSoon(0);
 };
 $("searchMore").onclick = () => (beep(), runSearch(true));
+
+// ---------- Search > COLUMNS ----------
+// The fields a search line can show. get() gives the still line's cell; strip() (when set) the text
+// for the playing line's scrolling strip, where there are no column headings.
+const unitIds = (r) => [...new Set((r.srcList?.length ? r.srcList.map((s) => s.src) : [r.src]).filter((u) => u > 0))];
+// The names (aliases) of the radios heard on a call, as the display shows them under TGID: the tag
+// the recording carries, or the recorder's unit list. Units with no name are left out.
+const unitNames = (r) => {
+  const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
+  const names = list.filter((u) => u.src > 0).map((u) => u.tag || rec.unitName(r.short_name, u.src) || "");
+  return [...new Set(names.filter(Boolean))];
+};
+const mhz = (f) => (f / 1e6).toFixed(5).replace(/0$/, "");
+const COLUMNS = [
+  { id: "date", label: "Date (mm/dd)", head: "Date", get: (r, d) => mmdd(d) },
+  { id: "time", label: "Time (hh:mm)", head: "Time", get: (r, d) => hm(d) },
+  { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
+  { id: "len", label: "Length", head: "Dur", get: (r) => dur(r.call_length) },
+  { id: "system", label: "System", head: "System", get: (r) => r.short_name },
+  { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
+  { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
+  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r) },
+  { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
+  { id: "desc", label: "Description", head: "Desc", get: (r) => r.talkgroup_description || tgInfo(r.short_name, r.talkgroup)?.description || "" },
+  { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
+  { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
+  { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
+  { id: "unitNames", label: "Unit names", head: "Unit names", get: (r) => unitNames(r).join(", ") },
+  { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
+  { id: "flags", label: "EMERG / ENC flags", head: "Flags", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
+];
+const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
+const STILL_MAX = 5;
+// The defaults are the lines as they were before COLUMNS.
+const COL_DEFAULTS = { still: ["date", "time", "len", "system", "name"], strip: ["date", "timeSec", "len", "system", "name", "tg"] };
+function savedCols(list) {
+  const v = pref.get(`cols.${list}`, null);
+  let ids = Array.isArray(v) ? [...new Set(v.filter((id) => COL[id]))] : [];
+  if (list === "still") ids = ids.slice(0, STILL_MAX);
+  return ids.length ? ids : [...COL_DEFAULTS[list]];
+}
+const cols = { still: savedCols("still"), strip: savedCols("strip") };
+function saveCols(list) {
+  const same = cols[list].join() === COL_DEFAULTS[list].join();
+  if (same) {
+    try { localStorage.removeItem(`ts.cols.${list}`); } catch { /* private mode */ }
+  } else pref.set(`cols.${list}`, cols[list]);
+}
+// Each list: the ticked fields in their order (▲▼ move them), then the unticked ones.
+function drawColumns() {
+  for (const list of ["still", "strip"]) {
+    const on = cols[list];
+    const order = [...on, ...COLUMNS.map((c) => c.id).filter((id) => !on.includes(id))];
+    $(`${list}Cols`).innerHTML = order
+      .map((id) => {
+        const i = on.indexOf(id);
+        const ticked = i >= 0;
+        const full = list === "still" && !ticked && on.length >= STILL_MAX;
+        const last = ticked && on.length === 1; // a line keeps at least one field
+        return `<li class="col-row${ticked ? " on" : ""}" data-id="${id}">
+          <label><input type="checkbox" ${ticked ? "checked" : ""} ${full || last ? "disabled" : ""}><span>${esc(COL[id].label)}</span></label>
+          <button type="button" class="small-key arrow" data-move="-1" aria-label="Move up" ${!ticked || i === 0 ? "disabled" : ""}>▲</button><button type="button" class="small-key arrow" data-move="1" aria-label="Move down" ${!ticked || i === on.length - 1 ? "disabled" : ""}>▼</button>
+        </li>`;
+      })
+      .join("");
+  }
+  $("stillCount").textContent = `${cols.still.length} of ${STILL_MAX}`;
+  for (const k of document.querySelectorAll("[data-speed]")) {
+    const sel = k.dataset.speed === scrollSpeed;
+    k.classList.toggle("sel", sel);
+    k.setAttribute("aria-pressed", String(sel));
+  }
+}
+// COLUMNS opens on top of Search; ✕ or back returns to Search.
+$("columnsBtn").onclick = () => {
+  beep();
+  history.replaceState({ panel: "searchPanel", columns: true }, "");
+  history.pushState({ panel: "columnsPanel" }, "");
+  drawColumns();
+  $("searchPanel").hidden = true;
+  $("columnsPanel").hidden = false;
+  $("columnsPanel").querySelector(".panel-body").scrollTop = 0;
+};
+$("columnsPanel").addEventListener("change", (ev) => {
+  const box = ev.target.closest('input[type="checkbox"]');
+  if (!box) return;
+  const list = box.closest(".col-list").dataset.list;
+  const id = box.closest(".col-row").dataset.id;
+  const on = cols[list];
+  if (box.checked && !on.includes(id) && !(list === "still" && on.length >= STILL_MAX)) on.push(id);
+  else if (!box.checked && on.length > 1) on.splice(on.indexOf(id), 1);
+  saveCols(list);
+  beep();
+  drawColumns();
+});
+$("columnsPanel").addEventListener("click", (ev) => {
+  const mv = ev.target.closest("[data-move]");
+  const def = ev.target.closest("[data-col-defaults]");
+  const sp = ev.target.closest("[data-speed]");
+  if (mv) {
+    const list = mv.closest(".col-list").dataset.list;
+    const on = cols[list];
+    const i = on.indexOf(mv.closest(".col-row").dataset.id);
+    const j = i + Number(mv.dataset.move);
+    if (i < 0 || j < 0 || j >= on.length) return;
+    [on[i], on[j]] = [on[j], on[i]];
+    saveCols(list);
+  } else if (def) {
+    cols[def.dataset.colDefaults] = [...COL_DEFAULTS[def.dataset.colDefaults]];
+    saveCols(def.dataset.colDefaults);
+  } else if (sp) {
+    scrollSpeed = sp.dataset.speed;
+    pref.set("scrollSpeed", scrollSpeed);
+  } else return;
+  beep();
+  drawColumns();
+});
 
 // ---------- orientation ----------
 // Portrait lock by default. ROTATE cycles PORTRAIT → LANDSCAPE → AUTO (follows the phone).
@@ -1434,7 +1621,7 @@ for (const type of ["pointerup", "pointercancel"]) {
   }, { capture: true });
 }
 
-const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel"];
+const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel"];
 addEventListener("popstate", () => {
   if (layoutEditing) endLayout(false); // back cancels Button Layout
   for (const id of panels) $(id).hidden = true;
@@ -1443,6 +1630,11 @@ addEventListener("popstate", () => {
     history.replaceState({ panel: "menuPanel" }, "");
     $("menuPanel").hidden = false;
     drawMenu();
+  } else if (history.state?.panel === "searchPanel" && history.state.columns) {
+    // Back from COLUMNS returns to Search, with its lines redrawn in the new columns.
+    history.replaceState({ panel: "searchPanel" }, "");
+    $("searchPanel").hidden = false;
+    if (search) drawResults();
   } else if (history.state?.panel) history.replaceState(null, "");
   scheduleDraw(); // LIVE FEED's light depends on whether Search is open
 });

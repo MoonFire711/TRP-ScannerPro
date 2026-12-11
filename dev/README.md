@@ -11,7 +11,7 @@ Not needed on the server. These let you try the app without a real recorder.
   ```
   Then open http://localhost:8099/.
 - `*-test.mjs`: browser tests (`search-test` run-on playback, `live-filter-test` the search filters,
-  `tag-group-test` the tag and group keys and multi-select filters, `collapse-test` and `system-bar-test` folding systems, `avoid-test`, `backlight-test`, `live-light-test`, `hold-keys-test`, `history-run-test`, `history-single-test`, `history-scroll-test`, `history-noscroll-test`, `rotate-hold-test`, `volume-hold-test`, `reset-test` (Search RESET clears every filter), `fullscreen-test` (Menu Fullscreen on/off), `search-view-test` (FILTER folding, still and playing search lines, the SELECT TG light), `guide-test` (Menu > USER'S GUIDE), `button-layout-test` and `layout-touch-test` (Settings > BUTTON LAYOUT),
+  `tag-group-test` the tag and group keys and multi-select filters, `collapse-test` and `system-bar-test` folding systems, `avoid-test`, `backlight-test`, `live-light-test`, `hold-keys-test`, `history-run-test`, `history-single-test`, `history-scroll-test`, `history-noscroll-test`, `rotate-hold-test`, `volume-hold-test`, `reset-test` (Search RESET clears every filter), `fullscreen-test` (Menu Fullscreen on/off), `search-view-test` (FILTER folding, still and playing search lines, the SELECT TG light), `columns-test` (Search > COLUMNS: fields, order, the 5-field cap, DEFAULTS, scroll speed, unit names, ■ turning PAUSE on and keeping LIVE FEED and the queue), `search-center-test` (the playing search line glides to the middle of the list), `queue-cap-test` (the 100-call queue; run the mock with `EVERY=120`), `live-jump-test` (LIVE FEED during a history replay, the QUEUE flag, the blinking Q:), `guide-test` (Menu > USER'S GUIDE), `button-layout-test` and `layout-touch-test` (Settings > BUTTON LAYOUT),
   `scroll-line-test`, `firefox-touch-test`) run with [Playwright](https://playwright.dev/) against the mock:
   ```bash
   npm install playwright && npx playwright install chromium
@@ -19,3 +19,5 @@ Not needed on the server. These let you try the app without a real recorder.
   ```
   Set `CHROME=/path/to/chrome` to use an installed Chrome, or `URL=` to point at another address.
 - `make_icons.py`: draws the app icons (needs Python with Pillow).
+- `queue-cap-engine-test.mjs`: the queue cap in the playback engine alone, no browser or mock:
+  `node dev/queue-cap-engine-test.mjs`.
