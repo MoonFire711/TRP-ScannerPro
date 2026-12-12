@@ -21,6 +21,8 @@
   (shape, press motion, hints) with no color, like a scanner with its key backlight turned off.
   Anyone who had Classic oval picked gets Backlight off. ROTATE's hold cycles through it as before.
   The screenshot `classic-keys.png` is now `backlight-off-keys.png`.
+- Screenshots: all retaken for 0.7.7 (orange keys, Search, Select Talkgroups, Backlight off keys),
+  plus a new one of Night mode (`night-mode.png`).
 - Search: the filters' **RESET** button now sits at the bottom right, below all the filters (it was
   at the bottom left). It works the same.
 

@@ -22,6 +22,10 @@
       "caption": "Search below the display, with its FILTER and COLUMNS keys"
     },
     {
+      "path": "screenshots/night-mode.png",
+      "caption": "Night mode: the red-amber backlight (hold HOLD TG)"
+    },
+    {
       "path": "screenshots/backlight-off-keys.png",
       "caption": "Backlight off key style: the same keys with no color"
     }

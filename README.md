@@ -27,7 +27,10 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
 - Key styles: glowing orange (default), green, blue, cyan, red, purple or yellow, or Backlight off (the same keys with no color),
-  chosen in ⚙ Settings.
+  chosen in ⚙ Settings. Every key moves down while it's touched or held, like a real button.
+- **Night mode** (hold HOLD TG): the display glows red-amber, like an old dispatch-desk scanner.
+- **Screen backlight off** (⚙ Settings, or hold HOLD SYS): the display stays unlit while calls play.
+- **Playback speed** from 0.5x to 2.0x (⚙ Settings), with voices kept at their normal pitch.
 - Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
   turn all of their talkgroups on or off at once.
 - Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
@@ -39,9 +42,13 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
   lock screen.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings). ROTATE cycles portrait, landscape and auto.
 
-| Select Talkgroups | Search | Backlight off keys |
-|---|---|---|
-| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) | ![Backlight off keys](trp-scannerpro/screenshots/backlight-off-keys.png) |
+| Select Talkgroups | Search |
+|---|---|
+| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) |
+
+| Night mode | Backlight off keys |
+|---|---|
+| ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Backlight off keys](trp-scannerpro/screenshots/backlight-off-keys.png) |
 
 ## Install
 
