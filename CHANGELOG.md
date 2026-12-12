@@ -9,10 +9,31 @@
   same spot at the new speed. When the speed isn't normal, the top of the display shows it in the
   middle, such as **SPD 1.5x** (NO LINK or REC IDLE takes that spot while showing). The speed is kept
   in this browser. At 1.0x calls play exactly as before.
+- Settings: **Screen backlight off**, a checkbox under Keep the screen on. Checked, the display
+  doesn't light up while calls play, in day or Night mode, and the playing line in the history and
+  Search takes the unlit display's color instead of the bright highlight. Off at first, and kept in
+  this browser.
+- HOLD SYS: **hold** to turn the screen backlight off or on (the same setting). The key shows
+  **Backlight**.
 
 ### Changed
+- Key style: **Classic oval** is replaced by **Backlight off**, the same keys as the glowing styles
+  (shape, press motion, hints) with no color, like a scanner with its key backlight turned off.
+  Anyone who had Classic oval picked gets Backlight off. ROTATE's hold cycles through it as before.
+  The screenshot `classic-keys.png` is now `backlight-off-keys.png`.
 - Search: the filters' **RESET** button now sits at the bottom right, below all the filters (it was
   at the bottom left). It works the same.
+
+- A long press on HOLD SYS now turns the screen backlight off or on; before, it held the system
+  like a tap. A tap still holds the system.
+
+### Fixed
+- Keys: every key now shows its pressed motion for as long as it's touched or held, long presses
+  included (a held HOLD TG, for Night mode, looked let go), and comes back up as soon as it's let go
+  or the finger slides off it. Before, a quick tap on HOLD TG or HOLD SYS could leave the key looking
+  stuck down.
+- The retro reboot (SEARCH held 3 s) turns PAUSE on only while LIVE FEED is on. With LIVE FEED off,
+  PAUSE stays off. Closing it still turns off only a PAUSE it turned on.
 
 ## [0.7.6]
 

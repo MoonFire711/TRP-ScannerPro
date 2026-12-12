@@ -4,10 +4,18 @@ import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.7";
 import { StreamPlayer } from "./player.js?v=0.7.7";
 
 const VERSION = "0.7.7";
-// Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
-const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
+// Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
+// off": the same keys with no color).
+const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "unlit"];
+// Saved names from earlier versions: "glow" (before v0.6.3) is orange; "classic" (the oval keys,
+// taken out in v0.7.7) is unlit.
+function keyStyleOf(v) {
+  if (v === "glow") return "orange";
+  if (v === "classic") return "unlit";
+  return KEY_STYLES.includes(v) ? v : "orange";
+}
 function applyKeyStyle(v) {
-  if (v === "glow") v = "orange"; // the name used before v0.6.3
+  v = keyStyleOf(v);
   for (const c of KEY_STYLES) document.body.classList.toggle(`keys-${c}`, v === c);
 }
 const $ = (id) => document.getElementById(id);
@@ -28,9 +36,25 @@ const pref = {
     }
   },
 };
-applyKeyStyle(pref.get("keyStyle", "orange"));
+{
+  const v = keyStyleOf(pref.get("keyStyle", "orange"));
+  if (v !== pref.get("keyStyle", "orange")) pref.set("keyStyle", v); // an old name: keep the new one
+  applyKeyStyle(v);
+}
 // Night mode (HOLD TG held): the red-amber backlight, kept in this browser.
 document.body.classList.toggle("night", pref.get("night", false));
+// Settings > Screen backlight off: the display doesn't light up while calls play.
+let backlightOff = pref.get("backlightOff", false);
+// body.backlight-off: the playing line in the history and Search takes the unlit display's color too.
+document.body.classList.toggle("backlight-off", backlightOff);
+function setBacklightOff(on) {
+  backlightOff = on;
+  pref.set("backlightOff", on);
+  document.body.classList.toggle("backlight-off", on);
+  const box = document.getElementById("backlightOffOpt");
+  if (box) box.checked = on;
+  scheduleDraw();
+}
 
 // ---------- recorder link ----------
 const rec = new TrunkClient({ historyLimit: 500 });
@@ -161,7 +185,9 @@ function draw() {
   const r = e?.record;
   countStats();
   const lcd = $("lcd");
-  lcd.classList.toggle("lit", backlightOn());
+  // Settings > Screen backlight off: the display stays unlit while calls play (day and Night mode).
+  const lightUp = backlightOn();
+  lcd.classList.toggle("lit", lightUp && !backlightOff);
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
 
   $("linkLed").classList.toggle("up", rec.connected);
@@ -394,7 +420,10 @@ function fmtHours(s) {
 function openEgg() {
   if (egg) return;
   saveStats();
-  const pausedByEgg = !scanner.paused;
+  // PAUSE goes on only while LIVE FEED is on (so live calls stack in the queue instead of
+  // playing under the boot screen); with LIVE FEED off it stays as it was. Closing undoes only
+  // a PAUSE turned on here.
+  const pausedByEgg = scanner.liveFeed && !scanner.paused;
   if (pausedByEgg) scanner.togglePause();
   egg = { pausedByEgg, timers: [] };
   history.pushState({ ...(history.state ?? {}), egg: true }, "");
@@ -579,7 +608,7 @@ const actions = {
   volUp: () => (setVol(vol + 1), true),
 };
 // Long presses (0.6 s): AVOID clears every avoid, SELECT TG turns every talkgroup back on,
-// HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
+// HOLD SYS turns Screen backlight off on or off, HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
 // ROTATE moves to the next key style. The tap that ends a long press does nothing else.
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
@@ -601,6 +630,13 @@ const holdActions = {
     if (!ok) toast("Nothing played yet");
     return ok;
   },
+  // HOLD SYS held: Screen backlight off, on or off (the same as the Settings checkbox). A tap still
+  // holds the system.
+  holdSys() {
+    setBacklightOff(!backlightOff);
+    toast(backlightOff ? "Screen backlight off" : "Screen backlight on");
+    return true;
+  },
   // HOLD TG held: Night mode on or off (a tap still holds the talkgroup).
   holdTg() {
     const on = !pref.get("night", false);
@@ -621,7 +657,7 @@ const holdActions = {
   // ROTATE held: the next key style, saved as if picked in ⚙ Menu.
   orient() {
     const cur = pref.get("keyStyle", "orange");
-    const v = KEY_STYLES[(KEY_STYLES.indexOf(cur === "glow" ? "orange" : cur) + 1) % KEY_STYLES.length];
+    const v = KEY_STYLES[(KEY_STYLES.indexOf(keyStyleOf(cur)) + 1) % KEY_STYLES.length];
     pref.set("keyStyle", v);
     applyKeyStyle(v);
     $("keyStyleOpt").value = v;
@@ -710,6 +746,69 @@ for (const act of ["volDown", "volUp"]) {
   for (const e of ["pointercancel", "pointerleave"]) k.addEventListener(e, (ev) => ev.pointerType === "mouse" && volHoldEnd());
   for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, volHoldEnd);
   k.addEventListener("contextmenu", (ev) => ev.preventDefault()); // no long-press menu
+}
+
+// The pressed look of every key follows the finger (or mouse button), not the browser's :active:
+// phones drop :active during a long press (so a held key looked let go) and can leave it on
+// after a quick tap (so a key looked stuck down). A key goes down on touch/press, stays down
+// while held (long presses too), and comes back up the moment it's let go or the finger slides
+// off it. A very quick tap still shows the motion: the key stays down at least 90 ms.
+{
+  document.body.classList.add("js-press");
+  const MIN_DOWN_MS = 90;
+  let down = null;
+  let downAt = 0;
+  let upTimer = null;
+  const up = (k) => k.classList.remove("pressed");
+  const release = () => {
+    if (!down) return;
+    const k = down;
+    down = null;
+    const wait = MIN_DOWN_MS - (performance.now() - downAt);
+    if (wait > 0) upTimer = setTimeout(() => up(k), wait);
+    else up(k);
+  };
+  const press = (ev) => {
+    const k = ev.target.closest?.(".key");
+    if (!k) return;
+    if (down === k) return; // pointerdown and touchstart for the same press
+    if (down) up(down);
+    clearTimeout(upTimer);
+    for (const o of document.querySelectorAll(".key.pressed")) if (o !== k) up(o);
+    down = k;
+    downAt = performance.now();
+    k.classList.add("pressed");
+  };
+  const keys = document.querySelector(".keys");
+  keys.addEventListener("touchstart", press, { passive: true });
+  keys.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && press(ev));
+  // Let go anywhere (a finger lifting elsewhere doesn't let go of a key another finger holds).
+  const touchUp = (ev) => {
+    if (down && [...ev.touches].some((t) => down.contains(t.target))) return;
+    release();
+  };
+  for (const e of ["touchend", "touchcancel"]) document.addEventListener(e, touchUp, true);
+  document.addEventListener("pointerup", (ev) => ev.pointerType !== "touch" && release(), true);
+  // A touch pointercancel isn't a release: Firefox sends it at its long-press point while the
+  // finger is still down. Touch events still say where the finger is.
+  document.addEventListener("pointercancel", (ev) => ev.pointerType !== "touch" && release(), true);
+  // Slid off the key: up (touch keeps targeting the key it started on, so check what's under it).
+  document.addEventListener(
+    "touchmove",
+    (ev) => {
+      if (!down) return;
+      const t = [...ev.touches].find((t) => down.contains(t.target));
+      if (!t) return;
+      const under = document.elementFromPoint(t.clientX, t.clientY);
+      if (!down.contains(under)) release();
+    },
+    { passive: true, capture: true }
+  );
+  keys.addEventListener("pointerout", (ev) => {
+    if (ev.pointerType !== "touch" && down && down.contains(ev.target) && !down.contains(ev.relatedTarget)) release();
+  });
+  window.addEventListener("blur", release);
+  document.addEventListener("visibilitychange", release);
 }
 
 document.querySelector(".keys").addEventListener("click", (ev) => {
@@ -1618,6 +1717,7 @@ function drawMenu() {
   $("speedSlider").value = speed;
   $("beepsOpt").checked = beeps;
   $("awakeOpt").checked = awake;
+  $("backlightOffOpt").checked = backlightOff;
   const canAwake = "wakeLock" in navigator && isSecureContext;
   $("awakeOpt").disabled = !canAwake;
   $("awakeNote").textContent = canAwake ? "" : "Keeping the screen on needs the app opened over https://. Not available on this address.";
@@ -1631,7 +1731,7 @@ function drawMenu() {
 $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
 {
   const saved = pref.get("keyStyle", "orange");
-  $("keyStyleOpt").value = saved === "glow" ? "orange" : saved;
+  $("keyStyleOpt").value = keyStyleOf(saved);
 }
 $("keyStyleOpt").addEventListener("change", (e) => {
   const v = KEY_STYLES.includes(e.target.value) ? e.target.value : "orange";
@@ -1640,6 +1740,8 @@ $("keyStyleOpt").addEventListener("change", (e) => {
 });
 $("beepsOpt").addEventListener("change", (e) => (beeps = e.target.checked, pref.set("beeps", beeps)));
 $("awakeOpt").addEventListener("change", (e) => (awake = e.target.checked, pref.set("awake", awake), updateWakeLock()));
+$("backlightOffOpt").checked = backlightOff;
+$("backlightOffOpt").addEventListener("change", (e) => setBacklightOff(e.target.checked));
 $("fullscreenOpt").addEventListener("change", async (e) => {
   fullscreenOn = e.target.checked;
   pref.set("fullscreen", fullscreenOn);

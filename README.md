@@ -26,7 +26,7 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call.
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
-- Key styles: glowing orange (default), green, blue, cyan, red, purple or yellow, or classic oval,
+- Key styles: glowing orange (default), green, blue, cyan, red, purple or yellow, or Backlight off (the same keys with no color),
   chosen in ⚙ Settings.
 - Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
   turn all of their talkgroups on or off at once.
@@ -39,9 +39,9 @@ after a Trunk Recorder Pro update, please [open an issue](https://github.com/Moo
   lock screen.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings). ROTATE cycles portrait, landscape and auto.
 
-| Select Talkgroups | Search | Classic keys |
+| Select Talkgroups | Search | Backlight off keys |
 |---|---|---|
-| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) | ![Classic keys](trp-scannerpro/screenshots/classic-keys.png) |
+| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) | ![Backlight off keys](trp-scannerpro/screenshots/backlight-off-keys.png) |
 
 ## Install
 
@@ -113,7 +113,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | Key | What it does |
 |---|---|
 | LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. During a replay from the history, a press goes straight to the queue, then live, instead of turning LIVE FEED off (it also ends a PAUSE); press again to turn it off. |
-| HOLD SYS / HOLD TG (lights) | Only the system or talkgroup on screen plays. Other calls are dropped. Press again to release. **Hold** HOLD TG (about half a second) to turn **Night mode** on or off: the backlit display glows red-amber, like an old dispatch-desk scanner. The choice is remembered. |
+| HOLD SYS / HOLD TG (lights) | Only the system or talkgroup on screen plays. Other calls are dropped. Press again to release. **Hold** HOLD SYS (about half a second) to turn the **screen backlight** off or on (Screen backlight off in ⚙ Settings). **Hold** HOLD TG to turn **Night mode** on or off: the backlit display glows red-amber, like an old dispatch-desk scanner. The choice is remembered. |
 | PAUSE (light) | Stops mid-call while the queue keeps filling. Press again to carry on where it stopped. |
 | SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen. Avoids are left as they are. |
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
@@ -122,7 +122,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | SEARCH | Filters update the results as you change them. See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. **Hold** to keep stepping until you let go or the volume reaches 0 or 15. |
-| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
+| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (seven glowing colors, or Backlight off: the same keys with no color), key beeps, keep the screen on (HTTPS only), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 

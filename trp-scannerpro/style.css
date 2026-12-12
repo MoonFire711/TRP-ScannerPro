@@ -127,7 +127,7 @@ body.keys-yellow { --k: 235, 200, 20; --k-top: #f5dc55; --k-bot: #a08608; --k-in
   -webkit-touch-callout: none; touch-action: manipulation; overflow: visible;
   display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px;
 }
-.key:active, .key.pressed {
+body:not(.js-press) .key:active, .key.pressed { /* .pressed: set from touch/press to release (app.js) */
   transform: translateY(4px);
   box-shadow:
     0 0 8px rgb(var(--k)), 0 0 18px rgba(var(--k), .4),
@@ -141,17 +141,20 @@ body.keys-yellow { --k: 235, 200, 20; --k-top: #f5dc55; --k-bot: #a08608; --k-in
 .led.on { background: var(--led-green); box-shadow: 0 0 7px var(--led-green), inset 0 1px 1px rgba(255,255,255,.5); }
 .led.some { background: #ffd21f; box-shadow: 0 0 7px #ffd21f, inset 0 1px 1px rgba(255,255,255,.5); }
 
-/* ---- classic oval keys (menu: Key style → Classic oval) ---- */
-body.keys-classic .keys { gap: 20px 22px; }
-body.keys-classic .key {
-  height: clamp(54px, 7.2vh, 68px); border-radius: 50% / 50%;
-  border: 1px solid #050506; color: #e9ebee;
-  background: radial-gradient(ellipse closest-side at 50% 42%, #4a4f57 0%, #2c3035 38%, #17191c 72%, #0d0e10 100%);
-  box-shadow: 0 4px 0 #0c0d0f, 0 6px 10px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.28), inset 0 -3px 5px rgba(0,0,0,.45);
-  text-shadow: 0 1px 1px #000; padding: 0 10px;
+/* ---- Backlight off keys (Settings: Key style → Backlight off; saved as "unlit"): the same keys, no color.
+   Grey rims and legends, no glow; same shape, press motion and hints as the lit keys. ---- */
+body.keys-unlit { --k: 92, 96, 102; --k-top: #6a6e75; --k-bot: #2a2c30; --k-ink: #b9bdc4; --k-small: #8d929a; --k-base: #1b1c1f; --k-base2: #0b0b0c; }
+body.keys-unlit .key {
+  box-shadow:
+    0 4px 0 var(--k-base), 0 5px 0 var(--k-base2), 0 8px 12px rgba(0,0,0,.75),
+    inset 0 2px 1px rgba(255,255,255,.18), inset 0 -4px 6px rgba(0,0,0,.7);
+  text-shadow: 0 1px 1px #000;
 }
-body.keys-classic .key:active, body.keys-classic .key.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #0c0d0f, 0 2px 4px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.2), inset 0 -2px 4px rgba(0,0,0,.45); }
-body.keys-classic .key small { color: #9fd0ff; }
+body.keys-unlit:not(.js-press) .key:active, body.keys-unlit .key.pressed {
+  box-shadow:
+    0 1px 0 var(--k-base), 0 2px 4px rgba(0,0,0,.7),
+    inset 0 1px 1px rgba(255,255,255,.1), inset 0 -2px 4px rgba(0,0,0,.6);
+}
 
 /* ---- landscape: screen on the left, keys on the right ---- */
 body.landscape #app { max-width: none; height: 100%; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 14px; }
@@ -275,7 +278,6 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 
 /* Hold hints sit near the key's bottom edge; the key's own name stays centered */
 .key small.hold { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 9px; line-height: 1; pointer-events: none; }
-body.keys-classic .key small.hold { bottom: 9px; }
 /* REPLAY LAST's name takes two lines: set a little tighter and lifted a touch, so its hint can sit
    at the same height as the other keys' hints without the two crowding */
 .keys .key[data-act="replay"] { line-height: .95; padding-bottom: 7px; }
@@ -367,6 +369,13 @@ body.night .lcd.lit, body.night .lcd.egg {
 }
 body.night .flag.alert { background: #2a0800; border-color: #2a0800; }
 body.night .history tr.now td, body.night .results tr.now td { background: rgba(255, 160, 80, .85); color: #2a0800; }
+/* Screen backlight off (Settings, or HOLD SYS held): the playing line takes the unlit display's color. */
+body.backlight-off .history tr.now td, body.backlight-off .results tr.now td {
+  background: linear-gradient(180deg, rgba(140, 170, 190, .55), rgba(90, 115, 132, .55)), var(--lcd-off); color: var(--lcd-off-ink);
+}
+body.night.backlight-off .history tr.now td, body.night.backlight-off .results tr.now td {
+  background: linear-gradient(180deg, rgba(120, 52, 30, .55), rgba(70, 28, 16, .55)), #4a2014; color: #2a0c04;
+}
 
 /* Search held 3 s: the retro boot screen, then the lifetime stats, over the display. */
 .lcd.egg {

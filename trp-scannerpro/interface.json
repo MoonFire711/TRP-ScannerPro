@@ -22,8 +22,8 @@
       "caption": "Search below the display, with its FILTER and COLUMNS keys"
     },
     {
-      "path": "screenshots/classic-keys.png",
-      "caption": "Classic oval key style"
+      "path": "screenshots/backlight-off-keys.png",
+      "caption": "Backlight off key style: the same keys with no color"
     }
   ]
 }

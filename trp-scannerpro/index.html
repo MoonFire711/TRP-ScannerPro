@@ -70,7 +70,7 @@
       <p class="layout-hint">Hold a key, then drag it. Hover over another key for a second to swap them.</p>
     </div>
     <button class="key" data-act="live"><i class="led"></i>LIVE FEED</button>
-    <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS</button>
+    <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS<small class="hold">Backlight</small></button>
     <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG<small class="hold">Night</small></button>
     <button class="key" data-act="pause"><i class="led"></i>PAUSE</button>
     <button class="key" data-act="avoid"><i class="led"></i>AVOID<small class="hold">hold to clear</small></button>
@@ -187,10 +187,11 @@
       <div class="speed-marks" aria-hidden="true"><span>0.5x</span><span class="speed-normal">1.0x</span><span>2.0x</span></div>
       <p id="speedNote" class="panel-note">Voices keep their normal pitch at every speed.</p>
     </div>
-    <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="purple">Glowing purple</option><option value="yellow">Glowing yellow</option><option value="classic">Classic oval</option></select></label>
+    <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="purple">Glowing purple</option><option value="yellow">Glowing yellow</option><option value="unlit">Backlight off</option></select></label>
     <label class="check"><input id="beepsOpt" type="checkbox"> Key beeps</label>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
     <p id="awakeNote" class="panel-note"></p>
+    <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
     <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
     <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
     <div class="settings-buttons">
@@ -224,7 +225,7 @@
     <h3 id="g-keys">Keys</h3>
     <dl class="guide-keys">
       <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.</dd>
-      <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.</dd>
+      <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> turn the screen backlight off or on (the same as Screen backlight off in Settings): while it's off, the display stays unlit during calls, and the playing line in the history and Search takes the unlit display's color. The choice is remembered.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The choice is remembered.</dd>
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.</dd>
       <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
@@ -287,9 +288,10 @@
 
     <h3 id="g-settings">Settings</h3>
     <ul>
-      <li>Volume, key style (seven glowing colors or classic oval) and key beeps.</li>
+      <li>Volume, key style (seven glowing colors, or Backlight off: the same keys with no color) and key beeps.</li>
       <li><b>PLAYBACK SPEED</b>, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the top of the display shows it in the middle, such as <b>SPD 1.5x</b>. The speed is remembered.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  App not currently built with https available.</li>
+      <li><b>Screen backlight off</b>: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding HOLD SYS turns it on or off too.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button.</li>
       <li><b>HISTORY COLUMNS</b> picks up to 5 fields for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, system, TG, name and length. ✕ or back returns to Settings.</li>
       <li>The version, the connection to the recorder, and how many talkgroups you've avoided.</li>
