@@ -36,6 +36,11 @@ await p.click("#searchReset"); await p.waitForTimeout(600); check("after RESET:"
 await fill(); await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="search"]'); await p.waitForTimeout(800); await p.click("#filterToggle"); await p.waitForTimeout(200); // open the folded filters
 await p.click("#searchReset"); await p.waitForTimeout(600); check("after reopen + RESET:", await state());
+// RESET sits at the bottom right, below every filter (v0.7.7).
+{ const pos = await p.evaluate(() => { const f = document.getElementById("searchForm"), r = document.getElementById("searchReset").getBoundingClientRect();
+    const lowest = Math.max(...[...f.querySelectorAll(":scope > label, :scope > .multi-field")].map((e) => e.getBoundingClientRect().bottom)); const fr = f.getBoundingClientRect();
+    return { right: Math.abs(r.right - fr.right) < 2, below: r.top >= lowest - 1 }; });
+  const ok = pos.right && pos.below; if (!ok) bad++; console.log("RESET at the bottom right:", ok ? "PASS" : "FAIL", JSON.stringify(pos)); }
 // Results go back to the unfiltered list.
 console.log("results rows:", await p.locator("#results tr").count());
 console.log(errs.length ? "page errors: " + errs : "no page errors"); console.log(bad ? `${bad} FAILED` : "ALL PASS");

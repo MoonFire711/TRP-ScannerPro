@@ -1,7 +1,7 @@
 {
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "description": "A handheld-scanner style player for phones: live feed, queue, hold, avoid, replay, talkgroup selection and search.",
   "api": 1,
   "access": "listen",

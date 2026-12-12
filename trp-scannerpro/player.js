@@ -7,6 +7,10 @@
 //    It keeps the browser's media session alive: the lock-screen / always-on-display controls,
 //    and Android treating the page as playing media.
 //  - each call is fetched, decoded and played through Web Audio, which needs no new start.
+//
+// Playback speed (0.5x to 2x, Settings > Speed): Web Audio can only speed a sound up by raising
+// its pitch, so a call played at another speed is first time-stretched (timeStretch below), which
+// changes its length but keeps voices at their normal pitch. At 1x the call plays untouched.
 
 export class StreamPlayer extends EventTarget {
   constructor(element, anchorSrc) {
@@ -23,6 +27,10 @@ export class StreamPlayer extends EventTarget {
     this.playing = false;
     this.lastPos = 0;
     this._volume = 1;
+    this._rate = 1; // playback speed
+    this.speedNow = 1; // the speed the call playing now started at
+    this.buf = null; // the call as decoded (1x)
+    this.stretched = new Map(); // speed -> the call time-stretched to it
   }
 
   /** True once a tap has started the stream. */
@@ -64,10 +72,68 @@ export class StreamPlayer extends EventTarget {
     if (this.gain) this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 
-  /** Seconds into the call playing (or where it stopped). */
+  get rate() {
+    return this._rate;
+  }
+
+  /** Playback speed. A call playing now carries on from the same spot at the new speed. */
+  set rate(r) {
+    r = Number(r) || 1;
+    if (r === this._rate) return;
+    const pos = this.playing ? this.position : null;
+    this._rate = r;
+    if (pos === null || !this.buf || !this.src) return;
+    const old = this.src;
+    old.onended = null;
+    try {
+      old.stop();
+    } catch {
+      /* already stopped */
+    }
+    this.src = null;
+    this._start(this.token, pos);
+  }
+
+  /** Seconds into the call playing (or where it stopped), in the call's own time (1x). */
   get position() {
     if (!this.playing) return this.lastPos;
-    return Math.min(this.duration, this.offset + (this.ctx.currentTime - this.startCtx));
+    return Math.min(this.duration, this.offset + (this.ctx.currentTime - this.startCtx) * this.speedNow);
+  }
+
+  /** The decoded call stretched to the current speed (made once per speed per call). */
+  _bufferFor(rate) {
+    if (rate === 1) return this.buf;
+    let b = this.stretched.get(rate);
+    if (!b) {
+      const chans = [];
+      for (let c = 0; c < this.buf.numberOfChannels; c++) chans.push(this.buf.getChannelData(c));
+      const out = timeStretch(chans, this.buf.sampleRate, rate);
+      b = this.ctx.createBuffer(out.length, Math.max(1, out[0].length), this.buf.sampleRate);
+      out.forEach((d, c) => b.copyToChannel(d, c));
+      this.stretched.set(rate, b);
+    }
+    return b;
+  }
+
+  /** Start the decoded call `at` seconds in (1x time) at the current speed. */
+  _start(token, at) {
+    const rate = this._rate;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._bufferFor(rate);
+    src.connect(this.gain);
+    src.onended = () => {
+      if (token !== this.token || this.src !== src) return; // stopped or replaced
+      this.playing = false;
+      this.lastPos = this.duration;
+      this.src = null;
+      this.dispatchEvent(new Event("ended"));
+    };
+    this.offset = Math.min(at, Math.max(0, this.duration - 0.05));
+    this.speedNow = rate;
+    this.startCtx = this.ctx.currentTime;
+    src.start(0, Math.min(this.offset / rate, Math.max(0, src.buffer.duration - 0.05)));
+    this.src = src;
+    this.playing = true;
   }
 
   /** Fetch, decode and play `url` from `at` seconds. Fires "ended" or "error". */
@@ -87,22 +153,10 @@ export class StreamPlayer extends EventTarget {
       const buf = await this.ctx.decodeAudioData(data);
       if (token !== this.token) return;
       this.resume();
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(this.gain);
-      src.onended = () => {
-        if (token !== this.token) return; // stopped or replaced
-        this.playing = false;
-        this.lastPos = this.duration;
-        this.src = null;
-        this.dispatchEvent(new Event("ended"));
-      };
+      this.buf = buf;
+      this.stretched.clear();
       this.duration = buf.duration;
-      this.offset = Math.min(at, Math.max(0, buf.duration - 0.05));
-      this.startCtx = this.ctx.currentTime;
-      src.start(0, this.offset);
-      this.src = src;
-      this.playing = true;
+      this._start(token, at);
       this.dispatchEvent(new Event("playing"));
     } catch (err) {
       if (token !== this.token) return;
@@ -128,4 +182,81 @@ export class StreamPlayer extends EventTarget {
     this.lastPos = pos;
     return pos;
   }
+}
+
+/**
+ * Time-stretch audio without changing its pitch (WSOLA: overlapping 30 ms slices of the call,
+ * each nudged up to 8 ms to line up with the one before, so voices stay smooth).
+ * @param {Float32Array[]} chans  one array per channel
+ * @param {number} sr  sample rate
+ * @param {number} rate  speed: 2 = twice as fast (half as long), 0.5 = half speed
+ * @returns {Float32Array[]}
+ */
+export function timeStretch(chans, sr, rate) {
+  const len = chans[0].length;
+  const outLen = Math.max(1, Math.round(len / rate));
+  const N = Math.max(16, Math.round(0.03 * sr) & ~1); // slice length
+  const Hs = N / 2; // slices land every half slice (Hann windows add up to 1)
+  const Ha = Hs * rate; // and are taken from every Ha samples of the call
+  const tol = Math.max(1, Math.round(0.008 * sr));
+  const D = Math.max(1, Math.round(sr / 4000)); // coarse search on every D-th sample
+  const win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+  // Mono guide for lining slices up, padded with silence so the search never runs off the ends,
+  // plus a copy at about 4 kHz for a quick coarse search.
+  const pad = tol + N + D;
+  const mono = new Float32Array(len + 2 * pad);
+  for (const c of chans) for (let i = 0; i < len; i++) mono[pad + i] += c[i] / chans.length;
+  const dLen = Math.ceil(mono.length / D);
+  const lowr = new Float32Array(dLen);
+  for (let i = 0, j = 0; j < dLen; i += D, j++) lowr[j] = mono[i];
+  const Nd = Math.floor(N / D);
+  const out = chans.map(() => new Float32Array(outLen + N));
+  const norm = new Float32Array(outLen + N);
+  let prev = 0; // where the last slice was taken from
+  for (let k = 0, o = 0; o < outLen; k++, o += Hs) {
+    const ideal = Math.round(k * Ha);
+    let src = ideal;
+    if (k > 0) {
+      const want = prev + Hs + pad; // what would follow the last slice naturally (padded index)
+      const lo = Math.max(-tol, -ideal);
+      // coarse: every D-th lag on the 4 kHz copy
+      let best = 0,
+        bestV = -Infinity;
+      const w0 = Math.round(want / D);
+      for (let d = lo; d <= tol; d += D) {
+        const b0 = Math.round((ideal + d + pad) / D);
+        let v = 0;
+        for (let i = 0; i < Nd; i++) v += lowr[w0 + i] * lowr[b0 + i];
+        if (v > bestV) (bestV = v), (best = d);
+      }
+      // fine: each lag next to the coarse pick, on every 4th sample at the full rate
+      if (D > 1) {
+        const c0 = best;
+        bestV = -Infinity;
+        for (let d = Math.max(lo, c0 - D + 1); d <= Math.min(tol, c0 + D - 1); d++) {
+          const b0 = ideal + d + pad;
+          let v = 0;
+          for (let i = 0; i < N; i += 4) v += mono[want + i] * mono[b0 + i];
+          if (v > bestV) (bestV = v), (best = d);
+        }
+      }
+      src = ideal + best;
+    }
+    for (let c = 0; c < chans.length; c++) {
+      const x = chans[c],
+        y = out[c];
+      for (let i = 0; i < N; i++) {
+        const j = src + i;
+        if (j >= 0 && j < len) y[o + i] += x[j] * win[i];
+      }
+    }
+    for (let i = 0; i < N; i++) norm[o + i] += win[i];
+    prev = src;
+  }
+  return out.map((y) => {
+    const r = y.subarray(0, outLen);
+    for (let i = 0; i < outLen; i++) if (norm[i] > 1e-3) r[i] /= Math.max(norm[i], 0.5);
+    return r.slice();
+  });
 }

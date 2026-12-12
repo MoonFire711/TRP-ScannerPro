@@ -61,7 +61,14 @@ button { font: inherit; color: inherit; }
 .lcd-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd-top { font-size: 14px; }
 .clock { font-weight: 700; letter-spacing: .05em; }
-.lcd-link { flex: 1; text-align: center; font-weight: 700; }
+/* top row: clock | NO LINK or SPD, centered on the display | Q: */
+.lcd-row.lcd-top { display: grid; grid-template-columns: 1fr auto 1fr; }
+.lcd-top .queue { justify-self: end; }
+.lcd-mid { display: flex; justify-content: center; gap: 10px; }
+.lcd-link { font-weight: 700; }
+.spd { font-weight: 700; letter-spacing: .05em; } /* SPD 1.5x: playback speed when not normal, plain text */
+.lcd-mid > span:empty { display: none; }
+.lcd-link:not(:empty) + .spd { display: none; } /* NO LINK / REC IDLE takes the spot; SPD comes back with the link */
 .queue { font-weight: 700; }
 .queue.draining, .search-q.draining { animation: q-blink 1s steps(2) infinite; } /* the queue is playing down */
 @keyframes q-blink { 50% { opacity: .2; } }
@@ -194,7 +201,7 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .search-form label.check { flex-direction: row; align-items: center; gap: 6px; }
 .search-form input, .search-form select { width: 100%; min-width: 0; }
 .search-form .check input { width: auto; }
-.search-buttons { grid-column: 1 / -1; display: flex; gap: 8px; }
+.search-buttons { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; } /* RESET at the bottom right, after every filter */
 .search-form[hidden] { display: none; }
 .search-bar { display: flex; align-items: center; gap: 10px; }
 /* FILTER: folds the search filters away; a count shows how many are set */
@@ -220,6 +227,18 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .more { margin: 10px auto; display: block; }
 .menu label { display: flex; align-items: center; gap: 10px; margin: 14px 0; }
 .menu input[type="range"] { flex: 1; }
+/* PLAYBACK SPEED (Settings): its own row under Volume, 1.0x marked as normal */
+.menu .speed-row { margin: 14px 0; }
+.menu .speed-row label { margin: 0 0 6px; }
+.menu .speed-row input[type="range"] { width: 100%; touch-action: manipulation; }
+.menu .speed-val { margin-left: auto; font-variant-numeric: tabular-nums; }
+.menu .speed-marks { position: relative; height: 1.2em; font-size: 11px; opacity: .75; }
+.menu .speed-marks span { position: absolute; top: 0; }
+.menu .speed-marks span:first-child { left: 0; }
+.menu .speed-marks span:last-child { right: 0; }
+/* 1.0x sits a third of the way along 0.5x to 2.0x */
+.menu .speed-marks .speed-normal { left: 33.333%; transform: translateX(-50%); font-weight: 800; }
+.menu .speed-row .panel-note { margin: 4px 0 0; }
 .about { margin-top: 24px; line-height: 1.6; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: #23272d; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 13px; transition: .25s; z-index: 50; max-width: 90vw; }

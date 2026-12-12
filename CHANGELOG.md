@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.7]
+
+### Added
+- Settings: **PLAYBACK SPEED**, a slider under Volume, plays calls from **0.5x** (half speed) to
+  **2.0x** (twice as fast) in 0.25 steps, with 1.0x marked as normal. Voices keep their normal pitch:
+  a call at another speed is time-stretched before it plays. A call playing now carries on from the
+  same spot at the new speed. When the speed isn't normal, the top of the display shows it in the
+  middle, such as **SPD 1.5x** (NO LINK or REC IDLE takes that spot while showing). The speed is kept
+  in this browser. At 1.0x calls play exactly as before.
+
+### Changed
+- Search: the filters' **RESET** button now sits at the bottom right, below all the filters (it was
+  at the bottom left). It works the same.
+
 ## [0.7.6]
 
 ### Added

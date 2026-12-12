@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.7.6">
+<link rel="stylesheet" href="style.css?v=0.7.7">
 </head>
 <body>
 <div id="app">
@@ -26,7 +26,7 @@
     <div id="lcd" class="lcd" aria-live="polite">
       <div class="lcd-row lcd-top">
         <span id="clock" class="clock">--:--:--</span>
-        <span id="link" class="lcd-link"></span>
+        <span class="lcd-mid"><span id="link" class="lcd-link"></span><span id="spd" class="spd"></span></span>
         <span id="queue" class="queue">Q:0</span>
       </div>
       <div class="lcd-row">
@@ -181,6 +181,12 @@
   </div>
   <div class="panel-body menu">
     <label>Volume <input id="volSlider" type="range" min="0" max="15" step="1"></label>
+    <div class="speed-row">
+      <label for="speedSlider">PLAYBACK SPEED <b id="speedVal" class="speed-val">1.0x normal</b></label>
+      <input id="speedSlider" type="range" min="0.5" max="2" step="0.25" value="1" aria-describedby="speedNote">
+      <div class="speed-marks" aria-hidden="true"><span>0.5x</span><span class="speed-normal">1.0x</span><span>2.0x</span></div>
+      <p id="speedNote" class="panel-note">Voices keep their normal pitch at every speed.</p>
+    </div>
     <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="purple">Glowing purple</option><option value="yellow">Glowing yellow</option><option value="classic">Classic oval</option></select></label>
     <label class="check"><input id="beepsOpt" type="checkbox"> Key beeps</label>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
@@ -271,7 +277,7 @@
     <ul>
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, talkgroups, tags, groups, unit, minimum length, sort, emergency, encrypted and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
-      <li>Results update as you change filters. <b>RESET</b> clears them all.</li>
+      <li>Results update as you change filters. <b>RESET</b>, at the bottom right below the filters, clears them all.</li>
       <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups.</li>
       <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it, then the newer results, then calls queued since Search opened, then live. Tap <b>■</b> to stop: that also turns <b>PAUSE</b> on, so nothing else plays. LIVE FEED stays on and new calls keep stacking in the queue. Tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
       <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
@@ -282,6 +288,7 @@
     <h3 id="g-settings">Settings</h3>
     <ul>
       <li>Volume, key style (seven glowing colors or classic oval) and key beeps.</li>
+      <li><b>PLAYBACK SPEED</b>, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the top of the display shows it in the middle, such as <b>SPD 1.5x</b>. The speed is remembered.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  App not currently built with https available.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button.</li>
       <li><b>HISTORY COLUMNS</b> picks up to 5 fields for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, system, TG, name and length. ✕ or back returns to Settings.</li>
@@ -294,13 +301,13 @@
       <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST.</li>
       <li>For playback to keep going with the screen off on Android, set your browser's battery use to <b>Unrestricted</b> (Settings → Apps → your browser → Battery) otherwise your app may close.  This can cause higher battery usage.</li>
       <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.</li>
-      <li>Your talkgroup choices, volume, key style and settings are saved on this phone only.</li>
+      <li>Your talkgroup choices, volume, playback speed, key style and settings are saved on this phone only.</li>
     </ul>
   </div>
 </div>
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.7.6"></script>
+<script type="module" src="app.js?v=0.7.7"></script>
 </body>
 </html>

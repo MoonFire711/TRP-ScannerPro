@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.6";
-import { StreamPlayer } from "./player.js?v=0.7.6";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.7";
+import { StreamPlayer } from "./player.js?v=0.7.7";
 
-const VERSION = "0.7.6";
+const VERSION = "0.7.7";
 // Key style preference: "glow" (backlit orange, default) or "classic" (the earlier oval keys).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "classic"];
 function applyKeyStyle(v) {
@@ -532,6 +532,36 @@ function setVol(v, show = true) {
   }
 }
 setVol(vol, false);
+
+// ---------- playback speed (Settings > PLAYBACK SPEED) ----------
+// 0.5x to 2.0x in 0.25 steps, kept in this browser. Not 1.0x: "SPD 1.5x" at the top center of the display.
+// The player keeps voices at their normal pitch (player.js).
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const fmtSpeed = (s) => `${s % 0.5 === 0 ? s.toFixed(1) : s.toFixed(2)}x`;
+let speed = SPEEDS.includes(pref.get("speed", 1)) ? pref.get("speed", 1) : 1;
+function setSpeed(s) {
+  s = SPEEDS.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a), 1);
+  speed = s;
+  pref.set("speed", s);
+  $("speedSlider").value = s;
+  $("speedVal").textContent = s === 1 ? "1.0x normal" : fmtSpeed(s);
+  // A call playing now carries on at the new speed. Wait a moment while the slider is moving,
+  // so a drag doesn't restart the call at every step.
+  clearTimeout(setSpeed.t);
+  setSpeed.t = setTimeout(() => (player.rate = speed), 350);
+  drawSpeed();
+}
+function drawSpeed() {
+  setText("spd", speed === 1 ? "" : `SPD ${fmtSpeed(speed)}`);
+}
+player.rate = speed;
+drawSpeed();
+$("speedVal").textContent = speed === 1 ? "1.0x normal" : fmtSpeed(speed);
+$("speedSlider").value = speed;
+{
+  const sl = $("speedSlider");
+  sl.addEventListener("input", (e) => setSpeed(Number(e.target.value)));
+}
 
 // ---------- keys ----------
 const actions = {
@@ -1576,7 +1606,7 @@ function updatePosition(t, total) {
   if (Math.abs(t - lastPos) < 1 && t !== 0) return;
   lastPos = t;
   try {
-    if (scanner.current && total > 0) navigator.mediaSession.setPositionState({ duration: total, position: Math.min(t, total), playbackRate: 1 });
+    if (scanner.current && total > 0) navigator.mediaSession.setPositionState({ duration: total, position: Math.min(t, total), playbackRate: speed });
   } catch {
     /* duration not known yet */
   }
@@ -1585,6 +1615,7 @@ function updatePosition(t, total) {
 // ---------- menu ----------
 function drawMenu() {
   $("volSlider").value = vol;
+  $("speedSlider").value = speed;
   $("beepsOpt").checked = beeps;
   $("awakeOpt").checked = awake;
   const canAwake = "wakeLock" in navigator && isSecureContext;

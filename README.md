@@ -122,7 +122,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | SEARCH | Filters update the results as you change them. See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. **Hold** to keep stepping until you let go or the volume reaches 0 or 15. |
-| ⚙ Settings | Volume, key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
+| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (seven glowing colors or classic oval), key beeps, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 
@@ -196,7 +196,7 @@ While it runs:
 - **Download mode** turns each ▶ into ⬇, which saves the call as a WAV file.
 - Different filters narrow each other: with talkgroups ticked and a tag ticked, a call has to be
   one of those talkgroups and have that tag.
-- **RESET** clears every filter.
+- **RESET**, at the bottom right below the filters, clears every filter.
 - Search opens below the backlit display (beside it in landscape, with the history still under the
   display), so the call playing stays in view. Opening the filters, or the COLUMNS screen, covers
   the display until you close them.
@@ -261,7 +261,7 @@ Other things to know:
 - Listen-only access: the app can't change TRP's settings or recording.
 - Everything from the recorder is escaped before it's shown. No outside scripts, fonts, analytics
   or ads, and nothing is sent anywhere except to your own recorder.
-- Preferences (volume, key style, talkgroup choices) stay in the phone's browser storage.
+- Preferences (volume, playback speed, key style, talkgroup choices) stay in the phone's browser storage.
 
 ## Releasing (for maintainers)
 
