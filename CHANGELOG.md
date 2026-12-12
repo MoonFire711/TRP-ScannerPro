@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.0.0]
+
+The first full release. It adds the Blotter below; everything else works as in 0.7.7.
+
+### Added
+- Settings: **BLOTTER URL**, a box between BUTTON LAYOUT and USER'S GUIDE, for the address of a web
+  page you want close at hand, such as a local sheriff's incident blotter. Only http:// and
+  https:// addresses are taken (https:// is added when left off); anything else is refused with a
+  note and nothing is saved. The address is kept in this browser only (localStorage), never in the
+  app's files. Empty the box to turn it off.
+- LIVE FEED: with a blotter address set, the key shows **Blotter**, in the same style as the other
+  keys' hints in every key style and in Night mode, and a **hold** opens the page in a new tab when
+  the key is let go. The page opens with no link back to the app and no referrer, so the
+  recorder's address isn't sent to the site. With no address there's no hint and no hold: LIVE
+  FEED works exactly as before. A tap still turns the live feed on or off.
+- On phones, tapping the BLOTTER URL box moves it near the top of Settings so the on-screen
+  keyboard doesn't cover it, with room to scroll while typing. The room goes away when the keyboard
+  closes.
+
+### Fixed
+- Back on Android: after Settings > BUTTON LAYOUT (SAVE, CANCEL or back), the next back did nothing
+  and a second back was needed to leave the app. The editor's history entry is now taken away when
+  it closes, as the other screens already did.
+- Firefox on Android: "Add app to Home screen" could make a shortcut without the TRP ScannerPro
+  icon. The page now also lists its large icons (192 and 512 pixels) for browsers that read them
+  from the page instead of the manifest.
+
+### Changed
+- Screenshots: retaken on 1.0.0 (main screen, Search, Night mode and Backlight off keys) so the
+  version at the top reads v1.0.0. They show the app with no blotter set. Select Talkgroups is
+  unchanged.
+
 ## [0.7.7]
 
 ### Added

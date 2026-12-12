@@ -329,6 +329,13 @@ body.layout-edit .keys .key small.hold { opacity: .6; }
 body.layout-edit .keys { position: relative; }
 .settings-buttons { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 16px 0 6px; }
 .settings-buttons .guide-btn { margin: 0; min-width: 190px; text-align: center; }
+/* Settings > BLOTTER URL (between BUTTON LAYOUT and USER'S GUIDE): kept in this browser only */
+.settings-buttons .blotter-row { align-self: stretch; display: flex; flex-direction: column; gap: 6px; }
+.menu .blotter-row label { margin: 0; font-size: 13px; letter-spacing: .06em; }
+.blotter-row input { width: 100%; box-sizing: border-box; font-size: 16px; /* 16px: iPhone doesn't zoom in on focus */ }
+.blotter-row input.bad { border-color: #e05555; }
+.blotter-row .panel-note { margin: 0; }
+.blotter-row .panel-note.bad { color: #ff8a8a; }
 
 /* Search > COLUMNS: pick the fields of the still and scrolling search lines, and the scroll speed */
 .cols-btn .gear { font-style: normal; font-size: 13px; line-height: 1; }

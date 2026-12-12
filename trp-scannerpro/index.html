@@ -9,9 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="TRP ScannerPro">
 <title>TRP ScannerPro</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.7.7">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<!-- Large icons for home-screen shortcuts: Firefox on Android reads these (Chrome uses the manifest) -->
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="style.css?v=1.0.0">
 </head>
 <body>
 <div id="app">
@@ -69,7 +72,7 @@
       <button type="button" id="layoutCancel" class="small-key">CANCEL</button>
       <p class="layout-hint">Hold a key, then drag it. Hover over another key for a second to swap them.</p>
     </div>
-    <button class="key" data-act="live"><i class="led"></i>LIVE FEED</button>
+    <button class="key" data-act="live"><i class="led"></i>LIVE FEED<small id="blotterHint" class="hold" hidden>Blotter</small></button>
     <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS<small class="hold">Backlight</small></button>
     <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG<small class="hold">Night</small></button>
     <button class="key" data-act="pause"><i class="led"></i>PAUSE</button>
@@ -197,6 +200,11 @@
     <div class="settings-buttons">
       <button id="historyColsBtn" class="small-key guide-btn">HISTORY COLUMNS</button>
       <button id="layoutBtn" class="small-key guide-btn">BUTTON LAYOUT</button>
+      <div class="blotter-row">
+        <label for="blotterUrl">BLOTTER URL</label>
+        <input id="blotterUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" aria-describedby="blotterNote">
+        <p id="blotterNote" class="panel-note">Hold LIVE FEED to open this page. Kept in this browser only. Leave empty to turn it off.</p>
+      </div>
       <button id="guideBtn" class="small-key guide-btn">USER'S GUIDE</button>
       <a id="issueBtn" class="small-key guide-btn issue-btn" href="https://github.com/MoonFire711/TRP-ScannerPro/issues" target="_blank" rel="noopener">REPORT AN ISSUE</a>
     </div>
@@ -224,7 +232,7 @@
 
     <h3 id="g-keys">Keys</h3>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.</dd>
+      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.<br><b>Hold:</b> open your blotter page in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). With no address set, holding LIVE FEED works like a tap.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> turn the screen backlight off or on (the same as Screen backlight off in Settings): while it's off, the display stays unlit during calls, and the playing line in the history and Search takes the unlit display's color. The choice is remembered.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The choice is remembered.</dd>
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.</dd>
@@ -294,6 +302,7 @@
       <li><b>Screen backlight off</b>: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding HOLD SYS turns it on or off too.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button.</li>
       <li><b>HISTORY COLUMNS</b> picks up to 5 fields for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, system, TG, name and length. ✕ or back returns to Settings.</li>
+      <li><b>BLOTTER URL</b>, under BUTTON LAYOUT: the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows <b>Blotter</b> and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.</li>
       <li>The version, the connection to the recorder, and how many talkgroups you've avoided.</li>
     </ul>
 
@@ -310,6 +319,6 @@
 
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=0.7.7"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
 </body>
 </html>

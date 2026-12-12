@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=0.7.7";
-import { StreamPlayer } from "./player.js?v=0.7.7";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.0.0";
+import { StreamPlayer } from "./player.js?v=1.0.0";
 
-const VERSION = "0.7.7";
+const VERSION = "1.0.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "unlit"];
@@ -592,6 +592,92 @@ $("speedSlider").value = speed;
   sl.addEventListener("input", (e) => setSpeed(Number(e.target.value)));
 }
 
+// ---------- blotter (Settings > BLOTTER URL; LIVE FEED held opens it) ----------
+// The address is kept in this browser only (localStorage), never in the app's files, so each
+// listener can set their own. Only http:// and https:// addresses are taken. It opens in a new tab
+// with no link back to the app and no referrer (the recorder's address isn't sent to the site).
+// With no address, LIVE FEED has no hold and no hint, exactly as before 1.0.0.
+function blotterUrlOf(v) {
+  if (typeof v !== "string") return "";
+  v = v.trim();
+  if (!v || /\s/.test(v)) return ""; // a web address has no spaces
+  if (!v.includes("://")) v = `https://${v}`; // "example.gov/blotter" means https://
+  try {
+    const u = new URL(v);
+    return (u.protocol === "https:" || u.protocol === "http:") && u.hostname && !u.hostname.includes("%") ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+let blotterUrl = blotterUrlOf(pref.get("blotterUrl", ""));
+let blotterPending = false; // LIVE FEED was held: open the blotter when it's let go
+function drawBlotter() {
+  $("blotterHint").hidden = !blotterUrl;
+}
+drawBlotter();
+function openBlotter() {
+  const url = blotterUrlOf(pref.get("blotterUrl", "")); // checked again as it opens
+  if (!url) return;
+  window.open(url, "_blank", "noopener,noreferrer");
+  toast("Opening the blotter");
+}
+const BLOTTER_NOTE = $("blotterNote").textContent;
+function drawBlotterField(bad = false) {
+  $("blotterUrl").classList.toggle("bad", bad);
+  $("blotterNote").classList.toggle("bad", bad);
+  $("blotterNote").textContent = bad ? "That isn't a web address. Use one that starts with https:// or http://." : BLOTTER_NOTE;
+}
+{
+  const inp = $("blotterUrl");
+  inp.value = blotterUrl;
+  inp.addEventListener("change", () => {
+    const raw = inp.value.trim();
+    const url = blotterUrlOf(raw);
+    if (raw && !url) return drawBlotterField(true); // nothing saved; the old address stays
+    blotterUrl = url;
+    if (url) pref.set("blotterUrl", url);
+    else {
+      try { localStorage.removeItem("ts.blotterUrl"); } catch { /* private mode */ }
+    }
+    inp.value = url;
+    drawBlotterField(false);
+    drawBlotter();
+    toast(url ? "Blotter set: hold LIVE FEED to open it" : "Blotter turned off");
+  });
+  inp.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") inp.blur(); // saves through "change"
+  });
+  // Phones: the on-screen keyboard covers the bottom of the screen without making Settings shorter,
+  // so the box (low in the list) could end up under it with no way to scroll it back. While the box
+  // has focus, Settings gets extra room at the bottom (at least the keyboard's height) and the box
+  // moves near the top of the list, above the keyboard. When it loses focus the room goes away.
+  // Nothing else in the layout changes.
+  const body = $("menuPanel").querySelector(".panel-body");
+  const row = inp.closest(".blotter-row");
+  const vv = window.visualViewport;
+  const lift = () => {
+    if (document.activeElement !== inp) return;
+    const covered = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+    body.style.paddingBottom = `${Math.round(Math.max(covered, innerHeight * 0.5))}px`;
+    const top = body.scrollTop + row.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+    body.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
+  let liftTimer = null;
+  const liftSoon = () => {
+    clearTimeout(liftTimer);
+    liftTimer = setTimeout(lift, 120); // after the keyboard has started to open
+  };
+  inp.addEventListener("focus", () => {
+    lift();
+    liftSoon();
+  });
+  inp.addEventListener("blur", () => {
+    clearTimeout(liftTimer);
+    body.style.paddingBottom = "";
+  });
+  vv?.addEventListener("resize", liftSoon);
+}
+
 // ---------- keys ----------
 const actions = {
   live: () => scanner.toggleLiveFeed(),
@@ -613,6 +699,13 @@ const actions = {
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
 const holdActions = {
+  // LIVE FEED held (only with a BLOTTER URL set): the blotter opens when the key is let go, since
+  // browsers open a new tab only right after a touch or click. A tap still turns the live feed on/off.
+  live() {
+    if (!blotterUrl) return false;
+    blotterPending = true;
+    return true;
+  },
   avoid() {
     const n = scanner.clearAllAvoids();
     toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
@@ -683,17 +776,23 @@ function longPress() {
 let holdStartedAt = 0;
 function holdStart(ev) {
   const k = ev.currentTarget;
+  if (k.dataset.act === "live" && !blotterUrl) return; // no blotter: LIVE FEED has no hold
   if (k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
   holdStartedAt = performance.now();
+  blotterPending = false;
   holdKey = k;
   holdFired = false;
   swallowKey = null;
   clearTimeout(holdTimer);
   holdTimer = setTimeout(longPress, 600);
 }
-function holdEnd() {
+function holdEnd(ev) {
   clearTimeout(holdTimer);
   holdStartedAt = 0;
+  if (blotterPending && ev?.currentTarget?.dataset.act === "live" && !layoutEditing) {
+    blotterPending = false; // pointerup and touchend for the same release: open once
+    openBlotter();
+  }
 }
 for (const act of Object.keys(holdActions)) {
   const k = document.querySelector(`[data-act="${act}"]`);
@@ -703,6 +802,7 @@ for (const act of Object.keys(holdActions)) {
   k.addEventListener("pointercancel", () => clearTimeout(holdTimer) /* Firefox: contextmenu follows */);
   k.addEventListener("touchend", holdEnd);
   k.addEventListener("contextmenu", (ev) => {
+    if (act === "live" && !blotterUrl) return; // no blotter: as before 1.0.0
     ev.preventDefault(); // no long-press menu
     holdKey = k;
     longPress();
@@ -1718,6 +1818,8 @@ function drawMenu() {
   $("beepsOpt").checked = beeps;
   $("awakeOpt").checked = awake;
   $("backlightOffOpt").checked = backlightOff;
+  $("blotterUrl").value = blotterUrl;
+  drawBlotterField(false);
   const canAwake = "wakeLock" in navigator && isSecureContext;
   $("awakeOpt").disabled = !canAwake;
   $("awakeNote").textContent = canAwake ? "" : "Keeping the screen on needs the app opened over https://. Not available on this address.";
@@ -1861,7 +1963,10 @@ function endLayout(save) {
     } else pref.set("keyOrder", order);
     toast("Button layout saved");
   } else applyKeyOrder(layoutBefore);
-  if (history.state?.panel === "layout") history.replaceState(null, "");
+  // SAVE or CANCEL: take the editor's history entry away too, the same as ✕ does for the panels.
+  // (Before 1.0.0 it was left behind, so the next back did nothing and a second back was needed to
+  // leave the app.) When back ended the editor, the entry is already gone.
+  if (history.state?.panel === "layout") history.back();
   scheduleDraw();
 }
 $("layoutBtn").onclick = startLayout;
