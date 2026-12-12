@@ -34,6 +34,8 @@
   included (a held HOLD TG, for Night mode, looked let go), and comes back up as soon as it's let go
   or the finger slides off it. Before, a quick tap on HOLD TG or HOLD SYS could leave the key looking
   stuck down.
+- The history under the display is blank until calls are heard: it showed two faint lines across
+  the empty list when the app opened.
 - The retro reboot (SEARCH held 3 s) turns PAUSE on only while LIVE FEED is on. With LIVE FEED off,
   PAUSE stays off. Closing it still turns off only a PAUSE it turned on.
 

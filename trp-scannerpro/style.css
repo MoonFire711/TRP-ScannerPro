@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; }
 .history .c-len { width: 4.2em; text-align: right; }
 .history .c-freq { width: 6.6em; }
 .history tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
-.history tr.empty td { color: transparent; }
+.history tr.empty td { color: transparent; border-top-color: transparent; } /* placeholder rows before calls arrive: no lines */
 
 /* ---- keys: backlit black faces with a glowing rim, raised. Color set by the Key style menu ---- */
 :root, body.keys-orange { --k: 224, 120, 15; --k-top: #f0973a; --k-bot: #a85a08; --k-ink: #e8922e; --k-small: #f0b066; --k-base: #3a1f04; --k-base2: #120a02; }
