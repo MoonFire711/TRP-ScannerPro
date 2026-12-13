@@ -8,7 +8,10 @@ const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, 
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(800);
 const hold = async (act, ms = 900) => { const bx = await p.locator(`[data-act="${act}"]`).boundingBox(); await p.mouse.move(bx.x+bx.width/2, bx.y+bx.height/2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300); };
 const histNow = () => p.evaluate(() => Number(document.querySelector("#history tr.now")?.dataset.i ?? -1));
-const resNow = () => p.evaluate(() => Number(document.querySelector("#results tr.now")?.dataset.i ?? -1));
+// Search reloads its list each time it opens (newer calls on top), so a result is followed by its
+// recording, as a line of the list as it was when playback started.
+let orig = [];
+const resNow = () => p.evaluate((orig) => orig.indexOf(document.querySelector("#results tr.now")?.dataset.path), orig);
 // In portrait Search covers the keys, so (as on a phone) close it to hold SKIP NEXT; results play on.
 const closeSearch = async () => { await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300); };
 const openSearch = async () => { await p.tap('[data-act="search"]'); await p.waitForTimeout(500); };
@@ -36,6 +39,7 @@ await p.tap('[data-act="live"]'); await p.waitForTimeout(300); await p.tap('[dat
 // search results
 await p.tap('[data-act="search"]'); await p.waitForTimeout(1500);
 const rows = await p.$$eval("#results tr[data-i]", r => r.length);
+orig = await p.$$eval("#results tr[data-i]", r => r.map(x => x.dataset.path));
 await p.locator('#results tr[data-i="12"] button.play-btn').click(); await p.waitForTimeout(600);
 ok("search: playing line 12", (await resNow()) === 12);
 await holdInSearch(); ok("search hold: 5 newer (line 7)", (await resNow()) === 7, `line ${await resNow()}`);
@@ -44,6 +48,7 @@ await holdInSearch(); ok("search hold: clamped to the newest result (line 0)", (
 { const t = await holdInSearch(); ok("at the last result: says so", /last result/.test(t), t); }
 // a tap still skips one
 await p.locator('#results tr[data-i="9"] button.play-btn').click(); await p.waitForTimeout(600);
+orig = await p.$$eval("#results tr[data-i]", r => r.map(x => x.dataset.path));
 await closeSearch(); await p.tap('[data-act="skip"]'); await p.waitForTimeout(400); await openSearch();
 ok("tap still skips one result", (await resNow()) === 8, `line ${await resNow()}`);
 ok("no page errors", !errs.length, errs.join("; "));

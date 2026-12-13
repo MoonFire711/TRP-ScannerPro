@@ -1317,7 +1317,11 @@ function openSearch() {
   if (!scanner.search) searchOpenedAt = Date.now();
   fillSearchSelects();
   countFilters();
-  if (!search) runSearch();
+  // Every opening loads the results afresh, up to now, with the filters as they're set (before
+  // this, the list from the first opening stayed until a filter changed). A result still playing
+  // is moved to the middle of the new list again.
+  lastMarked = null;
+  runSearch();
 }
 
 function readFilters() {

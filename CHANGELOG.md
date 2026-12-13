@@ -67,6 +67,9 @@ The first full release. Anything not listed below works as in 0.7.7.
   The status bar is black when added to the Home Screen. Nothing changes on Android.
 
 ### Fixed
+- Search: reopening Search showed the list from the first time it was opened, without the calls
+  recorded since. Every opening now reloads the results up to that moment, with the filters as they
+  are set (all calls when none are), and a result still playing is moved back into view.
 - Settings: the gray track of the Volume and PLAYBACK SPEED sliders reached past the blue fill, so
   at full volume or 2.0x a strip of gray showed beyond the knob (Chrome on Android). The sliders are
   now drawn by the app: the blue fill runs to the middle of the knob and the track ends under it, in

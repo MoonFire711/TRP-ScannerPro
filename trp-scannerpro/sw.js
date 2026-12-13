@@ -1,7 +1,7 @@
 // TRP ScannerPro service worker. Runs only when the app is opened over https://.
 // Keeps the app's own files so it opens without a network; always tries the network
 // first so a new version is picked up. Recordings and the recorder's API are never cached.
-const CACHE = "trp-scannerpro-v1.0.0-3"; // -3: the final 1.0.0 build (Lock Keys), so phones drop any earlier 1.0.0 copy
+const CACHE = "trp-scannerpro-v1.0.0-4"; // -4: the final 1.0.0 build, so phones drop any earlier 1.0.0 copy
 const SHELL = ["./", "index.html", "style.css?v=1.0.0", "app.js?v=1.0.0", "engine.js?v=1.0.0", "player.js?v=1.0.0", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "/api/client.js"];
 
 self.addEventListener("install", (e) => {
