@@ -2,7 +2,7 @@
 
 ## [1.0.0]
 
-The first full release. It adds the Blotter below; everything else works as in 0.7.7.
+The first full release. Anything not listed below works as in 0.7.7.
 
 ### Added
 - Settings: **BLOTTER URL**, a box between BUTTON LAYOUT and USER'S GUIDE, for the address of a web
@@ -18,19 +18,68 @@ The first full release. It adds the Blotter below; everything else works as in 0
 - On phones, tapping the BLOTTER URL box moves it near the top of Settings so the on-screen
   keyboard doesn't cover it, with room to scroll while typing. The room goes away when the keyboard
   closes.
+- Settings: **Disable Volume Buttons**, a checkbox under Key beeps. Checked, VOL − and VOL + are
+  grayed out (in every key style), and taps or holds on them don't change the volume or press them
+  down; a tap shows a short note. The volume slider in Settings still works. Off at first, and kept
+  in this browser. BUTTON LAYOUT can still move the two keys.
+- Display: at volume 0 it reads **MUTE** where the volume bar goes (bottom right), once no volume
+  key is being pressed: bold, in a box like the flags, and blinking slowly like the Q: count while
+  the queue plays down. While the volume changes, the bar shows as before. It goes away when the
+  volume goes up, and follows the display's colors in day and Night mode and with the backlight off.
+- PAUSE: **hold** to **lock the keys** (the key shows **Lock Keys**). While locked, all 12 keys still
+  move down when pressed but do nothing, tapped or held, and give a low error beep instead (it
+  follows the volume and the Key beeps setting). The display shows **KEYS LOCKED**, first among the
+  flags and in the display's own colors in day and Night mode and with the backlight off, and PAUSE
+  shows **Unlock Keys**. Hold PAUSE again to unlock; a tap on PAUSE doesn't. Settings, double-tapping
+  the history, BUTTON LAYOUT and the phone's own media controls still work. The lock is kept in this
+  browser, so it's still on after the app is closed and opened again. Before 1.0.0, holding PAUSE
+  worked like a tap.
+- Search: **hold a result line** (about half a second) to filter by its talkgroup. The filters open,
+  the line's system is picked and its talkgroup ticked, added to any talkgroups already ticked in
+  that system (picking another system clears the first system's talkgroups, as before). A short
+  note says what was added. Sliding the list isn't a hold, the release doesn't tap whatever the
+  opened filters put under the finger, and ▶ / ⬇ and double-tap work as before.
+- Search: a **find box** at the top of the Talkgroups list shows only the talkgroups whose name or
+  ID has what's typed (any case, every word), so one can be ticked or unticked quickly. Ticks stay
+  while hidden, typing doesn't start a search, Enter just closes the keyboard, and closing the list
+  clears the box. On phones the list ends above the on-screen keyboard while typing.
+
+### Changed
+- Screenshots: retaken on 1.0.0 (main screen, Search, Night mode and Backlight off keys) so the
+  version at the top reads v1.0.0 and PAUSE shows its Lock Keys hint. They show the app with no
+  blotter set and the keys unlocked. Select Talkgroups is unchanged.
+- Volume starts at full (15) for new users; it was 12. A volume already saved is kept.
+- Volume steps now sound even: each step is 2.5 dB quieter than the one above, and 0 is silent.
+  Before, the steps were even in signal level, so most of the range sounded loud and the last few
+  steps fell off fast. A saved volume keeps its number but sounds quieter than before below 15.
+- Key beeps follow the volume: quieter as it goes down, and none at 0 (they were always the same
+  loudness before).
+- ROTATE with Fullscreen off in Settings: browsers that lock the rotation only in fullscreen now go
+  fullscreen when ROTATE is pressed to PORTRAIT or LANDSCAPE, so the lock takes (before, nothing
+  happened). The Fullscreen setting stays off, and pressing ROTATE to AUTO leaves that fullscreen.
+- The installed app's orientation (in its manifest) is now **any** instead of portrait, so AUTO
+  follows the phone after leaving fullscreen. The installed app now opens in whatever direction the
+  phone is held, until a PORTRAIT or LANDSCAPE lock is made. Reinstall the app to pick this up.
+- iPhone and iPad: the Fullscreen setting isn't shown (iOS can't put a page in fullscreen), ROTATE
+  says to use Rotation Lock in Control Center (iOS has no rotation lock for web apps), typing boxes
+  don't zoom the page or refuse text, calls play with the ring/silent switch on silent (iOS 17+),
+  and the lock-screen buttons are set up one by one so one Safari doesn't know can't stop the rest.
+  The status bar is black when added to the Home Screen. Nothing changes on Android.
 
 ### Fixed
+- Settings: the gray track of the Volume and PLAYBACK SPEED sliders reached past the blue fill, so
+  at full volume or 2.0x a strip of gray showed beyond the knob (Chrome on Android). The sliders are
+  now drawn by the app: the blue fill runs to the middle of the knob and the track ends under it, in
+  Chrome, Firefox and Safari. Their range and steps are unchanged.
 - Back on Android: after Settings > BUTTON LAYOUT (SAVE, CANCEL or back), the next back did nothing
   and a second back was needed to leave the app. The editor's history entry is now taken away when
   it closes, as the other screens already did.
 - Firefox on Android: "Add app to Home screen" could make a shortcut without the TRP ScannerPro
   icon. The page now also lists its large icons (192 and 512 pixels) for browsers that read them
   from the page instead of the manifest.
-
-### Changed
-- Screenshots: retaken on 1.0.0 (main screen, Search, Night mode and Backlight off keys) so the
-  version at the top reads v1.0.0. They show the app with no blotter set. Select Talkgroups is
-  unchanged.
+- ROTATE in the installed app with Fullscreen off: AUTO stayed in portrait instead of following the
+  phone, because unlocking goes back to the manifest's portrait. AUTO now hands rotation back to the
+  phone (where the browser refuses that, it unlocks as before).
 
 ## [0.7.7]
 

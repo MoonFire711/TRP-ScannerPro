@@ -35,6 +35,10 @@ for (const act of acts) {
   await touch("touchEnd", []); await p.waitForTimeout(250);
   const let_go = await look(act);
   check(held.pressed && held.moved && !let_go.pressed && !let_go.moved, `${act} hold: down the whole hold, back up when let go ${JSON.stringify({ held, let_go })}`);
+  // PAUSE held locks the keys (1.0.0): hold it again to unlock before the next key.
+  if (act === "pause") { await touch("touchStart", [c]); await p.waitForTimeout(1000); await touch("touchEnd", []); await p.waitForTimeout(250);
+    // the tap above paused, and a hold no longer works like a second tap: tap again to unpause
+    if (await p.evaluate(() => /PAUSED/.test(document.getElementById("flags").textContent))) { await touch("touchStart", [c]); await p.waitForTimeout(40); await touch("touchEnd", []); await p.waitForTimeout(250); } }
 }
 await tidy();
 // HOLD TG and HOLD SYS tapped quickly, again and again: nothing stays down

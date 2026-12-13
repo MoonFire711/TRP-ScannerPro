@@ -13,7 +13,11 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #000; color: #e8e8e8; font: 15px system-ui, sans-serif; overscroll-behavior: none; }
-body { user-select: none; -webkit-user-select: none; }
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Typing boxes stay selectable (iPhone Safari won't type into a box inside user-select: none) */
+input:not([type="range"]):not([type="checkbox"]), textarea { user-select: text; -webkit-user-select: text; }
+/* iPhone zooms the page into any box under 16px when it's tapped */
+body.ios input, body.ios select, body.ios textarea { font-size: 16px; }
 /* No double-tap zoom anywhere (Firefox on Android would eat the second tap of a double-tap). */
 html, body, button, table, tr, td { touch-action: manipulation; }
 .history-wrap, .panel-body { touch-action: pan-y; }
@@ -80,11 +84,16 @@ button { font: inherit; color: inherit; }
 .lcd-ids, .lcd-freq { font-size: 14px; }
 .unitname { font-size: 13px; opacity: .85; }
 .talk { font-size: 18px; font-weight: 800; }
-.lcd-when { font-size: 12px; opacity: .85; }
+.lcd-when { font-size: 12px; }
+.lcd-when > span { opacity: .85; } /* set per item, so MUTE can show at full strength */
 .vol { font-weight: 700; }
+/* Volume 0: MUTE, boxed like the flags and blinking like the Q: count while the queue plays down */
+.vol.mute { opacity: 1; font-size: 13px; font-weight: 900; letter-spacing: .12em; line-height: 1; padding: 0 4px; margin: -1px 0; border: 2px solid currentColor; border-radius: 4px; animation: q-blink 1s steps(2) infinite; }
 .flags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; margin-top: 4px; }
 .flag { font-size: 11px; font-weight: 800; padding: 1px 5px; border: 1.5px solid currentColor; border-radius: 4px; letter-spacing: .05em; }
 .flag.alert { background: var(--lcd-on-ink); color: #ffd6d6; border-color: var(--lcd-on-ink); }
+/* Lock Keys (PAUSE held): first on the line, in the display's own ink so it fits day, Night and backlight off */
+.flag.locked { border-width: 2px; letter-spacing: .08em; }
 
 /* ---- recently heard ---- */
 .history { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; table-layout: fixed; }
@@ -267,6 +276,10 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .multi-list { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 5; max-height: 45vh; overflow: auto; background: #1d2025; border: 1px solid #5a8fc0; border-radius: 8px; padding: 4px 8px; box-shadow: 0 8px 18px rgba(0,0,0,.6); min-width: 160px; }
 .multi-list label.check { padding: 7px 0; font-size: 13px; color: #e8e8e8; }
 .multi-none { display: block; padding: 7px 0; color: #8b9099; }
+/* Talkgroups: the find box stays at the top of the list as it scrolls */
+.multi-find { position: sticky; top: -4px; z-index: 1; display: block; width: 100%; box-sizing: border-box; margin: 0 0 2px; padding: 7px 8px; font-size: 13px; color: #e8e8e8; background: #121417; border: 1px solid #343840; border-radius: 6px; box-shadow: 0 -4px 0 #1d2025; }
+.multi-find:focus { outline: none; border-color: #5a8fc0; }
+.multi-none[hidden], .multi-list label.check[hidden] { display: none; }
 .multi.off summary { color: #6f747c; pointer-events: none; }
 
 /* Select Talkgroups: the chevron that folds a system away */
@@ -326,6 +339,9 @@ body.layout-edit .keys .key { transition: none; touch-action: none; user-select:
 body.layout-edit .keys .key.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 10px 24px rgba(0,0,0,.6); opacity: .92; }
 body.layout-edit .keys .key.swap-target { outline: 2px dashed rgba(255,255,255,.7); outline-offset: 3px; }
 body.layout-edit .keys .key small.hold { opacity: .6; }
+/* Settings > Disable Volume Buttons: VOL − and VOL + grayed out and doing nothing (the Settings slider
+   still sets the volume). In BUTTON LAYOUT they can still be moved. */
+body.vol-keys-off .keys .key[data-act="volDown"], body.vol-keys-off .keys .key[data-act="volUp"] { filter: grayscale(1) brightness(.6); opacity: .45; }
 body.layout-edit .keys { position: relative; }
 .settings-buttons { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 16px 0 6px; }
 .settings-buttons .guide-btn { margin: 0; min-width: 190px; text-align: center; }
@@ -405,3 +421,14 @@ body.night.backlight-off .history tr.now td, body.night.backlight-off .results t
 .lcd-egg .eg-cursor::after { content: "\2588"; animation: egcursor 1s steps(1, end) infinite; }
 @keyframes egcursor { 50% { opacity: 0; } }
 .lcd-egg .eg-foot { margin-top: auto; opacity: .7; font-size: 11px; }
+.lcd-crack { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 9px; pointer-events: none; z-index: 4; }
+/* Settings sliders: drawn here so the gray track never shows past the blue fill at full (Chrome's
+   own drew the track a little longer than the fill). The fill runs to the knob's middle, and the
+   last bit of track sits under the knob. --fill (0 to 1) is set by the app. */
+.menu input[type="range"] { -webkit-appearance: none; appearance: none; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; --fill: .5; --knob: 18px; --on: #2f7df6; --track: #d9dce1; }
+.menu input[type="range"]:focus { outline: none; }
+.menu input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--on) 0, var(--on) calc(var(--knob) / 2 + (100% - var(--knob)) * var(--fill)), var(--track) calc(var(--knob) / 2 + (100% - var(--knob)) * var(--fill)), var(--track) 100%); }
+.menu input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--knob); height: var(--knob); margin-top: calc((6px - var(--knob)) / 2); border: 0; border-radius: 50%; background: var(--on); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.menu input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+.menu input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--on); }
+.menu input[type="range"]::-moz-range-thumb { width: var(--knob); height: var(--knob); border: 0; border-radius: 50%; background: var(--on); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }

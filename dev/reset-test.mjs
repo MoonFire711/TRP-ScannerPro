@@ -11,7 +11,7 @@ const state = () => p.evaluate(() => { const f = document.getElementById("search
     ticked: [...f.querySelectorAll('input[name="talkgroup"]:checked, input[name="tag"]:checked, input[name="group"]:checked')].map(c => c.name + ":" + c.value),
     labels: ["tgPick","tagPick","groupPick"].map(id => document.querySelector(`#${id} summary`).textContent),
     options: { tags: f.querySelectorAll('input[name="tag"]').length, groups: f.querySelectorAll('input[name="group"]').length } }; });
-const tick = async (id, n) => { await p.click(`#${id} summary`); for (let i = 0; i < n; i++) await p.locator(`#${id} input`).nth(i).check(); await p.click("#searchPanel .panel-head h2"); };
+const tick = async (id, n) => { await p.click(`#${id} summary`); for (let i = 0; i < n; i++) await p.locator(`#${id} input[type="checkbox"]`).nth(i).check(); await p.click("#searchPanel .panel-head h2"); };
 const fill = async () => {
   await p.fill('[name="from"]', "2026-12-01T00:00"); await p.fill('[name="to"]', "2026-12-31T00:00");
   await tick("tagPick", 2); await tick("groupPick", 2);

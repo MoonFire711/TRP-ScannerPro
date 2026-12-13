@@ -19,6 +19,15 @@ function applyKeyStyle(v) {
   for (const c of KEY_STYLES) document.body.classList.toggle(`keys-${c}`, v === c);
 }
 const $ = (id) => document.getElementById(id);
+// Settings sliders (Volume, PLAYBACK SPEED) are drawn by the app, not the browser: the blue fill
+// runs to the middle of the knob and the gray track ends under the knob at full, so no gray shows
+// past the end. (Chrome's own slider left a strip of gray past the knob at full.)
+function rangeFill(el) {
+  const min = Number(el.min || 0), max = Number(el.max || 100);
+  const f = max > min ? (Number(el.value) - min) / (max - min) : 0;
+  el.style.setProperty("--fill", String(Math.max(0, Math.min(1, f))));
+}
+document.addEventListener("input", (ev) => ev.target.matches?.('.menu input[type="range"]') && rangeFill(ev.target));
 const pref = {
   get(k, d) {
     try {
@@ -36,6 +45,7 @@ const pref = {
     }
   },
 };
+let keysLocked = pref.get("keysLocked", false) === true; // PAUSE held: Lock Keys (below)
 {
   const v = keyStyleOf(pref.get("keyStyle", "orange"));
   if (v !== pref.get("keyStyle", "orange")) pref.set("keyStyle", v); // an old name: keep the new one
@@ -251,6 +261,7 @@ function drawTick() {
 function drawFlags() {
   const r = scanner.display?.record;
   const f = [];
+  if (keysLocked) f.push(["KEYS LOCKED", "locked"]);
   if (scanner.liveFeed) f.push(["LIVE"]);
   if (scanner.paused) f.push(["PAUSED"]);
   if (scanner.holdSys) f.push([`HOLD SYS ${scanner.holdSys}`]);
@@ -457,7 +468,7 @@ function beepTick() {
   try {
     const o = actx.createOscillator(), g = actx.createGain();
     o.frequency.value = 1800;
-    g.gain.value = 0.03;
+    g.gain.value = 0.03 * volGain();
     o.connect(g).connect(actx.destination);
     o.start();
     o.stop(actx.currentTime + 0.02);
@@ -510,6 +521,7 @@ function closeEgg(fromBack = false) {
     if (swallowKey === k) swallowKey = null;
     clearTimeout(timer);
     if (egg) return; // a tap closes it (the click)
+    if (lockedOut(k)) return; // Lock Keys: no boot screen
     timer = setTimeout(() => {
       timer = null;
       swallowKey = k; // the release that ends the hold doesn't open Search
@@ -540,7 +552,8 @@ function beep(ok = true) {
   const g = actx.createGain();
   o.type = "square";
   o.frequency.value = ok ? 1650 : 330;
-  g.gain.value = 0.04;
+  g.gain.value = 0.04 * volGain(); // follows the volume, silent at 0
+  if (!g.gain.value) return;
   o.connect(g).connect(actx.destination);
   const t = actx.currentTime;
   o.start(t);
@@ -548,17 +561,36 @@ function beep(ok = true) {
 }
 
 // ---------- volume ----------
-let vol = pref.get("vol", 12);
+let vol = pref.get("vol", 15); // full volume until changed (12 before 1.0.0; a saved volume is kept)
+// The 16 steps are even steps to the ear: 2.5 dB each below full, and 0 is silent. (Before 1.0.0
+// the steps were even in signal level, so the top two thirds all sounded loud and the last few
+// steps fell off fast.) Key beeps follow the same volume.
+function volGain(v = vol) {
+  return v <= 0 ? 0 : Math.pow(10, (-(15 - v) * 2.5) / 20);
+}
+// Settings > Disable Volume Buttons: VOL − / VOL + grayed out and doing nothing; the slider still works.
+let volKeysOff = pref.get("volKeysOff", false);
+document.body.classList.toggle("vol-keys-off", volKeysOff);
+const isVolKey = (k) => k?.dataset.act === "volDown" || k?.dataset.act === "volUp";
+// While the volume is being changed the display shows the bar; then it clears, or, at volume 0,
+// reads MUTE in the same spot until the volume goes up again: bold, boxed and blinking slowly like
+// the Q: count while the queue plays down.
+function volIdle() {
+  $("vol").classList.toggle("mute", vol === 0);
+  return vol === 0 ? "MUTE" : "";
+}
 function setVol(v, show = true) {
   vol = Math.max(0, Math.min(15, v));
-  scanner.setVolume(vol / 15);
+  scanner.setVolume(volGain());
   pref.set("vol", vol);
   $("volSlider").value = vol;
+  rangeFill($("volSlider"));
   if (show) {
+    $("vol").classList.remove("mute");
     setText("vol", `VOL ${"█".repeat(vol)}${"░".repeat(15 - vol)} ${vol}`);
     clearTimeout(setVol.t);
-    setVol.t = setTimeout(() => setText("vol", ""), 1800);
-  }
+    setVol.t = setTimeout(() => setText("vol", volIdle()), 1800);
+  } else setText("vol", volIdle()); // on opening
 }
 setVol(vol, false);
 
@@ -573,6 +605,7 @@ function setSpeed(s) {
   speed = s;
   pref.set("speed", s);
   $("speedSlider").value = s;
+  rangeFill($("speedSlider"));
   $("speedVal").textContent = s === 1 ? "1.0x normal" : fmtSpeed(s);
   // A call playing now carries on at the new speed. Wait a moment while the slider is moving,
   // so a drag doesn't restart the call at every step.
@@ -587,6 +620,7 @@ player.rate = speed;
 drawSpeed();
 $("speedVal").textContent = speed === 1 ? "1.0x normal" : fmtSpeed(speed);
 $("speedSlider").value = speed;
+  rangeFill($("speedSlider"));
 {
   const sl = $("speedSlider");
   sl.addEventListener("input", (e) => setSpeed(Number(e.target.value)));
@@ -699,6 +733,13 @@ const actions = {
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
 const holdActions = {
+  // PAUSE held: Lock Keys on or off. While locked, the 12 keys still move when pressed but do
+  // nothing and give the low error beep; only holding PAUSE again unlocks. Kept after a restart.
+  pause() {
+    setKeysLocked(!keysLocked);
+    toast(keysLocked ? "Keys locked: hold PAUSE to unlock" : "Keys unlocked");
+    return true;
+  },
   // LIVE FEED held (only with a BLOTTER URL set): the blotter opens when the key is let go, since
   // browsers open a new tab only right after a touch or click. A tap still turns the live feed on/off.
   live() {
@@ -758,12 +799,25 @@ const holdActions = {
     return true;
   },
 };
+// ---------- Lock Keys ----------
+// (keysLocked is read near the top, since the display draws it.)
+function setKeysLocked(on) {
+  keysLocked = on;
+  pref.set("keysLocked", on);
+  document.body.classList.toggle("keys-locked", on);
+  $("lockHint").textContent = on ? "Unlock Keys" : "Lock Keys";
+  scheduleDraw();
+}
+document.body.classList.toggle("keys-locked", keysLocked);
+$("lockHint").textContent = keysLocked ? "Unlock Keys" : "Lock Keys";
+const lockedOut = (k) => keysLocked && !layoutEditing && k?.dataset.act !== "pause";
 let holdTimer = null;
 let holdKey = null;
 let swallowKey = null;
 let holdFired = false;
 function longPress() {
   if (holdFired || !holdKey) return;
+  if (lockedOut(holdKey)) return;
   holdFired = true;
   clearTimeout(holdTimer);
   swallowKey = holdKey;
@@ -777,6 +831,7 @@ let holdStartedAt = 0;
 function holdStart(ev) {
   const k = ev.currentTarget;
   if (k.dataset.act === "live" && !blotterUrl) return; // no blotter: LIVE FEED has no hold
+  if (lockedOut(k)) return; // Lock Keys: no long presses but PAUSE's
   if (k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
   holdStartedAt = performance.now();
   blotterPending = false;
@@ -804,6 +859,7 @@ for (const act of Object.keys(holdActions)) {
   k.addEventListener("contextmenu", (ev) => {
     if (act === "live" && !blotterUrl) return; // no blotter: as before 1.0.0
     ev.preventDefault(); // no long-press menu
+    if (lockedOut(k)) return; // Lock Keys
     holdKey = k;
     longPress();
   });
@@ -815,6 +871,8 @@ let volRepeat = null;
 let volHeldAt = 0;
 function volHoldStart(ev) {
   const k = ev.currentTarget;
+  if (volKeysOff) return; // Settings > Disable Volume Buttons
+  if (lockedOut(k)) return; // Lock Keys: no repeating
   if (performance.now() - volHeldAt < 300) return; // pointerdown and touchstart for the same press
   volHeldAt = performance.now();
   const step = k.dataset.act === "volUp" ? 1 : -1;
@@ -871,6 +929,7 @@ for (const act of ["volDown", "volUp"]) {
   const press = (ev) => {
     const k = ev.target.closest?.(".key");
     if (!k) return;
+    if (volKeysOff && isVolKey(k) && !document.body.classList.contains("layout-edit")) return; // turned off: no press
     if (down === k) return; // pointerdown and touchstart for the same press
     if (down) up(down);
     clearTimeout(upTimer);
@@ -914,10 +973,20 @@ for (const act of ["volDown", "volUp"]) {
 document.querySelector(".keys").addEventListener("click", (ev) => {
   const k = ev.target.closest(".key");
   if (!k) return;
+  if (volKeysOff && isVolKey(k)) {
+    toast("Volume buttons are off (Settings)");
+    return;
+  }
   if (swallowKey) {
     const was = swallowKey;
     swallowKey = null;
     if (k === was) return; // the release after a long press is not a tap
+  }
+  // Lock Keys: the key moved, but does nothing; a low error beep instead (PAUSE included: only a
+  // long press of PAUSE unlocks).
+  if (keysLocked && !layoutEditing) {
+    beep(false);
+    return;
   }
   // While the boot screen / stats show, one tap on SEARCH closes them, and one tap on PAUSE closes
   // them and plays on (PAUSE off).
@@ -1161,12 +1230,72 @@ function fillSearchSelects() {
 // options: [value, label] in the order shown. Ticks still offered are kept.
 function fillChecks(box, name, options, noun, empty = "") {
   const keep = new Set([...box.querySelectorAll("input:checked")].map((c) => c.value));
-  box.querySelector(".multi-list").innerHTML = empty
-    ? `<span class="multi-none">${esc(empty)}</span>`
-    : options.length
-      ? options.map(([v, label]) => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}" data-label="${esc(label)}"${keep.has(v) ? " checked" : ""}> ${esc(label)}</label>`).join("")
-      : `<span class="multi-none">No ${noun}s in use</span>`;
+  // The Talkgroups list starts with a box to find one by name or ID. It has no name, so it isn't a
+  // filter itself and doesn't start a search; what's typed is kept while the list is redrawn.
+  const find = box.dataset.find != null && !empty && options.length;
+  const typed = box.querySelector(".multi-find")?.value ?? "";
+  box.querySelector(".multi-list").innerHTML =
+    (find ? `<input type="search" class="multi-find" placeholder="Find a ${noun}: name or ID" autocomplete="off" enterkeyhint="done" aria-label="Find a ${noun}" value="${esc(typed)}"><span class="multi-none find-none" hidden>No match</span>` : "") +
+    (empty
+      ? `<span class="multi-none">${esc(empty)}</span>`
+      : options.length
+        ? options.map(([v, label]) => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}" data-label="${esc(label)}"${keep.has(v) ? " checked" : ""}> ${esc(label)}</label>`).join("")
+        : `<span class="multi-none">No ${noun}s in use</span>`);
+  if (find) findInList(box);
   summarizeChecks(box, noun, empty);
+}
+// Shows only the lines whose name or ID holds every word typed (any case). Ticked lines that are
+// hidden stay ticked.
+function findInList(box) {
+  const words = (box.querySelector(".multi-find")?.value ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const l of box.querySelectorAll(".multi-list label.check")) {
+    const text = l.textContent.toLowerCase();
+    const hit = words.every((w) => text.includes(w));
+    l.hidden = !hit;
+    shown += hit;
+  }
+  const none = box.querySelector(".find-none");
+  if (none) none.hidden = shown > 0;
+}
+{
+  const box = $("tgPick");
+  box.addEventListener("input", (ev) => {
+    if (!ev.target.classList.contains("multi-find")) return;
+    ev.stopPropagation(); // not a filter: no search while typing
+    findInList(box);
+  });
+  box.addEventListener("keydown", (ev) => {
+    if (ev.target.classList.contains("multi-find") && ev.key === "Enter") {
+      ev.preventDefault(); // Enter (Done) just puts the keyboard away
+      ev.target.blur();
+    }
+  });
+  // Android keyboard: the find box sits at the top of the list and the list ends above the keyboard,
+  // so the box and the lines under it stay in sight while typing.
+  const list = box.querySelector(".multi-list");
+  const fit = () => {
+    const vv = window.visualViewport;
+    if (!vv || document.activeElement?.classList.contains("multi-find") !== true) return list.style.removeProperty("max-height");
+    const top = list.getBoundingClientRect().top;
+    list.style.maxHeight = `${Math.max(120, Math.floor(vv.offsetTop + vv.height - top - 8))}px`;
+  };
+  box.addEventListener("focusin", (ev) => {
+    if (!ev.target.classList.contains("multi-find")) return;
+    box.querySelector("summary").scrollIntoView({ block: "nearest" });
+    fit();
+    setTimeout(fit, 350); // once the keyboard is up
+  });
+  box.addEventListener("focusout", () => setTimeout(fit, 0));
+  window.visualViewport?.addEventListener("resize", fit);
+  box.addEventListener("toggle", () => {
+    if (box.open) return;
+    const f = box.querySelector(".multi-find");
+    if (f?.value) {
+      f.value = ""; // closed: the whole list again next time
+      findInList(box);
+    }
+  });
 }
 function summarizeChecks(box, noun, empty = "") {
   const on = [...box.querySelectorAll("input:checked")].map((c) => c.dataset.label);
@@ -1411,6 +1540,106 @@ function playSearchRow(i) {
   markSearchPlaying();
 }
 let lastResultTap = { i: -1, t: 0 };
+// A result line held (0.6 s, without sliding the list): FILTER opens, the line's system is picked
+// and its talkgroup ticked, added to any already ticked in that system. The release that ends the
+// hold is not a tap, so it doesn't count toward a double-tap.
+function filterByRow(i) {
+  const r = search?.rows[i]?.record;
+  if (!r) return false;
+  if (form.system.value !== r.short_name) {
+    form.system.value = r.short_name;
+    fillSearchSelects();
+  }
+  const c = [...$("tgPick").querySelectorAll('input[name="talkgroup"]')].find((x) => x.value === String(r.talkgroup));
+  if (!c) {
+    toast("That talkgroup isn't in the Talkgroups list");
+    return false;
+  }
+  const had = c.checked;
+  c.checked = true;
+  summarizeChecks($("tgPick"), "talkgroup");
+  countFilters();
+  showFilters(true);
+  $("searchForm").scrollIntoView?.({ block: "nearest" });
+  toast(had ? `Already in the filter: ${c.dataset.label}` : `Added to the filter: ${c.dataset.label}`);
+  if (!had) searchSoon(150);
+  return true;
+}
+{
+  const HOLD_MS = 600;
+  let timer = null;
+  let at = null; // where the press started
+  let row = null;
+  let fired = false;
+  let swallow = null;
+  // The click that follows the release comes at once, or not at all: a tap after that is a tap.
+  const released = () => setTimeout(() => (swallow = null), 300);
+  const fire = () => {
+    timer = null;
+    if (!row) return;
+    fired = true;
+    swallow = row;
+    lastResultTap = { i: -1, t: 0 };
+    const ok = filterByRow(Number(row.dataset.i));
+    beep(ok);
+    if (ok) navigator.vibrate?.(40);
+  };
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+    row = null;
+  };
+  const start = (ev, x, y) => {
+    const tr = ev.target.closest?.("tr[data-i]");
+    if (!tr || ev.target.closest(".play-btn")) return; // the ▶ / ⬇ button keeps its own press
+    clearTimeout(timer);
+    row = tr;
+    at = { x, y };
+    fired = false;
+    swallow = null;
+    timer = setTimeout(fire, HOLD_MS);
+  };
+  const move = (x, y) => {
+    if (timer && Math.hypot(x - at.x, y - at.y) > 10) cancel(); // sliding the list, not holding
+  };
+  const res = $("results");
+  res.addEventListener("touchstart", (ev) => ev.touches.length === 1 ? start(ev, ev.touches[0].clientX, ev.touches[0].clientY) : cancel(), { passive: true });
+  res.addEventListener("touchmove", (ev) => move(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
+  for (const e of ["touchend", "touchcancel"]) res.addEventListener(e, (ev) => {
+    if (timer) cancel();
+    // FILTER just opened and moved the lines down: the finger now lies over the form, so the
+    // release mustn't tap whatever is under it there.
+    else if (fired) {
+      if (ev.cancelable) ev.preventDefault();
+      released();
+    }
+  });
+  res.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && ev.button === 0 && start(ev, ev.clientX, ev.clientY));
+  res.addEventListener("pointermove", (ev) => ev.pointerType !== "touch" && move(ev.clientX, ev.clientY));
+  res.addEventListener("pointerup", (ev) => {
+    if (ev.pointerType === "touch") return;
+    if (timer) cancel();
+    else if (fired) released();
+  });
+  $("searchPanel").querySelector(".panel-body").addEventListener("scroll", () => timer && cancel(), { passive: true });
+  // Firefox on Android ends the touch at its own long-press point and sends "contextmenu": that
+  // counts as the hold. Elsewhere it's just the browser's menu, which a line doesn't need.
+  res.addEventListener("contextmenu", (ev) => {
+    if (!ev.target.closest("tr[data-i]") || ev.target.closest(".play-btn")) return;
+    ev.preventDefault();
+    if (timer && !fired) {
+      clearTimeout(timer);
+      fire();
+    }
+  });
+  // The release after a hold: not a tap, on the line or on whatever the opened FILTER put under it.
+  document.addEventListener("click", (ev) => {
+    if (!swallow) return;
+    swallow = null;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+  }, { capture: true });
+}
 $("results").addEventListener("click", (ev) => {
   const b = ev.target.closest("button.play-btn");
   if (b) {
@@ -1443,12 +1672,12 @@ form.addEventListener("submit", (ev) => {
   searchSoon(0);
 });
 form.addEventListener("input", (ev) => {
-  if (ev.target.name === "download") return;
+  if (ev.target.name === "download" || !ev.target.name) return; // not a filter (the talkgroup find box)
   const typing = ev.target.type === "number" || ev.target.type === "text";
   searchSoon(typing ? 600 : 250);
 });
 form.addEventListener("change", (ev) => {
-  if (ev.target.name === "download") return;
+  if (ev.target.name === "download" || !ev.target.name) return;
   searchSoon(ev.target.type === "number" ? 600 : 150);
 });
 form.download.addEventListener("change", () => search && drawResults());
@@ -1638,10 +1867,30 @@ $("historyColsBtn").onclick = () => {
 let orient = pref.get("orient2", "portrait");
 // Fullscreen and the rotation lock are for phones only, never a desktop browser.
 const IS_PHONE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+// iPhone / iPad (an iPad's Safari says "Macintosh", but has a touch screen). iOS has no rotation lock
+// for web pages, and on iPhone no fullscreen for the page: those are left out there, with a note.
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+document.body.classList.toggle("ios", IS_IOS);
+// Whether this browser can put the page in fullscreen at all (Android: yes; iPhone: no).
+const CAN_FULL = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 // Menu > Fullscreen (phones, saved): on, a tap goes fullscreen (and back, after leaving it); off,
 // taps never do, and only the rotation lock is tried (installed apps allow it without fullscreen).
-let fullscreenOn = pref.get("fullscreen", true);
+let fullscreenOn = pref.get("fullscreen", true) && CAN_FULL; // the saved choice is left as it is
 let needsTapForLock = IS_PHONE;
+// AUTO: follow the phone. Unlocking alone goes back to the app's default, and an installed app's
+// default is the manifest's portrait, so AUTO stayed portrait there. A lock to "any" turns the
+// rotation back over to the phone; where no lock is allowed, unlocking is all there is.
+async function followPhone() {
+  try {
+    await screen.orientation.lock("any");
+  } catch {
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      /* not locked */
+    }
+  }
+}
 async function lockNow(mode) {
   try {
     await screen.orientation.lock(mode);
@@ -1674,11 +1923,7 @@ function applyOrientation() {
   return full
     .then(() => {
       if (orient !== "auto") return lockNow(orient);
-      try {
-        screen.orientation?.unlock?.();
-      } catch {
-        /* not locked */
-      }
+      return followPhone();
     })
     .then(() => true)
     .catch(() => {
@@ -1714,20 +1959,64 @@ function dockSearch() {
   }
 }
 function cycleOrientation() {
+  if (IS_IOS) {
+    toast("iPhone doesn't let web apps lock rotation: use Rotation Lock in Control Center");
+    return true;
+  }
   orient = { portrait: "landscape", landscape: "auto", auto: "portrait" }[orient];
   pref.set("orient2", orient);
   if (!IS_PHONE) {
     toast("Rotation lock works on phones only");
     return true;
   }
-  applyOrientation().then((ok) => toast(orient === "auto" ? "Rotation unlocked: follows the phone" : ok ? `Locked to ${orient}` : fullscreenOn ? "This browser won't lock rotation here" : "Rotation lock needs fullscreen here (Menu)"));
+  (fullscreenOn ? applyOrientation() : rotateWithoutFullscreen()).then((ok) => toast(orient === "auto" ? "Rotation unlocked: follows the phone" : ok ? `Locked to ${orient}` : "This browser won't lock rotation here"));
   return true;
+}
+// ROTATE with Settings > Fullscreen off. Where the browser locks rotation without fullscreen (some
+// installed apps), it just locks. Where it needs fullscreen, this ROTATE press goes fullscreen for
+// the lock (the Fullscreen setting itself stays off), and turning ROTATE to AUTO leaves the
+// fullscreen that ROTATE started. The back gesture also leaves it, which ends the lock until ROTATE
+// is pressed again.
+let rotateFull = false; // in fullscreen because ROTATE asked for it
+async function rotateWithoutFullscreen() {
+  if (orient === "auto") {
+    await followPhone();
+    if (rotateFull && document.fullscreenElement) {
+      rotateFull = false;
+      try {
+        await document.exitFullscreen();
+      } catch {
+        /* already out */
+      }
+    }
+    layout();
+    return true;
+  }
+  try {
+    await lockNow(orient);
+    return true;
+  } catch {
+    // Refused without fullscreen: go fullscreen (the tap still counts), then lock.
+    if (document.fullscreenElement) return false;
+    try {
+      const el = document.documentElement;
+      await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve(el.webkitRequestFullscreen?.()));
+      rotateFull = !!document.fullscreenElement;
+      await lockNow(orient);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      layout();
+    }
+  }
 }
 addEventListener("resize", layout);
 screen.orientation?.addEventListener?.("change", layout);
 document.addEventListener("fullscreenchange", () => {
   // Leaving fullscreen (back gesture, switching apps) ends the lock: make it again on the next tap.
   if (!document.fullscreenElement && IS_PHONE && fullscreenOn) needsTapForLock = true;
+  if (!document.fullscreenElement) rotateFull = false;
   layout();
 });
 
@@ -1771,17 +2060,24 @@ document.addEventListener("visibilitychange", updateWakeLock);
 if ("mediaSession" in navigator) {
   const ms = navigator.mediaSession;
   const h = (fn) => () => (fn(), scheduleDraw());
-  try {
-    // Android sends "pause" by itself (screen off, audio focus): it must never turn on the
-    // app's PAUSE. Only the PAUSE key does that; here the player just carries on.
-    ms.setActionHandler("play", h(() => scanner.nudge()));
-    ms.setActionHandler("pause", h(() => scanner.nudge()));
-    ms.setActionHandler("stop", h(() => scanner.nudge()));
-    ms.setActionHandler("nexttrack", h(() => scanner.skip()));
-    ms.setActionHandler("previoustrack", h(() => scanner.replay()));
-  } catch {
-    /* an action this browser doesn't know */
+  // Android sends "pause" by itself (screen off, audio focus): it must never turn on the
+  // app's PAUSE. Only the PAUSE key does that; here the player just carries on.
+  // One at a time, so an action a browser doesn't know (Safari) doesn't stop the others.
+  const msActions = [["play", () => scanner.nudge()], ["pause", () => scanner.nudge()], ["stop", () => scanner.nudge()], ["nexttrack", () => scanner.skip()], ["previoustrack", () => scanner.replay()]];
+  for (const [a, fn] of msActions) {
+    try {
+      ms.setActionHandler(a, h(fn));
+    } catch {
+      /* an action this browser doesn't know */
+    }
   }
+}
+// iPhone (iOS 17+): play as media, so calls are heard with the ring/silent switch on silent.
+// Other browsers don't have navigator.audioSession and skip this.
+try {
+  if ("audioSession" in navigator) navigator.audioSession.type = "playback";
+} catch {
+  /* not settable here */
 }
 let lastMeta = null;
 function updateMediaSession() {
@@ -1814,8 +2110,11 @@ function updatePosition(t, total) {
 // ---------- menu ----------
 function drawMenu() {
   $("volSlider").value = vol;
+  rangeFill($("volSlider"));
   $("speedSlider").value = speed;
+  rangeFill($("speedSlider"));
   $("beepsOpt").checked = beeps;
+  $("volKeysOffOpt").checked = volKeysOff;
   $("awakeOpt").checked = awake;
   $("backlightOffOpt").checked = backlightOff;
   $("blotterUrl").value = blotterUrl;
@@ -1824,9 +2123,9 @@ function drawMenu() {
   $("awakeOpt").disabled = !canAwake;
   $("awakeNote").textContent = canAwake ? "" : "Keeping the screen on needs the app opened over https://. Not available on this address.";
   // Phones: a saved On/Off setting. Desktop: a button, since taps never go fullscreen there.
-  $("fullscreenOptRow").hidden = !IS_PHONE;
+  $("fullscreenOptRow").hidden = !IS_PHONE || !CAN_FULL;
   $("fullscreenOpt").checked = fullscreenOn;
-  $("fullscreenBtn").hidden = IS_PHONE;
+  $("fullscreenBtn").hidden = IS_PHONE || !CAN_FULL;
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
   $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
@@ -1841,6 +2140,11 @@ $("keyStyleOpt").addEventListener("change", (e) => {
   applyKeyStyle(v);
 });
 $("beepsOpt").addEventListener("change", (e) => (beeps = e.target.checked, pref.set("beeps", beeps)));
+$("volKeysOffOpt").addEventListener("change", (e) => {
+  volKeysOff = e.target.checked;
+  pref.set("volKeysOff", volKeysOff);
+  document.body.classList.toggle("vol-keys-off", volKeysOff);
+});
 $("awakeOpt").addEventListener("change", (e) => (awake = e.target.checked, pref.set("awake", awake), updateWakeLock()));
 $("backlightOffOpt").checked = backlightOff;
 $("backlightOffOpt").addEventListener("change", (e) => setBacklightOff(e.target.checked));
@@ -1858,7 +2162,7 @@ $("fullscreenOpt").addEventListener("change", async (e) => {
       /* already out */
     }
     // Keep ROTATE's lock where the browser allows it without fullscreen (an installed app).
-    if (orient !== "auto") lockNow(orient).catch(() => {});
+    (orient === "auto" ? followPhone() : lockNow(orient)).catch(() => {});
     layout();
   }
 });
@@ -1880,6 +2184,128 @@ function toast(msg) {
   t.classList.add("show");
   clearTimeout(toast.t);
   toast.t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- (no notes on this one) ----------
+// Three quick taps on the display: cracked glass over a broken LCD, from where it was tapped.
+// Two quick taps put it back. Calls, the backlight and everything else carry on as usual.
+{
+  const lcd = $("lcd");
+  let taps = [];
+  let cracked = null;
+  const NS = "http://www.w3.org/2000/svg";
+  function rng(seed) {
+    return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  }
+  function crack(x, y) {
+    const w = lcd.clientWidth, h = lcd.clientHeight;
+    const rnd = rng((Math.floor(x * 31 + y * 17 + Date.now()) % 2147483646) + 1);
+    const far = Math.hypot(w, h);
+    const lines = [];
+    const rays = 7 + Math.floor(rnd() * 4);
+    const rings = [[], []];
+    for (let i = 0; i < rays; i++) {
+      const base = (i / rays) * Math.PI * 2 + (rnd() - 0.5) * 0.6;
+      let a = base, px = x, py = y, d = 0;
+      const pts = [[px, py]];
+      while (d < far) {
+        const step = 8 + rnd() * 22;
+        a += (rnd() - 0.5) * 0.5;
+        px += Math.cos(a) * step;
+        py += Math.sin(a) * step;
+        d += step;
+        pts.push([px, py]);
+        if (pts.length === 2) rings[0].push([px, py]);
+        if (pts.length === 4) rings[1].push([px, py]);
+        // now and then a branch splits off
+        if (rnd() < 0.12 && d > 20) {
+          let ba = a + (rnd() < 0.5 ? 1 : -1) * (0.4 + rnd() * 0.6), bx = px, by = py;
+          const b = [[bx, by]];
+          for (let j = 0, n = 2 + Math.floor(rnd() * 4); j < n; j++) {
+            ba += (rnd() - 0.5) * 0.5;
+            bx += Math.cos(ba) * (6 + rnd() * 14);
+            by += Math.sin(ba) * (6 + rnd() * 14);
+            b.push([bx, by]);
+          }
+          lines.push([b, 0.8]);
+        }
+        if (d > far * (0.35 + rnd() * 0.65) && i % 3 === 2) break; // some cracks stop short
+      }
+      lines.push([pts, 1.3]);
+    }
+    for (const r of rings) if (r.length > 2) lines.push([[...r, r[0]], 0.9]);
+    const path = (pts) => "M" + pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join("L");
+    // The LCD behind: a dark bleed spreading from the hit, a smaller one off to the side, and a few
+    // columns of dead and stuck pixels running the full height.
+    const blobs = [];
+    const R = Math.min(w, h) * (0.45 + rnd() * 0.15);
+    blobs.push([x, y, R * 1.25, R * 0.85, rnd() * 180]);
+    blobs.push([x + (rnd() - 0.5) * R, y + (rnd() - 0.5) * R * 0.6, R * 0.6, R * 0.4, rnd() * 180]);
+    const side = x + (x < w / 2 ? 1 : -1) * w * (0.25 + rnd() * 0.15);
+    blobs.push([side, h * (0.2 + rnd() * 0.6), R * 0.45, R * 0.3, rnd() * 180]);
+    const cols = [];
+    const colors = ["#ff2bd6", "#00e5ff", "#f5f5f5", "#000", "#7a2bff", "#000"];
+    for (let i = 0, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
+      cols.push([Math.round(x + (rnd() - 0.5) * w * 0.5), 1 + Math.floor(rnd() * 3), colors[Math.floor(rnd() * colors.length)], 0.55 + rnd() * 0.4]);
+    }
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "lcd-crack");
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = `
+      <defs>
+        <radialGradient id="ink"><stop offset="0" stop-color="#000" stop-opacity=".97"/><stop offset=".55" stop-color="#05060a" stop-opacity=".9"/><stop offset=".8" stop-color="#1a1030" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+        <filter id="rough" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="${Math.floor(rnd() * 999)}"/><feDisplacementMap in="SourceGraphic" scale="38"/></filter>
+      </defs>
+      <g filter="url(#rough)">${blobs.map(([cx, cy, rx, ry, rot]) => `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${rot.toFixed(0)} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="url(#ink)"/>`).join("")}</g>
+      ${cols.map(([cx, cw, c, o]) => `<rect x="${cx}" y="0" width="${cw}" height="${h}" fill="${c}" opacity="${o.toFixed(2)}"/>`).join("")}
+      <circle cx="${x}" cy="${y}" r="${(5 + rnd() * 4).toFixed(1)}" fill="rgba(0,0,0,.75)"/>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        ${lines.map(([p, sw]) => `<path d="${path(p)}" stroke="rgba(255,255,255,.35)" stroke-width="${(sw + 0.8).toFixed(1)}" transform="translate(.7 .7)"/>`).join("")}
+        ${lines.map(([p, sw]) => `<path d="${path(p)}" stroke="rgba(0,0,0,.92)" stroke-width="${sw}"/>`).join("")}
+      </g>`;
+    // Ids are per crack, so a second display (none now) couldn't borrow them.
+    const id = `c${Math.floor(rnd() * 1e9)}`;
+    svg.innerHTML = svg.innerHTML.replaceAll('id="ink"', `id="${id}i"`).replaceAll("url(#ink)", `url(#${id}i)`).replaceAll('id="rough"', `id="${id}r"`).replaceAll("url(#rough)", `url(#${id}r)`);
+    return svg;
+  }
+  function crunch() {
+    navigator.vibrate?.([30, 20, 60]);
+    if (!actx || !volGain()) return;
+    const n = Math.floor(actx.sampleRate * 0.18);
+    const buf = actx.createBuffer(1, n, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3) * (Math.random() < 0.3 ? 1 : 0.4);
+    const src = actx.createBufferSource();
+    const f = actx.createBiquadFilter();
+    const g = actx.createGain();
+    src.buffer = buf;
+    f.type = "highpass";
+    f.frequency.value = 1800;
+    g.gain.value = 0.25 * volGain();
+    src.connect(f).connect(g).connect(actx.destination);
+    src.start();
+  }
+  lcd.addEventListener("click", (ev) => {
+    const now = performance.now();
+    taps = taps.filter((t) => now - t < 700);
+    taps.push(now);
+    if (cracked && taps.length >= 2 && now - taps.at(-2) < 400) {
+      cracked.remove();
+      cracked = null;
+      taps = [];
+      return;
+    }
+    if (!cracked && taps.length >= 3 && now - taps.at(-3) < 700) {
+      const r = lcd.getBoundingClientRect();
+      const bw = lcd.clientLeft, bt = lcd.clientTop; // inside the border
+      cracked = crack(Math.max(4, Math.min(lcd.clientWidth - 4, ev.clientX - r.left - bw)), Math.max(4, Math.min(lcd.clientHeight - 4, ev.clientY - r.top - bt)));
+      lcd.append(cracked);
+      crunch();
+      taps = [];
+    }
+  });
 }
 
 // ---------- opening ----------
