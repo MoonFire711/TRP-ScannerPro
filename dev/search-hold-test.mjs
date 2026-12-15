@@ -82,7 +82,8 @@ await p.click("#filterToggle"); await p.waitForTimeout(300);
 await p.selectOption('#searchForm [name="system"]', { index: 1 }); await p.waitForTimeout(600);
 await p.click("#tgPick summary"); await p.waitForTimeout(300);
 const all = await p.$$eval("#tgPick label.check", (l) => l.length);
-ok("find box at the top of the list", await p.evaluate(() => document.querySelector("#tgPick .multi-list").firstElementChild.classList.contains("multi-find")));
+ok("find box at the top of the list, CLEAR under it", await p.evaluate(() => { const h = document.querySelector("#tgPick .multi-list").firstElementChild; const f = h.querySelector(".multi-find"), c = h.querySelector(".multi-clear"); return h.classList.contains("multi-head") && f && c && c.getBoundingClientRect().top >= f.getBoundingClientRect().bottom; }));
+ok("CLEAR grayed out with nothing ticked", await p.evaluate(() => document.querySelector("#tgPick .multi-clear").disabled));
 const names = await p.$$eval("#tgPick label.check", (l) => l.map((x) => x.textContent.trim()));
 const target = names[Math.floor(names.length / 2)];
 const id = target.match(/\((\d+)\)$/)[1];
@@ -107,6 +108,21 @@ ok("Enter: no page change, list stays", await p.evaluate(() => document.getEleme
 await p.click("#searchStatus"); await p.waitForTimeout(300);
 await p.click("#tgPick summary"); await p.waitForTimeout(300);
 ok("closed and opened: whole list again", (await p.$$eval("#tgPick label.check", (l) => l.filter((x) => !x.hidden).length)) === all && (await p.inputValue("#tgPick .multi-find")) === "");
+
+// CLEAR: unticks every talkgroup, hidden ones too; the list stays open and the find text is kept.
+const checks = p.locator("#tgPick label.check");
+await checks.nth(0).click(); await checks.nth(1).click(); await p.waitForTimeout(400);
+ok("CLEAR ready with talkgroups ticked", await p.evaluate(() => !document.querySelector("#tgPick .multi-clear").disabled && document.querySelectorAll('#tgPick input[name="talkgroup"]:checked').length === 3));
+await p.evaluate(() => { const l = document.querySelector("#tgPick .multi-list"); l.scrollTop = l.scrollHeight; }); await p.waitForTimeout(200);
+ok("CLEAR stays in view when the list is scrolled", await p.evaluate(() => { const l = document.querySelector("#tgPick .multi-list").getBoundingClientRect(), c = document.querySelector("#tgPick .multi-clear").getBoundingClientRect(); return c.top >= l.top - 1 && c.bottom <= l.bottom; }));
+await p.locator("#tgPick .multi-find").fill("zzzz"); await p.waitForTimeout(300);
+const before = await p.evaluate(() => document.getElementById("searchStatus").textContent);
+await p.click("#tgPick .multi-clear"); await p.waitForTimeout(1500);
+const cl = await p.evaluate(() => ({ n: document.querySelectorAll('#tgPick input[name="talkgroup"]:checked').length, open: document.getElementById("tgPick").open, find: document.querySelector("#tgPick .multi-find").value, sum: document.querySelector("#tgPick summary").textContent, dis: document.querySelector("#tgPick .multi-clear").disabled, count: document.getElementById("filterCount").textContent, hidden: document.getElementById("filterCount").hidden }));
+ok("CLEAR: every talkgroup unticked, hidden ones too", cl.n === 0 && cl.sum === "All talkgroups", JSON.stringify(cl));
+ok("CLEAR: list still open, find text kept, CLEAR grayed out", cl.open && cl.find === "zzzz" && cl.dis, JSON.stringify(cl));
+ok("CLEAR: the filter count drops (only the system left)", cl.count === "1" && !cl.hidden, JSON.stringify(cl));
+await p.locator("#tgPick .multi-find").fill(""); await p.waitForTimeout(200);
 
 // Android keyboard: shrink the visual viewport and check the list ends above it.
 await p.locator("#tgPick .multi-find").click();

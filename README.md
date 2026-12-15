@@ -17,6 +17,21 @@ Recorder Pro is still in active development, so a later release may change somet
 relies on. The app may be updated from time to time when that happens. If something stops working
 after a Trunk Recorder Pro update, please [open an issue](https://github.com/MoonFire711/TRP-ScannerPro/issues).
 
+### On a computer
+
+On a computer (a browser window 1000 pixels or wider, used with a mouse), the app lays itself out
+side by side: the display and keys on the left, and the history in a wide panel on the right.
+The app fills the window's width (2400 pixels at most, centered on very wide screens) at its normal
+size; use the browser's zoom (Ctrl or ⌘ with + or −) to make everything larger or smaller, text
+included. Drag the divider between the scanner and the right-hand
+panel to make the display and keys larger or smaller: never smaller than phone size, and never so
+large that the keys run off the screen. Double-click it for the automatic size; with it selected
+(Tab), the arrow keys work too. The size is saved, in the backup, and cleared by RESET APP. SEARCH, SELECT TG, Settings and its screens all open in that right-hand panel, so
+the display and keys stay in view and can be used. The history and Search lines show more fields
+at first (any number can be picked under HISTORY COLUMNS and COLUMNS, kept apart from the phone's
+choices). A narrower window goes back to the phone layout. Phones and tablets always keep the phone
+layout. ROTATE does nothing on a computer.
+
 ### iPhone and iPad
 
 Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safari:
@@ -53,6 +68,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   Select Talkgroups > LISTS. New talkgroups come in off while a list is loaded.
 - **Unit names**: hold the display to name the radio talking; Settings > UNIT NAMES lists them all.
 - **Settings backup**: BACKUP SETTINGS / RESTORE SETTINGS in Settings, as a small .json file.
+- **Reset**: RESET APP in Settings puts everything back to a first install, after asking.
 - Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
   turn all of their talkgroups on or off at once.
 - Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
@@ -65,17 +81,17 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   lock screen.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 
-| Select Talkgroups | Search |
+| Select Talkgroups | Naming a unit (hold the display) |
 |---|---|
-| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) |
+| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Naming a unit](trp-scannerpro/screenshots/unit-name.png) |
 
 | Night mode | Glowing keys |
 |---|---|
 | ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Glowing keys](trp-scannerpro/screenshots/glowing-keys.png) |
 
-| Naming a unit (hold the display) |
+| On a computer: the desktop layout, with Search on the right |
 |---|
-| ![Naming a unit](trp-scannerpro/screenshots/unit-name.png) |
+| ![Desktop layout](trp-scannerpro/screenshots/desktop.png) |
 
 ## Install
 
@@ -157,7 +173,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15). **Hold** to keep stepping until you let go or the volume reaches 0 or 15. Once no volume key is pressed, the volume bar's spot keeps the level in bold: **Vol 1** to **Vol 14**, or **Vol Max** at 15; at volume 0 it reads a blinking, boxed **MUTE**. |
-| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (Backlight off at first: keys with no color; or seven glowing colors), **Key Beeps off** (unticked at first: keys beep), **Alert tones** (ticked at first; unticked silences every alert tone), **UNIT NAMES** (every radio name and unit alert set on this phone, with ADD by ID), **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), keep the screen on (HTTPS only), **Night mode** (under Screen backlight off; unticked at first; HOLD TG held does the same), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), **BACKUP SETTINGS** and **RESTORE SETTINGS** (every setting, Select TG choice, scan list, alert tone, unit name and the BLOTTER URL, in a file named like `ScannerPro-backup-2026-12-15_0930.json`; restoring asks first, then restarts the app), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
+| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (Backlight off at first: keys with no color; or seven glowing colors), **Key Beeps off** (unticked at first: keys beep), **Alert tones** (ticked at first; unticked silences every alert tone), **UNIT NAMES** (every radio name and unit alert set on this phone, with ADD by ID), **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), keep the screen on (HTTPS only), **Night mode** (under Screen backlight off; unticked at first; HOLD TG held does the same), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields (any number on a computer) for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), **BACKUP SETTINGS** and **RESTORE SETTINGS** (every setting, Select TG choice, scan list, alert tone, unit name and the BLOTTER URL, in a file named like `ScannerPro-backup-2026-12-15_0930.json`; restoring asks first, then restarts the app), **RESET APP** (everything set in the app on this device back to a first install: settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, button layout, columns and usage stats; asks first with RESET or CANCEL, then restarts; the recorder isn't touched), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 
@@ -190,8 +206,8 @@ turned on, only the recent calls the recorder sends the app can be pulled in.
 **⚙ Settings → HISTORY COLUMNS** picks the fields of the history list under the display: up to 5,
 from the same list as Search's COLUMNS (date, time, length, system, site, system type, talkgroup
 name, TG number, description, tag, group, frequency, unit IDs, unit names, EMERG/ENC). Tick a field
-to add it and use ▲▼ to set the order, left to right. **DEFAULTS** puts back time, system, TG, name
-and length. The choice is saved in this browser and is used wherever the history shows, including
+to add it and use ▲▼ to set the order, left to right. **DEFAULTS** puts back time, name, system, TG
+and length (on a computer: time, name, system, tag, TG, unit names and length). The choice is saved in this browser and is used wherever the history shows, including
 beside Search in landscape.
 
 ### Playing back the history
@@ -231,7 +247,7 @@ While it runs:
 - **Find a talkgroup**: the box at the top of the Talkgroups list shows only the talkgroups whose
   name or ID has what you type, so you can tick or untick one quickly. Talkgroups already ticked
   stay ticked while hidden. Closing the list clears the box. While typing, the list ends above the
-  keyboard.
+  keyboard. **CLEAR**, just under the box, unticks every talkgroup at once, hidden ones too.
 - **Hold a result line** (about half a second) to filter by its talkgroup: the filters open, the
   line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in
   that system. Picking a different system clears the other system's talkgroups. Sliding the list
@@ -252,7 +268,7 @@ While it runs:
 - Each line shows the date, time (hh:mm), length, system and name. The playing line scrolls with
   the full time (hh:mm:ss) and the TG number added.
 - **⚙ COLUMNS** (next to FILTER) picks what the lines show. Tick fields for the **still line**
-  (lines that aren't playing, up to 5) and, separately, for the **scrolling line** (the one
+  (lines that aren't playing, up to 5; any number on a computer) and, separately, for the **scrolling line** (the one
   playing). ▲▼ move a ticked field earlier or later. The fields are date, time (hh:mm or
   hh:mm:ss), length, system, site, system type, talkgroup name, TG number, description, tag, group,
   frequency (MHz), the unit IDs and unit names (radio aliases) heard on the call, and the EMERG and ENC flags. **DEFAULTS** puts a

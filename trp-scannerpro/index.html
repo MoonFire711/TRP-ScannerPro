@@ -60,7 +60,7 @@
 
     <div class="history-wrap">
       <table class="history">
-        <thead id="historyHead"><tr><th class="c-time">Time</th><th class="c-system">System</th><th class="c-tg">TG</th><th class="c-name">Name</th><th class="c-len">Dur</th></tr></thead>
+        <thead id="historyHead"><tr><th class="c-time">Time</th><th class="c-name">Name</th><th class="c-system">System</th><th class="c-tg">TG</th><th class="c-len">Dur</th></tr></thead>
         <tbody id="history"></tbody>
       </table>
     </div>
@@ -86,6 +86,7 @@
     <button class="key" data-act="search">SEARCH<small class="hold">Reboot</small></button>
     <button class="key" data-act="volDown">VOL −</button>
   </nav>
+  <div id="deskSplit" class="desk-split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Size of the display and keys" title="Drag to make the display and keys larger or smaller. Double-click for the automatic size."></div>
 </div>
 
 <!-- Select Talkgroups -->
@@ -234,6 +235,7 @@
       <button id="backupBtn" class="small-key guide-btn">BACKUP SETTINGS</button>
       <button id="restoreBtn" class="small-key guide-btn">RESTORE SETTINGS</button>
       <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+      <button id="resetAppBtn" class="small-key guide-btn reset-app-btn">RESET APP</button>
       <a id="issueBtn" class="small-key guide-btn issue-btn" href="https://github.com/MoonFire711/TRP-ScannerPro/issues" target="_blank" rel="noopener">REPORT AN ISSUE</a>
     </div>
     <div id="about" class="panel-note about"></div>
@@ -249,7 +251,7 @@
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-tips">Tips</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -319,11 +321,11 @@
       <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, talkgroups, tags, groups, unit, minimum length, sort, emergency, encrypted and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
       <li>Results update as you change filters, and every time Search opens they reload with the newest calls, using the filters that are set. <b>RESET</b>, at the bottom right below the filters, clears them all.</li>
       <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups.</li>
-      <li><b>Find a talkgroup:</b> the box at the top of the Talkgroups list shows only the talkgroups whose name or ID has what you type, so you can tick or untick one quickly. Ticked talkgroups stay ticked while hidden. Closing the list clears the box.</li>
+      <li><b>Find a talkgroup:</b> the box at the top of the Talkgroups list shows only the talkgroups whose name or ID has what you type, so you can tick or untick one quickly. Ticked talkgroups stay ticked while hidden. <b>CLEAR</b>, just under the box, unticks every talkgroup at once, hidden ones too. Closing the list clears the box.</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
       <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it, then the newer results, then calls queued since Search opened, then live. Tap <b>■</b> to stop: that also turns <b>PAUSE</b> on, so nothing else plays. LIVE FEED stays on and new calls keep stacking in the queue. Tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
       <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
-      <li>Tap <b>⚙ COLUMNS</b> to choose what the lines show. The <b>still line</b> (lines that aren't playing) takes up to 5 fields, and the <b>scrolling line</b> (the one playing) can take any number, including <b>Unit names</b>, the names of the radios heard on the call. Tick a field to add it, and use <b>▲▼</b> to move it earlier or later. <b>DEFAULTS</b> puts a line back the way it came. <b>Scroll speed</b> sets how fast the playing line moves: Slow, Normal or Fast. ✕ or back returns to Search. Your choices are kept on this phone.</li>
+      <li>Tap <b>⚙ COLUMNS</b> to choose what the lines show. The <b>still line</b> (lines that aren't playing) takes up to 5 fields (any number on a computer), and the <b>scrolling line</b> (the one playing) can take any number, including <b>Unit names</b>, the names of the radios heard on the call. Tick a field to add it, and use <b>▲▼</b> to move it earlier or later. <b>DEFAULTS</b> puts a line back the way it came. <b>Scroll speed</b> sets how fast the playing line moves: Slow, Normal or Fast. ✕ or back returns to Search. Your choices are kept on this phone.</li>
       <li>If the Search screen is exited while playback from the Search screen is ongoing, the playback of search results will continue, then the queue, then live. Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
     </ul>
 
@@ -338,9 +340,10 @@
       <li><b>Night mode</b>, under Screen backlight off: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.</li>
       <li><b>UNIT NAMES</b>: every radio name and unit alert you've set, by system and ID, with EDIT and DELETE. <b>ADD</b> names a unit by its ID, even one that isn't on the display.</li>
-      <li><b>HISTORY COLUMNS</b> picks up to 5 fields for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, system, TG, name and length. ✕ or back returns to Settings.</li>
+      <li><b>HISTORY COLUMNS</b> picks up to 5 fields (any number on a computer) for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, name, system, TG and length (on a computer: time, name, system, tag, TG, unit names and length). ✕ or back returns to Settings.</li>
       <li><b>BLOTTER URL</b>, under BUTTON LAYOUT: the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows <b>Blotter</b> and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.</li>
       <li><b>BACKUP SETTINGS</b> saves your settings, Select TG choices, scan lists, alert tones, unit names and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file). <b>RESTORE SETTINGS</b> loads one back, on this phone or another, after showing what's in it and asking first; the app then restarts. Nothing is sent anywhere.</li>
+      <li><b>RESET APP</b> puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, the BLOTTER URL, the button layout, the columns and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.</li>
       <li>The version, the connection to the recorder, and how many talkgroups you've avoided.</li>
     </ul>
 
@@ -351,6 +354,14 @@
       <li>For playback to keep going with the screen off on Android, set your browser's battery use to <b>Unrestricted</b> (Settings → Apps → your browser → Battery) otherwise your app may close.  This can cause higher battery usage.</li>
       <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.</li>
       <li>Your talkgroup choices, volume, playback speed, key style and settings are saved on this phone only.</li>
+    </ul>
+    <h3 id="g-computer">On a computer</h3>
+    <ul>
+      <li>In a browser window 1000 pixels or wider, used with a mouse, the display and keys sit on the left and the history fills a wide panel on the right. The app fills the window's width (2400 pixels at most, centered on very wide screens) at its normal size. To make everything larger or smaller, text included, use the browser's zoom (Ctrl or ⌘ with + or −).</li>
+      <li><b>Resize the display and keys:</b> drag the divider between them and the right-hand panel. They start at phone size and can't get smaller, or so large that the keys run off the screen. Double-click the divider for the automatic size again. With the divider selected (Tab), the arrow keys resize too. The size is saved, included in BACKUP SETTINGS, and cleared by RESET APP.</li>
+      <li><b>SEARCH</b>, <b>SELECT TG</b>, Settings and its screens all open in that right-hand panel, so the display and keys stay in view and can be used. Close the screen to see the history again.</li>
+      <li>The history and Search lines show more fields at first; any number can be picked under HISTORY COLUMNS and Search's COLUMNS, kept apart from the phone's choices. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
+      <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. ROTATE does nothing on a computer.</li>
     </ul>
     <h3 id="g-iphone">iPhone and iPad</h3>
     <ul>

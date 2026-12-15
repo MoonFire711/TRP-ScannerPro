@@ -32,6 +32,31 @@ in 1.0.0.
   asks first, takes only settings it knows with values of the right kind, checks the BLOTTER URL
   the same way as the Settings box, refuses other files, then restarts the app. Nothing is sent
   anywhere.
+- **Desktop layout.** On a computer (a browser window 1000 pixels or wider, used with a mouse), the
+  display and keys sit on the left and the history fills a wide panel on the right. The app fills
+  the window's width (2400 pixels at most, centered on ultrawide screens) at its normal size; the
+  browser's zoom makes everything larger or smaller, text included. A **divider** between the scanner and the right-hand panel resizes
+  the display and keys by dragging (from phone size, where they start, no smaller, no larger than keeps every key on
+  screen and the panel 480 pixels wide); double-click it for the automatic size, or use the arrow
+  keys with it selected. The size is saved, in BACKUP SETTINGS, and cleared by RESET APP. SEARCH (FILTER open too), SELECT TG, Settings and its screens
+  all open in that right-hand panel, so the display and keys stay in view and can be used. The history and Search lines show more fields
+  at first (history: time, name, system, tag, TG, unit names, length; Search: date, time, length,
+  system, tag, name, TG, unit names), and
+  any number can be picked under HISTORY COLUMNS and COLUMNS (5 on phones); in a narrow panel long fields are shortened with …, and Search scrolls sideways. A computer keeps its own
+  column choices, apart from the phone's, so one never changes the other; both are in the settings
+  backup. A narrower window goes back to the phone layout. Phones, tablets and the installed Android
+  app never get it (they have no mouse pointer), so they look exactly as before.
+- The alert boxes (a talkgroup held in Select TG, or the display held) open without a beep, so the
+  only sound in them is a tone you pick, and a box opened by a hold ignores the release of that
+  hold. UNIT NAMES lists a radio that has only a tone by its own name (the recorder's, the tag it
+  had on a recent call, or "Unit 1234") instead of "(no name)"; that name isn't saved as yours.
+- **RESET APP** in Settings, below RESTORE SETTINGS: puts the app back the way it was when first
+  installed. Every setting, Select TG choice and avoid, scan list, alert tone, unit name, the
+  BLOTTER URL, the button layout, the columns and the usage stats go. A box says so, suggests
+  BACKUP SETTINGS first, and offers CANCEL or RESET; RESET restarts the app on the main screen.
+  Only this app's own saved data goes; the recordings on the recorder aren't touched.
+- **CLEAR** in Search's Talkgroups list, just under the find box: unticks every talkgroup at once,
+  hidden ones too. It's grayed out while none are ticked; the list stays open.
 - **Double-tap the display** while no call plays to light it for 5 seconds, to read it more easily.
   It does nothing with Screen backlight off. If a call starts in those 5 seconds, the usual
   lighting takes over: lit during the call, then 3 seconds after the last one. A single tap or a
@@ -56,7 +81,11 @@ in 1.0.0.
   used the app keeps the keys they have, including orange if they never picked a style. ROTATE's
   hold and Settings > Key style still change it.
 - Screenshots: the main screen now shows the Backlight off keys; `backlight-off-keys.png` is
-  replaced by `glowing-keys.png` (glowing orange).
+  replaced by `glowing-keys.png` (glowing orange), and `search.png` by `desktop.png` (the desktop
+  layout with Search on the right).
+- History: the talkgroup name is now the second column by default, right after the time (time,
+  name, system, TG, length; the same five as before). HISTORY COLUMNS lists it second and DEFAULTS
+  puts it there. A history column order you already saved is kept.
 - Volume: once the volume bar clears, its spot now keeps the level in bold, steady and with no
   box: **Vol 1** to **Vol 14**, or **Vol Max** at 15 (it used to go blank). Volume 0 still reads a
   blinking, boxed **MUTE**.
@@ -71,6 +100,11 @@ in 1.0.0.
   once if it's removed from the home screen and installed again.
 
 ### Fixed
+- Search with two or more talkgroups ticked could show far fewer results than with one: ticking a
+  second talkgroup (even one with no calls) could cut a quiet talkgroup's results down to its
+  newest few, with the rest only behind many presses of MORE. The system's calls were paged
+  through and the ticked talkgroups picked out; now each ticked talkgroup is asked for on its own
+  and the results are merged, newest first. (This was there since 0.6.)
 - The app's height is now measured again whenever it comes back into view (returning from the
   Blotter page or another app or tab), on going in or out of fullscreen, and when the browser's
   window or toolbars change size, then once more a moment later when the toolbars have settled.

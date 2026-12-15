@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-const ROOT = process.argv[2], CLIENT = process.argv[3], PORT = 8099;
+const ROOT = process.argv[2], CLIENT = process.argv[3], PORT = Number(process.env.PORT || 8099);
 const TG = { metro: [[1001,"Metro PD Dispatch","Law Dispatch","Police"],[1002,"Metro PD Tac 1","Law Tac","Police"],[2001,"Metro Fire Dispatch","Fire Dispatch","Fire"],[2002,"Metro Fire Tac","Fire-Tac","Fire"]], county: [[501,"County EMS","EMS Dispatch","EMS"],[502,"Public Works","Public Works","Services"]] };
 let n = 0;
 function entry(sys, tgi, t, len = 3) {
@@ -15,6 +15,15 @@ function entry(sys, tgi, t, len = 3) {
 const now = Date.now();
 const hist = [entry("metro",0,now-60000), entry("county",0,now-40000), entry("metro",2,now-20000)].reverse();
 const store = [...hist]; for (let i=0;i<120;i++) store.push(entry(i%2?"metro":"county", i%2?i%4:i%2, now-90000-i*60000, 2+i%5));
+// BULK=1 (multi-tg-search-test): a busy talkgroup with 8000 calls over the last ~3 days (Metro PD
+// Dispatch, every 30 s), a quiet one with a call today and one a day for 4 days before (Metro PD
+// Tac 1), and none at all for Metro Fire Tac. Set EVERY high so no live calls arrive.
+if (process.env.BULK) {
+  store.length = 0;
+  for (let i = 0; i < 8000; i++) store.push(entry("metro", 0, now - 2 * 3600000 - i * 30000));
+  for (const d of [0, 1, 2, 3, 4]) store.push(entry("metro", 1, now - 30 * 60000 - d * 86400000));
+  store.sort((a, b) => b.record.start_time_ms - a.record.start_time_ms);
+}
 function wav(sec, f) { const sr=8000, n=sr*sec, b=Buffer.alloc(44+n*2); b.write("RIFF",0); b.writeUInt32LE(36+n*2,4); b.write("WAVEfmt ",8); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22); b.writeUInt32LE(sr,24); b.writeUInt32LE(sr*2,28); b.writeUInt16LE(2,32); b.writeUInt16LE(16,34); b.write("data",36); b.writeUInt32LE(n*2,40); for(let i=0;i<n;i++) b.writeInt16LE(Math.round(Math.sin(2*Math.PI*f*i/sr)*3000),44+i*2); return b; }
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");

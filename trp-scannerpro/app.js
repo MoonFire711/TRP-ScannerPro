@@ -6,6 +6,11 @@ import { StreamPlayer } from "./player.js?v=1.1.0";
 const VERSION = "1.1.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
+// Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
+// and Search in a wide panel on the right, 1200px at most and centered. Phones, tablets and the
+// installed Android app never match (no fine pointer that hovers), so they keep their layout.
+const DESKTOP_MQ = matchMedia("(min-width: 1000px) and (hover: hover) and (pointer: fine)");
+DESKTOP_MQ.addEventListener?.("change", () => remeasure());
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "unlit"];
 // New installs start with Backlight off keys (1.1.0; it was glowing orange). Someone who already used
 // the app without ever picking a style had orange by default: they keep it (saved just below).
@@ -330,7 +335,11 @@ function draw() {
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
 
   $("linkLed").classList.toggle("up", rec.connected);
-  $("soundAsk").hidden = !(scanner.blocked && (scanner.liveFeed || scanner.current));
+  const askHide = !(scanner.blocked && (scanner.liveFeed || scanner.current));
+  if ($("soundAsk").hidden !== askHide) {
+    $("soundAsk").hidden = askHide;
+    if (document.body.classList.contains("desktop")) layout(); // its row changes the size that fits
+  }
   setText("link", !rec.connected ? "NO LINK" : rec.phase.phase !== "running" ? "REC IDLE" : "");
   // "+": the queue was full and more calls are waiting to be pulled in as it empties.
   const q = `Q:${scanner.queue.length}${scanner.overflowFrom != null ? "+" : ""}`;
@@ -1371,7 +1380,7 @@ function fillChecks(box, name, options, noun, empty = "") {
   const find = box.dataset.find != null && !empty && options.length;
   const typed = box.querySelector(".multi-find")?.value ?? "";
   box.querySelector(".multi-list").innerHTML =
-    (find ? `<input type="search" class="multi-find" placeholder="Find a ${noun}: name or ID" autocomplete="off" enterkeyhint="done" aria-label="Find a ${noun}" value="${esc(typed)}"><span class="multi-none find-none" hidden>No match</span>` : "") +
+    (find ? `<div class="multi-head"><input type="search" class="multi-find" placeholder="Find a ${noun}: name or ID" autocomplete="off" enterkeyhint="done" aria-label="Find a ${noun}" value="${esc(typed)}"><button type="button" class="small-key multi-clear">CLEAR</button></div><span class="multi-none find-none" hidden>No match</span>` : "") +
     (empty
       ? `<span class="multi-none">${esc(empty)}</span>`
       : options.length
@@ -1379,6 +1388,14 @@ function fillChecks(box, name, options, noun, empty = "") {
         : `<span class="multi-none">No ${noun}s in use</span>`);
   if (find) findInList(box);
   summarizeChecks(box, noun, empty);
+}
+// CLEAR, under the Talkgroups find box: unticks every talkgroup, hidden ones too. It's grayed out
+// while none are ticked. The list stays open and what's typed in the find box is kept.
+function clearChecks(box) {
+  const on = [...box.querySelectorAll("input[type=checkbox]:checked")];
+  if (!on.length) return;
+  for (const c of on) c.checked = false;
+  on[0].dispatchEvent(new Event("change", { bubbles: true })); // searches again, as a tick would
 }
 // Shows only the lines whose name or ID holds every word typed (any case). Ticked lines that are
 // hidden stay ticked.
@@ -1400,6 +1417,11 @@ function findInList(box) {
     if (!ev.target.classList.contains("multi-find")) return;
     ev.stopPropagation(); // not a filter: no search while typing
     findInList(box);
+  });
+  box.addEventListener("click", (ev) => {
+    if (!ev.target.closest(".multi-clear")) return;
+    beep();
+    clearChecks(box);
   });
   box.addEventListener("keydown", (ev) => {
     if (ev.target.classList.contains("multi-find") && ev.key === "Enter") {
@@ -1435,6 +1457,8 @@ function findInList(box) {
 }
 function summarizeChecks(box, noun, empty = "") {
   const on = [...box.querySelectorAll("input:checked")].map((c) => c.dataset.label);
+  const clear = box.querySelector(".multi-clear");
+  if (clear) clear.disabled = !on.length;
   box.querySelector("summary").textContent = empty || (!on.length ? `All ${noun}s` : on.length <= 2 ? on.join(", ") : `${on.length} ${noun}s`);
 }
 for (const [id, noun] of [["tgPick", "talkgroup"], ["tagPick", "tag"], ["groupPick", "group"]]) {
@@ -1466,7 +1490,7 @@ function readFilters() {
   const ms = (v) => (v ? new Date(v).getTime() : undefined);
   return {
     system: f.system || undefined,
-    // One ticked talkgroup is asked of the call store; several are picked out of the system's calls here.
+    // Every ticked talkgroup is asked of the call store (several: one query each, merged newest first).
     talkgroups: f.system ? fd.getAll("talkgroup").map(Number) : [],
     unit: f.unit ? Number(f.unit) : undefined,
     from: ms(f.from),
@@ -1523,6 +1547,7 @@ async function fetchMatches(f, cursor, want, maxPages) {
   if (!rec.capabilities.includes("calls")) {
     return { rows: rec.history.filter((e) => matches(f, e)), next: undefined, scanned: rec.history.length, local: true };
   }
+  if (f.talkgroups.length > 1) return fetchMulti(f, cursor, want, maxPages);
   for (let page = 0; page < maxPages; page++) {
     const q = { limit: 500 };
     for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
@@ -1536,6 +1561,43 @@ async function fetchMatches(f, cursor, want, maxPages) {
     if (!cursor || out.length >= want) break;
   }
   return { rows: out, next: cursor, scanned };
+}
+
+// Several talkgroups ticked: the call store is asked for each one (it takes one talkgroup at a time),
+// and their calls are merged, newest first. Before 1.1.0 the system's calls were paged through and
+// the ticked talkgroups picked out, so a talkgroup with older calls could show only its newest few
+// until MORE was pressed many times. `state` carries each talkgroup's place for MORE.
+async function fetchMulti(f, state, want, maxPages) {
+  const st = state ?? { lanes: f.talkgroups.map((tg) => ({ tg, buf: [], cursor: undefined, done: false })) };
+  const out = [];
+  let scanned = 0, pages = 0;
+  const budget = maxPages * st.lanes.length; // as many pages for each talkgroup as one would get
+  const fill = async (lane) => {
+    while (!lane.buf.length && !lane.done && pages < budget) {
+      const q = { limit: 500, talkgroup: lane.tg };
+      for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
+      if (lane.cursor) q.cursor = lane.cursor;
+      const res = await rec.queryCalls(q);
+      if (res.error) throw new Error(res.error);
+      pages++;
+      scanned += res.entries.length;
+      for (const e of res.entries) if (matches(f, e)) lane.buf.push(e);
+      lane.cursor = res.next;
+      if (!res.next) lane.done = true;
+    }
+  };
+  while (out.length < want) {
+    for (const lane of st.lanes) await fill(lane);
+    // The newest call at the head of any talkgroup's list goes next; a list still waiting for its
+    // next page (out of pages for now) stops the merge, so the order is never wrong.
+    if (st.lanes.some((l) => !l.buf.length && !l.done)) break;
+    const open = st.lanes.filter((l) => l.buf.length);
+    if (!open.length) break;
+    const lane = open.reduce((a, b) => (startMs(b.buf[0]) > startMs(a.buf[0]) ? b : a));
+    out.push(lane.buf.shift());
+  }
+  const more = st.lanes.some((l) => l.buf.length || !l.done);
+  return { rows: out, next: more ? st : undefined, scanned };
 }
 
 async function runSearch(more = false) {
@@ -1886,16 +1948,31 @@ const COLUMNS = [
   { id: "flags", label: "EMERG / ENC flags", head: "Flags", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
 ];
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
-const STILL_MAX = 5; // also the history's most
+// A computer (a window 1000px or wider, with a mouse) has room for more: any number of fields in
+// the history and in Search, and more
+// shown at first. Taken when the app opens; phones and tablets keep 5 and the defaults below.
+const DESK_COLS = DESKTOP_MQ.matches;
+// On a computer there's no limit: every field can be picked, for the history and Search's still line.
+const STILL_MAX = DESK_COLS ? COLUMNS.length : 5; // Search's still line
+const HIST_MAX = DESK_COLS ? COLUMNS.length : 5; // the history list
 // The defaults are the lines as they were before COLUMNS.
-const COL_DEFAULTS = {
-  still: ["date", "time", "len", "system", "name"],
-  strip: ["date", "timeSec", "len", "system", "name", "tg"],
-  history: ["time", "system", "tg", "name", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS)
-};
-const COL_MAX = { still: STILL_MAX, history: STILL_MAX, strip: Infinity };
+const COL_DEFAULTS = DESK_COLS
+  ? {
+      still: ["date", "time", "len", "system", "tag", "name", "tg", "unitNames"],
+      strip: ["date", "timeSec", "len", "system", "name", "tg"],
+      history: ["time", "name", "system", "tag", "tg", "unitNames", "len"],
+    }
+  : {
+      still: ["date", "time", "len", "system", "name"],
+      strip: ["date", "timeSec", "len", "system", "name", "tg"],
+      history: ["time", "name", "system", "tg", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS); Name second since 1.1.0
+    };
+const COL_MAX = { still: STILL_MAX, history: HIST_MAX, strip: Infinity };
+// A computer keeps its own history and still-line choices (ts.cols.desk.*), apart from the phone's,
+// so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
+const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
 function savedCols(list) {
-  const v = pref.get(`cols.${list}`, null);
+  const v = pref.get(colKey(list), null);
   let ids = Array.isArray(v) ? [...new Set(v.filter((id) => COL[id]))] : [];
   ids = ids.slice(0, COL_MAX[list]);
   return ids.length ? ids : [...COL_DEFAULTS[list]];
@@ -1904,8 +1981,8 @@ const cols = { still: savedCols("still"), strip: savedCols("strip"), history: sa
 function saveCols(list) {
   const same = cols[list].join() === COL_DEFAULTS[list].join();
   if (same) {
-    try { localStorage.removeItem(`ts.cols.${list}`); } catch { /* private mode */ }
-  } else pref.set(`cols.${list}`, cols[list]);
+    try { localStorage.removeItem(`ts.${colKey(list)}`); } catch { /* private mode */ }
+  } else pref.set(colKey(list), cols[list]);
 }
 // Each list: the ticked fields in their order (▲▼ move them), then the unticked ones.
 function drawColumns(lists = ["still", "strip"]) {
@@ -2088,6 +2165,7 @@ function applyOrientation() {
     })
     .finally(layout);
 }
+let deskZoom = 1;
 function layout() {
   // The layout follows the screen as it actually is, so nothing overlaps even if a lock fails.
   // Firefox on Android can keep innerWidth and innerHeight from before a turn while the visual
@@ -2096,10 +2174,108 @@ function layout() {
   const vv = window.visualViewport;
   const useVV = vv && Math.abs(vv.scale - 1) < 0.01 && vv.width > 0 && vv.height > 0 && !typing();
   const w = useVV ? vv.width : innerWidth, h = useVV ? vv.height : innerHeight;
-  const landscape = w > h && Math.min(w, h) < 700;
+  const desktop = DESKTOP_MQ.matches;
+  const landscape = !desktop && w > h && Math.min(w, h) < 700;
+  document.body.classList.toggle("desktop", desktop);
+  // Desktop: the app fills the window's width (8px margins), up to 2400px on ultrawide screens, where
+  // it stays centered. It's drawn at its normal size; the browser's own zoom makes it larger or
+  // smaller, and the divider sizes the display and keys. (--desk-z stays 1: it was an automatic
+  // zoom, taken out in favor of the browser's.)
+  const cw = document.documentElement.clientWidth;
+  const deskW = Math.min(cw - 16, 2400);
+  deskZoom = 1;
+  document.documentElement.style.setProperty("--desk-z", String(deskZoom));
+  document.documentElement.style.setProperty("--desk-w", `${(deskW / deskZoom).toFixed(2)}px`);
   document.body.classList.toggle("landscape", landscape);
+  applyScan();
   dockSearch();
   scheduleDraw();
+}
+// Desktop: the divider between the scanner and the right-hand panel sizes the display and keys.
+// scanPref is the size picked (1 = handheld size; null = automatic: 1x, the same as the rest of the app).
+// It's kept within what fits: at least 1x so it stays readable, and no larger than lets every key
+// stay on screen and leaves the right-hand panel 480px of room. --scan-k scales the display and keys
+// on top of the app's zoom.
+let scanPref = pref.get("deskScan", null);
+let scanNow = 1;
+function scanLimits() {
+  const root = document.documentElement;
+  const k = Number(root.style.getPropertyValue("--scan-k")) || 1;
+  const s = deskZoom * k;
+  const top = $("lcd").getBoundingClientRect().top;
+  const keys = [...document.querySelectorAll(".keys .key")];
+  const bottom = keys.length ? Math.max(...keys.map((x) => x.getBoundingClientRect().bottom)) : top;
+  const perScale = (bottom - top) / s; // the display, the sound line and the keys at 1x
+  const byHeight = (root.clientHeight - 10 - top) / perScale;
+  const app = $("app").getBoundingClientRect();
+  const byWidth = (app.width - (24 + 18 + 480) * deskZoom) / 440;
+  return { min: 1, max: Math.max(1, Math.floor(Math.min(byHeight, byWidth) * 100) / 100) };
+}
+function applyScan() {
+  const root = document.documentElement, split = $("deskSplit");
+  if (!document.body.classList.contains("desktop")) {
+    root.style.removeProperty("--scan-k");
+    return;
+  }
+  const want = typeof scanPref === "number" && Number.isFinite(scanPref) ? scanPref : deskZoom;
+  // Twice: the first pass measures the scanner at its old size, the second checks the new one.
+  for (let i = 0; i < 2; i++) {
+    const { min, max } = scanLimits();
+    scanNow = Math.min(max, Math.max(min, want));
+    root.style.setProperty("--scan-k", (scanNow / deskZoom).toFixed(4));
+    split.setAttribute("aria-valuemin", String(Math.round(min * 100)));
+    split.setAttribute("aria-valuemax", String(Math.round(max * 100)));
+  }
+  split.setAttribute("aria-valuenow", String(Math.round(scanNow * 100)));
+  split.setAttribute("aria-valuetext", scanPref == null ? `${Math.round(scanNow * 100)}% (automatic)` : `${Math.round(scanNow * 100)}%`);
+}
+function setScan(v, save) {
+  scanPref = v;
+  applyScan();
+  if (v != null) scanPref = scanNow; // kept as it's shown, within what fits
+  if (save) {
+    if (scanPref == null) {
+      try { localStorage.removeItem("ts.deskScan"); } catch {}
+    } else pref.set("deskScan", Math.round(scanPref * 100) / 100);
+  }
+  dockSearch();
+  scheduleDraw();
+}
+{
+  const split = $("deskSplit");
+  let drag = null;
+  split.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    drag = { x: ev.clientX, s: scanNow };
+    split.setPointerCapture(ev.pointerId);
+    split.classList.add("dragging");
+    document.body.classList.add("split-dragging");
+  });
+  split.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    setScan(drag.s + (ev.clientX - drag.x) / 440, false); // the scanner is 440px wide at 1x
+  });
+  const end = () => {
+    if (!drag) return;
+    drag = null;
+    split.classList.remove("dragging");
+    document.body.classList.remove("split-dragging");
+    setScan(scanPref, true);
+  };
+  split.addEventListener("pointerup", end);
+  split.addEventListener("pointercancel", end);
+  split.addEventListener("lostpointercapture", end);
+  split.addEventListener("dblclick", () => setScan(null, true)); // back to the automatic size
+  split.addEventListener("keydown", (ev) => {
+    const step = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[ev.key];
+    if (step) setScan(scanNow + step, true);
+    else if (ev.key === "Home") setScan(1, true);
+    else if (ev.key === "End") setScan(99, true);
+    else if (ev.key === "Enter" || ev.key === "Delete" || ev.key === "Backspace") setScan(null, true);
+    else return;
+    ev.preventDefault();
+  });
 }
 // Search sits below the backlit display (beside it in landscape, where the history stays under the
 // display), so the call playing stays in view. The display is covered only while the filters are
@@ -2108,9 +2284,21 @@ function dockSearch() {
   const open = !$("searchPanel").hidden;
   const docked = open && form.hidden;
   document.body.classList.toggle("search-docked", docked);
+  const s = document.body.style;
+  if (document.body.classList.contains("desktop")) {
+    // Desktop: Search, Select TG, Settings and the other screens all open in the history's place in
+    // the right-hand panel, so the display and keys stay in view and can be used.
+    // The screens are drawn at the same zoom as the app, so their place is given in zoomed pixels.
+    const h = document.querySelector(".history-wrap").getBoundingClientRect();
+    const z = deskZoom;
+    s.setProperty("--dock-top", `${(h.top / z).toFixed(2)}px`);
+    s.setProperty("--dock-left", `${(h.left / z).toFixed(2)}px`);
+    s.setProperty("--dock-right", `${((document.documentElement.clientWidth - h.right) / z).toFixed(2)}px`);
+    s.setProperty("--dock-bottom", `${((document.documentElement.clientHeight - h.bottom) / z).toFixed(2)}px`);
+    return;
+  }
   if (!docked) return;
   const lcd = $("lcd").getBoundingClientRect();
-  const s = document.body.style;
   if (document.body.classList.contains("landscape")) {
     s.setProperty("--dock-top", `${Math.round(lcd.top)}px`);
     s.setProperty("--dock-left", `${Math.round(lcd.right + 10)}px`);
@@ -2626,10 +2814,17 @@ function onHold(box, sel, fn, scroller = null) {
 // a tap outside it and the back gesture (which leaves the screen under it open).
 let sheetState = null;
 let sheetPop = false; // the box closed by its own button: the back that takes its entry away does nothing else
+// A box opened by a hold appears under the finger (or mouse) still pressing: the release that ends
+// the hold mustn't press whatever button of the box is under it (a tone, say). So the box takes no
+// click until a new press starts in it (or a key, for the keyboard).
+let sheetArmed = false;
+for (const t of ["pointerdown", "touchstart", "keydown"]) $("sheet").addEventListener(t, () => (sheetArmed = true), { capture: true, passive: true });
 function openSheet(title, html, onClick) {
   $("sheetTitle").textContent = title;
   $("sheetBody").innerHTML = html;
+  sheetArmed = false;
   $("sheet").onclick = (ev) => {
+    if (!sheetArmed) return;
     if (ev.target === $("sheet")) return closeSheet();
     onClick?.(ev);
   };
@@ -2674,7 +2869,8 @@ function pickTgAlert(btn) {
   const k = btn.dataset.tg;
   const t = tgByKey(k);
   const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
-  beep(true);
+  // No beep as it opens (the hold buzzes): the only sound in this box is a tone picked in it, so a
+  // beep can't be taken for a tone that's set (1.1.0).
   openSheet(`Alert: ${name}`, `<p class="sub">${esc(systemLabel(k.split(":")[0]))} · TG ${esc(k.split(":").pop())}. A tone plays just before its calls.</p>${toneChoices(alertTgs[k])}<div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`, (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
@@ -2852,10 +3048,23 @@ onHold($("lcd"), "#lcd", () => {
     toast("No radio ID on the display");
     return;
   }
-  beep(true);
-  editUnit(r.short_name ?? "", u.src);
+  editUnit(r.short_name ?? "", u.src); // no beep: see pickTgAlert
 });
 // Settings > UNIT NAMES: every name and unit alert set on this phone, by system and ID.
+// A radio with only a tone set shows its own name: the recorder's, else the tag it had on a recent
+// call (as the display showed it), else "Unit 1234". That's for the list only, and isn't saved as a
+// name of yours (1.1.0).
+function ownUnitName(sys, uid) {
+  const theirs = rec.unitName(sys, uid);
+  if (theirs) return theirs;
+  for (let i = rec.history.length - 1; i >= 0; i--) {
+    const r = rec.history[i]?.record ?? rec.history[i];
+    if (r?.short_name !== sys) continue;
+    const tag = r.srcList?.find((x) => x.src === uid && x.tag)?.tag;
+    if (tag) return tag;
+  }
+  return `Unit ${uid}`;
+}
 function drawUnits() {
   if ($("unitsPanel").hidden) return;
   const all = Object.entries(units)
@@ -2865,7 +3074,7 @@ function drawUnits() {
     })
     .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
   $("unitList").innerHTML = all.length
-    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || "(no name)")} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
+    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || ownUnitName(u.sys, u.uid))} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
     : `<p class="panel-note">No unit names yet.</p>`;
 }
 $("unitList").addEventListener("click", (ev) => {
@@ -2913,7 +3122,7 @@ $("unitsBtn").onclick = () => {
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
   vol: "number", speed: "number", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
-  keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array",
+  keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   heard: "object", alertTgs: "object", unitNames: "object",
 };
 const typeOk = (v, t) => {
@@ -3001,6 +3210,45 @@ $("restoreFile").addEventListener("change", async () => {
   for (const [k, v] of Object.entries(take)) pref.set(k, v);
   location.reload();
 });
+
+// Settings > RESET APP (1.1.0): everything this app keeps in the browser goes (every "ts." entry:
+// settings, Select TG choices, avoids, scan lists, alert tones, unit names, the BLOTTER URL, button
+// layout, columns, usage stats), after a box that says so and offers RESET or CANCEL. Then the app
+// starts again as on a first install, on the main screen. The recorder's recordings aren't touched.
+function resetApp() {
+  const keys = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith("ts.")) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {
+    /* private mode */
+  }
+  try {
+    sessionStorage.clear();
+  } catch {
+    /* private mode */
+  }
+  location.replace(location.pathname + location.search); // a fresh start on the main screen
+}
+$("resetAppBtn").onclick = () => {
+  beep();
+  openSheet(
+    "Reset the app?",
+    `<p class="sub">Everything you've set in this app on this ${IS_PHONE ? "phone" : "device"} goes back to the way it was when first installed: all settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, the button layout, the columns and the usage stats. This can't be undone, so tap BACKUP SETTINGS first if you may want them back. The recordings on the recorder aren't touched. The app restarts.</p><div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key danger" data-reset>RESET</button></div>`,
+    (ev) => {
+      if (ev.target.closest("[data-cancel]")) {
+        beep();
+        closeSheet();
+      } else if (ev.target.closest("[data-reset]")) {
+        beep();
+        resetApp();
+      }
+    }
+  );
+};
 
 // ---------- opening ----------
 // The app opens straight into the scanner with LIVE FEED off. The first tap (on LIVE FEED or
