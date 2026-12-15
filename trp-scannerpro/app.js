@@ -823,33 +823,48 @@ function drawBlotterField(bad = false) {
   });
   // Phones: the on-screen keyboard covers the bottom of the screen without making Settings shorter,
   // so the box (low in the list) could end up under it with no way to scroll it back. While the box
-  // has focus, Settings gets extra room at the bottom (at least the keyboard's height) and the box
-  // moves near the top of the list, above the keyboard. When it loses focus the room goes away.
-  // Nothing else in the layout changes.
+  // has focus, Settings gets extra room at the bottom (at least the keyboard's height) and, if the
+  // box is under the keyboard (or off the top), the list scrolls so it sits just above the keyboard.
+  // When it loses focus the room goes away. Nothing else in the layout changes.
+  // The place is worked out from the part of the page actually showing (the visual viewport), and
+  // the scroll is instant: Chrome on Android can slide the whole page up by itself to show the box
+  // while the keyboard opens, and a smooth scroll to a fixed place running at the same time put the
+  // box far above the top of the screen (1.1.0, with the longer Settings list).
   const body = $("menuPanel").querySelector(".panel-body");
   const row = inp.closest(".blotter-row");
   const vv = window.visualViewport;
   const lift = () => {
     if (document.activeElement !== inp) return;
-    const covered = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+    const shownTop = vv ? vv.offsetTop : 0;
+    const shownBottom = vv ? vv.offsetTop + vv.height : innerHeight;
+    const covered = Math.max(0, innerHeight - shownBottom);
     body.style.paddingBottom = `${Math.round(Math.max(covered, innerHeight * 0.5))}px`;
-    const top = body.scrollTop + row.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
-    body.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    const r = row.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    const lo = Math.max(shownTop + 8, b.top); // the highest it may sit
+    const hi = shownBottom - 8 - r.height; // just above the keyboard
+    if (r.top >= lo && r.top <= hi) return; // already in full view: left where it is
+    // Under the keyboard: just above it. Above the screen: back down into view.
+    const want = Math.max(r.top > hi ? hi : lo, lo);
+    const top = body.scrollTop + r.top - want;
+    if (Math.abs(top - body.scrollTop) >= 1) body.scrollTop = Math.max(0, top);
   };
-  let liftTimer = null;
+  let liftTimers = [];
   const liftSoon = () => {
-    clearTimeout(liftTimer);
-    liftTimer = setTimeout(lift, 120); // after the keyboard has started to open
+    liftTimers.forEach(clearTimeout);
+    // Again as the keyboard opens and once more when it has settled.
+    liftTimers = [120, 400].map((ms) => setTimeout(lift, ms));
   };
   inp.addEventListener("focus", () => {
     lift();
     liftSoon();
   });
   inp.addEventListener("blur", () => {
-    clearTimeout(liftTimer);
+    liftTimers.forEach(clearTimeout);
     body.style.paddingBottom = "";
   });
   vv?.addEventListener("resize", liftSoon);
+  vv?.addEventListener("scroll", liftSoon);
 }
 
 // ---------- keys ----------

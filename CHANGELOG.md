@@ -100,6 +100,11 @@ in 1.0.0.
   once if it's removed from the home screen and installed again.
 
 ### Fixed
+- Settings > BLOTTER URL on Android: tapping the box opened the keyboard and the box could end up
+  far above the top of the screen (the longer Settings list made it likely: Chrome slid the page
+  up to show the box while the app was also scrolling the list). Now, if the keyboard covers the
+  box, the list scrolls just enough to put it right above the keyboard, worked out from the part
+  of the screen actually showing. A box already in view above the keyboard stays where it is.
 - Search with two or more talkgroups ticked could show far fewer results than with one: ticking a
   second talkgroup (even one with no calls) could cut a quiet talkgroup's results down to its
   newest few, with the rest only behind many presses of MORE. The system's calls were paged

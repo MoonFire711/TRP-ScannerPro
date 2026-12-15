@@ -118,18 +118,47 @@ if (process.env.SHOTS) {
   await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 }
 
-// Phones: with the box focused (keyboard open), it moves near the top of Settings, above where the
-// keyboard covers, with room to scroll; the room goes away when it loses focus.
-for (const h of [915, 600]) {
+// Phones: with the box focused and the keyboard covering it, it sits just above the keyboard, with
+// room to scroll; the room goes away when it loses focus. The keyboard is stood in for by shrinking
+// the visual viewport (300px), also with the page slid up by the browser (offsetTop, as Chrome on
+// Android does), which put the box far above the top of the screen in 1.1.0. A box already in view
+// above the keyboard isn't moved.
+const fakeKeyboard = (kb, slid) => p.evaluate(([kb, slid]) => {
+  const vv = window.visualViewport;
+  const h = innerHeight - kb;
+  Object.defineProperty(vv, "height", { configurable: true, get: () => h });
+  Object.defineProperty(vv, "offsetTop", { configurable: true, get: () => slid });
+  vv.dispatchEvent(new Event("resize"));
+  vv.dispatchEvent(new Event("scroll"));
+}, [kb, slid]);
+const noKeyboard = () => p.evaluate(() => { delete window.visualViewport.height; delete window.visualViewport.offsetTop; });
+for (const h of [915, 600]) for (const slid of [0, 200]) {
   await p.setViewportSize({ width: 412, height: h });
   await p.click("#menuBtn"); await p.waitForTimeout(300);
   const body = '#menuPanel .panel-body';
-  await p.evaluate((b) => (document.querySelector(b).scrollTop = 0), body);
-  await p.focus("#blotterUrl"); await p.waitForTimeout(900);
-  const f = await p.evaluate((b) => ({ top: document.querySelector(".blotter-row").getBoundingClientRect().bottom, pad: document.querySelector(b).style.paddingBottom }), body);
-  ok(`focused (${h}px tall): box in the top half, room below`, f.top < h * 0.45 && parseInt(f.pad) >= h * 0.5, JSON.stringify(f));
+  // The box low on the screen, where the keyboard will cover it.
+  await p.evaluate((b) => { const el = document.querySelector(b), r = document.querySelector(".blotter-row"); el.scrollTop += r.getBoundingClientRect().bottom - (innerHeight - 20); }, body);
+  await p.focus("#blotterUrl"); await p.waitForTimeout(100);
+  await fakeKeyboard(300, slid); await p.waitForTimeout(700);
+  const f = await p.evaluate((b) => { const r = document.querySelector(".blotter-row").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), pad: document.querySelector(b).style.paddingBottom }; }, body);
+  const shownBottom = slid + h - 300;
+  ok(`focused (${h}px tall, page slid ${slid}px): box fully on screen above the keyboard, room below`,
+    f.bottom <= shownBottom && f.top >= slid && parseInt(f.pad) >= 300, JSON.stringify({ ...f, shownBottom }));
   await p.evaluate(() => document.getElementById("blotterUrl").blur()); await p.waitForTimeout(200);
-  ok(`blurred (${h}px tall): room removed`, (await p.evaluate((b) => document.querySelector(b).style.paddingBottom, body)) === "");
+  await noKeyboard();
+  ok(`blurred (${h}px tall, slid ${slid}px): room removed`, (await p.evaluate((b) => document.querySelector(b).style.paddingBottom, body)) === "");
+  await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
+}
+{
+  await p.setViewportSize({ width: 412, height: 915 });
+  await p.click("#menuBtn"); await p.waitForTimeout(300);
+  const body = '#menuPanel .panel-body';
+  await p.evaluate((b) => { const el = document.querySelector(b), r = document.querySelector(".blotter-row"); el.scrollTop += r.getBoundingClientRect().top - 200; }, body);
+  const before = await p.evaluate(() => Math.round(document.querySelector(".blotter-row").getBoundingClientRect().top));
+  await p.focus("#blotterUrl"); await fakeKeyboard(300, 0); await p.waitForTimeout(700);
+  const after = await p.evaluate(() => Math.round(document.querySelector(".blotter-row").getBoundingClientRect().top));
+  ok("focused, already above the keyboard: not moved", Math.abs(after - before) <= 1, `${before} -> ${after}`);
+  await p.evaluate(() => document.getElementById("blotterUrl").blur()); await noKeyboard();
   await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 }
 await p.setViewportSize({ width: 412, height: 915 });
