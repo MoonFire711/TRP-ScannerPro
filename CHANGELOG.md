@@ -1,5 +1,93 @@
 # Changelog
 
+## [1.1.0]
+
+Alert tones, scan lists, unit names and a settings backup. Anything not listed below works as
+in 1.0.0.
+
+### Added
+- **Alert tones.** In Select Talkgroups, **hold** a talkgroup (about half a second) to pick an
+  alert tone: Chirp, Double chirp, Warble or Off (each plays as you pick it). The tone plays just
+  before that talkgroup's calls, at the call's volume (silent at MUTE, and with Key Beeps off it
+  still sounds), and the display shows **ALERT**. Only calls that play sound: a talkgroup turned
+  off, avoided or held away from stays silent. A bell marks the talkgroup. A tap on the line still
+  turns it on or off. Radios can have an alert too (see Unit names). Settings: **Alert tones**,
+  ticked at first, silences them all without losing the choices. A call with a tone starts about
+  half a second later; resuming a paused call doesn't play it again.
+- **Scan lists.** Select Talkgroups > **LISTS**: **SAVE AS** keeps the talkgroups that are on
+  under a name and loads it; tap a list to load it. The loaded list's name shows in the heading,
+  with a * once it's changed (**UPDATE** saves the change). While a list is loaded, talkgroups
+  heard for the first time come in **off**. **No list** keeps what's on and lets new talkgroups
+  come in on again, as does holding SELECT TG. RENAME and DELETE (asks first) too.
+- **Unit names.** **Hold the display** (about half a second) while a call is on it to name the
+  radio talking and give it an alert tone. Your name wins over the recording's tag and the
+  recorder's name, on the display, in the history and in Search. Names are kept per system.
+  Settings > **UNIT NAMES** (at the top of the Settings buttons) lists them all, with EDIT, DELETE
+  and **ADD** by system and ID for a radio that isn't on the display. The display's taps (the
+  cracked glass) are unchanged.
+- **Settings backup.** Settings > **BACKUP SETTINGS** saves a small text file named like
+  `ScannerPro-backup-2026-12-15_0930.json` (local date and time) with every setting, the Select TG
+  choices, scan lists, alert tones, unit names and the BLOTTER URL (not the usage stats).
+  **RESTORE SETTINGS** loads one back, on this or another phone: it shows what's in the file and
+  asks first, takes only settings it knows with values of the right kind, checks the BLOTTER URL
+  the same way as the Settings box, refuses other files, then restarts the app. Nothing is sent
+  anywhere.
+- **Double-tap the display** while no call plays to light it for 5 seconds, to read it more easily.
+  It does nothing with Screen backlight off. If a call starts in those 5 seconds, the usual
+  lighting takes over: lit during the call, then 3 seconds after the last one. A single tap or a
+  hold (unit names) doesn't light it, Keys Locked doesn't stop it (the display isn't a key), and
+  the cracked-glass taps still work (the two taps that mend the glass don't light it).
+- The back gesture closes the alert, scan list or unit name box without closing the screen under it.
+- Screenshots: all retaken on 1.1.0 (Select Talkgroups now shows a scan list and an alert tone),
+  plus a new one of naming a unit (6 in all, about 2 MB together).
+
+### Changed
+- Tested with Trunk Recorder Pro **v0.7.2** (nothing in it changes what the app uses); the README
+  says so, and the dev mock recorder now reports 0.7.2 and sends v0.7's appRestart field.
+- Settings: **Key beeps** is now **Key Beeps off**: ticked means no key beeps. It's unticked at
+  first, so keys beep as before; a saved choice carries over unchanged.
+- ROTATE: **AUTO** is left out while the app is kept full screen (Settings > Fullscreen ticked,
+  and always in the app installed on the home screen), so ROTATE goes PORTRAIT and LANDSCAPE only
+  there. A saved AUTO becomes PORTRAIT. With Fullscreen off in a browser tab, AUTO is back.
+- HOLD TG's hint now reads **Day / Night** (was Night), and Settings has a **Night mode** checkbox
+  right under Screen backlight off: unticked at first (day), in step with HOLD TG's hold both ways,
+  and kept in the settings backup.
+- New installs start with the **Backlight off** keys instead of glowing orange. Anyone who already
+  used the app keeps the keys they have, including orange if they never picked a style. ROTATE's
+  hold and Settings > Key style still change it.
+- Screenshots: the main screen now shows the Backlight off keys; `backlight-off-keys.png` is
+  replaced by `glowing-keys.png` (glowing orange).
+- Volume: once the volume bar clears, its spot now keeps the level in bold, steady and with no
+  box: **Vol 1** to **Vol 14**, or **Vol Max** at 15 (it used to go blank). Volume 0 still reads a
+  blinking, boxed **MUTE**.
+- Hold SELECT TG also leaves a loaded scan list (it turns every talkgroup on, as before).
+- The app installed on the home screen now opens **full screen** by itself (the manifest's
+  display is "fullscreen" instead of "standalone"). The page no longer asks for fullscreen on the
+  first tap there, so Android doesn't show its "swipe to exit full screen" hint (Android may still
+  show it the very first time). The phone's status bar (clock, battery) stays hidden in the
+  installed app, and Settings > Fullscreen no longer brings it back there; a note under the setting
+  says so. In a browser tab nothing changes. Phones
+  that already have the app installed pick this up when Chrome updates the installed app, or at
+  once if it's removed from the home screen and installed again.
+
+### Fixed
+- The app's height is now measured again whenever it comes back into view (returning from the
+  Blotter page or another app or tab), on going in or out of fullscreen, and when the browser's
+  window or toolbars change size, then once more a moment later when the toolbars have settled.
+  Before, a height taken while a toolbar was still moving could leave the bottom row of keys
+  partly off the screen. A page scroll left over from the toolbars is undone too. While a typing
+  box has focus the height is left alone, so the on-screen keyboard works as before. Nothing else
+  in the layout changes.
+- Firefox on Android, full screen: turning the phone to landscape could leave the portrait layout
+  in a landscape window, with the keys drawn over the display and the history. Firefox can report
+  the turn before the window has its new size, so the app now also watches the page's own size and
+  the orientation, measures once more 1.6 s after a change, and decides portrait or landscape from
+  the visible area. Chrome works as before.
+- Firefox on Android, full screen: ROTATE set to PORTRAIT or LANDSCAPE could stop holding, and the
+  app turned with the phone (Firefox can drop a page's rotation lock, for one when its own media
+  handling sets the rotation). When the screen turns against ROTATE while the app is full screen,
+  the lock is now made again (at most once a second). Chrome, where the lock holds, is unchanged.
+
 ## [1.0.0]
 
 The first full release. Anything not listed below works as in 0.7.7.

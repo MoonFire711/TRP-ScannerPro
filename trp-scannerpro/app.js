@@ -1,18 +1,21 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.0.0";
-import { StreamPlayer } from "./player.js?v=1.0.0";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.1.0";
+import { StreamPlayer } from "./player.js?v=1.1.0";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "unlit"];
+// New installs start with Backlight off keys (1.1.0; it was glowing orange). Someone who already used
+// the app without ever picking a style had orange by default: they keep it (saved just below).
+const DEFAULT_KEY_STYLE = "unlit";
 // Saved names from earlier versions: "glow" (before v0.6.3) is orange; "classic" (the oval keys,
 // taken out in v0.7.7) is unlit.
 function keyStyleOf(v) {
   if (v === "glow") return "orange";
   if (v === "classic") return "unlit";
-  return KEY_STYLES.includes(v) ? v : "orange";
+  return KEY_STYLES.includes(v) ? v : DEFAULT_KEY_STYLE;
 }
 function applyKeyStyle(v) {
   v = keyStyleOf(v);
@@ -47,12 +50,26 @@ const pref = {
 };
 let keysLocked = pref.get("keysLocked", false) === true; // PAUSE held: Lock Keys (below)
 {
-  const v = keyStyleOf(pref.get("keyStyle", "orange"));
-  if (v !== pref.get("keyStyle", "orange")) pref.set("keyStyle", v); // an old name: keep the new one
+  let had = false;
+  try {
+    had = Object.keys(localStorage).some((k) => k.startsWith("ts."));
+  } catch {
+    /* private mode */
+  }
+  // Saved either way, so the next opening (which finds saved settings) doesn't take a new user for an old one.
+  if (pref.get("keyStyle", null) === null) pref.set("keyStyle", had ? "orange" : DEFAULT_KEY_STYLE); // used before 1.1.0: keeps its orange keys
+  const v = keyStyleOf(pref.get("keyStyle", DEFAULT_KEY_STYLE));
+  if (v !== pref.get("keyStyle", DEFAULT_KEY_STYLE)) pref.set("keyStyle", v); // an old name: keep the new one
   applyKeyStyle(v);
 }
-// Night mode (HOLD TG held): the red-amber backlight, kept in this browser.
-document.body.classList.toggle("night", pref.get("night", false));
+// Night mode (HOLD TG held, or Settings > Night mode): the red-amber backlight, kept in this browser.
+document.body.classList.toggle("night", pref.get("night", false) === true);
+function setNight(on) {
+  pref.set("night", on);
+  document.body.classList.toggle("night", on);
+  const box = document.getElementById("nightOpt");
+  if (box) box.checked = on;
+}
 // Settings > Screen backlight off: the display doesn't light up while calls play.
 let backlightOff = pref.get("backlightOff", false);
 // body.backlight-off: the playing line in the history and Search takes the unlit display's color too.
@@ -66,6 +83,92 @@ function setBacklightOff(on) {
   scheduleDraw();
 }
 
+// ---------- alert tones and unit names (saved in this browser) ----------
+// Alert tones: a short tone just before a call from a flagged talkgroup (Select TG, a line held)
+// or radio (the unit name box) starts to play. Only calls that play sound: a talkgroup turned off,
+// avoided or held away from stays silent. Settings > Alert tones silences them all.
+const TONES = { chirp: "Chirp", double: "Double chirp", warble: "Warble" };
+const objPref = (k) => {
+  const v = pref.get(k, {});
+  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+};
+let alertTgs = objPref("alertTgs"); // tgKey → tone
+// Unit names set on this phone, and unit alerts: "system:unit ID" → { name?, alert? }. A name set
+// here wins over the recording's own tag and the recorder's unit list.
+let units = objPref("unitNames");
+let alertsOn = pref.get("alertsOn", true) !== false;
+const unitKey = (sys, uid) => `${sys ?? ""}:${uid}`;
+const myUnit = (sys, uid) => units[unitKey(sys, uid)];
+function unitLabel(sys, u) {
+  return myUnit(sys, u.src)?.name || u.tag || rec.unitName(sys, u.src) || "";
+}
+function setUnit(sys, uid, { name = "", alert = "" }) {
+  const k = unitKey(sys, uid);
+  name = String(name).trim().slice(0, 40);
+  if (!TONES[alert]) alert = "";
+  if (!name && !alert) delete units[k];
+  else units[k] = { ...(name ? { name } : {}), ...(alert ? { alert } : {}) };
+  pref.set("unitNames", units);
+  scheduleDraw();
+}
+function setTgAlert(k, tone) {
+  if (TONES[tone]) alertTgs[k] = tone;
+  else delete alertTgs[k];
+  pref.set("alertTgs", alertTgs);
+}
+function alertToneFor(entry) {
+  if (!alertsOn) return null;
+  const r = entry.record;
+  let tone = alertTgs[entryKey(entry)];
+  if (!tone) {
+    const ids = (r.srcList?.length ? r.srcList.map((x) => x.src) : [r.src]).filter((u) => u > 0);
+    for (const id of ids) {
+      tone = myUnit(r.short_name, id)?.alert;
+      if (tone) break;
+    }
+  }
+  return TONES[tone] ? tone : null;
+}
+// The tones, made once: a rising chirp, two short beeps, or a two-note warble, then a short gap.
+const toneBufs = new Map();
+function toneBuffer(tone) {
+  const ctx = player.ctx;
+  if (!ctx || !TONES[tone]) return null;
+  if (toneBufs.has(tone)) return toneBufs.get(tone);
+  const sr = ctx.sampleRate;
+  const parts = {
+    chirp: [[0.16, 1100, 2600]],
+    double: [[0.09, 1800, 1800], [0.06, 0, 0], [0.09, 1800, 1800]],
+    warble: Array.from({ length: 6 }, (_, i) => [0.075, i % 2 ? 1500 : 1000, i % 2 ? 1500 : 1000]),
+  }[tone];
+  const gap = 0.25;
+  const len = parts.reduce((n, p) => n + p[0], 0) + gap;
+  const buf = ctx.createBuffer(1, Math.ceil(len * sr), sr);
+  const d = buf.getChannelData(0);
+  let i = 0, ph = 0;
+  for (const [secs, f0, f1] of parts) {
+    const n = Math.round(secs * sr);
+    const fade = Math.min(n / 2, Math.round(0.004 * sr));
+    for (let j = 0; j < n; j++, i++) {
+      if (!f0) continue;
+      ph += (2 * Math.PI * (f0 + ((f1 - f0) * j) / n)) / sr;
+      const env = Math.min(1, j / fade, (n - j) / fade);
+      d[i] = 0.32 * env * Math.sin(ph);
+    }
+  }
+  toneBufs.set(tone, buf);
+  return buf;
+}
+// A sample of a tone (picking one), at the volume calls play at.
+function playTone(tone) {
+  const b = toneBuffer(tone);
+  if (!b) return;
+  const src = player.ctx.createBufferSource();
+  src.buffer = b;
+  src.connect(player.gain);
+  src.start();
+}
+
 // ---------- recorder link ----------
 const rec = new TrunkClient({ historyLimit: 500 });
 const player = new StreamPlayer($("player"), anchorWav());
@@ -75,6 +178,10 @@ const scanner = new Scanner({
   onChange: () => scheduleDraw(),
   onError: (m) => toast(m),
   fetchSince: callsSince,
+  leadFor: (e) => {
+    const t = alertToneFor(e);
+    return t ? toneBuffer(t) : null;
+  },
 });
 
 let primed = false;
@@ -186,9 +293,31 @@ function backlightOn() {
       draw();
     }, AFTERGLOW_MS + 20);
   }
-  if (playing) afterglowUntil = 0;
+  if (playing) afterglowUntil = tapGlowUntil = 0;
   wasPlaying = playing;
-  return playing || Date.now() < afterglowUntil;
+  return playing || Date.now() < afterglowUntil || Date.now() < tapGlowUntil;
+}
+// A double tap on the display while no call plays lights it for 5 s, to read it more easily (1.1.0).
+// Not with Settings > Screen backlight off. A call starting meanwhile takes over: lit while it plays,
+// then the usual 3 s afterglow. A hold (unit names) doesn't light it; Keys Locked doesn't stop it,
+// since the display isn't a key.
+const TAP_GLOW_MS = 5000;
+let tapGlowUntil = 0;
+let tapGlowTimer = null;
+let lastLcdTap = 0;
+function tapGlow(ev) {
+  const now = performance.now();
+  const second = now - lastLcdTap < 400;
+  lastLcdTap = second ? 0 : now;
+  if (!second || ev?.lcdRepaired) return;
+  if (backlightOff || scanner.current || egg) return;
+  tapGlowUntil = Date.now() + TAP_GLOW_MS;
+  clearTimeout(tapGlowTimer);
+  tapGlowTimer = setTimeout(() => {
+    tapGlowUntil = 0;
+    draw();
+  }, TAP_GLOW_MS + 20);
+  draw();
 }
 function draw() {
   const e = scanner.display;
@@ -254,7 +383,7 @@ function drawTick() {
   setText("talk", `${dur(t)} / ${dur(total)}`);
   const u = currentUnit(r, t);
   setText("uid", u ? String(u.src) : "0");
-  setText("unitname", u ? u.tag || rec.unitName(r.short_name, u.src) || "" : "");
+  setText("unitname", u ? unitLabel(r.short_name, u) : "");
   updatePosition(t, total);
 }
 
@@ -270,6 +399,7 @@ function drawFlags() {
   if (scanner.current?.from === "replay") f.push(["REPLAY"]);
   if (scanner.current?.from === "search") f.push(["SEARCH"]);
   if (scanner.current?.queued) f.push(["QUEUE"]);
+  if (scanner.current?.alert) f.push(["ALERT", "alert"]);
   if (r?.emergency) f.push(["EMERGENCY", "alert"]);
   if (r?.encrypted) f.push(["ENC"]);
   if (r?.patched_talkgroups?.length) f.push(["PATCH"]);
@@ -365,7 +495,7 @@ function drawKeys() {
   const t = scanner.target;
   led("avoid", !!t && scanner.avoided.has(entryKey(t)));
   // SELECT TG: red while every talkgroup is on, yellow while some are turned off.
-  led("select", scanner.disabled.size ? "some" : false);
+  led("select", talkgroupsOff() ? "some" : false);
   setText("orientLabel", { auto: "AUTO", portrait: "PORTRAIT", landscape: "LANDSCAPE" }[orient]);
 }
 
@@ -572,12 +702,13 @@ function volGain(v = vol) {
 let volKeysOff = pref.get("volKeysOff", false);
 document.body.classList.toggle("vol-keys-off", volKeysOff);
 const isVolKey = (k) => k?.dataset.act === "volDown" || k?.dataset.act === "volUp";
-// While the volume is being changed the display shows the bar; then it clears, or, at volume 0,
-// reads MUTE in the same spot until the volume goes up again: bold, boxed and blinking slowly like
-// the Q: count while the queue plays down.
+// While the volume is being changed the display shows the bar; then the same spot keeps the level,
+// bold and boxed: "Vol 1" to "Vol 14", "Vol Max" at 15, steady. At volume 0 it reads MUTE instead,
+// blinking slowly like the Q: count while the queue plays down. (Before 1.1.0 it went blank above 0.)
 function volIdle() {
+  $("vol").classList.add("idle");
   $("vol").classList.toggle("mute", vol === 0);
-  return vol === 0 ? "MUTE" : "";
+  return vol === 0 ? "MUTE" : vol === 15 ? "Vol Max" : `Vol ${vol}`;
 }
 function setVol(v, show = true) {
   vol = Math.max(0, Math.min(15, v));
@@ -586,7 +717,7 @@ function setVol(v, show = true) {
   $("volSlider").value = vol;
   rangeFill($("volSlider"));
   if (show) {
-    $("vol").classList.remove("mute");
+    $("vol").classList.remove("mute", "idle");
     setText("vol", `VOL ${"█".repeat(vol)}${"░".repeat(15 - vol)} ${vol}`);
     clearTimeout(setVol.t);
     setVol.t = setTimeout(() => setText("vol", volIdle()), 1800);
@@ -753,10 +884,15 @@ const holdActions = {
     return true;
   },
   select() {
-    const n = scanner.disabled.size;
+    const n = talkgroupsOff();
+    const list = loadedList(); // every talkgroup on also leaves a loaded scan list
     scanner.enableAll();
+    if (list) {
+      scanListName = null;
+      saveLists();
+    }
     if (!$("selectPanel").hidden) drawTalkgroups();
-    toast(n ? `All talkgroups on (${n} turned back on)` : "All talkgroups were already on");
+    toast((n ? `All talkgroups on (${n} turned back on)` : "All talkgroups were already on") + (list ? `; left the list ${list.name}` : ""));
     return true;
   },
   replay() {
@@ -774,8 +910,7 @@ const holdActions = {
   // HOLD TG held: Night mode on or off (a tap still holds the talkgroup).
   holdTg() {
     const on = !pref.get("night", false);
-    pref.set("night", on);
-    document.body.classList.toggle("night", on);
+    setNight(on);
     toast(on ? "Night mode on" : "Night mode off");
     return true;
   },
@@ -790,7 +925,7 @@ const holdActions = {
   },
   // ROTATE held: the next key style, saved as if picked in ⚙ Menu.
   orient() {
-    const cur = pref.get("keyStyle", "orange");
+    const cur = pref.get("keyStyle", DEFAULT_KEY_STYLE);
     const v = KEY_STYLES[(KEY_STYLES.indexOf(keyStyleOf(cur)) + 1) % KEY_STYLES.length];
     pref.set("keyStyle", v);
     applyKeyStyle(v);
@@ -1139,11 +1274,12 @@ function drawTalkgroups() {
         lastTag = t.tag;
       }
       const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
-      html += `<button class="tg-btn" data-tg="${esc(t.key)}"><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}</span></button>`;
+      html += `<button class="tg-btn" data-tg="${esc(t.key)}"><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${alertTgs[t.key] ? ` · <i class="bell">🔔 ${esc(TONES[alertTgs[t.key]] ?? "")}</i>` : ""}</span></button>`;
     }
     html += `</div></div>`;
   }
   $("tgList").innerHTML = html;
+  drawListName();
 }
 $("tgList").addEventListener("click", (ev) => {
   // A tap anywhere on a system's bar but its ON and OFF keys works its chevron.
@@ -1727,7 +1863,7 @@ const unitIds = (r) => [...new Set((r.srcList?.length ? r.srcList.map((s) => s.s
 // the recording carries, or the recorder's unit list. Units with no name are left out.
 const unitNames = (r) => {
   const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
-  const names = list.filter((u) => u.src > 0).map((u) => u.tag || rec.unitName(r.short_name, u.src) || "");
+  const names = list.filter((u) => u.src > 0).map((u) => unitLabel(r.short_name, u));
   return [...new Set(names.filter(Boolean))];
 };
 const mhz = (f) => (f / 1e6).toFixed(5).replace(/0$/, "");
@@ -1881,6 +2017,21 @@ const CAN_FULL = !!(document.fullscreenEnabled || document.webkitFullscreenEnabl
 // taps never do, and only the rotation lock is tried (installed apps allow it without fullscreen).
 let fullscreenOn = pref.get("fullscreen", true) && CAN_FULL; // the saved choice is left as it is
 let needsTapForLock = IS_PHONE;
+// The installed app opens full screen by itself (the manifest's "display": "fullscreen"), with no
+// fullscreen request from the page, so Android shows no "swipe to exit" hint. There, taps never ask
+// for fullscreen; the rotation lock still works, since installed apps may lock without it. In a
+// browser tab the page's own fullscreen also matches this media query, hence the second check.
+const appFull = () => matchMedia("(display-mode: fullscreen)").matches && !document.fullscreenElement;
+// ROTATE's AUTO only where the app isn't kept full screen: with Settings > Fullscreen ticked, or in
+// the installed app (always full screen), ROTATE goes PORTRAIT → LANDSCAPE only. A saved AUTO
+// becomes PORTRAIT there.
+const autoOk = () => !IS_PHONE || !(fullscreenOn || appFull());
+function dropAuto() {
+  if (orient !== "auto" || autoOk()) return;
+  orient = "portrait";
+  pref.set("orient2", orient);
+}
+dropAuto();
 // AUTO: follow the phone. Unlocking alone goes back to the app's default, and an installed app's
 // default is the manifest's portrait, so AUTO stayed portrait there. A lock to "any" turns the
 // rotation back over to the phone; where no lock is allowed, unlocking is all there is.
@@ -1917,7 +2068,7 @@ function applyOrientation() {
     return Promise.resolve(false);
   }
   const el = document.documentElement;
-  const full = document.fullscreenElement || !fullscreenOn
+  const full = document.fullscreenElement || appFull() || !fullscreenOn
     ? Promise.resolve()
     : el.requestFullscreen
       ? el.requestFullscreen({ navigationUI: "hide" })
@@ -1939,7 +2090,13 @@ function applyOrientation() {
 }
 function layout() {
   // The layout follows the screen as it actually is, so nothing overlaps even if a lock fails.
-  const landscape = innerWidth > innerHeight && Math.min(innerWidth, innerHeight) < 700;
+  // Firefox on Android can keep innerWidth and innerHeight from before a turn while the visual
+  // viewport already has the new size, so that's used when it can be: not zoomed in, and no typing
+  // box open (the phone keyboard shrinks the visual viewport, not the window). Elsewhere they agree.
+  const vv = window.visualViewport;
+  const useVV = vv && Math.abs(vv.scale - 1) < 0.01 && vv.width > 0 && vv.height > 0 && !typing();
+  const w = useVV ? vv.width : innerWidth, h = useVV ? vv.height : innerHeight;
+  const landscape = w > h && Math.min(w, h) < 700;
   document.body.classList.toggle("landscape", landscape);
   dockSearch();
   scheduleDraw();
@@ -1968,6 +2125,7 @@ function cycleOrientation() {
     return true;
   }
   orient = { portrait: "landscape", landscape: "auto", auto: "portrait" }[orient];
+  if (orient === "auto" && !autoOk()) orient = "portrait";
   pref.set("orient2", orient);
   if (!IS_PHONE) {
     toast("Rotation lock works on phones only");
@@ -1976,6 +2134,22 @@ function cycleOrientation() {
   (fullscreenOn ? applyOrientation() : rotateWithoutFullscreen()).then((ok) => toast(orient === "auto" ? "Rotation unlocked: follows the phone" : ok ? `Locked to ${orient}` : "This browser won't lock rotation here"));
   return true;
 }
+// Keeping the lock (1.1.0). Firefox on Android can drop a page's lock while it's full screen (its own
+// media handling sets the rotation again, for one), and the app then turned with the phone though
+// ROTATE said PORTRAIT or LANDSCAPE. So when the screen turns to the other way than ROTATE asks
+// while the app is full screen, the lock is made again. At most once a second, so a browser that
+// keeps refusing it isn't asked over and over. Where the lock holds (Chrome) this never comes up.
+let relockAt = 0;
+function keepLock() {
+  if (!IS_PHONE || orient === "auto" || needsTapForLock) return;
+  if (!(document.fullscreenElement || appFull())) return;
+  const type = screen.orientation?.type ?? "";
+  if (!type || type.startsWith(orient)) return;
+  if (Date.now() - relockAt < 1000) return;
+  relockAt = Date.now();
+  lockNow(orient).catch(() => {}).finally(layout);
+}
+screen.orientation?.addEventListener?.("change", keepLock);
 // ROTATE with Settings > Fullscreen off. Where the browser locks rotation without fullscreen (some
 // installed apps), it just locks. Where it needs fullscreen, this ROTATE press goes fullscreen for
 // the lock (the Fullscreen setting itself stays off), and turning ROTATE to AUTO leaves the
@@ -2001,7 +2175,7 @@ async function rotateWithoutFullscreen() {
     return true;
   } catch {
     // Refused without fullscreen: go fullscreen (the tap still counts), then lock.
-    if (document.fullscreenElement) return false;
+    if (document.fullscreenElement || appFull()) return false; // already full screen: the lock itself was refused
     try {
       const el = document.documentElement;
       await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve(el.webkitRequestFullscreen?.()));
@@ -2015,13 +2189,76 @@ async function rotateWithoutFullscreen() {
     }
   }
 }
-addEventListener("resize", layout);
-screen.orientation?.addEventListener?.("change", layout);
+// ---------- fitting the screen ----------
+// The app is as tall as the window measured here (100dvh in the CSS is only the fallback). Coming
+// back from another tab or app (the Blotter page, a call, the home screen) or going in or out of
+// fullscreen, the browser's toolbars can still be sliding when the first event comes, and a height
+// taken then could leave the bottom keys partly off the screen. So the height is taken again on
+// every way back and once more a little later, when the toolbars have settled. While a typing box
+// has focus nothing is changed, so the on-screen keyboard doesn't squeeze the app (the boxes make
+// their own room as before).
+function typing() {
+  const a = document.activeElement;
+  return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(a.type)));
+}
+function fitHeight() {
+  if (typing()) return;
+  const vv = window.visualViewport;
+  let h = innerHeight;
+  // Not zoomed in: the visual viewport is the truest height, and it's never stale when innerHeight is.
+  if (vv && Math.abs(vv.scale - 1) < 0.01 && vv.height > 0) h = Math.min(h, vv.height);
+  h = Math.round(h);
+  if (h > 0) document.documentElement.style.setProperty("--app-h", `${h}px`);
+  // The page itself never scrolls; a scroll left over from the toolbars would push the keys down.
+  if (scrollX || scrollY) scrollTo(0, 0);
+}
+let refitTimers = [];
+function remeasure() {
+  fitHeight();
+  layout();
+  refitTimers.forEach(clearTimeout);
+  refitTimers = [250, 800, 1600].map((ms) =>
+    setTimeout(() => {
+      fitHeight();
+      layout();
+    }, ms)
+  );
+}
+addEventListener("resize", remeasure);
+screen.orientation?.addEventListener?.("change", remeasure);
+window.visualViewport?.addEventListener("resize", () => {
+  if (!typing()) remeasure();
+});
+addEventListener("focus", remeasure);
+addEventListener("pageshow", remeasure);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") remeasure();
+});
 document.addEventListener("fullscreenchange", () => {
   // Leaving fullscreen (back gesture, switching apps) ends the lock: make it again on the next tap.
   if (!document.fullscreenElement && IS_PHONE && fullscreenOn) needsTapForLock = true;
   if (!document.fullscreenElement) rotateFull = false;
-  layout();
+  remeasure();
+});
+document.addEventListener("webkitfullscreenchange", remeasure);
+// Firefox on Android, full screen, turned to landscape: its resize and orientation events can come
+// before the window has its new size, and none comes after, so the app kept the portrait layout in
+// a landscape window and the keys sat over the display (1.1.0). The page's own size changing is
+// watched as well, whatever the events say, and so is the orientation media query.
+if (window.ResizeObserver) {
+  let seen = "";
+  new ResizeObserver(() => {
+    const now = `${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`;
+    if (now === seen) return;
+    seen = now;
+    remeasure();
+  }).observe(document.documentElement);
+}
+matchMedia("(orientation: landscape)").addEventListener?.("change", remeasure);
+// A typing box closing: the keyboard is going away, so measure once it has.
+document.addEventListener("focusout", (ev) => {
+  const t = ev.target;
+  if (t?.tagName === "TEXTAREA" || (t?.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(t.type))) setTimeout(() => !typing() && remeasure(), 300);
 });
 
 // ---------- background, lock screen, screen on ----------
@@ -2117,10 +2354,12 @@ function drawMenu() {
   rangeFill($("volSlider"));
   $("speedSlider").value = speed;
   rangeFill($("speedSlider"));
-  $("beepsOpt").checked = beeps;
+  $("beepsOpt").checked = !beeps; // "Key Beeps off": ticked means no beeps
+  $("alertsOpt").checked = alertsOn;
   $("volKeysOffOpt").checked = volKeysOff;
   $("awakeOpt").checked = awake;
   $("backlightOffOpt").checked = backlightOff;
+  $("nightOpt").checked = pref.get("night", false) === true;
   $("blotterUrl").value = blotterUrl;
   drawBlotterField(false);
   const canAwake = "wakeLock" in navigator && isSecureContext;
@@ -2129,21 +2368,22 @@ function drawMenu() {
   // Phones: a saved On/Off setting. Desktop: a button, since taps never go fullscreen there.
   $("fullscreenOptRow").hidden = !IS_PHONE || !CAN_FULL;
   $("fullscreenOpt").checked = fullscreenOn;
+  $("fullscreenNote").hidden = !(IS_PHONE && CAN_FULL && appFull());
   $("fullscreenBtn").hidden = IS_PHONE || !CAN_FULL;
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
   $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
 $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
 {
-  const saved = pref.get("keyStyle", "orange");
+  const saved = pref.get("keyStyle", DEFAULT_KEY_STYLE);
   $("keyStyleOpt").value = keyStyleOf(saved);
 }
 $("keyStyleOpt").addEventListener("change", (e) => {
-  const v = KEY_STYLES.includes(e.target.value) ? e.target.value : "orange";
+  const v = KEY_STYLES.includes(e.target.value) ? e.target.value : DEFAULT_KEY_STYLE;
   pref.set("keyStyle", v);
   applyKeyStyle(v);
 });
-$("beepsOpt").addEventListener("change", (e) => (beeps = e.target.checked, pref.set("beeps", beeps)));
+$("beepsOpt").addEventListener("change", (e) => (beeps = !e.target.checked, pref.set("beeps", beeps)));
 $("volKeysOffOpt").addEventListener("change", (e) => {
   volKeysOff = e.target.checked;
   pref.set("volKeysOff", volKeysOff);
@@ -2152,10 +2392,13 @@ $("volKeysOffOpt").addEventListener("change", (e) => {
 $("awakeOpt").addEventListener("change", (e) => (awake = e.target.checked, pref.set("awake", awake), updateWakeLock()));
 $("backlightOffOpt").checked = backlightOff;
 $("backlightOffOpt").addEventListener("change", (e) => setBacklightOff(e.target.checked));
+$("nightOpt").addEventListener("change", (e) => setNight(e.target.checked));
 $("fullscreenOpt").addEventListener("change", async (e) => {
   fullscreenOn = e.target.checked;
   pref.set("fullscreen", fullscreenOn);
   if (fullscreenOn) {
+    dropAuto(); // AUTO isn't offered while Fullscreen is on
+    scheduleDraw();
     // This tap counts: go fullscreen and lock now.
     if (!(await applyOrientation())) toast("This browser won't go fullscreen here");
   } else {
@@ -2299,6 +2542,7 @@ function toast(msg) {
       cracked.remove();
       cracked = null;
       taps = [];
+      ev.lcdRepaired = true; // not a double tap for the backlight
       return;
     }
     if (!cracked && taps.length >= 3 && now - taps.at(-3) < 700) {
@@ -2311,6 +2555,452 @@ function toast(msg) {
     }
   });
 }
+
+// ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
+
+// A press held 0.6 s on `sel` inside `box` calls onHold(element). Sliding (scrolling) isn't a
+// hold, and the release after a hold taps nothing. Firefox on Android ends the touch at its own
+// long-press point and sends "contextmenu": that counts as the hold too.
+function onHold(box, sel, fn, scroller = null) {
+  const HOLD_MS = 600;
+  let timer = null, at = null, el = null, fired = false, swallow = false;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+    el = null;
+  };
+  const fire = () => {
+    timer = null;
+    if (!el) return;
+    fired = true;
+    swallow = true;
+    navigator.vibrate?.(40);
+    fn(el);
+  };
+  const start = (ev, x, y) => {
+    const t = ev.target.closest?.(sel);
+    if (!t || !box.contains(t)) return;
+    clearTimeout(timer);
+    el = t;
+    at = { x, y };
+    fired = false;
+    swallow = false;
+    timer = setTimeout(fire, HOLD_MS);
+  };
+  const move = (x, y) => timer && Math.hypot(x - at.x, y - at.y) > 10 && cancel();
+  const released = () => setTimeout(() => (swallow = false), 300);
+  box.addEventListener("touchstart", (ev) => (ev.touches.length === 1 ? start(ev, ev.touches[0].clientX, ev.touches[0].clientY) : cancel()), { passive: true });
+  box.addEventListener("touchmove", (ev) => move(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
+  for (const e of ["touchend", "touchcancel"]) box.addEventListener(e, (ev) => {
+    if (timer) cancel();
+    else if (fired) {
+      if (ev.cancelable) ev.preventDefault();
+      released();
+    }
+  });
+  box.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && ev.button === 0 && start(ev, ev.clientX, ev.clientY));
+  box.addEventListener("pointermove", (ev) => ev.pointerType !== "touch" && move(ev.clientX, ev.clientY));
+  box.addEventListener("pointerup", (ev) => {
+    if (ev.pointerType === "touch") return;
+    if (timer) cancel();
+    else if (fired) released();
+  });
+  scroller?.addEventListener("scroll", () => timer && cancel(), { passive: true });
+  box.addEventListener("contextmenu", (ev) => {
+    if (!ev.target.closest?.(sel)) return;
+    ev.preventDefault();
+    if (timer && !fired) {
+      clearTimeout(timer);
+      fire();
+    }
+  });
+  document.addEventListener("click", (ev) => {
+    if (!swallow || !box.contains(ev.target)) return;
+    swallow = false;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+  }, { capture: true });
+}
+
+// The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
+// a tap outside it and the back gesture (which leaves the screen under it open).
+let sheetState = null;
+let sheetPop = false; // the box closed by its own button: the back that takes its entry away does nothing else
+function openSheet(title, html, onClick) {
+  $("sheetTitle").textContent = title;
+  $("sheetBody").innerHTML = html;
+  $("sheet").onclick = (ev) => {
+    if (ev.target === $("sheet")) return closeSheet();
+    onClick?.(ev);
+  };
+  if ($("sheet").hidden) {
+    sheetState = history.state;
+    history.pushState({ ...(history.state ?? {}), sheet: true }, "");
+  }
+  $("sheet").hidden = false;
+}
+function closeSheet(fromBack = false) {
+  if ($("sheet").hidden) return;
+  $("sheet").hidden = true;
+  $("sheetBody").innerHTML = "";
+  if (!fromBack && history.state?.sheet) {
+    sheetPop = true;
+    history.back();
+  }
+}
+// Back with the box open closes only the box (runs before the panels' own back handling).
+addEventListener("popstate", (ev) => {
+  if (sheetPop) {
+    sheetPop = false;
+    ev.stopImmediatePropagation();
+    return;
+  }
+  if ($("sheet").hidden) return;
+  ev.stopImmediatePropagation();
+  closeSheet(true);
+  history.replaceState(sheetState, "");
+}, { capture: true });
+
+const toneChoices = (cur) =>
+  `<div class="choices">${[["", "Off"], ...Object.entries(TONES)].map(([v, t]) => `<button type="button" class="choice${(cur || "") === v ? " on" : ""}" data-tone="${v}">${t}</button>`).join("")}</div>`;
+const markTone = (v) => $("sheetBody").querySelectorAll("[data-tone]").forEach((b) => b.classList.toggle("on", b.dataset.tone === v));
+
+// Select TG: a talkgroup held picks its alert tone.
+function tgByKey(k) {
+  for (const list of allTalkgroups(false).values()) for (const t of list) if (t.key === k) return t;
+  return null;
+}
+function pickTgAlert(btn) {
+  const k = btn.dataset.tg;
+  const t = tgByKey(k);
+  const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
+  beep(true);
+  openSheet(`Alert: ${name}`, `<p class="sub">${esc(systemLabel(k.split(":")[0]))} · TG ${esc(k.split(":").pop())}. A tone plays just before its calls.</p>${toneChoices(alertTgs[k])}<div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`, (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.done !== undefined) return closeSheet();
+    if (b.dataset.tone === undefined) return;
+    setTgAlert(k, b.dataset.tone);
+    markTone(b.dataset.tone);
+    if (b.dataset.tone) playTone(b.dataset.tone);
+    else beep(false);
+    drawTalkgroups();
+  });
+}
+onHold($("tgList"), ".tg-btn", pickTgAlert, $("tgList"));
+$("alertsOpt").addEventListener("change", (e) => {
+  alertsOn = e.target.checked;
+  pref.set("alertsOn", alertsOn);
+});
+
+// ---- scan lists (Select TG > LISTS) ----
+// A list is a name and the talkgroups on in it. Loading one turns exactly those on; while it's
+// loaded, talkgroups heard for the first time come in off. Nothing is saved into a list unless
+// SAVE AS or UPDATE is pressed; a list changed since it was loaded shows a *.
+let scanLists = (Array.isArray(pref.get("scanLists", [])) ? pref.get("scanLists", []) : []).filter((l) => l && typeof l.name === "string" && Array.isArray(l.on));
+let scanListName = pref.get("scanListName", null);
+const knownKeys = () => [...allTalkgroups(true).values()].flat().map((t) => t.key);
+function talkgroupsOff() {
+  if (!scanner.only) return scanner.disabled.size;
+  return knownKeys().filter((k) => !scanner.only.has(k)).length;
+}
+function saveLists() {
+  pref.set("scanLists", scanLists);
+  pref.set("scanListName", scanListName);
+}
+function loadedList() {
+  if (!scanner.only) return null; // ALL ON (or SELECT TG held) left the list
+  return scanLists.find((l) => l.name === scanListName) ?? null;
+}
+function listChanged(l) {
+  const on = new Set(l.on);
+  return on.size !== scanner.only.size || [...on].some((k) => !scanner.only.has(k));
+}
+function drawListName() {
+  const l = loadedList();
+  $("listName").textContent = l ? `${l.name}${listChanged(l) ? " *" : ""}` : "";
+}
+function currentOn() {
+  return scanner.only ? [...scanner.only] : knownKeys().filter((k) => scanner.isEnabled(k));
+}
+function drawLists() {
+  const l = loadedList();
+  const rows = scanLists
+    .map((x, i) => {
+      const here = x === l;
+      return `<div class="list-row${here ? " loaded" : ""}"><button type="button" class="pick" data-load="${i}"><b>${esc(x.name)}${here && listChanged(x) ? " *" : ""}</b><span>${x.on.length} talkgroups${here ? " · loaded" : ""}</span></button><button type="button" class="small-key" data-update="${i}">UPDATE</button><button type="button" class="small-key" data-rename="${i}">RENAME</button><button type="button" class="small-key" data-del="${i}">DELETE</button></div>`;
+    })
+    .join("");
+  const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b><span>${l ? "Keep these talkgroups on; new ones come in on" : "Loaded · new talkgroups come in on"}</span></button></div>`;
+  return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p>${rows || `<p class="sub">No lists yet.</p>`}${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
+}
+function listsChanged() {
+  saveLists();
+  drawListName();
+  if (!$("selectPanel").hidden) drawTalkgroups();
+  $("sheetBody").innerHTML = drawLists();
+}
+function openLists() {
+  beep();
+  openSheet("Scan lists", drawLists(), (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if (d.done !== undefined) return closeSheet();
+    if (d.load !== undefined) {
+      const x = scanLists[Number(d.load)];
+      scanner.setSelection(x.on);
+      scanListName = x.name;
+      beep();
+      toast(`Scan list: ${x.name}`);
+    } else if (d.none !== undefined) {
+      const on = new Set(currentOn());
+      scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
+      scanListName = null;
+      beep();
+      toast("No scan list: new talkgroups come in on");
+    } else if (d.update !== undefined) {
+      const x = scanLists[Number(d.update)];
+      x.on = currentOn();
+      if (!scanner.only) scanner.setSelection(x.on);
+      scanListName = x.name;
+      beep();
+      toast(`Saved into ${x.name}`);
+    } else if (d.rename !== undefined) {
+      const x = scanLists[Number(d.rename)];
+      const name = prompt("New name for this list", x.name)?.trim().slice(0, 30);
+      if (!name || name === x.name) return;
+      if (scanLists.some((y) => y.name === name)) return toast("There's already a list with that name");
+      if (scanListName === x.name) scanListName = name;
+      x.name = name;
+      beep();
+    } else if (d.del !== undefined) {
+      const x = scanLists[Number(d.del)];
+      if (!confirm(`Delete the list "${x.name}"? The talkgroups on now stay on.`)) return;
+      scanLists.splice(Number(d.del), 1);
+      if (scanListName === x.name) {
+        const on = new Set(currentOn());
+        scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
+        scanListName = null;
+      }
+      beep(false);
+    } else if (d.save !== undefined) {
+      const name = $("listNew").value.trim().slice(0, 30);
+      if (!name) return toast("Type a name for the list first");
+      const on = currentOn();
+      const have = scanLists.find((y) => y.name === name);
+      if (have && !confirm(`Replace the list "${name}" with the talkgroups on now?`)) return;
+      if (have) have.on = on;
+      else scanLists.push({ name, on });
+      scanner.setSelection(on);
+      scanListName = name;
+      beep();
+      toast(`Saved and loaded: ${name}`);
+    } else return;
+    listsChanged();
+  });
+  $("sheetBody").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "listNew") ev.target.blur();
+  });
+}
+$("tgLists").onclick = openLists;
+
+// ---- unit names ----
+function editUnit(sys, uid) {
+  const u = myUnit(sys, uid) ?? {};
+  const theirs = rec.unitName(sys, uid) || "";
+  let tone = u.alert ?? "";
+  openSheet(`Unit ${uid}`, `<p class="sub">${esc(systemLabel(sys))}${theirs ? ` · recorder's name: ${esc(theirs)}` : " · no name from the recorder"}</p>
+    <label class="field" for="unitNameBox">NAME</label><input type="text" id="unitNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(u.name ?? "")}" placeholder="${esc(theirs || "Name this radio")}">
+    <label class="field">ALERT TONE</label>${toneChoices(tone)}
+    <div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div>`, (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.tone !== undefined) {
+      tone = b.dataset.tone;
+      markTone(tone);
+      if (tone) playTone(tone);
+      else beep(false);
+    } else if (b.dataset.cancel !== undefined) closeSheet();
+    else if (b.dataset.clear !== undefined) {
+      setUnit(sys, uid, {});
+      beep(false);
+      toast(`Unit ${uid}: your name and alert removed`);
+      closeSheet();
+      drawUnits();
+    } else if (b.dataset.save !== undefined) {
+      setUnit(sys, uid, { name: $("unitNameBox").value, alert: tone });
+      beep();
+      toast(myUnit(sys, uid) ? `Unit ${uid} saved` : `Unit ${uid}: nothing set`);
+      closeSheet();
+      drawUnits();
+    }
+  });
+  $("sheetBody").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "unitNameBox") ev.target.blur();
+  });
+}
+$("lcd").addEventListener("click", tapGlow); // a hold's release click is swallowed by onHold
+// The display held: name the unit talking (the one on the display's unit line).
+onHold($("lcd"), "#lcd", () => {
+  if (egg) return;
+  if (keysLocked) return beep(false);
+  const r = scanner.display?.record;
+  const u = r && (currentUnit(r, scanner.position) ?? { src: r.src });
+  if (!u || !(u.src > 0)) {
+    beep(false);
+    toast("No radio ID on the display");
+    return;
+  }
+  beep(true);
+  editUnit(r.short_name ?? "", u.src);
+});
+// Settings > UNIT NAMES: every name and unit alert set on this phone, by system and ID.
+function drawUnits() {
+  if ($("unitsPanel").hidden) return;
+  const all = Object.entries(units)
+    .map(([k, v]) => {
+      const i = k.lastIndexOf(":");
+      return { sys: k.slice(0, i), uid: Number(k.slice(i + 1)), ...v };
+    })
+    .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
+  $("unitList").innerHTML = all.length
+    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || "(no name)")} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
+    : `<p class="panel-note">No unit names yet.</p>`;
+}
+$("unitList").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const k = b.dataset.edit ?? b.dataset.del;
+  const i = k.lastIndexOf(":");
+  const sys = k.slice(0, i), uid = Number(k.slice(i + 1));
+  if (b.dataset.edit) {
+    beep();
+    editUnit(sys, uid);
+  } else if (confirm(`Remove your name${units[k]?.alert ? " and alert" : ""} for unit ${uid}?`)) {
+    setUnit(sys, uid, {});
+    beep(false);
+    drawUnits();
+  }
+});
+$("unitAddBtn").onclick = () => {
+  const uid = Number($("unitAddId").value.trim());
+  if (!Number.isInteger(uid) || uid <= 0) {
+    beep(false);
+    return toast("Type the unit's ID (a number)");
+  }
+  $("unitAddId").value = "";
+  beep();
+  editUnit($("unitAddSys").value, uid);
+};
+$("unitAddId").addEventListener("keydown", (ev) => ev.key === "Enter" && $("unitAddBtn").click());
+// A page of its own, on top of Settings; ✕ or back returns to Settings.
+$("unitsBtn").onclick = () => {
+  beep();
+  history.replaceState({ panel: "menuPanel", units: true }, "");
+  history.pushState({ panel: "unitsPanel" }, "");
+  const sys = systemShortNames();
+  $("unitAddSys").innerHTML = sys.map((s) => `<option value="${esc(s)}">${esc(systemLabel(s))}</option>`).join("");
+  $("menuPanel").hidden = true;
+  $("unitsPanel").hidden = false;
+  $("unitsPanel").querySelector(".panel-body").scrollTop = 0;
+  drawUnits();
+};
+
+// ---- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) ----
+// One .json file with every setting kept in this browser (the ts.* entries), except the usage
+// stats. Restore takes only the settings it knows, each checked, and asks before replacing.
+const BACKUP_KEYS = {
+  awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
+  vol: "number", speed: "number", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
+  keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array",
+  heard: "object", alertTgs: "object", unitNames: "object",
+};
+const typeOk = (v, t) => {
+  if (t.endsWith("?") && v === null) return true;
+  t = t.replace("?", "");
+  if (t === "array") return Array.isArray(v);
+  if (t === "object") return !!v && typeof v === "object" && !Array.isArray(v);
+  if (t === "number") return typeof v === "number" && Number.isFinite(v);
+  return typeof v === t;
+};
+$("backupBtn").onclick = () => {
+  beep();
+  const settings = {};
+  for (const k of Object.keys(BACKUP_KEYS)) {
+    try {
+      const raw = localStorage.getItem(`ts.${k}`);
+      if (raw !== null) settings[k] = JSON.parse(raw);
+    } catch {
+      /* unreadable: left out */
+    }
+  }
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`; // local time, no colons
+  const file = { app: "TRP ScannerPro", kind: "settings", version: VERSION, saved: d.toISOString(), settings };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+  a.download = `ScannerPro-backup-${stamp}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast("Settings saved to a file");
+};
+$("restoreBtn").onclick = () => {
+  beep();
+  $("restoreFile").value = "";
+  $("restoreFile").click();
+};
+$("restoreFile").addEventListener("change", async () => {
+  const f = $("restoreFile").files?.[0];
+  $("restoreFile").value = ""; // the same file can be picked again
+  if (!f) return;
+  let data = null;
+  try {
+    if (f.size > 2_000_000) throw new Error("too big");
+    data = JSON.parse(await f.text());
+  } catch {
+    data = null;
+  }
+  if (!data || data.app !== "TRP ScannerPro" || data.kind !== "settings" || !typeOk(data.settings, "object")) {
+    beep(false);
+    toast("That isn't a TRP ScannerPro settings file");
+    return;
+  }
+  const take = {};
+  for (const [k, v] of Object.entries(data.settings)) {
+    if (!Object.hasOwn(BACKUP_KEYS, k) || !typeOk(v, BACKUP_KEYS[k])) continue;
+    if (k === "blotterUrl") {
+      const u = blotterUrlOf(v);
+      if (v && !u) continue; // the same check as the Settings box
+      take[k] = u;
+    } else take[k] = v;
+  }
+  const n = Object.keys(take).length;
+  if (!n) {
+    beep(false);
+    toast("Nothing in that file this app can use");
+    return;
+  }
+  const what = [
+    `${n} settings`,
+    take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
+    take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
+    take.disabled || take.only ? "Select TG choices" : "",
+  ].filter(Boolean).join(", ");
+  if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\nReplace my settings? The app will restart.`)) return;
+  for (const k of Object.keys(BACKUP_KEYS)) {
+    try {
+      localStorage.removeItem(`ts.${k}`);
+    } catch {
+      /* private mode */
+    }
+  }
+  for (const [k, v] of Object.entries(take)) pref.set(k, v);
+  location.reload();
+});
 
 // ---------- opening ----------
 // The app opens straight into the scanner with LIVE FEED off. The first tap (on LIVE FEED or
@@ -2539,7 +3229,7 @@ for (const type of ["pointerup", "pointercancel"]) {
   }, { capture: true });
 }
 
-const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel"];
+const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel"];
 addEventListener("popstate", () => {
   if (egg) {
     closeEgg(true); // back closes the boot screen / stats, and nothing else
@@ -2548,7 +3238,7 @@ addEventListener("popstate", () => {
   if (layoutEditing) endLayout(false); // back cancels Button Layout
   for (const id of panels) $(id).hidden = true;
   // Back from the User's Guide returns to the Menu it was opened from.
-  if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols)) {
+  if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols || history.state.units)) {
     history.replaceState({ panel: "menuPanel" }, "");
     $("menuPanel").hidden = false;
     drawMenu();
@@ -2580,6 +3270,7 @@ $("guidePanel").addEventListener("click", (ev) => {
 });
 
 $("ver").textContent = `v${VERSION}`;
+fitHeight();
 layout();
 draw();
 

@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 // HOLD TG held: Night mode on/off (kept after reload); a tap still holds the talkgroup.
+// Settings > Night mode: right under Screen backlight off, unticked at first, and in step with HOLD TG's hold both ways.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
 const errs=[]; p.on("pageerror", e=>errs.push(e.message));
@@ -8,7 +9,7 @@ const url = process.env.URL ?? "http://localhost:8099/";
 await p.goto(url); await p.waitForTimeout(800);
 const hold = async (act, ms = 900) => { const bx = await p.locator(`[data-act="${act}"]`).boundingBox(); await p.mouse.move(bx.x+bx.width/2, bx.y+bx.height/2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300); };
 const st = () => p.evaluate(() => ({ night: document.body.classList.contains("night"), holdTg: document.querySelector('[data-act="holdTg"] .led').className, toast: document.getElementById("toast").textContent }));
-ok("HOLD TG shows Night", (await p.textContent('[data-act="holdTg"] small.hold')) === "Night");
+ok("HOLD TG shows Day / Night", (await p.textContent('[data-act="holdTg"] small.hold')) === "Day / Night");
 await p.tap('[data-act="live"]'); await p.waitForTimeout(7000);
 await hold("holdTg"); let s = await st();
 ok("hold HOLD TG: Night mode on, TG not held", s.night && !/on/.test(s.holdTg.replace("led","")), `${s.toast} | ${s.holdTg}`);
@@ -19,5 +20,20 @@ await p.tap('[data-act="live"]'); await p.waitForTimeout(7000);
 await p.tap('[data-act="holdTg"]'); await p.waitForTimeout(300);
 ok("tap HOLD TG still holds", /on/.test((await st()).holdTg.replace("led","")), (await st()).holdTg);
 await p.tap('[data-act="holdTg"]'); await p.waitForTimeout(300);
+await p.click("#menuBtn"); await p.waitForTimeout(300);
+const labels = await p.evaluate(() => [...document.querySelectorAll(".menu > label")].map((l) => l.textContent.trim()));
+ok("Settings: Night mode right under Screen backlight off", labels[labels.indexOf("Screen backlight off") + 1] === "Night mode", labels.join(" | "));
+ok("Settings: Night mode unticked (night off)", !(await p.isChecked("#nightOpt")) && !(await st()).night);
+await p.click("#nightOpt"); await p.waitForTimeout(200);
+ok("ticked: Night mode on and kept", (await st()).night && (await p.evaluate(() => localStorage.getItem("ts.night"))) === "true");
+await p.click("#nightOpt"); await p.waitForTimeout(200);
+ok("unticked: Night mode off", !(await st()).night);
+await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
+await hold("holdTg");
+await p.click("#menuBtn"); await p.waitForTimeout(300);
+ok("HOLD TG held: the box follows (ticked)", await p.isChecked("#nightOpt"));
+await p.click("#nightOpt"); await p.waitForTimeout(200);
+await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
+ok("unticked in Settings: HOLD TG's next hold turns it on again", !(await st()).night);
 ok("no page errors", !errs.length, errs.join("; "));
 await b.close();

@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-// Settings > Disable Volume Buttons (under Key beeps): VOL − / VOL + grayed out in every key style,
+// Settings > Disable Volume Buttons (under Key Beeps off): VOL − / VOL + grayed out in every key style,
 // taps and holds don't change the volume, the keys don't press down; the Settings slider still
 // works (bar and MUTE on the display too); kept after reload; BUTTON LAYOUT can still move them.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -12,7 +12,7 @@ const look = (act) => p.evaluate((a) => { const s = getComputedStyle(document.qu
 const hold = async (act, ms = 1200) => { const bx = await p.locator(`[data-act="${act}"]`).boundingBox(); await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); await p.waitForTimeout(300); };
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 const order = await p.evaluate(() => [...document.querySelectorAll(".menu > label")].map((l) => l.textContent.trim()));
-ok("checkbox right below Key beeps", order[order.indexOf("Key beeps") + 1] === "Disable Volume Buttons", order.join(" | "));
+ok("checkbox right below Key Beeps off", order[order.indexOf("Key Beeps off") + 1] === "Disable Volume Buttons", order.join(" | "));
 ok("off by default", !(await p.isChecked("#volKeysOffOpt")));
 ok("keys normal when off", (await look("volUp")).o === "1");
 await p.check("#volKeysOffOpt"); await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
@@ -22,7 +22,7 @@ for (const style of ["orange", "green", "unlit"]) {
   ok(`grayed out: ${style}`, /grayscale/.test(l.f) && /grayscale/.test(u.f) && Number(l.o) < 1 && other.o === "1", JSON.stringify(l));
 }
 await p.tap('[data-act="volUp"]'); await p.waitForTimeout(300);
-ok("tap VOL + does nothing", (await vol()) === 8 && (await p.textContent("#vol")) === "", await p.textContent("#toast"));
+ok("tap VOL + does nothing", (await vol()) === 8 && (await p.textContent("#vol")) === "Vol 8", await p.textContent("#toast"));
 await p.tap('[data-act="volDown"]'); await p.waitForTimeout(300);
 ok("tap VOL − does nothing", (await vol()) === 8);
 await hold("volDown");

@@ -97,7 +97,7 @@ export class StreamPlayer extends EventTarget {
   /** Seconds into the call playing (or where it stopped), in the call's own time (1x). */
   get position() {
     if (!this.playing) return this.lastPos;
-    return Math.min(this.duration, this.offset + (this.ctx.currentTime - this.startCtx) * this.speedNow);
+    return Math.min(this.duration, this.offset + Math.max(0, this.ctx.currentTime - this.startCtx) * this.speedNow);
   }
 
   /** The decoded call stretched to the current speed (made once per speed per call). */
@@ -115,8 +115,8 @@ export class StreamPlayer extends EventTarget {
     return b;
   }
 
-  /** Start the decoded call `at` seconds in (1x time) at the current speed. */
-  _start(token, at) {
+  /** Start the decoded call `at` seconds in (1x time) at the current speed, `delay` seconds from now. */
+  _start(token, at, delay = 0) {
     const rate = this._rate;
     const src = this.ctx.createBufferSource();
     src.buffer = this._bufferFor(rate);
@@ -130,14 +130,17 @@ export class StreamPlayer extends EventTarget {
     };
     this.offset = Math.min(at, Math.max(0, this.duration - 0.05));
     this.speedNow = rate;
-    this.startCtx = this.ctx.currentTime;
-    src.start(0, Math.min(this.offset / rate, Math.max(0, src.buffer.duration - 0.05)));
+    this.startCtx = this.ctx.currentTime + delay;
+    src.start(this.startCtx, Math.min(this.offset / rate, Math.max(0, src.buffer.duration - 0.05)));
     this.src = src;
     this.playing = true;
   }
 
-  /** Fetch, decode and play `url` from `at` seconds. Fires "ended" or "error". */
-  async play(url, at = 0) {
+  /**
+   * Fetch, decode and play `url` from `at` seconds. Fires "ended" or "error". `lead`: an alert
+   * tone (AudioBuffer) played first, at the same volume; the call starts as it ends.
+   */
+  async play(url, at = 0, lead = null) {
     this.stop();
     const token = ++this.token;
     this.lastPos = at;
@@ -156,7 +159,16 @@ export class StreamPlayer extends EventTarget {
       this.buf = buf;
       this.stretched.clear();
       this.duration = buf.duration;
-      this._start(token, at);
+      let delay = 0;
+      if (lead) {
+        const t = this.ctx.createBufferSource();
+        t.buffer = lead;
+        t.connect(this.gain);
+        t.start();
+        this.leadSrc = t;
+        delay = lead.duration;
+      }
+      this._start(token, at, delay);
       this.dispatchEvent(new Event("playing"));
     } catch (err) {
       if (token !== this.token) return;
@@ -169,6 +181,14 @@ export class StreamPlayer extends EventTarget {
   stop() {
     const pos = this.position;
     this.token++;
+    if (this.leadSrc) {
+      try {
+        this.leadSrc.stop();
+      } catch {
+        /* already over */
+      }
+      this.leadSrc = null;
+    }
     if (this.src) {
       try {
         this.src.onended = null;

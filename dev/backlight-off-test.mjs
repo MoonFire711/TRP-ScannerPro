@@ -55,7 +55,7 @@ check(row && !/140, 170, 190/.test(row.bg), "unchecked: playing line bright agai
 const cdp = await p.context().newCDPSession(p);
 const holdSys = async () => { const bx = await p.locator('.keys [data-act="holdSys"]').boundingBox(); const c = { x: bx.x + bx.width / 2, y: bx.y + bx.height / 2 }; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [c] }); await p.waitForTimeout(1000); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(300); };
 check((await p.textContent('.keys [data-act="holdSys"] small.hold')) === "Backlight", "HOLD SYS shows Backlight");
-check((await p.textContent('.keys [data-act="holdTg"] small.hold')) === "Night", "HOLD TG still shows Night");
+check((await p.textContent('.keys [data-act="holdTg"] small.hold')) === "Day / Night", "HOLD TG still shows Day / Night");
 await holdSys();
 await waitPlaying(); s = await st();
 check(s.playing && !s.lit && await p.isChecked("#backlightOffOpt") && !/HOLD SYS/.test(await p.textContent("#flags")), `HOLD SYS held: backlight off, checkbox on, system not held ${await p.textContent("#flags")}`);

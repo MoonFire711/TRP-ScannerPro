@@ -1,7 +1,7 @@
 # TRP ScannerPro
 
 A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https://github.com/TrunkRecorder/trunk-recorder-pro)
-(built for v0.6.5). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
+(built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
 ![Main screen](trp-scannerpro/screenshots/main.png)
@@ -12,7 +12,7 @@ shares no code with Rdio Scanner. It's a separate app written for Trunk Recorder
 
 ## Compatibility
 
-TRP ScannerPro was originally built for and tested with **Trunk Recorder Pro v0.6.5**. Trunk
+TRP ScannerPro was originally built for **Trunk Recorder Pro v0.6.5** and is tested with **v0.7.2**. Trunk
 Recorder Pro is still in active development, so a later release may change something this app
 relies on. The app may be updated from time to time when that happens. If something stops working
 after a Trunk Recorder Pro update, please [open an issue](https://github.com/MoonFire711/TRP-ScannerPro/issues).
@@ -32,20 +32,27 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 
 - An LCD-style display: 24-hour clock, system, tag, talkgroup name, TGID, unit ID and name,
   frequency, talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
-  3 seconds after the last one when nothing else is waiting.
+  3 seconds after the last one when nothing else is waiting. Double-tap it while nothing plays to
+  light it for 5 seconds (not with Screen backlight off).
 - A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call.
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
-- Key styles: glowing orange (default), green, blue, cyan, red, purple or yellow, or Backlight off (the same keys with no color),
+- Key styles: Backlight off (the default: keys with no color), or glowing orange, green, blue, cyan, red, purple or yellow,
   chosen in ⚙ Settings. Every key moves down while it's touched or held, like a real button.
 - **Lock Keys** (hold PAUSE): every key does nothing but give a low error beep, and the display
   shows KEYS LOCKED, until PAUSE is held again.
-- **Night mode** (hold HOLD TG): the display glows red-amber, like an old dispatch-desk scanner.
+- **Night mode** (hold HOLD TG, which shows **Day / Night**, or ⚙ Settings > Night mode): the display glows red-amber, like an old dispatch-desk scanner.
 - **Screen backlight off** (⚙ Settings, or hold HOLD SYS): the display stays unlit while calls play.
 - **Playback speed** from 0.5x to 2.0x (⚙ Settings), with voices kept at their normal pitch.
 - **Blotter** (⚙ Settings > BLOTTER URL, optional): hold LIVE FEED to open a web page of your choice,
   such as your local sheriff's incident blotter. The address is kept in your browser only.
+- **Alert tones**: hold a talkgroup in Select Talkgroups (or name a radio by holding the display)
+  to give it a chirp that plays just before its calls, like a scanner's priority alert.
+- **Scan lists**: save the talkgroups that are on under a name and switch between lists from
+  Select Talkgroups > LISTS. New talkgroups come in off while a list is loaded.
+- **Unit names**: hold the display to name the radio talking; Settings > UNIT NAMES lists them all.
+- **Settings backup**: BACKUP SETTINGS / RESTORE SETTINGS in Settings, as a small .json file.
 - Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
   turn all of their talkgroups on or off at once.
 - Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
@@ -56,15 +63,19 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   sets how fast the playing line scrolls.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
   lock screen.
-- Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings). ROTATE cycles portrait, landscape and auto.
+- Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 
 | Select Talkgroups | Search |
 |---|---|
 | ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Search](trp-scannerpro/screenshots/search.png) |
 
-| Night mode | Backlight off keys |
+| Night mode | Glowing keys |
 |---|---|
-| ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Backlight off keys](trp-scannerpro/screenshots/backlight-off-keys.png) |
+| ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Glowing keys](trp-scannerpro/screenshots/glowing-keys.png) |
+
+| Naming a unit (hold the display) |
+|---|
+| ![Naming a unit](trp-scannerpro/screenshots/unit-name.png) |
 
 ## Install
 
@@ -118,8 +129,9 @@ The app opens with **LIVE FEED off**. Your first tap turns on sound (and, on pho
 the portrait lock), which browsers only allow after a tap. If you leave fullscreen, the next tap
 goes back to it. To stay out of fullscreen, turn off **Fullscreen** in Settings (remembered until you
 turn it on again). In a browser tab the rotation lock needs fullscreen, so with Fullscreen off the
-screen follows the phone's own rotation. As an installed app, the lock keeps working without
-fullscreen and only the phone's status and navigation bars come back. Talkgroups you turned off
+screen follows the phone's own rotation. Installed on the home screen, the app always opens full
+screen by itself, with no fullscreen request (so Android shows no "swipe to exit" hint), and the
+Fullscreen setting only applies in a browser tab. Talkgroups you turned off
 stay off when the app opens again: SELECT TG's light shows yellow while any are off.
 
 The keys are laid out like this by default. **⚙ Settings → BUTTON LAYOUT** rearranges them: hold a
@@ -138,14 +150,14 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. During a replay from the history, a press goes straight to the queue, then live, instead of turning LIVE FEED off (it also ends a PAUSE); press again to turn it off. **Hold** LIVE FEED to open your **blotter** page in a new tab, once a BLOTTER URL is set in ⚙ Settings (the key then shows **Blotter**; with no address, a hold works like a tap). |
 | HOLD SYS / HOLD TG (lights) | Only the system or talkgroup on screen plays. Other calls are dropped. Press again to release. **Hold** HOLD SYS (about half a second) to turn the **screen backlight** off or on (Screen backlight off in ⚙ Settings). **Hold** HOLD TG to turn **Night mode** on or off: the backlit display glows red-amber, like an old dispatch-desk scanner. The choice is remembered. |
 | PAUSE (light) | Stops mid-call while the queue keeps filling. Press again to carry on where it stopped. **Hold** (about half a second) to **lock the keys**, so a pocket or a stray finger can't change anything: all 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep. The display shows **KEYS LOCKED** and PAUSE reads **Unlock Keys**. Hold PAUSE again to unlock. Settings, the history (double-tap) and the phone's own media controls still work. The lock is kept if the app is closed and opened again. |
-| SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen. Avoids are left as they are. |
+| SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen; this also leaves a loaded scan list. Avoids are left as they are. In the screen, **hold** a talkgroup to give it an alert tone, and **LISTS** saves and loads scan lists. |
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
 | SKIP NEXT | Ends the current call and plays the next one. **Hold** (about half a second): while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback carries on from there. With live or queued calls, a hold skips one call, like a tap. |
 | SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
-| ROTATE | PORTRAIT → LANDSCAPE → AUTO. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
-| VOL − / VOL + | 16 steps. The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15). **Hold** to keep stepping until you let go or the volume reaches 0 or 15. At volume 0 the display reads **MUTE** where the volume bar shows, once no volume key is pressed. |
-| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (seven glowing colors, or Backlight off: the same keys with no color), key beeps, **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), keep the screen on (HTTPS only), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
+| ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
+| VOL − / VOL + | 16 steps. The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15). **Hold** to keep stepping until you let go or the volume reaches 0 or 15. Once no volume key is pressed, the volume bar's spot keeps the level in bold: **Vol 1** to **Vol 14**, or **Vol Max** at 15; at volume 0 it reads a blinking, boxed **MUTE**. |
+| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (Backlight off at first: keys with no color; or seven glowing colors), **Key Beeps off** (unticked at first: keys beep), **Alert tones** (ticked at first; unticked silences every alert tone), **UNIT NAMES** (every radio name and unit alert set on this phone, with ADD by ID), **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), keep the screen on (HTTPS only), **Night mode** (under Screen backlight off; unticked at first; HOLD TG held does the same), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), **BACKUP SETTINGS** and **RESTORE SETTINGS** (every setting, Select TG choice, scan list, alert tone, unit name and the BLOTTER URL, in a file named like `ScannerPro-backup-2026-12-15_0930.json`; restoring asks first, then restarts the app), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 

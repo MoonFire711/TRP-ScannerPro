@@ -1,18 +1,19 @@
 import { chromium } from "playwright";
-// Volume 0: the display reads MUTE where the volume bar goes, once no volume key is being pressed
-// (the bar still shows while it changes). Kept after reload; gone when the volume goes up. Same
-// ink as the rest of the display in day and Night mode, lit or with Screen backlight off.
+// Volume 0: the display reads MUTE (blinking) where the volume bar goes, once no volume key is being
+// pressed (the bar still shows while it changes). Kept after reload. Above 0 the same spot reads
+// "Vol 1" to "Vol 14" or "Vol Max", bold and steady with no box (1.1.0). Same ink as the rest of the display
+// in day and Night mode, lit or with Screen backlight off.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 const ok = (name, cond, info = "") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
 const url = process.env.URL ?? "http://localhost:8099/";
 await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(800);
-ok("first run: full volume (15)", (await p.inputValue("#volSlider")) === "15" && (await p.textContent("#vol")) === "");
+ok("first run: full volume (15), reads Vol Max", (await p.inputValue("#volSlider")) === "15" && (await p.textContent("#vol")) === "Vol Max", await p.textContent("#vol"));
 const lcdH = await p.evaluate(() => document.getElementById("lcd").getBoundingClientRect().height);
 await p.evaluate(() => localStorage.setItem("ts.vol", "1")); await p.reload(); await p.waitForTimeout(800);
 const vol = () => p.textContent("#vol");
-ok("volume 1: blank at rest", (await vol()) === "", await vol());
+ok("volume 1: Vol 1 at rest", (await vol()) === "Vol 1", await vol());
 await p.tap('[data-act="volDown"]'); await p.waitForTimeout(300);
 ok("VOL − to 0: the bar shows while changing", /^VOL ░+ 0$/.test(await vol()), await vol());
 await p.waitForTimeout(2000);
@@ -40,7 +41,20 @@ await p.tap('[data-act="volUp"]'); await p.waitForTimeout(300);
 ok("VOL + to 1: the bar", /^VOL █░+ 1$/.test(await vol()), await vol());
 ok("the bar doesn't blink", await p.evaluate(() => getComputedStyle(document.getElementById("vol")).animationName === "none"));
 await p.waitForTimeout(2000);
-ok("then blank: MUTE gone", (await vol()) === "");
+ok("then Vol 1: MUTE gone", (await vol()) === "Vol 1", await vol());
+const st = await p.evaluate(() => { const e = document.getElementById("vol"), s = getComputedStyle(e), r = e.getBoundingClientRect(), w = document.getElementById("when").getBoundingClientRect(); return { anim: s.animationName, w: s.fontWeight, border: s.borderTopColor, bw: s.borderTopWidth, h: document.getElementById("lcd").getBoundingClientRect().height, gap: r.left - w.right }; });
+ok("Vol N bold, no box, steady (no blink)", st.anim === "none" && Number(st.w) >= 800 && st.bw === "0px", JSON.stringify(st));
+ok("display doesn't change height with Vol N", Math.abs(st.h - lcdH) < 1, `${st.h} vs ${lcdH}`);
+await p.evaluate(() => localStorage.setItem("ts.vol", "14")); await p.reload(); await p.waitForTimeout(800);
+ok("volume 14: Vol 14", (await vol()) === "Vol 14", await vol());
+await p.tap('[data-act="volUp"]'); await p.waitForTimeout(2200);
+ok("VOL + to 15: Vol Max, no box", (await vol()) === "Vol Max" && (await p.evaluate(() => getComputedStyle(document.getElementById("vol")).borderTopWidth)) === "0px", await vol());
+for (const w of [412, 360, 320]) {
+  await p.setViewportSize({ width: w, height: 915 }); await p.evaluate(() => { document.getElementById("when").textContent = "12/31/2026 12:59:59 PM"; }); await p.waitForTimeout(200);
+  const g = await p.evaluate(() => { const v = document.getElementById("vol").getBoundingClientRect(), wh = document.getElementById("when").getBoundingClientRect(), row = document.querySelector(".lcd-when").getBoundingClientRect(); return { gap: v.left - wh.right, out: v.right - row.right, top: Math.abs(v.top - wh.top) }; });
+  ok(`Vol Max fits beside the date at ${w}px`, g.gap >= 0 && g.out <= 1, JSON.stringify(g));
+}
+await p.setViewportSize({ width: 412, height: 915 });
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 await p.fill("#volSlider", "0"); await p.waitForTimeout(2200);
 await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);

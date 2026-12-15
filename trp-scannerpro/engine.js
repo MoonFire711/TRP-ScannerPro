@@ -26,9 +26,10 @@ export class Scanner {
    * @param {(msg: string) => void} [o.onError]
    * @param {(fromMs: number) => Promise<object[]>} [o.fetchSince]  stored calls that started at or after
    *   fromMs, oldest first (used to top the queue up after it was full)
+   * @param {(entry) => AudioBuffer|null} [o.leadFor]  an alert tone to play just before this call, or null
    */
-  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {}, fetchSince = null }) {
-    Object.assign(this, { player, urlFor, store, onChange, onError, fetchSince });
+  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {}, fetchSince = null, leadFor = null }) {
+    Object.assign(this, { player, urlFor, store, onChange, onError, fetchSince, leadFor });
     this.overflowFrom = null; // ms: calls from this time on missed the full queue and wait to be fetched
     this._refilling = false;
     this._held = []; // calls that came in while a fetch was under way
@@ -39,6 +40,9 @@ export class Scanner {
     this.holdTg = null; // a tgKey
     this.avoided = new Set(); // tgKeys: this session only, never saved
     this.disabled = new Set(this._loadSelection()); // tgKeys turned off in Select Talkgroups (saved)
+    // A scan list loaded (Select TG > LISTS): only these tgKeys are on, so talkgroups heard for the
+    // first time come in off. null: no list, and only `disabled` are off (new talkgroups come in on).
+    this.only = this._loadOnly();
     this.queue = []; // entries waiting, oldest first
     this.current = null; // { entry, from: "live" | "replay" | "search", queued?, resumeAt? }
     this.display = null; // the entry the screen shows (stays after it ends)
@@ -75,7 +79,7 @@ export class Scanner {
     const r = e.record;
     if (r.encrypted && !r.decrypted) return false;
     const k = entryKey(e);
-    if (this.disabled.has(k) || this.avoided.has(k)) return false;
+    if (!this.isEnabled(k) || this.avoided.has(k)) return false;
     if (this.holdSys && r.short_name !== this.holdSys) return false;
     if (this.holdTg && k !== this.holdTg) return false;
     return true;
@@ -351,15 +355,19 @@ export class Scanner {
   // ---- Select Talkgroups ----
 
   isEnabled(k) {
-    return !this.disabled.has(k);
+    return this.only ? this.only.has(k) : !this.disabled.has(k);
   }
 
   setEnabled(keys, on) {
     for (const k of keys) {
       if (on) {
         this.disabled.delete(k);
+        this.only?.add(k);
         this.avoided.delete(k);
-      } else this.disabled.add(k);
+      } else {
+        this.disabled.add(k);
+        this.only?.delete(k);
+      }
     }
     this._saveSelection();
     this._filterQueue();
@@ -372,7 +380,24 @@ export class Scanner {
 
   enableAll() {
     this.disabled.clear();
+    this.only = null; // every talkgroup on also leaves a loaded scan list
     this._saveSelection();
+    this.onChange();
+  }
+
+  /**
+   * Load a scan list: only `on` (tgKeys) play, and talkgroups heard for the first time come in off.
+   * With `on` null: no list; `off` (tgKeys) are turned off and new talkgroups come in on, as usual.
+   */
+  setSelection(on, off = []) {
+    this.only = on ? new Set(on) : null;
+    this.disabled = new Set(on ? [] : off);
+    this._saveSelection();
+    this._filterQueue();
+    if (this.current?.from === "live" && !this.allowed(this.current.entry)) {
+      this._stop();
+      this._kick();
+    }
     this.onChange();
   }
 
@@ -516,7 +541,10 @@ export class Scanner {
   _play(cur) {
     const at = cur.resumeAt ?? 0;
     cur.resumeAt = undefined;
-    this.player.play(this.urlFor(cur.entry), at);
+    // An alert tone (flagged talkgroup or unit) plays just before a call that starts from the top.
+    const lead = at === 0 && this.leadFor ? this.leadFor(cur.entry) : null;
+    if (lead) cur.alert = true;
+    this.player.play(this.urlFor(cur.entry), at, lead);
   }
 
   _stop() {
@@ -546,9 +574,20 @@ export class Scanner {
     }
   }
 
+  _loadOnly() {
+    try {
+      const v = JSON.parse(this.store?.getItem("ts.only") ?? "null");
+      return Array.isArray(v) ? new Set(v) : null;
+    } catch {
+      return null;
+    }
+  }
+
   _saveSelection() {
     try {
       this.store?.setItem("ts.disabled", JSON.stringify([...this.disabled]));
+      if (this.only) this.store?.setItem("ts.only", JSON.stringify([...this.only]));
+      else this.store?.removeItem("ts.only");
     } catch {
       /* private mode: kept for this session only */
     }

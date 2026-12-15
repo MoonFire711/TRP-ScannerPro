@@ -59,7 +59,7 @@ for (const act of ["holdTg", "orient", "avoid", "select", "volDown", "search"]) 
   await hold(act, act === "search" ? 2600 : 900);
   const bp = await beeps();
   s = await st();
-  ok(`${act} held: nothing but the low beep`, bp.length === 1 && bp[0] < 400 && s.night === null && s.style === null && s.vol === "15" && !s.egg && s.panels === "", `beeps=${bp} ${JSON.stringify(s)}`);
+  ok(`${act} held: nothing but the low beep`, bp.length === 1 && bp[0] < 400 && s.night === null && s.style === before.style && s.vol === "15" && !s.egg && s.panels === "", `beeps=${bp} ${JSON.stringify(s)}`);
 }
 
 // Settings and the history still work.

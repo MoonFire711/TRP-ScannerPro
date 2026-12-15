@@ -26,7 +26,7 @@ button { font: inherit; color: inherit; }
 
 #app {
   display: flex; flex-direction: column; gap: 10px;
-  height: 100%; height: 100dvh; max-width: 560px; margin: 0 auto;
+  height: 100%; height: 100dvh; height: var(--app-h, 100dvh); max-width: 560px; margin: 0 auto;
   padding: calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
   background: radial-gradient(120% 80% at 50% 0%, var(--body-1), var(--body-2) 70%);
 }
@@ -87,8 +87,10 @@ button { font: inherit; color: inherit; }
 .lcd-when { font-size: 12px; }
 .lcd-when > span { opacity: .85; } /* set per item, so MUTE can show at full strength */
 .vol { font-weight: 700; }
-/* Volume 0: MUTE, boxed like the flags and blinking like the Q: count while the queue plays down */
-.vol.mute { opacity: 1; font-size: 13px; font-weight: 900; letter-spacing: .12em; line-height: 1; padding: 0 4px; margin: -1px 0; border: 2px solid currentColor; border-radius: 4px; animation: q-blink 1s steps(2) infinite; }
+/* After a volume change: the level ("Vol 7", "Vol Max") in bold, steady, no box.
+   Volume 0: MUTE, boxed like the flags and blinking like the Q: count while the queue plays down. */
+.vol.idle { opacity: 1; font-size: 13px; font-weight: 900; letter-spacing: .06em; line-height: 1; white-space: nowrap; }
+.vol.mute { letter-spacing: .12em; padding: 0 4px; margin: -1px 0; border: 2px solid currentColor; border-radius: 4px; animation: q-blink 1s steps(2) infinite; }
 .flags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; margin-top: 4px; }
 .flag { font-size: 11px; font-weight: 800; padding: 1px 5px; border: 1.5px solid currentColor; border-radius: 4px; letter-spacing: .05em; }
 .flag.alert { background: var(--lcd-on-ink); color: #ffd6d6; border-color: var(--lcd-on-ink); }
@@ -166,7 +168,7 @@ body.keys-unlit:not(.js-press) .key:active, body.keys-unlit .key.pressed {
 }
 
 /* ---- landscape: screen on the left, keys on the right ---- */
-body.landscape #app { max-width: none; height: 100%; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 14px; }
+body.landscape #app { max-width: none; height: 100%; height: var(--app-h, 100%); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 14px; }
 body.landscape .brand { grid-column: 1 / -1; }
 body.landscape .face { grid-column: 1; min-height: 0; }
 body.landscape .keys { grid-column: 2; grid-row: 2; margin-top: 0; align-content: center; gap: 18px 22px; }
@@ -432,3 +434,30 @@ body.night.backlight-off .history tr.now td, body.night.backlight-off .results t
 .menu input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
 .menu input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--on); }
 .menu input[type="range"]::-moz-range-thumb { width: var(--knob); height: var(--knob); border: 0; border-radius: 50%; background: var(--on); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+
+/* ---- 1.1.0: the small box (alert tones, scan lists, unit names), UNIT NAMES ---- */
+.sheet-wrap { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: flex; align-items: flex-start; justify-content: center; padding: calc(10vh + env(safe-area-inset-top)) 14px 14px; }
+.sheet { width: 100%; max-width: 420px; max-height: 76vh; overflow: auto; background: #1a1d21; border: 1px solid #3a4049; border-radius: 14px; padding: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.7); }
+.sheet h3 { margin: 0 0 4px; font-size: 15px; letter-spacing: .06em; color: #e3e8ee; }
+.sheet .sub { color: #8b9099; font-size: 12px; margin: 0 0 10px; }
+.sheet .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.sheet .choice { padding: 10px; border-radius: 10px; border: 1px solid #343840; background: #23272d; text-align: left; cursor: pointer; }
+.sheet .choice.on { border-color: #ffd21f; box-shadow: inset 0 0 0 1px #ffd21f; }
+.sheet .row-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.sheet input[type="text"] { width: 100%; box-sizing: border-box; padding: 9px 10px; font-size: 15px; color: #e8e8e8; background: #121417; border: 1px solid #343840; border-radius: 8px; }
+.sheet label.field { display: block; font-size: 12px; color: #8b9099; margin: 8px 0 4px; letter-spacing: .05em; }
+.list-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #2a2e34; }
+.list-row .pick { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px 2px; cursor: pointer; }
+.list-row .pick b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-row .pick span { font-size: 11px; color: #8b9099; }
+.list-row.loaded .pick b { color: #ffd21f; }
+.list-row .small-key { padding: 6px 9px; font-size: 10px; }
+.save-as { display: flex; gap: 6px; margin-top: 12px; }
+.save-as input { flex: 1; min-width: 0; }
+.list-name { font-size: 11px; color: #ffd21f; letter-spacing: .04em; text-transform: none; }
+.tg-btn .bell { font-style: normal; color: #ffd21f; }
+.unit-add { display: flex; gap: 6px; margin: 10px 0; }
+.unit-add select, .unit-add input { min-width: 0; padding: 7px 8px; font-size: 13px; color: #e8e8e8; background: #1d2025; border: 1px solid #343840; border-radius: 8px; }
+.unit-add select { flex: 1.2; }
+.unit-add input { flex: 1; }
+#unitList .list-row .pick b small { color: #8b9099; font-weight: 400; }
