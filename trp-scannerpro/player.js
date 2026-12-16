@@ -7,6 +7,9 @@
 //    It keeps the browser's media session alive: the lock-screen / always-on-display controls,
 //    and Android treating the page as playing media.
 //  - each call is fetched, decoded and played through Web Audio, which needs no new start.
+// While the app is idle (1.2.0: LIVE FEED off and nothing playing or waiting to play), sleep()
+// pauses the anchor and suspends Web Audio, so the phone no longer shows the app as playing media.
+// resume() then does nothing; wake() (from a tap, or a call starting) starts both again.
 //
 // Playback speed (0.5x to 2x, Settings > Speed): Web Audio can only speed a sound up by raising
 // its pitch, so a call played at another speed is first time-stretched (timeStretch below), which
@@ -31,6 +34,39 @@ export class StreamPlayer extends EventTarget {
     this.speedNow = 1; // the speed the call playing now started at
     this.buf = null; // the call as decoded (1x)
     this.stretched = new Map(); // speed -> the call time-stretched to it
+    this.asleep = false; // sleep(): the anchor paused and Web Audio suspended until wake()
+  }
+
+  /** The app is idle: let go of the media session (the anchor) and suspend Web Audio. */
+  sleep() {
+    if (!this.ctx) return;
+    if (!this.asleep) {
+      this.asleep = true;
+      this.dispatchEvent(new Event("sleep"));
+    }
+    if (!this.el.paused) this.el.pause();
+    // Unloaded, not just paused: iOS keeps a paused element's Now Playing card (lock screen and
+    // Control Center) until its source goes.
+    if (this.el.getAttribute("src")) {
+      this.el.removeAttribute("src");
+      this.el.load();
+    }
+    if (this.ctx.state === "running") this.ctx.suspend().catch(() => {});
+  }
+
+  /** Start the stream again after sleep() (inside a tap, so the browser allows it). */
+  wake() {
+    if (this.ctx && !this.el.getAttribute("src")) this.el.src = this.anchorSrc; // unloaded by sleep()
+    if (this.asleep) {
+      this.asleep = false;
+      this.dispatchEvent(new Event("wake"));
+    }
+    return this.resume();
+  }
+
+  /** While asleep: Web Audio alone, for a key beep (the anchor and the media session stay off). */
+  wakeBeeps() {
+    if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(() => {});
   }
 
   /** True once a tap has started the stream. */
@@ -54,7 +90,7 @@ export class StreamPlayer extends EventTarget {
 
   /** Wake the stream (after the system paused it, or the screen came back). */
   resume() {
-    if (!this.ctx) return Promise.resolve(false);
+    if (!this.ctx || this.asleep) return Promise.resolve(false);
     const a = this.ctx.state !== "running" ? this.ctx.resume() : Promise.resolve();
     const b = this.el.paused ? this.el.play() : Promise.resolve();
     return Promise.all([a, b]).then(
@@ -141,6 +177,7 @@ export class StreamPlayer extends EventTarget {
    * tone (AudioBuffer) played first, at the same volume; the call starts as it ends.
    */
   async play(url, at = 0, lead = null) {
+    if (this.asleep) this.wake(); // before any wait, so it's still inside the tap that asked
     this.stop();
     const token = ++this.token;
     this.lastPos = at;

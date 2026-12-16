@@ -268,7 +268,7 @@
 
     <h3 id="g-keys">Keys</h3>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.<br><b>Hold:</b> open your blotter page in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). With no address set, holding LIVE FEED works like a tap.</dd>
+      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.<br><b>Hold:</b> open your blotter page in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). On an iPhone or iPad, the hold shows an <b>OPEN BLOTTER</b> button for 5 seconds instead: tap it to open the page in Safari (iOS opens a page only from a tap). With no address set, holding LIVE FEED works like a tap.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> turn the screen backlight off or on (the same as Screen backlight off in Settings): while it's off, the display stays unlit during calls, and the playing line in the history and Search takes the unlit display's color. The choice is remembered.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The key shows <b>Day / Night</b>, and <b>Night mode</b> in Settings does the same. The choice is remembered.</dd>
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
@@ -360,7 +360,8 @@
     <h3 id="g-tips">Tips</h3>
     <ul>
       <li>The Android back button or back swipe closes Search, Select Talkgroups, Settings and this guide.</li>
-      <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST.</li>
+      <li>On Android, the back button or back swipe on the main screen closes the app and stops playback, even with LIVE FEED on. To keep ScannerPro playing in the background, use the Home button or switch to another app instead.</li>
+      <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST, while the app is playing or LIVE FEED is on.</li>
       <li>For playback to keep going with the screen off on Android, set your browser's battery use to <b>Unrestricted</b> (Settings → Apps → your browser → Battery) otherwise your app may close.  This can cause higher battery usage.</li>
       <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.</li>
       <li>Your talkgroup choices, volume, playback speed, key style and settings are saved on this phone only.</li>
@@ -391,6 +392,7 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status"></div>
+<a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
 <script type="module" src="app.js?v=1.2.0"></script>
 </body>

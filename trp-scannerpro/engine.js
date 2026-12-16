@@ -29,7 +29,13 @@ export class Scanner {
    * @param {(entry) => AudioBuffer|null} [o.leadFor]  an alert tone to play just before this call, or null
    */
   constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {}, fetchSince = null, leadFor = null }) {
-    Object.assign(this, { player, urlFor, store, onChange, onError, fetchSince, leadFor });
+    Object.assign(this, { player, urlFor, store, onError, fetchSince, leadFor });
+    // Every change: when there's something to play again, the stream is woken first (1.2.0), so
+    // it happens inside the tap that asked (LIVE FEED, PAUSE, a replay or a search line).
+    this.onChange = () => {
+      if (!this.idle && this.player.asleep) this.player.wake();
+      onChange();
+    };
     this.overflowFrom = null; // ms: calls from this time on missed the full queue and wait to be fetched
     this._refilling = false;
     this._held = []; // calls that came in while a fetch was under way
@@ -92,6 +98,12 @@ export class Scanner {
 
   get playing() {
     return !!this.current && !this.paused;
+  }
+
+  /** Nothing playing or waiting to play, and nothing will start without a tap (1.2.0): LIVE FEED
+   *  off, PAUSE off, no call (paused or not), no queue, no history or search run still going. */
+  get idle() {
+    return !this.liveFeed && !this.paused && !this.current && !this.queue.length && !this.history && !(this.search && this.search.next < this.search.list.length);
   }
 
   // ---- recordings arriving ----
@@ -296,7 +308,8 @@ export class Scanner {
 
   /** Make the player do what it should be doing now (after a block, a tap, the screen coming on). */
   nudge() {
-    this.player.resume();
+    if (this.player.asleep && !this.idle) this.player.wake();
+    else this.player.resume(); // asleep and idle: stays asleep
     if (this.current && !this.paused && !this.player.playing && this.player.unlocked && this.blocked) this._play(this.current);
   }
 

@@ -283,6 +283,10 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: #23272d; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 13px; transition: .25s; z-index: 50; max-width: 90vw; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
+/* iPhone and iPad: LIVE FEED held shows this link to the BLOTTER URL for 5 s (iOS opens pages only from a real tap) */
+.blotter-go { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 51; background: #e0861a; color: #111; font-weight: 800; font-size: 15px; letter-spacing: .05em; text-decoration: none; padding: 12px 22px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.5); white-space: nowrap; }
+.blotter-go[hidden] { display: none; }
+body.desktop .blotter-go { zoom: var(--desk-z, 1); }
 .about a { color: var(--k-ink); }
 
 /* Tag and group keys above the systems on Select Talkgroups */

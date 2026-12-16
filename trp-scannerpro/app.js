@@ -194,7 +194,11 @@ const player = new StreamPlayer($("player"), anchorWav());
 const scanner = new Scanner({
   player,
   urlFor: (e) => rec.callUrl(e, "wav"),
-  onChange: () => scheduleDraw(),
+  onChange: () => {
+    scheduleDraw();
+    // In the background, drawing waits; letting go when the last call ends (1.2.0) doesn't.
+    if (document.visibilityState === "hidden") checkIdle();
+  },
   onError: (m) => toast(m),
   fetchSince: callsSince,
   leadFor: (e) => {
@@ -931,9 +935,25 @@ drawBlotter();
 function openBlotter() {
   const url = blotterUrlOf(pref.get("blotterUrl", "")); // checked again as it opens
   if (!url) return;
+  if (IS_IOS) {
+    // iPhone and iPad (1.2.0): iOS opens a new page only from a real tap on a link, never from the
+    // end of a long press, so the hold shows OPEN BLOTTER (a link to the address) for 5 seconds and
+    // a tap on it opens the page in Safari.
+    const go = $("blotterGo");
+    go.href = url;
+    go.hidden = false;
+    clearTimeout(go.t);
+    go.t = setTimeout(() => (go.hidden = true), 5000);
+    return;
+  }
   window.open(url, "_blank", "noopener,noreferrer");
   toast("Opening the blotter");
 }
+$("blotterGo").addEventListener("click", () => {
+  const go = $("blotterGo");
+  clearTimeout(go.t);
+  setTimeout(() => (go.hidden = true), 0); // after the browser has followed the link
+});
 const BLOTTER_NOTE = $("blotterNote").textContent;
 function drawBlotterField(bad = false) {
   $("blotterUrl").classList.toggle("bad", bad);
@@ -2808,16 +2828,22 @@ async function updateWakeLock() {
 document.addEventListener("visibilitychange", updateWakeLock);
 
 // Lock-screen, headset and car buttons.
+let msActions = [];
 if ("mediaSession" in navigator) {
   const ms = navigator.mediaSession;
   const h = (fn) => () => (fn(), scheduleDraw());
   // Android sends "pause" by itself (screen off, audio focus): it must never turn on the
   // app's PAUSE. Only the PAUSE key does that; here the player just carries on.
   // One at a time, so an action a browser doesn't know (Safari) doesn't stop the others.
-  const msActions = [["play", () => scanner.nudge()], ["pause", () => scanner.nudge()], ["stop", () => scanner.nudge()], ["nexttrack", () => scanner.skip()], ["previoustrack", () => scanner.replay()]];
+  msActions = [["play", () => scanner.nudge()], ["pause", () => scanner.nudge()], ["stop", () => scanner.nudge()], ["nexttrack", () => scanner.skip()], ["previoustrack", () => scanner.replay()]].map(([a, fn]) => [a, h(fn)]);
+  setMsActions(true);
+}
+// The buttons are taken off while the app is idle (1.2.0): iOS keeps showing its player while a
+// page has any, and put back when it plays again.
+function setMsActions(on) {
   for (const [a, fn] of msActions) {
     try {
-      ms.setActionHandler(a, h(fn));
+      navigator.mediaSession.setActionHandler(a, on ? fn : null);
     } catch {
       /* an action this browser doesn't know */
     }
@@ -2832,7 +2858,7 @@ try {
 }
 let lastMeta = null;
 function updateMediaSession() {
-  if (!("mediaSession" in navigator)) return;
+  if (!("mediaSession" in navigator) || player.asleep) return; // idle: the card stays cleared (1.2.0)
   const r = scanner.display?.record;
   const key = r ? `${r.short_name}:${r.talkgroup}:${r.start_time}` : "";
   if (key === lastMeta) return;
@@ -3611,12 +3637,85 @@ function firstTouch(ev) {
   if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"], #fullscreenOptRow')) applyOrientation(); // ROTATE and Fullscreen make their own
   if (!player.unlocked) scanner.start();
   actx = player.ctx; // key beeps share the stream's audio context
+  lastTouch = Date.now();
+  if (player.asleep) player.wakeBeeps(); // idle: Web Audio alone, for the key beep
   scanner.nudge();
   updateWakeLock();
 }
 document.addEventListener("click", firstTouch, true);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") scanner.nudge();
+});
+
+// ---------- idle (1.2.0) ----------
+// With LIVE FEED off and nothing playing or waiting to play (scanner.idle), the app lets go of its
+// audio while it's out of view (another app, Home, Back, the screen off): at once when it goes, or
+// as soon as the last call ends if it was still playing there. The stream sleeps (the silent anchor
+// unloaded, Web Audio suspended), the lock-screen card and its buttons are cleared and the app
+// disconnects from the recorder, so the phone no longer shows it as playing. Back in view, it
+// reconnects (the recorder sends its recent calls again, so the history and Search catch up; with
+// LIVE FEED off nothing is queued from them, as before) and the stream starts again, so while the
+// app is open everything is as it was before 1.2.0. A tap that plays something, or turns LIVE FEED
+// or PAUSE on, also wakes it (the engine does, inside that tap).
+// (A first build let go after 5 s idle with the app open too; pausing and restarting the stream
+// while open made Android close the Home Screen app on Back with LIVE FEED on afterwards.)
+let lastTouch = 0;
+// Disconnecting uses client.js's own reconnecting: _closed stops it, _connect() starts it again.
+// A client.js without them (a different recorder version) just stays connected.
+const canPark = typeof rec._connect === "function" && "_closed" in rec;
+let parked = false;
+function park() {
+  if (!canPark || parked) return;
+  parked = true;
+  rec._closed = true;
+  rec._ws?.close();
+}
+function unpark() {
+  if (!parked) return;
+  parked = false;
+  rec._closed = false;
+  if (!rec._ws) rec._connect(); // still closing: its onclose reconnects by itself
+}
+// A reconnect already on its way when the app parked (the link had dropped just before) closes again.
+rec.on("connection", (up) => {
+  if (up && parked) rec._ws?.close();
+});
+function checkIdle() {
+  if (!player.unlocked) return;
+  const hidden = document.visibilityState === "hidden";
+  if (hidden && scanner.idle) {
+    player.sleep();
+    park();
+  } else if (!hidden || !scanner.idle) {
+    unpark();
+    if (player.asleep && (!hidden || !scanner.idle)) player.wake();
+  }
+}
+setInterval(checkIdle, 1000);
+document.addEventListener("visibilitychange", checkIdle);
+player.addEventListener("sleep", () => {
+  // iPhone: back to the default audio session, so the phone has nothing of the app's to show.
+  try {
+    if ("audioSession" in navigator) navigator.audioSession.type = "auto";
+  } catch {
+    /* not settable here */
+  }
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.playbackState = "none";
+  navigator.mediaSession.metadata = null;
+  setMsActions(false);
+  lastMeta = null; // set again when it wakes
+});
+player.addEventListener("wake", () => {
+  try {
+    if ("audioSession" in navigator) navigator.audioSession.type = "playback"; // calls play with the silent switch on
+  } catch {
+    /* not settable here */
+  }
+  if (!("mediaSession" in navigator)) return;
+  setMsActions(true);
+  lastMeta = null;
+  updateMediaSession();
 });
 
 // History: slide to scroll; double-tap a line to play it.

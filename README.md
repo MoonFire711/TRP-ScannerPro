@@ -62,7 +62,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 - **Screen backlight off** (⚙ Settings, or hold HOLD SYS): the display stays unlit while calls play.
 - **Playback speed** from 0.5x to 2.0x (⚙ Settings), with voices kept at their normal pitch.
 - **Blotter** (⚙ Settings > BLOTTER URL, optional): hold LIVE FEED to open a web page of your choice,
-  such as your local sheriff's incident blotter. The address is kept in your browser only.
+  such as your local sheriff's incident blotter. The address is kept in your browser only. On an
+  iPhone or iPad the hold shows an OPEN BLOTTER button to tap, as iOS opens a page only from a tap.
 - **Alert tones and talkgroup names**: hold a talkgroup in Select Talkgroups to give it your own
   name (shown everywhere in place of the recorder's) or a chirp that plays just before its calls,
   like a scanner's priority alert. Radios get alerts by holding the display.
@@ -83,7 +84,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   patched are found when you search for it, though TRP files them under the patch's supergroup,
   and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
-  lock screen.
+  lock screen. With LIVE FEED off and nothing left to play, it lets go of the audio (no media
+  notification) and, in the background, disconnects from the recorder until you come back.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 
 | Select Talkgroups | Naming a unit (hold the display) |
@@ -297,8 +299,19 @@ While it runs:
   line back to the lines described above. **Scroll speed** is Slow, Normal (the default) or Fast.
   The choices are kept in this browser.
 
-The Android back button or back swipe closes Search, Select TG and Settings. Encrypted calls with no
+The Android back button or back swipe closes Search, Select TG and Settings. On the main screen it
+closes the app and stops playback, even with LIVE FEED on; use Home or switch to another app to keep
+ScannerPro playing in the background. Encrypted calls with no
 usable audio are skipped. Lock-screen and headset next/previous buttons work as SKIP and REPLAY.
+
+**Idle:** with LIVE FEED off, PAUSE off, and no call, queue, history replay or search results left
+to play, the app lets go of its audio once it's out of view (another app, the home screen, the
+screen off), or as soon as the last call ends there: the silent
+keep-alive audio pauses, Web Audio is suspended and the lock-screen card is cleared, so the phone
+or computer no longer shows it as playing (and the lock-screen buttons go away until it plays
+again). In the background it also disconnects from TRP and reconnects when it's back in view; TRP
+sends its recent calls on connecting, so the history and Search catch up. The tap that turns LIVE
+FEED on or plays a call wakes it all again. While the app is open it keeps its audio.
 
 **Screen off (Android):** for playback to keep going with the screen off, set your browser's
 battery use to **Unrestricted**: Android **Settings → Apps →** your browser (Chrome or Firefox)

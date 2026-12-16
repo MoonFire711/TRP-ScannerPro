@@ -66,8 +66,29 @@ timeout, and REPLAY LAST leaving LIVE FEED alone. Anything not listed below work
   out then, though TRP records a supergroup while a listed talkgroup is patched in. Select TG is
   unchanged.
 - Screenshots: desktop.png shows Search finding Metro PD Dispatch's patched calls, one playing.
+- **Letting go when idle.** Before, from the first tap until the page was closed, the app kept a
+  silent sound looping (so calls could start with the screen off), told the phone it was always
+  playing and restarted the sound if the phone paused it, so a phone showed it as playing media
+  even with LIVE FEED off. Now, with LIVE FEED off, PAUSE off and no call, queue, history replay
+  or search results left to play, it lets go once it's out of view (or as soon as the last call
+  ends if it was still playing there): the silent sound is unloaded, Web
+  Audio is suspended, and the lock-screen card and its buttons are cleared (on iPhone, the Now
+  Playing player goes; Android may take 10 to 15 seconds to remove its notification). Coming back to
+  the app wakes it again. While the app is open nothing is let go. While idle
+  the lock-screen and headset buttons do nothing (open the app); with LIVE FEED on nothing changes.
+- **Disconnecting in the background when idle.** Idle and out of view (another app, another tab,
+  the screen off), the app disconnects from the recorder, and reconnects as soon as it's back in
+  view (NO LINK can show for a moment). TRP sends its recent calls on connecting, so the history and
+  Search catch up; with LIVE FEED off nothing is queued from them, as before.
+- **Guide: Back on Android.** A Tip now says that on Android, Back on the main screen closes the
+  app and stops playback, even with LIVE FEED on; Home or switching to another app keeps ScannerPro
+  playing in the background.
 
 ### Fixed
+- iPhone and iPad: holding LIVE FEED with a BLOTTER URL set showed "Opening the blotter" but opened
+  nothing, as iOS opens a new page only from a real tap on a link. There the hold now shows an
+  **OPEN BLOTTER** button for 5 seconds; a tap on it opens the page in Safari (from the app on the
+  Home Screen too). Android and computers still open it with the hold alone.
 - REPLAY LAST tapped on a search result played that call twice (once as the replay, then again as
   a result). It now carries on to the next result.
 - ▶ (or a double-tap) on an encrypted call that wasn't decrypted tried to play it. It now says
