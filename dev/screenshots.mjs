@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 // the mock recorder started with EVERY=1000, so a queue builds up. Pass the folder to write to:
 //   EVERY=1000 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
-// main.png, glowing-keys.png, night-mode.png, select.png (a scan list loaded and alert tones set),
+// main.png, glowing-keys.png, night-mode.png, select.png (a scan list loaded, alert tones set and a talkgroup renamed),
 // unit-name.png (the display held: naming the radio talking) and desktop.png (1440x900 with a
 // mouse: the desktop layout with Search on the right; it replaced search.png in 1.1.0).
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
@@ -33,6 +33,7 @@ await style("unlit");
 // Select Talkgroups with a scan list loaded and two talkgroups with alert tones.
 await p.evaluate(() => {
   localStorage.setItem("ts.alertTgs", JSON.stringify({ "metro:2001": "chirp", "county:501": "double" }));
+  localStorage.setItem("ts.tgNames", JSON.stringify({ "metro:2002": "Fireground" })); // 1.2.0: a talkgroup of yours
   localStorage.setItem("ts.scanLists", JSON.stringify([{ name: "Fire & EMS", on: ["metro:2001", "metro:2002", "county:501"] }]));
   localStorage.setItem("ts.scanListName", JSON.stringify("Fire & EMS"));
   localStorage.setItem("ts.only", JSON.stringify(["metro:2001", "metro:2002", "county:501"]));

@@ -147,6 +147,17 @@ export class Scanner {
       this.onChange();
       return true;
     }
+    // LIVE FEED off during a replay from the history (REPLAY LAST no longer turns it on, 1.2.0): it
+    // turns on and goes straight to live, as a tap does while it's on.
+    if (!this.liveFeed && (this.current?.from === "replay" || this.history)) {
+      this.history = false;
+      this.paused = false;
+      this._stop();
+      this.liveFeed = true;
+      this._kick();
+      this.onChange();
+      return true;
+    }
     if (this.liveFeed) {
       this.liveFeed = false;
       if (!this.paused) {
@@ -157,9 +168,8 @@ export class Scanner {
           this.history = false;
           if (this.current?.from === "replay") this._stop();
         }
-        // Turning LIVE FEED off also ends a run through search results.
-        if (this.search) this.search = null;
-        if (this.current?.from === "live" || this.current?.from === "search") this._stop();
+        // A run through search results plays on: Search doesn't depend on LIVE FEED (1.2.0).
+        if (this.current?.from === "live") this._stop();
       }
     } else {
       // Calls stacked while paused play first; then each new recording.
@@ -254,18 +264,20 @@ export class Scanner {
   /**
    * Play `played[idx]` (REPLAY LAST, its hold, or a double-tapped history line), then on through
    * the history in the order it was first heard, up to the newest; then search results still to
-   * play, the queue and live. LIVE FEED turns on so new recordings queue meanwhile.
-   * `run: false`: just that one call, LIVE FEED left as it is.
+   * play, the queue and live. LIVE FEED is left as it is (1.2.0; before, a run turned it on): when
+   * it's off, nothing queues meanwhile and playback stops after the newest call (and any search
+   * results still to play). `run: false`: just that one call.
    */
   playHistory(idx, { run = true } = {}) {
     const e = this.played[idx];
     if (!e) return false;
     // A live call cut short needn't be queued again: it's the newest in the history, so a run
     // comes back to it (and idx 0 is that call itself, restarted).
-    // A search call cut short plays again once the history run ends.
-    if (this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
+    // A search call cut short is the newest in the history (played[0]), so a run comes back to it.
+    // Only a single older call replayed (run: false) needs it played again afterward. Before 1.2.0
+    // it was always played again, so REPLAY LAST on a search call played it twice.
+    if (idx > 0 && !run && this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
     this.history = run && idx > 0;
-    if (this.history) this.liveFeed = true;
     this._replayIdx = idx;
     this._start(e, "replay");
     return true;
@@ -403,41 +415,36 @@ export class Scanner {
 
   // ---- Search ----
 
-  /** Play a recording found in Search. Live Feed turns off, as in Rdio Scanner. */
   /**
-   * Play search results from `list[start]` on, oldest to newest, then whatever queued up
-   * meanwhile, then live. `list` is the results oldest first. `backfill`: recordings made
-   * since Search was opened that weren't queued (LIVE FEED was off): they join the queue.
-   * Starting from another line keeps the queue as it is.
+   * Play search results from `list[start]` on, oldest to newest (`list` is the results oldest
+   * first). With `autoplay` off, only `list[start]`. LIVE FEED is left as it is (1.2.0): when
+   * it's on, calls queue meanwhile and the queue, then live, follow the results; when it's off,
+   * playback stops after them. Starting from another line keeps the queue as it is.
    */
-  playSearchFrom(list, start, backfill = []) {
-    this.liveFeed = true; // the queue collects from now, and live follows the results
+  playSearchFrom(list, start, { autoplay = true } = {}) {
     this.paused = false; // starting a line ends a PAUSE (such as the one ■ turns on)
-    const have = new Set([...this.queue.map((e) => e.path), ...this.played.map((e) => e.path), ...list.map((e) => e.path)]);
     this.queue = this.queue.filter((e) => !list.some((x) => x.path === e.path)); // played as results instead
-    const add = backfill.filter((e) => !have.has(e.path) && this.allowed(e));
-    if (add.length) {
-      const t = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
-      this.queue = [...this.queue, ...add].sort((a, b) => t(a) - t(b));
-      if (this.queue.length > QUEUE_MAX) {
-        if (this.overflowFrom == null) this.overflowFrom = t(this.queue[QUEUE_MAX]);
-        this.queue = this.queue.slice(0, QUEUE_MAX);
-      }
-    }
     if (this.current?.from === "live") this.queue.unshift(this.current.entry);
-    this.search = { list, next: start + 1 };
+    this.search = autoplay ? { list, next: start + 1 } : null;
     for (const e of list) this._seen.add(e.path);
     this._start(list[start], "search");
     return true;
   }
 
-  /** ■ on the playing search line: stop the run through search results and turn PAUSE on, so
-   *  nothing else starts. LIVE FEED and the queue are kept: new calls keep stacking up, and
-   *  releasing PAUSE plays them. */
+  /** ■ on the playing search line: stop the run through search results. With LIVE FEED on, PAUSE
+   *  turns on too, so nothing else starts: the queue is kept, new calls keep stacking up, and
+   *  releasing PAUSE plays them. With LIVE FEED off it just stops. */
   stopSearchPlayback() {
     this.search = null;
     if (this.current?.from === "search") this._stop();
-    this.paused = true;
+    if (this.liveFeed) this.paused = true;
+    this.onChange();
+  }
+
+  /** Search's AUTOPLAY unticked: a run through the results ends after the call playing. */
+  endSearchRun() {
+    if (!this.search) return;
+    this.search = null;
     this.onChange();
   }
 

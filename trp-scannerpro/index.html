@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.1.0">
+<link rel="stylesheet" href="style.css?v=1.2.0">
 </head>
 <body>
 <div id="app">
@@ -101,7 +101,7 @@
     <button id="tgAllOff" class="small-key">ALL OFF</button>
     <button id="tgLists" class="small-key">LISTS</button>
   </div>
-  <p class="panel-note">Only changes what this phone plays. Recording is not affected. Hold a talkgroup for its alert tone.</p>
+  <p class="panel-note">Only changes what this phone plays. Recording is not affected. Hold a talkgroup to name it or give it an alert tone.</p>
   <div id="tgList" class="panel-body"></div>
 </div>
 
@@ -114,7 +114,11 @@
   <div class="search-bar">
     <button type="button" id="filterToggle" class="small-key filter-btn" aria-controls="searchForm" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>FILTER<b id="filterCount" hidden></b><i class="chev-s" aria-hidden="true">▾</i></button>
     <button type="button" id="columnsBtn" class="small-key filter-btn cols-btn" aria-label="Columns"><i class="gear" aria-hidden="true">&#9881;&#xFE0E;</i>COLUMNS</button>
+    <label class="autoplay-check"><input type="checkbox" id="autoplay" checked> AUTOPLAY</label>
+    <button type="button" id="searchRefresh" class="small-key filter-btn refresh-btn" aria-label="Refresh the results" title="Refresh"><span aria-hidden="true">&#10227;&#xFE0E;</span></button>
+    <span class="bar-break" aria-hidden="true"></span>
     <div id="searchStatus" class="panel-note"></div>
+    <span id="searchLive" class="search-live">Live Feed Off</span>
     <span id="searchQueue" class="search-q">Q:0</span>
   </div>
   <form id="searchForm" class="search-form" hidden>
@@ -124,7 +128,7 @@
     <div class="multi-field">Talkgroups <details class="multi" id="tgPick" data-find><summary>Pick a system first</summary><div class="multi-list"></div></details></div>
     <div class="multi-field">Tags <details class="multi" id="tagPick"><summary>All tags</summary><div class="multi-list"></div></details></div>
     <div class="multi-field">Groups <details class="multi" id="groupPick"><summary>All groups</summary><div class="multi-list"></div></details></div>
-    <label>Unit ID <input type="number" name="unit" inputmode="numeric" min="0"></label>
+    <label>Unit ID or name <input type="text" name="unit" placeholder="ID or radio name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
     <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
     <label>Sort <select name="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
     <label class="check"><input type="checkbox" name="emergency"> Emergency only</label>
@@ -217,6 +221,7 @@
     <p id="alertsNote" class="panel-note">A short tone just before calls from talkgroups or radios you've flagged. Hold a talkgroup in Select TG, or hold the display to flag the radio talking. Untick to silence every tone without losing your choices.</p>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
     <p id="awakeNote" class="panel-note"></p>
+    <label>Backlight timeout <select id="backlightTimeoutOpt"><option value="0">0 seconds (off when the call ends)</option><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="always">Always on</option></select></label>
     <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
     <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
     <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
@@ -268,7 +273,7 @@
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
       <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
       <dt>SELECT TG</dt><dd><b>Tap:</b> open Select Talkgroups screen to choose which talkgroups play. Choices are remembered.<br><b>Hold:</b> turn every talkgroup back on without opening the Select Talkgroup screen. This also leaves a loaded scan list.</dd>
-      <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. Stepping back turns LIVE FEED on.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
+      <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. LIVE FEED is left as it is: when it's off, playback stops after the newest call.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
       <dt>SKIP NEXT</dt><dd><b>Tap:</b> end the call playing and go to the next one.<br><b>Hold:</b> while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback then carries on from there. With live or queued calls, a hold skips one call, like a tap.</dd>
       <dt>SEARCH</dt><dd><b>Tap:</b> open Search Recordings to find and play recorded calls.</dd>
       <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT, then LANDSCAPE, then AUTO (follows the phone). AUTO is left out while the app is kept full screen: with Fullscreen on in Settings, and always in the app installed on your home screen (a saved AUTO becomes PORTRAIT there). Phones only. With Fullscreen off in Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made.<br><b>Hold:</b> change to the next key color/style.</dd>
@@ -291,7 +296,7 @@
     <h3 id="g-display">Display</h3>
     <ul>
       <li>From the top: the clock and Q: (calls waiting in the queue, up to 100; <b>Q:100+</b> means more are waiting and will be pulled in, oldest first, as the queue plays down; Q: blinks while queued calls are playing down), the system, the tag, the talkgroup name, its TGID and the talking unit's ID, the frequency, the talk time, and when the call was recorded.</li>
-      <li>The display lights up during a call and stays lit for 3 seconds after the last recording finishes if no other recording is queued. <b>Double-tap the display</b> while nothing plays to light it for 5 seconds, to read it more easily (not with Screen backlight off; if a call starts, the display goes back to lighting for the call and 3 seconds after).</li>
+      <li>The display lights up during a call and stays lit for 3 seconds after the last recording finishes if no other recording is queued (change this with <b>Backlight timeout</b> in Settings). <b>Double-tap the display</b> while nothing plays to light it for 5 seconds, to read it more easily (not with Screen backlight off; if a call starts, the display goes back to lighting for the call and the backlight timeout after).</li>
       <li>The tags along the bottom show what's going on: KEYS LOCKED (hold PAUSE to unlock), LIVE, PAUSED, HOLD SYS, HOLD TG, AVOID (how many), REPLAY (playing from the history), SEARCH (playing search results), QUEUE (playing a call that waited in the queue), ALERT (an alert tone played before this call), EMERGENCY, ENC (encrypted) and PATCH.</li>
       <li><b>Hold the display</b> (about half a second) to name the radio talking, or give it an alert tone. Your name shows on the display, in the history and in Search, in place of the recorder's name. All your names are in Settings &gt; UNIT NAMES.</li>
     </ul>
@@ -301,7 +306,7 @@
       <li>The list under the display keeps the last 100 calls you heard, newest at the top. Slide it to scroll.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
       <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
-      <li>Tapping LIVE FEED during the playback leaves the history and plays the queue, then live. A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
+      <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, nothing queues and playback stops after the newest call. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
 
     <h3 id="g-select-talkgroups">Select Talkgroups</h3>
@@ -309,8 +314,8 @@
       <li>Tap a talkgroup to turn it on or off. Only talkgroups the recorder records are listed.  If you don't see it, check your talkgroups.csv file in Trunk Recorder Pro for a priority column with a -1 set for the talkgroup.</li>
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
-      <li>Type in the filter box to find talkgroups by name, number or tag.</li>
-      <li><b>Hold a talkgroup</b> (about half a second) to give it an <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup.</li>
+      <li>Type in the filter box to find talkgroups by name (yours or the recorder's), number or tag.</li>
+      <li><b>Hold a talkgroup</b> (about half a second) to give it <b>your own name</b> or an <b>alert tone</b>. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows <b>renamed</b> after its number, as a bell shows a tone. Your names stay on this phone and are never sent to the recorder. For the <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup.</li>
       <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
       <li>Groups reference categories listed in your talkgroups.csv file in Trunk Recorder Pro.  If you don't use that column, you won't see groups.</li>
     </ul>
@@ -319,14 +324,15 @@
     <ul>
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, talkgroups, tags, groups, unit, minimum length, sort, emergency, encrypted and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
-      <li>Results update as you change filters, and every time Search opens they reload with the newest calls, using the filters that are set. <b>RESET</b>, at the bottom right below the filters, clears them all.</li>
+      <li>Results update as you change filters, and every time Search opens they reload with the newest calls, using the filters that are set (while search results are still playing, the list stays as it is, so it shows what will play). Tap <b>⟳</b>, next to AUTOPLAY, to reload them at any time without closing Search; results already playing carry on to the end. Left of the queue count (Q:), <b>Live Feed On</b> in green or <b>Live Feed Off</b> in red shows whether LIVE FEED is on. <b>RESET</b>, at the bottom right below the filters, clears them all.</li>
       <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups.</li>
-      <li><b>Find a talkgroup:</b> the box at the top of the Talkgroups list shows only the talkgroups whose name or ID has what you type, so you can tick or untick one quickly. Ticked talkgroups stay ticked while hidden. <b>CLEAR</b>, just under the box, unticks every talkgroup at once, hidden ones too. Closing the list clears the box.</li>
+      <li><b>Unit ID or name:</b> type a radio's ID (numbers only) or part of its name: your name for it, the recorder's unit name or the name on its calls. A name finds every radio that matches it (up to 20). The phone remembers the radio names it sees in calls, and if a name isn't known yet, Search first looks through the newest 5,000 calls in the recorder for it.</li>
+      <li><b>Find a talkgroup:</b> the box at the top of the Talkgroups list shows only the talkgroups whose name (yours or the recorder's), ID or description has what you type, so you can tick or untick one quickly. Ticked talkgroups stay ticked while hidden. <b>CLEAR</b>, just under the box, unticks every talkgroup at once, hidden ones too. Closing the list clears the box.</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
-      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it, then the newer results, then calls queued since Search opened, then live. Tap <b>■</b> to stop: that also turns <b>PAUSE</b> on, so nothing else plays. LIVE FEED stays on and new calls keep stacking in the queue. Tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
+      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it. With <b>AUTOPLAY</b> ticked (next to COLUMNS; ticked at first and remembered), the newer results play after it; unticked, only that line plays. Unticking it while results play stops them once the call playing ends. Search never changes LIVE FEED: when it's on, new calls queue while results play, and the queue and live follow them; when it's off, playback simply stops. Encrypted calls that weren't decrypted can't be played. Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
       <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
       <li>Tap <b>⚙ COLUMNS</b> to choose what the lines show. The <b>still line</b> (lines that aren't playing) takes up to 5 fields (any number on a computer), and the <b>scrolling line</b> (the one playing) can take any number, including <b>Unit names</b>, the names of the radios heard on the call. Tick a field to add it, and use <b>▲▼</b> to move it earlier or later. <b>DEFAULTS</b> puts a line back the way it came. <b>Scroll speed</b> sets how fast the playing line moves: Slow, Normal or Fast. ✕ or back returns to Search. Your choices are kept on this phone.</li>
-      <li>If the Search screen is exited while playback from the Search screen is ongoing, the playback of search results will continue, then the queue, then live. Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
+      <li>If the Search screen is exited while results are playing, they carry on (then the queue and live, when LIVE FEED is on). Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
     </ul>
 
     <h3 id="g-settings">Settings</h3>
@@ -336,14 +342,15 @@
       <li><b>Alert tones</b>: ticked at first. Untick it to silence every alert tone without losing which talkgroups and units have one.</li>
       <li><b>PLAYBACK SPEED</b>, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the top of the display shows it in the middle, such as <b>SPD 1.5x</b>. The speed is remembered.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  App not currently built with https available.</li>
+      <li><b>Backlight timeout</b>: how long the display stays lit after a call ends: 0, 1, 3, 5 or 10 seconds, or <b>Always on</b> (it never goes out). 3 seconds at first. Screen backlight off overrides it.</li>
       <li><b>Screen backlight off</b>: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding HOLD SYS turns it on or off too.</li>
       <li><b>Night mode</b>, under Screen backlight off: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.</li>
       <li><b>UNIT NAMES</b>: every radio name and unit alert you've set, by system and ID, with EDIT and DELETE. <b>ADD</b> names a unit by its ID, even one that isn't on the display.</li>
       <li><b>HISTORY COLUMNS</b> picks up to 5 fields (any number on a computer) for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, name, system, TG and length (on a computer: time, name, system, tag, TG, unit names and length). ✕ or back returns to Settings.</li>
       <li><b>BLOTTER URL</b>, under BUTTON LAYOUT: the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows <b>Blotter</b> and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.</li>
-      <li><b>BACKUP SETTINGS</b> saves your settings, Select TG choices, scan lists, alert tones, unit names and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file). <b>RESTORE SETTINGS</b> loads one back, on this phone or another, after showing what's in it and asking first; the app then restarts. Nothing is sent anywhere.</li>
-      <li><b>RESET APP</b> puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, the BLOTTER URL, the button layout, the columns and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.</li>
+      <li><b>BACKUP SETTINGS</b> saves your settings, Select TG choices, scan lists, alert tones, unit names, talkgroup names and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file). <b>RESTORE SETTINGS</b> loads one back, on this phone or another, after showing what's in it and asking first; the app then restarts. Nothing is sent anywhere.</li>
+      <li><b>RESET APP</b> puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, talkgroup name, saved radio name, the BLOTTER URL, the button layout, the columns and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.</li>
       <li>The version, the connection to the recorder, and how many talkgroups you've avoided.</li>
     </ul>
 
@@ -382,6 +389,6 @@
 </div>
 <div id="toast" class="toast" role="status"></div>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.1.0"></script>
+<script type="module" src="app.js?v=1.2.0"></script>
 </body>
 </html>

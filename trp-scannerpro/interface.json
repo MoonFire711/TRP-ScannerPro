@@ -1,8 +1,8 @@
 {
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
-  "version": "1.1.0",
-  "description": "A handheld-scanner style player for phones, with a side-by-side layout on computers: live feed, queue, hold, avoid, replay, talkgroup selection with scan lists and alert tones, and search.",
+  "version": "1.2.0",
+  "description": "A handheld-scanner style player for phones, with a side-by-side layout on computers: live feed, queue, hold, avoid, replay, talkgroup selection with scan lists, alert tones and your own talkgroup names, and search by talkgroup, radio name and more.",
   "api": 1,
   "access": "listen",
   "license": "MIT",
@@ -15,7 +15,7 @@
     },
     {
       "path": "screenshots/select.png",
-      "caption": "Select Talkgroups with a scan list loaded and an alert tone on Metro Fire Dispatch"
+      "caption": "Select Talkgroups with a scan list loaded, an alert tone on Metro Fire Dispatch and a talkgroup renamed"
     },
     {
       "path": "screenshots/night-mode.png",

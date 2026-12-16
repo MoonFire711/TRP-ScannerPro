@@ -47,7 +47,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 
 - An LCD-style display: 24-hour clock, system, tag, talkgroup name, TGID, unit ID and name,
   frequency, talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
-  3 seconds after the last one when nothing else is waiting. Double-tap it while nothing plays to
+  3 seconds after the last one when nothing else is waiting (Settings > Backlight timeout: 0, 1, 3, 5,
+  10 seconds or Always on). Double-tap it while nothing plays to
   light it for 5 seconds (not with Screen backlight off).
 - A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call.
@@ -62,8 +63,9 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 - **Playback speed** from 0.5x to 2.0x (⚙ Settings), with voices kept at their normal pitch.
 - **Blotter** (⚙ Settings > BLOTTER URL, optional): hold LIVE FEED to open a web page of your choice,
   such as your local sheriff's incident blotter. The address is kept in your browser only.
-- **Alert tones**: hold a talkgroup in Select Talkgroups (or name a radio by holding the display)
-  to give it a chirp that plays just before its calls, like a scanner's priority alert.
+- **Alert tones and talkgroup names**: hold a talkgroup in Select Talkgroups to give it your own
+  name (shown everywhere in place of the recorder's) or a chirp that plays just before its calls,
+  like a scanner's priority alert. Radios get alerts by holding the display.
 - **Scan lists**: save the talkgroups that are on under a name and switch between lists from
   Select Talkgroups > LISTS. New talkgroups come in off while a list is loaded.
 - **Unit names**: hold the display to name the radio talking; Settings > UNIT NAMES lists them all.
@@ -170,7 +172,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
 | SKIP NEXT | Ends the current call and plays the next one. **Hold** (about half a second): while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback carries on from there. With live or queued calls, a hold skips one call, like a tap. |
-| SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then newer results, then calls queued since Search opened, then live. The playing line scrolls so you can read all of it. |
+| SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then (with **AUTOPLAY** ticked) the newer results. LIVE FEED is left as it is: when it's on, the queue and live follow; when it's off, playback stops. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15). **Hold** to keep stepping until you let go or the volume reaches 0 or 15. Once no volume key is pressed, the volume bar's spot keeps the level in bold: **Vol 1** to **Vol 14**, or **Vol Max** at 15; at volume 0 it reads a blinking, boxed **MUTE**. |
 | ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (Backlight off at first: keys with no color; or seven glowing colors), **Key Beeps off** (unticked at first: keys beep), **Alert tones** (ticked at first; unticked silences every alert tone), **UNIT NAMES** (every radio name and unit alert set on this phone, with ADD by ID), **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), keep the screen on (HTTPS only), **Night mode** (under Screen backlight off; unticked at first; HOLD TG held does the same), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), Fullscreen on/off (phones; a FULLSCREEN button on a computer), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields (any number on a computer) for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), **BACKUP SETTINGS** and **RESTORE SETTINGS** (every setting, Select TG choice, scan list, alert tone, unit name and the BLOTTER URL, in a file named like `ScannerPro-backup-2026-12-15_0930.json`; restoring asks first, then restarts the app), **RESET APP** (everything set in the app on this device back to a first install: settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, button layout, columns and usage stats; asks first with RESET or CANCEL, then restarts; the recorder isn't touched), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
@@ -223,9 +225,9 @@ While it runs:
   again when the next call starts.
 - With LIVE FEED off, double-tapping a history line plays only that call, LIVE FEED stays off, and
   the list stays where you scrolled it.
-  Going back with REPLAY LAST still starts a run, and turns LIVE FEED on.
-- LIVE FEED turns on (if it was off) so new recordings join the queue, and its light shows amber
-  until queued or live calls are playing again.
+  Going back with REPLAY LAST still starts a run, but leaves LIVE FEED as it is (1.2.0).
+- With LIVE FEED on, new recordings join the queue meanwhile, and its light shows amber until queued
+  or live calls are playing again. With it off, nothing queues and playback stops after the newest call.
 - SKIP NEXT goes to the next newer call in the history. Hold it to go 5 newer (or to the newest).
 - PAUSE stops where you are; new calls keep queuing. Press again to carry on.
 - AVOID skips the call playing and leaves out that talkgroup's other calls in the run. Calls from
@@ -244,8 +246,15 @@ While it runs:
 - **Tags** and **Groups** are lists of checkboxes too. A call shows if it has any ticked tag or any
   ticked group. With a system picked, they list only that system's tags and groups.
 - Talkgroups, tags and groups only list what TRP records, as in Select Talkgroups.
+- **Unit ID or name**: a radio's ID (numbers only), or part of its name (yours, the recorder's, or
+  the one on its calls). A name searches every radio that matches it, up to 20. The phone remembers
+  radio names seen in calls, and reads the newest 5,000 calls in the store once when a name isn't
+  known yet.
+- **⟳** (next to AUTOPLAY) reloads the results with the newest calls without closing Search.
+- **AUTOPLAY** (next to COLUMNS, ticked at first): ticked, a line plays and then the newer results;
+  unticked, only that line.
 - **Find a talkgroup**: the box at the top of the Talkgroups list shows only the talkgroups whose
-  name or ID has what you type, so you can tick or untick one quickly. Talkgroups already ticked
+  name (yours or the recorder's), ID or description has what you type, so you can tick or untick one quickly. Talkgroups already ticked
   stay ticked while hidden. Closing the list clears the box. While typing, the list ends above the
   keyboard. **CLEAR**, just under the box, unticks every talkgroup at once, hidden ones too.
 - **Hold a result line** (about half a second) to filter by its talkgroup: the filters open, the

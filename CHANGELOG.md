@@ -1,5 +1,60 @@
 # Changelog
 
+## [1.2.0]
+
+Search playback that follows your LIVE FEED choice, an AUTOPLAY switch, searching by radio and
+talkgroup names, your own talkgroup names, a backlight timeout, and REPLAY LAST leaving LIVE FEED
+alone. Anything not listed below works as in 1.1.0.
+
+### Added
+- **Backlight timeout** (Settings, above Screen backlight off): how long the display stays lit
+  after a call ends: 0, 1, 3 (at first, as before), 5 or 10 seconds, or Always on. In the backup.
+  Greyed out while Screen backlight off is ticked; the double-tap light (5 s) is unchanged.
+- **Live Feed On / Live Feed Off** (Search, left of Q:), in green or red, shows whether LIVE FEED is on.
+- **⟳** (Search, next to AUTOPLAY) reloads the results with the newest calls without closing Search.
+  Results already playing carry on to the end.
+- **AUTOPLAY** (Search, next to COLUMNS; ticked at first and remembered, in the backup). Ticked, a
+  line plays and then the newer results; unticked, only the line picked. Unticking it while results
+  play stops them once the call playing ends.
+- **Unit ID or name.** The Unit filter takes a radio's ID (numbers only, as before) or part of its
+  name: your unit name, the recorder's unit name or talker alias, or the name on its calls. Every
+  matching radio is searched (20 at most, fewer with several talkgroups ticked). The phone keeps
+  the radio names it sees in calls (5,000 radios at most, not in the backup; RESET APP clears them),
+  and when a name isn't known yet, the newest 5,000 calls in the call store are read once to learn
+  more. The box now opens the full keyboard.
+- **Talkgroup names of your own.** Holding a talkgroup in Select TG now also offers a NAME box
+  (showing the recorder's name in gray). Your name replaces the recorder's everywhere in the app:
+  display, history, Search lines and filters, Select TG (sorted by it), the lock screen. Emptying
+  the box puts the recorder's name back. Kept on this phone, in the backup, cleared by RESET APP;
+  never sent to the recorder. After a rename the list is scrolled so that talkgroup is in the
+  middle again. A renamed talkgroup shows **renamed** (in yellow, like a tone's bell) after its
+  number in Select TG.
+- The Talkgroups find box in Search, and the Select TG filter, also match descriptions (Search)
+  and the recorder's name of a talkgroup you've renamed.
+
+### Changed
+- **REPLAY LAST no longer turns LIVE FEED on.** Going back (quick taps or a hold) still plays on
+  through the history to the newest call, but with LIVE FEED off nothing queues meanwhile and
+  playback stops there. Tapping LIVE FEED during a history replay turns it on and goes straight to
+  live, as it did while on.
+- **Search no longer changes LIVE FEED.** Before, playing a result turned LIVE FEED on, and calls
+  recorded since Search opened joined the queue. Now LIVE FEED stays as it was: when on, calls queue
+  while results play and the queue and live follow them; when off, playback stops after the
+  results (or the one line).
+- Turning LIVE FEED off while results play empties the queue but no longer stops the results.
+- **■** on the playing line turns PAUSE on only while LIVE FEED is on; with it off it just stops.
+- On a phone, Search's status line sits under FILTER, COLUMNS, AUTOPLAY and ⟳, with the Live Feed
+  label and Q: beside it.
+- Screenshots retaken on 1.2.0; Select Talkgroups shows a renamed talkgroup.
+- While search results are still playing, reopening Search keeps the list that's playing instead of
+  reloading it; the first opening after they finish (or ■) reloads as usual.
+
+### Fixed
+- REPLAY LAST tapped on a search result played that call twice (once as the replay, then again as
+  a result). It now carries on to the next result.
+- ▶ (or a double-tap) on an encrypted call that wasn't decrypted tried to play it. It now says
+  there's no audio to play.
+
 ## [1.1.0]
 
 Alert tones, scan lists, unit names and a settings backup. Anything not listed below works as

@@ -32,7 +32,7 @@ const p = (i) => s.played[i].path;
 ok("replayBack(15) plays played[15]", playing() === p(15), playing());
 ok("hold +5 from the history", s.skipAhead(5) === "history" && playing() === p(10), playing());
 ok("hold +5 again", s.skipAhead(5) === "history" && playing() === p(5), playing());
-ok("the run still carries on (history on, LIVE FEED on)", s.history && s.liveFeed);
+ok("the run still carries on (history on; LIVE FEED left off, 1.2.0)", s.history && !s.liveFeed);
 end(); ok("run plays the next newer call", playing() === p(4), playing());
 ok("fewer than 5 left: goes to the newest", s.skipAhead(5) === "history" && playing() === p(0), playing());
 ok("at the newest: nothing more", s.skipAhead(5) === "end" && playing() === p(0));

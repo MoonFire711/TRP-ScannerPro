@@ -19,7 +19,7 @@ let last = null;
 for (let i = 0; i < 160; i++) {
   await p.waitForTimeout(250);
   const w = await where(); if (!w) continue;
-  if (last === null || w.row !== last) { await p.waitForTimeout(700); const s = await where(); console.log(`row ${s.row}: ${s.offMiddle}px from middle, scrollTop ${s.scrollTop}, ${s.live}`); last = s.row; if (s.row === 4)  }
+  if (last === null || w.row !== last) { await p.waitForTimeout(700); const s = await where(); console.log(`row ${s.row}: ${s.offMiddle}px from middle, scrollTop ${s.scrollTop}, ${s.live}`); last = s.row; }
   if (w.live === "led on" && w.row === 0) break;
 }
 console.log(errs); await b.close();
