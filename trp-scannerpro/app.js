@@ -357,6 +357,11 @@ function tgInfo(system, talkgroup) {
 function tgName(r) {
   return myTgName(tgKey(r.short_name, r.talkgroup)) || r.talkgroup_tag || tgInfo(r.short_name, r.talkgroup)?.alphaTag || patchName(r) || `TG ${r.talkgroup}`;
 }
+// The talkgroup's description from the recorder's talkgroups file (1.2.0), for the display's line
+// under the name and the Description column.
+function tgDesc(r) {
+  return r.talkgroup_description || tgInfo(r.short_name, r.talkgroup)?.description || "";
+}
 function tgTag(r) {
   return r.talkgroup_group_tag || tgInfo(r.short_name, r.talkgroup)?.tag || "";
 }
@@ -499,6 +504,7 @@ function draw() {
     setText("systype", SYSTYPE[r.system_type] ?? "");
     setText("tag", tgTag(r) || " ");
     setText("tgname", tgName(r));
+    drawDesc(tgDesc(r));
     setText("tgid", String(r.talkgroup));
     setText("freq", r.freq ? `${hz.format(r.freq)} Hz` : "—");
     const d = startOf(r);
@@ -510,6 +516,7 @@ function draw() {
     setText("systype", "");
     setText("tag", "TAG");
     setText("tgname", "TALKGROUP");
+    drawDesc("");
     setText("tgid", "0");
     setText("freq", "0 Hz");
     setText("when", "");
@@ -852,6 +859,43 @@ function volGain(v = vol) {
 }
 // Settings > Disable Volume Buttons: VOL − / VOL + grayed out and doing nothing; the slider still works.
 let volKeysOff = pref.get("volKeysOff", false);
+// The display's description line (1.2.0), under the talkgroup name: always there (empty when a
+// talkgroup has none), so the display never changes height. Text too long for it scrolls slowly
+// right to left, round and round, after a short stop at the start; it never wraps.
+const DESC_PX_PER_S = 30;
+let descShown = null;
+let descWidth = 0;
+let descAnim = null;
+function drawDesc(text, force = false) {
+  const box = $("tgdesc");
+  const w = box.clientWidth;
+  if (!force && text === descShown && w === descWidth) return;
+  descShown = text;
+  descWidth = w;
+  descAnim?.cancel();
+  descAnim = null;
+  box.textContent = "";
+  if (!text) return;
+  const run = document.createElement("span");
+  run.className = "desc-run";
+  const a = document.createElement("span");
+  a.textContent = text;
+  run.append(a);
+  box.append(run);
+  if (!w || a.offsetWidth <= w) return; // fits: still
+  a.className = "desc-gap"; // a gap before the text comes round again
+  run.append(a.cloneNode(true)); // the second copy follows the first, so the loop has no jump
+  const dist = a.offsetWidth;
+  const scrollMs = (dist / DESC_PX_PER_S) * 1000;
+  const holdMs = 2000; // read the start first
+  const total = holdMs + scrollMs;
+  descAnim = run.animate(
+    [{ transform: "translateX(0)" }, { transform: "translateX(0)", offset: holdMs / total }, { transform: `translateX(-${dist}px)` }],
+    { duration: total, iterations: Infinity, easing: "linear" },
+  );
+}
+// The line's width changes (rotating, a window resized): measured again.
+if ("ResizeObserver" in window) new ResizeObserver(() => drawDesc(descShown ?? "")).observe($("descRow"));
 document.body.classList.toggle("vol-keys-off", volKeysOff);
 const isVolKey = (k) => k?.dataset.act === "volDown" || k?.dataset.act === "volUp";
 // While the volume is being changed the display shows the bar; then the same spot keeps the level,
@@ -1393,7 +1437,8 @@ function visibleTalkgroups() {
   const all = allTalkgroups(true);
   if (!q) return all;
   for (const [sys, list] of all) {
-    const f = list.filter((t) => `${t.alphaTag} ${t.recorderTag} ${t.talkgroup} ${t.tag} ${t.group} ${sys}`.toLowerCase().includes(q));
+    // The talkgroup's description is matched too (1.2.0), as in Search's talkgroup filter.
+    const f = list.filter((t) => `${t.alphaTag} ${t.recorderTag} ${t.talkgroup} ${t.tag} ${t.group} ${sys} ${tgInfo(sys, t.talkgroup)?.description || ""}`.toLowerCase().includes(q));
     if (f.length) all.set(sys, f);
     else all.delete(sys);
   }
@@ -2281,7 +2326,7 @@ const COLUMNS = [
   { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
   { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r) },
   { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
-  { id: "desc", label: "Description", head: "Desc", get: (r) => r.talkgroup_description || tgInfo(r.short_name, r.talkgroup)?.description || "" },
+  { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
   { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
   { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },

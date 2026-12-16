@@ -45,7 +45,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 
 ## Features
 
-- An LCD-style display: 24-hour clock, system, tag, talkgroup name, TGID, unit ID and name,
+- An LCD-style display: 24-hour clock, system, tag, talkgroup name, its description (scrolling
+  when too long for the line), TGID, unit ID and name,
   frequency, talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
   3 seconds after the last one when nothing else is waiting (Settings > Backlight timeout: 0, 1, 3, 5,
   10 seconds or Always on). Double-tap it while nothing plays to
@@ -190,8 +191,8 @@ its own bar with ON and OFF keys, then its talkgroups listed under their tags. T
 anywhere but its ON and OFF keys (the chevron ▾, the name, the light or the gray background) to
 fold its talkgroups away behind the bar, and tap it again to bring them back. Folding makes no
 beep. Folded systems stay folded the next time you open the screen, and their ON, OFF and
-light still work. While there's text in the filter box, every matching talkgroup shows, folded or
-not.
+light still work. The filter box finds talkgroups by name (yours or TRP's), number, tag, group or
+description. While there's text in it, every matching talkgroup shows, folded or not.
 
 The light on a tag, group or system key shows its talkgroups: **green** all on, **yellow** some on,
 **red** all off. An avoided talkgroup counts as off. Pressing a tag or group key turns all of its

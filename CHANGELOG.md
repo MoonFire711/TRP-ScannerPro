@@ -7,6 +7,10 @@ talkgroup names, finding a talkgroup's patched calls, your own talkgroup names, 
 timeout, and REPLAY LAST leaving LIVE FEED alone. Anything not listed below works as in 1.1.0.
 
 ### Added
+- **Talkgroup description on the display.** A smaller line under the talkgroup name shows its
+  description from TRP's talkgroups file (empty when it has none). A description too long for the
+  line scrolls slowly from right to left, round and round, after a short stop at the start. The
+  display is one line taller than in 1.1.0 and never changes size for the description.
 - **Backlight timeout** (Settings, above Screen backlight off): how long the display stays lit
   after a call ends: 0, 1, 3 (at first, as before), 5 or 10 seconds, or Always on. In the backup.
   Greyed out while Screen backlight off is ticked; the double-tap light (5 s) is unchanged.
@@ -46,6 +50,8 @@ timeout, and REPLAY LAST leaving LIVE FEED alone. Anything not listed below work
   lock screen, in place of "TG 65012". A supergroup that has a name keeps it.
 
 ### Changed
+- **Select Talkgroups filter matches descriptions.** The filter box now also finds a talkgroup by
+  its description from the talkgroups file, as Search's talkgroup filter does.
 - **REPLAY LAST no longer turns LIVE FEED on.** Going back (quick taps or a hold) still plays on
   through the history to the newest call, but with LIVE FEED off nothing queues meanwhile and
   playback stops there. Tapping LIVE FEED during a history replay turns it on and goes straight to

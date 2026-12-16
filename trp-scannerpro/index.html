@@ -39,6 +39,7 @@
       </div>
       <div class="lcd-row"><span id="tag" class="tag">TAG</span></div>
       <div class="lcd-row"><span id="tgname" class="tgname">TALKGROUP</span></div>
+      <div id="descRow" class="lcd-row lcd-desc"><span id="tgdesc" class="tgdesc"></span></div>
       <div class="lcd-row lcd-ids">
         <span>TGID <b id="tgid">0</b></span>
         <span>UID <b id="uid">0</b></span>
@@ -96,7 +97,7 @@
     <button class="icon-btn close" data-close="selectPanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-tools">
-    <input id="tgFilter" type="search" placeholder="Filter by name, number or tag">
+    <input id="tgFilter" type="search" placeholder="Filter by name, number, tag or description">
     <button id="tgAllOn" class="small-key">ALL ON</button>
     <button id="tgAllOff" class="small-key">ALL OFF</button>
     <button id="tgLists" class="small-key">LISTS</button>
@@ -297,6 +298,7 @@
     <h3 id="g-display">Display</h3>
     <ul>
       <li>From the top: the clock and Q: (calls waiting in the queue, up to 100; <b>Q:100+</b> means more are waiting and will be pulled in, oldest first, as the queue plays down; Q: blinks while queued calls are playing down), the system, the tag, the talkgroup name, its TGID and the talking unit's ID, the frequency, the talk time, and when the call was recorded.</li>
+      <li>Under the talkgroup name, a smaller line shows the talkgroup's <b>description</b> from the recorder's talkgroups file (empty when it has none). A description too long for the line scrolls slowly from right to left, round and round, so you can read all of it; the display never changes size for it.</li>
       <li>The display lights up during a call and stays lit for 3 seconds after the last recording finishes if no other recording is queued (change this with <b>Backlight timeout</b> in Settings). <b>Double-tap the display</b> while nothing plays to light it for 5 seconds, to read it more easily (not with Screen backlight off; if a call starts, the display goes back to lighting for the call and the backlight timeout after).</li>
       <li>The tags along the bottom show what's going on: KEYS LOCKED (hold PAUSE to unlock), LIVE, PAUSED, HOLD SYS, HOLD TG, AVOID (how many), REPLAY (playing from the history), SEARCH (playing search results), QUEUE (playing a call that waited in the queue), ALERT (an alert tone played before this call), EMERGENCY, ENC (encrypted) and PATCH (the call was on a patch).</li>
       <li><b>Patches:</b> a patched call is recorded on the patch's own talkgroup (its supergroup), which often isn't in the recorder's talkgroup list. When it has no name, the display, history and Search name it after the talkgroups patched into it, such as <b>Patch: Fire Dispatch + EMS Tac</b> (your names for them first; one without a name shows by number), and the TGID is the supergroup's.</li>
@@ -316,7 +318,7 @@
       <li>Tap a talkgroup to turn it on or off. Only talkgroups the recorder records are listed.  If you don't see it, check your talkgroups.csv file in Trunk Recorder Pro for a priority column with a -1 set for the talkgroup.</li>
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
-      <li>Type in the filter box to find talkgroups by name (yours or the recorder's), number or tag.</li>
+      <li>Type in the filter box to find talkgroups by name (yours or the recorder's), number, tag or description.</li>
       <li><b>Hold a talkgroup</b> (about half a second) to give it <b>your own name</b> or an <b>alert tone</b>. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows <b>renamed</b> after its number, as a bell shows a tone. Your names stay on this phone and are never sent to the recorder. For the <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup.</li>
       <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
       <li>Groups reference categories listed in your talkgroups.csv file in Trunk Recorder Pro.  If you don't use that column, you won't see groups.</li>

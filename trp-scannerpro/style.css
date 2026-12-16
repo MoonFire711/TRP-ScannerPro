@@ -83,6 +83,10 @@ button { font: inherit; color: inherit; }
 .tgname { font-size: 28px; font-weight: 800; line-height: 1.15; }
 .lcd-ids, .lcd-freq { font-size: 14px; }
 .unitname { font-size: 13px; opacity: .85; }
+/* The description line (1.2.0): one line, never wrapping; too long, it scrolls (drawDesc). */
+.lcd-row > .tgdesc { font-size: 13px; opacity: .85; flex: 1; min-width: 0; text-overflow: clip; }
+.desc-run { display: inline-block; white-space: nowrap; will-change: transform; }
+.desc-gap { padding-right: 3em; }
 .talk { font-size: 18px; font-weight: 800; }
 .lcd-when { font-size: 12px; }
 .lcd-when > span { opacity: .85; } /* set per item, so MUTE can show at full strength */
