@@ -1,11 +1,13 @@
 import { chromium } from "playwright";
 // Retakes the store screenshots in trp-scannerpro/screenshots/ (412x915 at 2x, like a phone) against
-// the mock recorder started with EVERY=1000, so a queue builds up. Pass the folder to write to:
-//   EVERY=1000 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
+// the mock recorder started with EVERY=1000, so a queue builds up, and PATCHES=1, so there are
+// patched calls to find (1.2.0). Pass the folder to write to:
+//   EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
 // main.png, glowing-keys.png, night-mode.png, select.png (a scan list loaded, alert tones set and a talkgroup renamed),
 // unit-name.png (the display held: naming the radio talking) and desktop.png (1440x900 with a
-// mouse: the desktop layout with Search on the right; it replaced search.png in 1.1.0).
+// mouse: the desktop layout with Search on the right; it replaced search.png in 1.1.0; since 1.2.0
+// Search has Metro PD Dispatch ticked and plays one of its patched calls).
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -55,17 +57,19 @@ await p.fill("#unitNameBox", "Engine 7"); await p.click('#sheet [data-tone="chir
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/unit-name.png` }); console.log("wrote unit-name.png");
 await ctx.close();
-// The desktop layout: the scanner on the left, Search (two filters set, a result playing) on the right.
+// The desktop layout: the scanner on the left, Search (Metro PD Dispatch ticked, with its patched
+// calls: Include patched calls is ticked at first) on the right, a patched call playing.
 const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await d.goto(process.env.URL ?? "http://localhost:8099/"); await d.waitForTimeout(1200);
 await d.click(".face .lcd"); await d.waitForTimeout(300);
 await d.click('[data-act="live"]'); await d.waitForTimeout(Number(process.env.WAIT ?? 30000) / 2);
 await d.click('[data-act="search"]'); await d.waitForSelector('#results tr[data-i="4"]', { state: "attached", timeout: 15000 });
 await d.click("#filterToggle"); await d.waitForTimeout(200);
-await d.selectOption('select[name="system"]', { label: "metro" }).catch(() => d.selectOption('select[name="system"]', { index: 1 }));
-await d.fill('input[name="minLen"]', "2"); await d.waitForTimeout(600);
+await d.selectOption('select[name="system"]', "metro");
+await d.waitForTimeout(800);
+await d.click("#tgPick summary"); await d.click('#tgPick input[name="talkgroup"][value="1001"]'); await d.click("#searchStatus"); await d.waitForTimeout(3000);
 await d.click("#filterToggle"); await d.waitForTimeout(800);
-await d.click('#results tr[data-i="3"] button.play-btn'); await d.waitForTimeout(400);
-for (let i = 0; i < 200 && !/0:01\s*\/\s*0:03/.test(await d.evaluate(() => document.querySelector(".face")?.textContent ?? "")); i++) await d.waitForTimeout(50);
+await d.locator("#results tr[data-i]", { hasText: "Patch:" }).first().locator("button.play-btn").click(); await d.waitForTimeout(400);
+for (let i = 0; i < 200 && !/0:01\s*\/\s*0:04/.test(await d.evaluate(() => document.querySelector(".face")?.textContent ?? "")); i++) await d.waitForTimeout(50);
 await d.screenshot({ path: `${out}/desktop.png` }); console.log("wrote desktop.png");
 await b.close();

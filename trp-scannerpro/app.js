@@ -211,10 +211,12 @@ rec.on("history", (m) => {
   } else scanner.catchUp(m.entries);
   for (const e of m.entries) learnTalkgroup(e);
   learnUnits(m.entries);
+  learnPatches(m.entries);
 });
 rec.on("concluded", (m) => {
   learnTalkgroup(m.entry);
   learnUnits([m.entry]);
+  learnPatches([m.entry]);
   scanner.offer(m.entry);
 });
 rec.on("change", () => scheduleDraw());
@@ -252,15 +254,82 @@ function saveUnitDir() {
 setInterval(saveUnitDir, 15000);
 addEventListener("pagehide", saveUnitDir);
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveUnitDir());
-function learnTalkgroup(e) {
+// A talkgroup not in the recorder's list, first heard: kept, so it can be picked in Select TG and
+// Search. `patched` (1.2.0): it carried a patch (a Harris dynamic patch, a Motorola patch: the
+// supergroup the patched talkgroups are granted on); those show in Search even when the recorder
+// doesn't record unknown talkgroups, as it records a supergroup while a listed talkgroup is in it.
+// `onlyPatched`: calls read from the call store (Search, its look through recent calls) teach only
+// supergroups, so a search doesn't fill Select TG with every talkgroup it comes across.
+function learnTalkgroup(e, onlyPatched = false) {
   const r = e.record;
   const k = entryKey(e);
-  if (heard[k] || !r.short_name) return;
+  if (!r.short_name) return;
+  const patched = isPatched(r);
+  if (heard[k]) {
+    if (patched && !heard[k].patched) {
+      heard[k].patched = true;
+      pref.set("heard", heard);
+    }
+    return;
+  }
+  if (onlyPatched && !patched) return;
   if (rec.talkgroups(r.short_name).has(r.talkgroup)) return;
-  heard[k] = { system: r.short_name, talkgroup: r.talkgroup, alphaTag: r.talkgroup_tag || "", tag: r.talkgroup_group_tag || "", group: r.talkgroup_group || "" };
+  heard[k] = { system: r.short_name, talkgroup: r.talkgroup, alphaTag: r.talkgroup_tag || "", tag: r.talkgroup_group_tag || "", group: r.talkgroup_group || "", ...(patched ? { patched: true } : {}) };
   const keys = Object.keys(heard);
   if (keys.length > 3000) delete heard[keys[0]];
   pref.set("heard", heard);
+}
+
+// ---------- patches (1.2.0) ----------
+// A patched call is recorded on the patch's supergroup, often a talkgroup not in the recorder's
+// list (Harris dynamic patches take one from a pool), and the call store finds calls by that
+// talkgroup alone. Its record lists every talkgroup in the patch (patched_talkgroups, the
+// supergroup included). So that Search can find a talkgroup's calls made while it was patched, the
+// supergroups each talkgroup has been patched into are kept here, learned from every call this
+// app sees: "system:talkgroup" → { supergroup: last seen (ms) }. Newest kept, PATCH_DIR_MAX
+// talkgroups at most. Not in the backup; RESET APP clears it.
+const PATCH_DIR_MAX = 3000;
+const patchDir = objPref("patchDir");
+const isPatched = (r) => (r?.patched_talkgroups?.length ?? 0) >= 2;
+function learnPatches(entries, fromStore = false) {
+  let changed = false;
+  for (const e of entries) {
+    const r = e.record;
+    if (!isPatched(r) || !r.short_name) continue;
+    learnTalkgroup(e, fromStore);
+    const t = startMs(e) || Date.now();
+    for (const tg of r.patched_talkgroups) {
+      if (tg === r.talkgroup) continue;
+      const k = tgKey(r.short_name, tg);
+      const sgs = patchDir[k] ?? {};
+      if ((sgs[r.talkgroup] ?? 0) >= t) continue;
+      sgs[r.talkgroup] = t;
+      delete patchDir[k]; // put back last: the newest are kept when trimming
+      patchDir[k] = sgs;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const keys = Object.keys(patchDir);
+  for (const k of keys.slice(0, Math.max(0, keys.length - PATCH_DIR_MAX))) delete patchDir[k];
+  pref.set("patchDir", patchDir);
+}
+// The supergroups any of `talkgroups` (in `system`) has been patched into, the ticked ones left out.
+function supergroupsOf(system, talkgroups) {
+  const out = new Set();
+  for (const tg of talkgroups) for (const sg of Object.keys(patchDir[tgKey(system, tg)] ?? {})) out.add(Number(sg));
+  for (const tg of talkgroups) out.delete(tg);
+  return [...out].sort((a, b) => a - b);
+}
+// A patched call's name when its own talkgroup has none (an unlisted supergroup): the talkgroups
+// patched into it, by the names shown in the app (yours first), "Patch: UHP Dispatch + SL Fire 2".
+// Talkgroups without a name show by number.
+function patchName(r) {
+  if (!isPatched(r)) return "";
+  const names = r.patched_talkgroups
+    .filter((tg) => tg !== r.talkgroup)
+    .map((tg) => myTgName(tgKey(r.short_name, tg)) || tgInfo(r.short_name, tg)?.alphaTag || String(tg));
+  return names.length ? `Patch: ${names.join(" + ")}` : "";
 }
 
 // ---------- names ----------
@@ -282,7 +351,7 @@ function tgInfo(system, talkgroup) {
   return t ?? null;
 }
 function tgName(r) {
-  return myTgName(tgKey(r.short_name, r.talkgroup)) || r.talkgroup_tag || tgInfo(r.short_name, r.talkgroup)?.alphaTag || `TG ${r.talkgroup}`;
+  return myTgName(tgKey(r.short_name, r.talkgroup)) || r.talkgroup_tag || tgInfo(r.short_name, r.talkgroup)?.alphaTag || patchName(r) || `TG ${r.talkgroup}`;
 }
 function tgTag(r) {
   return r.talkgroup_group_tag || tgInfo(r.short_name, r.talkgroup)?.tag || "";
@@ -1275,7 +1344,9 @@ function talkgroupRecorded(sys, t) {
   return true;
 }
 
-function allTalkgroups(recordedOnly = false) {
+// withPatched (Search, 1.2.0): heard supergroups that carried a patch are listed even when the
+// recorder doesn't record unknown talkgroups, as it records them while a listed talkgroup is patched in.
+function allTalkgroups(recordedOnly = false, withPatched = false) {
   // alphaTag: the name shown (yours, when set); recorderTag: the recorder's own name.
   const out = new Map(); // system → [{ key, talkgroup, alphaTag, recorderTag, tag, group }]
   const named = (o) => ({ ...o, recorderTag: o.alphaTag, alphaTag: myTgName(o.key) || o.alphaTag });
@@ -1290,7 +1361,7 @@ function allTalkgroups(recordedOnly = false) {
     }
     const unknownOk = !recordedOnly || recordingRule(sys, "recordUnknown", true);
     for (const h of Object.values(heard)) {
-      if (unknownOk && h.system === sys && !seen.has(h.talkgroup)) list.push(named({ key: tgKey(sys, h.talkgroup), talkgroup: h.talkgroup, alphaTag: h.alphaTag, tag: h.tag, group: h.group, heardOnly: true }));
+      if ((unknownOk || (withPatched && h.patched)) && h.system === sys && !seen.has(h.talkgroup)) list.push(named({ key: tgKey(sys, h.talkgroup), talkgroup: h.talkgroup, alphaTag: h.alphaTag, tag: h.tag, group: h.group, heardOnly: true, patched: !!h.patched }));
     }
     list.sort((a, b) => (a.tag || "~").localeCompare(b.tag || "~") || (a.alphaTag || "").localeCompare(b.alphaTag || "") || a.talkgroup - b.talkgroup);
     if (list.length) out.set(sys, list);
@@ -1435,14 +1506,14 @@ function fillSelect(sel, options, keep) {
 function fillSearchSelects() {
   const systems = systemShortNames();
   fillSelect(form.system, [["", "All systems"], ...systems.map((s) => [s, systemLabel(s)])], true);
-  const all = allTalkgroups(true); // only talkgroups the recorder records, as in SELECT TG
+  const all = allTalkgroups(true, true); // only talkgroups the recorder records, as in SELECT TG, and patch supergroups (1.2.0)
   const sysSel = form.system.value;
   const tgs = sysSel ? all.get(sysSel) ?? [] : [];
   // Alphabetical by the name shown; numbers inside names sort naturally (Ops 2 before Ops 10).
   // The find box also matches each talkgroup's description and, when you've named it, the
   // recorder's name (1.2.0), neither shown in the list.
   const tgOpts = tgs
-    .map((t) => [String(t.talkgroup), `${t.alphaTag || "TG"} (${t.talkgroup})`, [t.recorderTag !== t.alphaTag ? t.recorderTag : "", tgInfo(sysSel, t.talkgroup)?.description || ""].filter(Boolean).join(" ")])
+    .map((t) => [String(t.talkgroup), `${t.alphaTag || (t.patched ? "Patch" : "TG")} (${t.talkgroup})`, [t.recorderTag !== t.alphaTag ? t.recorderTag : "", tgInfo(sysSel, t.talkgroup)?.description || ""].filter(Boolean).join(" ")])
     .sort((x, y) => x[1].localeCompare(y[1], undefined, { numeric: true, sensitivity: "base" }));
   fillChecks($("tgPick"), "talkgroup", tgOpts, "talkgroup", sysSel ? "" : "Pick a system first");
   $("tgPick").classList.toggle("off", !sysSel);
@@ -1593,21 +1664,28 @@ function readFilters() {
     minLen: f.minLen ? Number(f.minLen) : 0,
     emergency: !!f.emergency,
     encrypted: !!f.encrypted,
+    // Include patched calls (1.2.0, ticked at first): a ticked talkgroup's calls made while it was
+    // patched into another talkgroup (recorded on that supergroup) are found too.
+    patched: !!f.patched,
     asc: f.sort === "asc",
   };
 }
 function matches(f, e) {
   const r = e.record;
-  if (f.talkgroups.length > 1 && !f.talkgroups.includes(r.talkgroup)) return false;
-  // Ticked tags and groups together: a call passes with any one of them.
-  if ((f.tags.length || f.groups.length) && !f.tags.includes(tgTag(r)) && !f.groups.includes(tgGroup(r))) return false;
+  if (!tgHit(f, r)) return false;
+  // Ticked tags and groups together: a call passes with any one of them (with Include patched
+  // calls, a patched call passes with any of its talkgroups' tags and groups too).
+  const tagOk = (tg) => {
+    const x = tg === r.talkgroup ? r : { short_name: r.short_name, talkgroup: tg };
+    return f.tags.includes(tgTag(x)) || f.groups.includes(tgGroup(x));
+  };
+  if ((f.tags.length || f.groups.length) && !patchMembers(f, r).some(tagOk)) return false;
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
   if (!f.encrypted && r.encrypted && !r.decrypted) return false;
   // Without a call store, the recent list is filtered here for everything.
   if (!rec.capabilities.includes("calls")) {
     if (f.system && r.short_name !== f.system) return false;
-    if (f.talkgroups.length && !f.talkgroups.includes(r.talkgroup)) return false;
     if (f.unit != null && !(r.srcList ?? []).some((s) => s.src === f.unit)) return false;
     if (f.unitName && !unitNameHit(f, r)) return false;
     const t = r.start_time_ms ?? r.start_time * 1000;
@@ -1615,6 +1693,16 @@ function matches(f, e) {
     if (f.to != null && t >= f.to) return false;
   }
   return true;
+}
+
+// The call's talkgroup, and with Include patched calls every talkgroup patched with it.
+function patchMembers(f, r) {
+  return f.patched && isPatched(r) ? [r.talkgroup, ...r.patched_talkgroups.filter((tg) => tg !== r.talkgroup)] : [r.talkgroup];
+}
+// No talkgroup ticked, or the call is on one of them (or, with Include patched calls, one of them
+// was patched with it).
+function tgHit(f, r) {
+  return !f.talkgroups.length || patchMembers(f, r).some((tg) => f.talkgroups.includes(tg));
 }
 
 // ---- Unit filter by name ----
@@ -1662,13 +1750,19 @@ function unitsNamed(text, system) {
 // system (or all of them), as what's learned is saved.
 const UNIT_SCAN_CALLS = 5000;
 const unitScans = new Set();
+// Include patched calls (1.2.0): the first search for a talkgroup in a system reads the same newest
+// calls once to learn which supergroups its talkgroups were patched into (patchDir), so calls this
+// app never saw are found too. Once a session for each system.
+const patchScans = new Set();
 async function scanUnits(system) {
   unitScans.add(system ?? "");
+  patchScans.add(system ?? ""); // the same look teaches the patches (1.2.0)
   let cursor;
   for (let got = 0; got < UNIT_SCAN_CALLS; ) {
     const res = await rec.queryCalls({ limit: 500, ...(system ? { system } : {}), ...(cursor ? { cursor } : {}) });
     if (res.error) throw new Error(res.error);
     learnUnits(res.entries);
+    learnPatches(res.entries, true);
     got += res.entries.length;
     cursor = res.next;
     if (!cursor || !res.entries.length) break;
@@ -1707,7 +1801,7 @@ async function fetchMatches(f, cursor, want, maxPages) {
   if (!rec.capabilities.includes("calls")) {
     return { rows: rec.history.filter((e) => matches(f, e)), next: undefined, scanned: rec.history.length, local: true };
   }
-  if (f.talkgroups.length > 1 || f.units) return fetchMulti(f, cursor, want, maxPages);
+  if (f.talkgroups.length > 1 || f.units || f.sgs?.length) return fetchMulti(f, cursor, want, maxPages);
   for (let page = 0; page < maxPages; page++) {
     const q = { limit: 500 };
     for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
@@ -1729,7 +1823,9 @@ async function fetchMatches(f, cursor, want, maxPages) {
 // the ticked talkgroups picked out, so a talkgroup with older calls could show only its newest few
 // until MORE was pressed many times. `state` carries each talkgroup's place for MORE.
 async function fetchMulti(f, state, want, maxPages) {
-  const tgs = f.talkgroups.length ? f.talkgroups : [undefined];
+  // With Include patched calls, the supergroups the ticked talkgroups were patched into are asked
+  // for too; their calls pass only while a ticked talkgroup was in the patch (matches).
+  const tgs = f.talkgroups.length ? [...f.talkgroups, ...(f.sgs ?? [])] : [undefined];
   const us = f.units ?? [undefined];
   const st = state ?? { seen: new Set(), lanes: tgs.flatMap((tg) => us.map((u) => ({ tg, u, buf: [], cursor: undefined, done: false }))) };
   const out = [];
@@ -1798,6 +1894,15 @@ async function runSearch(more = false) {
         if (store && found.length > max) search.note += ` · the name matches ${found.length} radios; searching the first ${max}`;
         f.units = store ? found.slice(0, max) : found; // the recent calls are all filtered here: no limit needed
       }
+      if (f.patched && f.talkgroups.length && store) {
+        if (!patchScans.has(f.system) && !patchScans.has("")) {
+          status.textContent = "Looking through recent calls for patches…";
+          $("searchMore").disabled = true;
+          await scanUnits(f.system);
+          if (s0 !== search) return; // the filters changed meanwhile
+        }
+        f.sgs = supergroupsOf(f.system, f.talkgroups);
+      }
       if (f.unitName && store && !f.units.length) {
         // No known radio has that name: nothing to ask the call store for.
         search.done = true;
@@ -1822,6 +1927,7 @@ async function runSearch(more = false) {
       const got = await fetchMatches(s.f, s.cursor, PAGE, 10);
       s.rows.push(...got.rows);
       learnUnits(got.rows);
+      learnPatches(got.rows, true);
       s.cursor = got.next;
       s.done = !got.next;
       s.local = got.local;
@@ -2101,7 +2207,8 @@ function showFilters(open) {
 }
 function countFilters() {
   const set = new Set();
-  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc")) set.add(k);
+  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && k !== "patched") set.add(k);
+  if (!form.patched.checked) set.add("patched"); // ticked at first: unticked is the filter
   const n = set.size;
   $("filterCount").hidden = !n;
   $("filterCount").textContent = n;

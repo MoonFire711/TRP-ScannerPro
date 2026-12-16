@@ -79,6 +79,9 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   WAV files. Hold a result line to add its talkgroup to the filters, or find a talkgroup by name
   or ID at the top of the Talkgroups list. ⚙ COLUMNS picks and orders the fields on each line and
   sets how fast the playing line scrolls.
+- **Patches** (Harris dynamic patches, Motorola patches): a talkgroup's calls made while it was
+  patched are found when you search for it, though TRP files them under the patch's supergroup,
+  and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
   lock screen.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
@@ -91,7 +94,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 |---|---|
 | ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Glowing keys](trp-scannerpro/screenshots/glowing-keys.png) |
 
-| On a computer: the desktop layout, with Search on the right |
+| On a computer: the desktop layout, with Search on the right finding a talkgroup's patched calls |
 |---|
 | ![Desktop layout](trp-scannerpro/screenshots/desktop.png) |
 
@@ -245,7 +248,17 @@ While it runs:
   little longer.
 - **Tags** and **Groups** are lists of checkboxes too. A call shows if it has any ticked tag or any
   ticked group. With a system picked, they list only that system's tags and groups.
-- Talkgroups, tags and groups only list what TRP records, as in Select Talkgroups.
+- Talkgroups, tags and groups only list what TRP records, as in Select Talkgroups. Patch
+  supergroups the app has seen are listed too, as **Patch (number)** when they have no name, even
+  with TRP's `recordUnknown` off (TRP records a supergroup while a listed talkgroup is patched in).
+- **Include patched calls** (ticked at first): a patched call is recorded on the patch's
+  supergroup, and TRP's call store finds calls by that talkgroup only. With this ticked, searching
+  a talkgroup also asks for the supergroups it has been patched into and keeps the calls whose patch
+  included it (each call's `patched_talkgroups`). The app learns those supergroups from every call
+  it sees, and the first such search in a system reads the newest 5,000 calls in the store once to
+  learn more. A patch older than that, on a supergroup this phone never saw, isn't found. Ticked
+  tags and groups also match the talkgroups in a patch. Unticked, only calls on the ticked
+  talkgroups themselves show, as before 1.2.0; FILTER counts it as a filter then.
 - **Unit ID or name**: a radio's ID (numbers only), or part of its name (yours, the recorder's, or
   the one on its calls). A name searches every radio that matches it, up to 20. The phone remembers
   radio names seen in calls, and reads the newest 5,000 calls in the store once when a name isn't
@@ -302,7 +315,7 @@ from RadioReference). The app never changes that file. These are the columns it 
 | `talkgroups.csv` column | In the app |
 |---|---|
 | `Decimal` | The TGID on the display, in the history and on each talkgroup in Select Talkgroups. |
-| `Alpha Tag` | The talkgroup's name: the large line on the display, the Name column in the history and search results, and the name on its Select Talkgroups key and in the Talkgroups filter. Without one, the app shows `TG <number>`. |
+| `Alpha Tag` | The talkgroup's name: the large line on the display, the Name column in the history and search results, and the name on its Select Talkgroups key and in the Talkgroups filter. Without one, the app shows `TG <number>`, or for a patched call the names of the talkgroups patched into it (`Patch: Fire Dispatch + EMS Tac`). |
 | `Tag` | The line above the name on the display, the headings that talkgroups are sorted under in Select Talkgroups, the **tag keys** at the top of Select Talkgroups, and the **Tags** filter in Search. |
 | `Category` | The app calls this **Group**: the **group keys** at the top of Select Talkgroups and the **Groups** filter in Search. A RadioReference paste or a CSV with a `Group` header is read by TRP as `Category`, so either works. |
 | `Priority` | `-1` (or any negative number) means TRP ignores the talkgroup, so the app leaves it out of Select Talkgroups, the tag and group keys and the Search lists. |
@@ -320,6 +333,8 @@ Other things to know:
   same, though upper and lower case only change the sort order.
 - Talkgroups not in the file are recorded only when TRP's `recordUnknown` is on. The app then adds
   each one it hears to Select Talkgroups, marked "heard", using the names the call carried.
+  Except patch supergroups: TRP records one while a talkgroup in the file is patched into it, even
+  with `recordUnknown` off. The app lists those in Search (not Select Talkgroups) once it has seen one.
 - A system switched off in TRP's Setup isn't listed at all.
 - TRP sends a changed file (or a talkgroup edited on its page) to the app straight away. Select
   Talkgroups and Search show it the next time you open them.

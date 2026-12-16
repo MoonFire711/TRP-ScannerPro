@@ -3,8 +3,8 @@
 ## [1.2.0]
 
 Search playback that follows your LIVE FEED choice, an AUTOPLAY switch, searching by radio and
-talkgroup names, your own talkgroup names, a backlight timeout, and REPLAY LAST leaving LIVE FEED
-alone. Anything not listed below works as in 1.1.0.
+talkgroup names, finding a talkgroup's patched calls, your own talkgroup names, a backlight
+timeout, and REPLAY LAST leaving LIVE FEED alone. Anything not listed below works as in 1.1.0.
 
 ### Added
 - **Backlight timeout** (Settings, above Screen backlight off): how long the display stays lit
@@ -31,6 +31,19 @@ alone. Anything not listed below works as in 1.1.0.
   number in Select TG.
 - The Talkgroups find box in Search, and the Select TG filter, also match descriptions (Search)
   and the recorder's name of a talkgroup you've renamed.
+- **Include patched calls** (Search filters, ticked at first). TRP records a patched call (a Harris
+  dynamic patch, a Motorola patch) on the patch's supergroup, often a talkgroup not in
+  talkgroups.csv, and its call store finds calls by that talkgroup only, so searching a talkgroup
+  missed its calls made while patched. Now the supergroups each talkgroup was patched into are
+  asked for too, keeping only the calls whose patch included it (the call's `patched_talkgroups`).
+  The phone learns those supergroups from every call it sees (3,000 talkgroups at most, not in the
+  backup; RESET APP clears them), and the first such search in a system reads the newest 5,000
+  calls in the store once to learn more. Ticked tags and groups match a patch's talkgroups too.
+  Unticked, Search works as before; FILTER counts it as a filter then. RESET ticks it again.
+- **Patch names.** A patched call whose talkgroup has no name (an unlisted supergroup) is named
+  after the talkgroups patched into it, "Patch: Metro PD Dispatch + Metro Fire Dispatch" (your names
+  first, numbers for talkgroups without one), on the display, in the history, in Search and on the
+  lock screen, in place of "TG 65012". A supergroup that has a name keeps it.
 
 ### Changed
 - **REPLAY LAST no longer turns LIVE FEED on.** Going back (quick taps or a hold) still plays on
@@ -48,6 +61,11 @@ alone. Anything not listed below works as in 1.1.0.
 - Screenshots retaken on 1.2.0; Select Talkgroups shows a renamed talkgroup.
 - While search results are still playing, reopening Search keeps the list that's playing instead of
   reloading it; the first opening after they finish (or ■) reloads as usual.
+- Search's Talkgroups list now has the patch supergroups the app has seen (as **Patch (number)**
+  when they have no name) even when TRP's `recordUnknown` is off. Before, heard talkgroups were left
+  out then, though TRP records a supergroup while a listed talkgroup is patched in. Select TG is
+  unchanged.
+- Screenshots: desktop.png shows Search finding Metro PD Dispatch's patched calls, one playing.
 
 ### Fixed
 - REPLAY LAST tapped on a search result played that call twice (once as the replay, then again as

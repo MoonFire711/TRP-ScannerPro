@@ -2,7 +2,7 @@
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
   "version": "1.2.0",
-  "description": "A handheld-scanner style player for phones, with a side-by-side layout on computers: live feed, queue, hold, avoid, replay, talkgroup selection with scan lists, alert tones and your own talkgroup names, and search by talkgroup, radio name and more.",
+  "description": "A handheld-scanner style player for phones, with a side-by-side layout on computers: live feed, queue, hold, avoid, replay, talkgroup selection with scan lists, alert tones and your own talkgroup names, and search by talkgroup (patched calls included), radio name and more.",
   "api": 1,
   "access": "listen",
   "license": "MIT",
@@ -31,7 +31,7 @@
     },
     {
       "path": "screenshots/desktop.png",
-      "caption": "On a computer: the scanner on the left, Search on the right"
+      "caption": "On a computer: the scanner on the left, Search on the right finding a talkgroup's patched calls"
     }
   ]
 }

@@ -24,6 +24,24 @@ if (process.env.BULK) {
   for (const d of [0, 1, 2, 3, 4]) store.push(entry("metro", 1, now - 30 * 60000 - d * 86400000));
   store.sort((a, b) => b.record.start_time_ms - a.record.start_time_ms);
 }
+// PATCHES=1 (patch-search-test, 1.2.0): calls on patch supergroups not in the talkgroup list, as a
+// Harris dynamic patch is recorded. 65012 carries Metro PD Dispatch (1001) + Metro Fire Dispatch
+// (2001): one in the recent history, two in the store; later 65012 is reused for Metro PD Tac 1
+// (1002) + Ops 5 (3005). 65020 (1001 + 3002) is only far back in the store, past the recent history.
+// The recorder records unknown talkgroups off, as it records supergroups only while a listed
+// talkgroup is patched in.
+function patchCall(sg, members, t, len = 4) {
+  n++;
+  return { path: `metro/2026/12/5/${sg}-${t}-${n}`, record: { short_name: "metro", talkgroup: sg, talkgroup_tag: "", talkgroup_description: "", talkgroup_group_tag: "", talkgroup_group: "",
+    start_time: Math.floor(t/1000), start_time_ms: t, stop_time: Math.floor(t/1000)+len, call_length: len, freq: 851137500, emergency: 0, encrypted: 0,
+    system_type: "p25", patched_talkgroups: [...members, sg].sort((a, b) => a - b), srcList: [{ src: 1300001, tag: "PD 41", pos: 0 }], site: "Site 1" } };
+}
+if (process.env.PATCHES) {
+  hist.unshift(patchCall(65012, [1001, 2001], now - 10000));
+  store.unshift(hist[0]);
+  store.push(patchCall(65012, [1001, 2001], now - 30 * 60000), patchCall(65012, [1002, 3005], now - 20 * 60000), patchCall(65020, [1001, 3002], now - 5 * 3600000));
+  store.sort((a, b) => b.record.start_time_ms - a.record.start_time_ms);
+}
 function wav(sec, f) { const sr=8000, n=sr*sec, b=Buffer.alloc(44+n*2); b.write("RIFF",0); b.writeUInt32LE(36+n*2,4); b.write("WAVEfmt ",8); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22); b.writeUInt32LE(sr,24); b.writeUInt32LE(sr*2,28); b.writeUInt16LE(2,32); b.writeUInt16LE(16,34); b.write("data",36); b.writeUInt32LE(n*2,40); for(let i=0;i<n;i++) b.writeInt16LE(Math.round(Math.sin(2*Math.PI*f*i/sr)*3000),44+i*2); return b; }
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -40,7 +58,7 @@ server.on("upgrade", (req, sock) => {
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
   const send = (m) => { try { sock.write(frame(JSON.stringify(m))); } catch {} };
   send({type:"state", phase:"running", error:null, ended:false, restartNeeded:false, appRestart:[]});
-  send({type:"config", version:1, config:{systems:[{shortName:"metro", name:"Metro P25", enabled:true},{shortName:"county", name:"County", enabled:true},{shortName:"offsys", name:"Switched Off", enabled:false}], conventional:[], recording:{recordUnknown:true, recordEncrypted:false}}});
+  send({type:"config", version:1, config:{systems:[{shortName:"metro", name:"Metro P25", enabled:true},{shortName:"county", name:"County", enabled:true},{shortName:"offsys", name:"Switched Off", enabled:false}], conventional:[], recording:{recordUnknown:!process.env.PATCHES, recordEncrypted:false}}});
   for (const s of Object.keys(TG)) send({type:"talkgroups", system:s, talkgroups: [...TG[s].map(([number, alphaTag, tag, category]) => ({number, mode:"D", alphaTag, description:"", tag, category, priority:1, preferredNac:0, preferredSite:"", ignore:false})), {number: s==="metro"?1999:599, mode:"D", alphaTag:"IGNORED ONE", description:"", tag:"Law Tac", category:"", priority:-1, preferredNac:0, preferredSite:"", ignore:true}, {number: s==="metro"?1500:550, mode:"DE", alphaTag:"ENCRYPTED ONE", description:"", tag:"Law Tac", category:"", priority:1, preferredNac:0, preferredSite:"", ignore:false}, ...Array.from({length: 20}, (_, i) => ({number: (s==="metro"?3000:600)+i, mode:"D", alphaTag:`${s} Ops ${i}`, description:"", tag:"Operations", category:"", priority:1, preferredNac:0, preferredSite:"", ignore:false}))]});
   send({type:"history", entries: hist});
   send({type:"hello", version:"0.7.2-mock", platform:"linux", api:1, surveyBands:[], capabilities:["calls"], access:"listen"});
