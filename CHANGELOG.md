@@ -3,7 +3,9 @@
 ## [1.2.1]
 
 Search can take several units and filter by site, picks the only system by itself, and the
-display labels the frequency FREQ. Anything not listed below works as in 1.2.0.
+display labels the frequency FREQ. The lock screen's pause button works as PAUSE, and Chrome on
+Android no longer stops the app between calls in the background. Anything not listed below works
+as in 1.2.0.
 
 ### Added
 - **Several units in the Unit box.** Units separated by commas find calls from any of them, such
@@ -18,6 +20,12 @@ display labels the frequency FREQ. Anything not listed below works as in 1.2.0.
   store can't search by site, so the app asks for the site's system and keeps that site's calls,
   as for tags and groups.
 
+- **Lock-screen pause and play.** The lock screen's (or a headset's) pause button now works as
+  PAUSE: the call stops and new calls keep stacking in the queue, and the lock screen shows play;
+  play carries on. Before, pause did nothing. Unplugging earphones, a Bluetooth headset dropping
+  off or another app starting to play also pause it now, as Android sends the same pause. A pause
+  Android sends by itself as the screen goes off (within 2 seconds of it) is still ignored.
+
 ### Changed
 - **Search with one system.** When the recorder has only one system, Search picks it at once (no
   All systems, which would be the same), so its talkgroups can be ticked straight away. It isn't
@@ -27,6 +35,15 @@ display labels the frequency FREQ. Anything not listed below works as in 1.2.0.
 - **Unit and Groups filters swapped.** In Search's filters, Unit ID or name now comes right after
   Tags, and Groups after it. The Tags and Groups lists, in the right-hand column, open from
   their right edge, so they aren't cut off on a 320-wide phone.
+
+### Fixed
+- **Playback stopping in the background (Chrome on Android).** With LIVE FEED on and the screen
+  off, or another app in front, playback stopped after a few calls and new calls piled up in the
+  queue until the app was opened again. Chrome freezes a page that's out of view and hasn't made a
+  sound for about a minute (from Chrome 139), and the silent keep-alive audio is too quiet for it to
+  count. Now, while the app is out of view and not idle, it also plays a 20 Hz tone at about
+  -57 dBFS: loud enough for Chrome, far too low and quiet to hear. It stops in view or idle, and
+  never plays on iPhone.
 
 ## [1.2.0]
 

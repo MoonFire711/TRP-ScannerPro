@@ -11,9 +11,20 @@
 // pauses the anchor and suspends Web Audio, so the phone no longer shows the app as playing media.
 // resume() then does nothing; wake() (from a tap, or a call starting) starts both again.
 //
+// Keep-alive tone (1.2.1): Chrome on Android freezes a page that's out of view and hasn't made a
+// sound for about a minute (from Chrome 139), and it counts only sound above about -72 dBFS; the
+// anchor (about -90 dB) doesn't count. Frozen, the app stopped playing between calls and the calls
+// piled up in the queue. keepAlive(true) plays a 20 Hz tone at about -57 dBFS through Web Audio:
+// above Chrome's line, but far too low and too quiet for anyone to hear (20 Hz must be around
+// 75 dB SPL to be heard) and below what phone speakers and earbuds reproduce. The app turns it on
+// only while it's out of view and not idle, and sleep() turns it off. It's not on the volume.
+//
 // Playback speed (0.5x to 2x, Settings > Speed): Web Audio can only speed a sound up by raising
 // its pitch, so a call played at another speed is first time-stretched (timeStretch below), which
 // changes its length but keeps voices at their normal pitch. At 1x the call plays untouched.
+
+const KEEP_HZ = 20;
+const KEEP_LEVEL = 0.002; // peak: about -54 dBFS, -57 dBFS RMS (Chrome's line is -72)
 
 export class StreamPlayer extends EventTarget {
   constructor(element, anchorSrc) {
@@ -35,11 +46,48 @@ export class StreamPlayer extends EventTarget {
     this.buf = null; // the call as decoded (1x)
     this.stretched = new Map(); // speed -> the call time-stretched to it
     this.asleep = false; // sleep(): the anchor paused and Web Audio suspended until wake()
+    this.anchorHeld = false; // holdAnchor(): the anchor paused for the app's PAUSE (1.2.1)
+    this.keepGain = null; // the keep-alive tone's level (1.2.1): 0 when off
+    this.keeping = false;
+  }
+
+  /**
+   * The app's PAUSE (1.2.1): the anchor pauses too, as Chrome shows the lock screen's play/pause
+   * button from the media actually playing, so it shows ▶ and sends "play". Web Audio carries on
+   * (the keep-alive tone keeps Chrome from freezing the app). Let go, the anchor plays again.
+   */
+  holdAnchor(on) {
+    on = !!on;
+    if (on === this.anchorHeld) return;
+    this.anchorHeld = on;
+    if (!this.ctx || this.asleep) return;
+    if (on) this.el.pause();
+    else this.resume();
+  }
+
+  /** The keep-alive tone (1.2.1) on or off. Needs the stream started (a tap). */
+  keepAlive(on) {
+    on = !!on && !!this.ctx && !this.asleep;
+    if (on === this.keeping) return;
+    this.keeping = on;
+    if (!this.ctx) return;
+    if (!this.keepGain) {
+      const osc = this.ctx.createOscillator();
+      osc.frequency.value = KEEP_HZ;
+      this.keepGain = this.ctx.createGain();
+      this.keepGain.gain.value = 0;
+      osc.connect(this.keepGain);
+      this.keepGain.connect(this.ctx.destination); // straight out: not on the volume or MUTE
+      osc.start();
+    }
+    // A slow fade in and out, so it starts and stops without a click.
+    this.keepGain.gain.setTargetAtTime(on ? KEEP_LEVEL : 0, this.ctx.currentTime, 0.1);
   }
 
   /** The app is idle: let go of the media session (the anchor) and suspend Web Audio. */
   sleep() {
     if (!this.ctx) return;
+    this.keepAlive(false);
     if (!this.asleep) {
       this.asleep = true;
       this.dispatchEvent(new Event("sleep"));
@@ -92,7 +140,7 @@ export class StreamPlayer extends EventTarget {
   resume() {
     if (!this.ctx || this.asleep) return Promise.resolve(false);
     const a = this.ctx.state !== "running" ? this.ctx.resume() : Promise.resolve();
-    const b = this.el.paused ? this.el.play() : Promise.resolve();
+    const b = this.el.paused && !this.anchorHeld ? this.el.play() : Promise.resolve();
     return Promise.all([a, b]).then(
       () => true,
       () => false

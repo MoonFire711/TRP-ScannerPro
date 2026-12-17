@@ -196,6 +196,7 @@ const scanner = new Scanner({
   urlFor: (e) => rec.callUrl(e, "wav"),
   onChange: () => {
     scheduleDraw();
+    syncMsState(); // the lock screen's play/pause (1.2.1), drawn or not
     // In the background, drawing waits; letting go when the last call ends (1.2.0) doesn't.
     if (document.visibilityState === "hidden") checkIdle();
   },
@@ -2968,13 +2969,26 @@ document.addEventListener("visibilitychange", updateWakeLock);
 
 // Lock-screen, headset and car buttons.
 let msActions = [];
+let hiddenAt = 0; // when the app last left the screen (screen off, another app, Home)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") hiddenAt = Date.now();
+});
 if ("mediaSession" in navigator) {
   const ms = navigator.mediaSession;
   const h = (fn) => () => (fn(), scheduleDraw());
-  // Android sends "pause" by itself (screen off, audio focus): it must never turn on the
-  // app's PAUSE. Only the PAUSE key does that; here the player just carries on.
+  // Pause and play (1.2.1) work as the PAUSE key: pause stops the call and new calls keep
+  // stacking in the queue; play carries on. Android can send "pause" by itself as the screen goes
+  // off or the app goes out of view, which must not turn PAUSE on: a pause within 2 s of leaving
+  // the screen is taken as that, and the player just carries on, as every pause did before.
+  // A pause from a headset, another app taking the sound, or unplugged earphones does pause.
   // One at a time, so an action a browser doesn't know (Safari) doesn't stop the others.
-  msActions = [["play", () => scanner.nudge()], ["pause", () => scanner.nudge()], ["stop", () => scanner.nudge()], ["nexttrack", () => scanner.skip()], ["previoustrack", () => scanner.replay()]].map(([a, fn]) => [a, h(fn)]);
+  // A pause while already paused carries on, as play does, in case a lock screen still shows ⏸.
+  const msPause = () => {
+    if (Date.now() - hiddenAt < 2000) return scanner.nudge();
+    scanner.togglePause();
+  };
+  const msPlay = () => (scanner.paused ? scanner.togglePause() : scanner.nudge());
+  msActions = [["play", msPlay], ["pause", msPause], ["stop", () => scanner.nudge()], ["nexttrack", () => scanner.skip()], ["previoustrack", () => scanner.replay()]].map(([a, fn]) => [a, h(fn)]);
   setMsActions(true);
 }
 // The buttons are taken off while the app is idle (1.2.0): iOS keeps showing its player while a
@@ -3000,15 +3014,22 @@ function updateMediaSession() {
   if (!("mediaSession" in navigator) || player.asleep) return; // idle: the card stays cleared (1.2.0)
   const r = scanner.display?.record;
   const key = r ? `${r.short_name}:${r.talkgroup}:${r.start_time}` : "";
+  syncMsState();
   if (key === lastMeta) return;
   lastMeta = key;
-  navigator.mediaSession.playbackState = "playing";
   navigator.mediaSession.metadata = new MediaMetadata({
     title: r ? tgName(r) : "TRP ScannerPro",
     artist: r ? `${systemLabel(r.short_name)}${tgTag(r) ? " · " + tgTag(r) : ""}` : "",
     album: "TRP ScannerPro",
     artwork: [{ src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }],
   });
+}
+// The lock screen's play/pause button follows the app's PAUSE (1.2.1): paused shows ▶.
+function syncMsState() {
+  if (!("mediaSession" in navigator) || player.asleep) return;
+  const want = scanner.paused ? "paused" : "playing";
+  if (navigator.mediaSession.playbackState !== want) navigator.mediaSession.playbackState = want;
+  player.holdAnchor(scanner.paused); // so Android's lock screen shows ▶ while paused
 }
 let lastPos = 0;
 function updatePosition(t, total) {
@@ -3829,6 +3850,10 @@ function checkIdle() {
     unpark();
     if (player.asleep && (!hidden || !scanner.idle)) player.wake();
   }
+  // Out of view and not idle (LIVE FEED on, or something playing or waiting): the keep-alive tone,
+  // so Chrome on Android doesn't freeze the app between calls (1.2.1). Not on iPhone, which has no
+  // such freezing (it pauses web apps out of view whatever they play).
+  player.keepAlive(hidden && !scanner.idle && !IS_IOS);
 }
 setInterval(checkIdle, 1000);
 document.addEventListener("visibilitychange", checkIdle);

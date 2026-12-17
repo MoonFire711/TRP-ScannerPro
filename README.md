@@ -84,8 +84,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 - **Patches** (Harris dynamic patches, Motorola patches): a talkgroup's calls made while it was
   patched are found when you search for it, though TRP files them under the patch's supergroup,
   and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
-- Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous on the
-  lock screen. With LIVE FEED off and nothing left to play, it lets go of the audio (no media
+- Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous and
+  pause/play on the lock screen. With LIVE FEED off and nothing left to play, it lets go of the audio (no media
   notification) and, in the background, disconnects from the recorder until you come back.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 
@@ -312,6 +312,10 @@ The Android back button or back swipe closes Search, Select TG and Settings. On 
 closes the app and stops playback, even with LIVE FEED on; use Home or switch to another app to keep
 ScannerPro playing in the background. Encrypted calls with no
 usable audio are skipped. Lock-screen and headset next/previous buttons work as SKIP and REPLAY.
+The lock-screen (or headset) pause button works as PAUSE, and play carries on; the lock screen shows
+play while PAUSE is on. Android also sends a pause when earphones are unplugged, a Bluetooth headset
+drops off or another app starts playing, so those pause ScannerPro too. A pause Android sends by
+itself as the screen goes off (within 2 seconds) is ignored.
 
 **Idle:** with LIVE FEED off, PAUSE off, and no call, queue, history replay or search results left
 to play, the app lets go of its audio once it's out of view (another app, the home screen, the
@@ -325,7 +329,14 @@ FEED on or plays a call wakes it all again. While the app is open it keeps its a
 **Screen off (Android):** for playback to keep going with the screen off, set your browser's
 battery use to **Unrestricted**: Android **Settings → Apps →** your browser (Chrome or Firefox)
 **→ Battery → Unrestricted**. The exact menu names vary a little between phone makers. Without
-this, Android may stop the browser a short while after the screen turns off. In Firefox, also allow
+this, Android may stop the browser a short while after the screen turns off.
+
+**Keep-alive tone (Chrome on Android):** Chrome freezes a page that's out of view and hasn't made a
+sound for about a minute, and it doesn't count sound below about -72 dBFS (the silent keep-alive
+audio is about -90 dB). So while the app is out of view and not idle, it plays a 20 Hz tone at
+about -57 dBFS through Web Audio: enough for Chrome, far too low and quiet to hear, and below what
+phone speakers and earbuds reproduce. It stops when the app is back in view or idle, isn't on the
+volume or MUTE, and never plays on iPhone. In Firefox, also allow
 autoplay for the site: tap the icon left of the address → **Autoplay** → **Allow audio and video**.
 
 ## How the talkgroup file is used
