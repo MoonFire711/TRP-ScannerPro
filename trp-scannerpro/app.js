@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.0";
-import { StreamPlayer } from "./player.js?v=1.2.0";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.1";
+import { StreamPlayer } from "./player.js?v=1.2.1";
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -216,6 +216,7 @@ rec.on("history", (m) => {
   for (const e of m.entries) learnTalkgroup(e);
   learnUnits(m.entries);
   learnPatches(m.entries);
+  if (!$("searchPanel").hidden) fillSites(); // their sites (1.2.1)
 });
 rec.on("concluded", (m) => {
   learnTalkgroup(m.entry);
@@ -535,6 +536,7 @@ function drawTick() {
     setText("talk", "0:00");
     setText("uid", "0");
     setText("unitname", "");
+    fitFreqLabel();
     return;
   }
   const t = scanner.position;
@@ -544,6 +546,21 @@ function drawTick() {
   setText("uid", u ? String(u.src) : "0");
   setText("unitname", u ? unitLabel(r.short_name, u) : "");
   updatePosition(t, total);
+  fitFreqLabel();
+}
+// The frequency's label (1.2.1): FREQ, or F when FREQ would leave the frequency or the talk time
+// cut off (a narrow phone, a small one held sideways, a long call). Measured again only when the
+// frequency, the talk time or the line's width changes.
+let freqFitKey = "";
+function fitFreqLabel() {
+  const row = $("freqLabel").closest(".lcd-row");
+  const key = `${$("freq").textContent}|${$("talk").textContent}|${row.clientWidth}`;
+  if (key === freqFitKey) return;
+  freqFitKey = key;
+  const label = $("freqLabel");
+  const [f, t] = row.children;
+  label.textContent = "FREQ";
+  if (f.scrollWidth > f.clientWidth + 1 || t.scrollWidth > t.clientWidth + 1) label.textContent = "F";
 }
 
 function drawFlags() {
@@ -896,6 +913,7 @@ function drawDesc(text, force = false) {
 }
 // The line's width changes (rotating, a window resized): measured again.
 if ("ResizeObserver" in window) new ResizeObserver(() => drawDesc(descShown ?? "")).observe($("descRow"));
+if ("ResizeObserver" in window) new ResizeObserver(() => fitFreqLabel()).observe($("freqLabel").closest(".lcd-row")); // FREQ or F (1.2.1)
 document.body.classList.toggle("vol-keys-off", volKeysOff);
 const isVolKey = (k) => k?.dataset.act === "volDown" || k?.dataset.act === "volUp";
 // While the volume is being changed the display shows the bar; then the same spot keeps the level,
@@ -1570,7 +1588,9 @@ function fillSelect(sel, options, keep) {
 }
 function fillSearchSelects() {
   const systems = systemShortNames();
-  fillSelect(form.system, [["", "All systems"], ...systems.map((s) => [s, systemLabel(s)])], true);
+  // Only one system (1.2.1): it's picked at once, with no "All systems" (the same thing), so its
+  // talkgroups can be ticked straight away; RESET leaves it picked. Several: as before.
+  fillSelect(form.system, [...(systems.length === 1 ? [] : [["", "All systems"]]), ...systems.map((s) => [s, systemLabel(s)])], true);
   const all = allTalkgroups(true, true); // only talkgroups the recorder records, as in SELECT TG, and patch supergroups (1.2.0)
   const sysSel = form.system.value;
   const tgs = sysSel ? all.get(sysSel) ?? [] : [];
@@ -1595,6 +1615,33 @@ function fillSearchSelects() {
   const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
   fillChecks($("tagPick"), "tag", [...tags].sort(byName).map((t) => [t, t]), "tag");
   fillChecks($("groupPick"), "group", [...groups].sort(byName).map((t) => [t, t]), "group");
+  fillSites();
+}
+// Site (1.2.1): the system picked's sites (every system's, named with it, with All systems). Filled
+// again whenever more calls are loaded (the recorder's recent calls, Search results), so the list
+// is the same whichever system is picked.
+function fillSites() {
+  const sysSel = form.system.value;
+  const sites = searchSites().filter((x) => !sysSel || x.sys === sysSel);
+  const many = new Set(sites.map((x) => x.sys)).size > 1;
+  const opts = [["", "All sites"], ...sites.map((x) => [JSON.stringify([x.sys, x.site]), many ? `${x.site} (${systemLabel(x.sys)})` : x.site])];
+  const key = JSON.stringify(opts);
+  if (key === form.site.dataset.opts) return; // the same list: left alone (a list open on the screen stays open)
+  form.site.dataset.opts = key;
+  fillSelect(form.site, opts, true);
+}
+// The sites Search offers (1.2.1): each system's sites from the recorder's settings (a site with no
+// name is called by its system's short name, as its calls are), and any other site named on the
+// calls this phone has seen. Sorted by system, then site.
+function searchSites() {
+  const out = new Map();
+  const add = (sys, site) => {
+    if (sys && site) out.set(JSON.stringify([sys, site]), { sys, site });
+  };
+  for (const s of rec.config?.systems ?? []) for (const x of s.sites ?? []) add(s.shortName, x.name || s.shortName);
+  for (const e of [...rec.history, ...scanner.played, ...(search?.rows ?? [])]) add(e.record.short_name, e.record.site);
+  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  return [...out.values()].sort((a, b) => byName(a.sys, b.sys) || byName(a.site, b.site));
 }
 // Talkgroup, Tag and Group filters: a drop-down of checkboxes, any number ticked.
 // options: [value, label, extra?] in the order shown; extra is more text the find box matches
@@ -1720,8 +1767,12 @@ function readFilters() {
     talkgroups: f.system ? fd.getAll("talkgroup").map(Number) : [],
     // Unit: only digits is a unit ID, as before; anything else is a radio's name (1.2.0), yours
     // or the recorder's, turned into the IDs of the radios it matches (unitsNamed) when searching.
-    unit: /^\d+$/.test((f.unit ?? "").trim()) ? Number(f.unit.trim()) : undefined,
-    unitName: /^\d+$/.test((f.unit ?? "").trim()) ? "" : (f.unit ?? "").trim(),
+    // Several, separated by commas (1.2.1), find calls from any of them; a name with a comma in it
+    // goes in quotes. In a list, an entry of only digits is a unit ID (unitIds), the rest names.
+    ...unitFilter(f.unit ?? ""),
+    // Site (1.2.1): [system, site]. The call store can't filter by site, so it's done here, as for
+    // tags (with no system picked, the site's system is asked for).
+    site: f.site ? JSON.parse(f.site) : null,
     from: ms(f.from),
     to: ms(f.to),
     tags: fd.getAll("tag"),
@@ -1745,6 +1796,7 @@ function matches(f, e) {
     return f.tags.includes(tgTag(x)) || f.groups.includes(tgGroup(x));
   };
   if ((f.tags.length || f.groups.length) && !patchMembers(f, r).some(tagOk)) return false;
+  if (f.site && (r.short_name !== f.site[0] || (r.site ?? "") !== f.site[1])) return false;
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
   if (!f.encrypted && r.encrypted && !r.decrypted) return false;
@@ -1771,6 +1823,36 @@ function tgHit(f, r) {
 }
 
 // ---- Unit filter by name ----
+// The Unit box split into entries (1.2.1): commas separate them, except inside quotes ("…", or the
+// curly quotes a phone keyboard types), which are taken off. Empty entries are dropped.
+function unitEntries(text) {
+  const out = [];
+  let cur = "", quoted = false, inQuote = false;
+  const push = () => {
+    const t = cur.trim();
+    if (t) out.push({ text: t, quoted });
+    cur = "";
+    quoted = false;
+  };
+  for (const ch of text) {
+    if (ch === '"' || ch === "\u201c" || ch === "\u201d") {
+      inQuote = !inQuote;
+      quoted = true;
+    } else if (ch === "," && !inQuote) push();
+    else cur += ch;
+  }
+  push();
+  return out;
+}
+// unit: one unit ID typed alone, as before 1.2.1. unitName: the box as typed (for messages);
+// unitNames: the names in it; unitIds: the unit IDs in a list of several.
+function unitFilter(text) {
+  const all = unitEntries(text);
+  if (all.length === 1 && !all[0].quoted && /^\d+$/.test(all[0].text)) return { unit: Number(all[0].text), unitName: "", unitNames: [], unitIds: [] };
+  const ids = all.length > 1 ? all.filter((x) => !x.quoted && /^\d+$/.test(x.text)).map((x) => Number(x.text)) : [];
+  const names = all.filter((x) => !(all.length > 1 && !x.quoted && /^\d+$/.test(x.text))).map((x) => x.text);
+  return { unit: undefined, unitName: all.length ? text.trim() : "", unitNames: [...new Set(names)], unitIds: [...new Set(ids)] };
+}
 // The call store filters by unit ID only, so a name is turned into the IDs of the radios it
 // matches. Known radios: the names set on this phone (Settings > UNIT NAMES), the recorder's unit
 // names and talker aliases, the radios saved from calls seen (unitDir) and those in the recent
@@ -1837,9 +1919,9 @@ async function scanUnits(system) {
 // Without a call store (the recent calls filtered here): a radio found by name, or one whose name
 // on the call itself matches.
 function unitNameHit(f, r) {
-  const words = nameWords(f.unitName);
+  const lists = f.unitNames.map(nameWords);
   const ids = new Set((f.units ?? []).map((u) => unitKey(u.sys, u.uid)));
-  return (r.srcList ?? []).some((x) => ids.has(unitKey(r.short_name, x.src)) || (x.tag && words.every((w) => x.tag.toLowerCase().includes(w))));
+  return (r.srcList ?? []).some((x) => ids.has(unitKey(r.short_name, x.src)) || f.unitIds.includes(x.src) || (x.tag && lists.some((words) => words.every((w) => x.tag.toLowerCase().includes(w)))));
 }
 
 // The recorder's stored calls that started at or after `from` (ms), for topping up the queue after
@@ -1870,6 +1952,7 @@ async function fetchMatches(f, cursor, want, maxPages) {
   for (let page = 0; page < maxPages; page++) {
     const q = { limit: 500 };
     for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
+    if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
     if (f.talkgroups.length === 1) q.talkgroup = f.talkgroups[0];
     if (cursor) q.cursor = cursor;
     const res = await rec.queryCalls(q);
@@ -1901,7 +1984,8 @@ async function fetchMulti(f, state, want, maxPages) {
       const q = { limit: 500 };
       if (lane.tg != null) q.talkgroup = lane.tg;
       for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
-      if (lane.u) Object.assign(q, { system: lane.u.sys, unit: lane.u.uid });
+      if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
+      if (lane.u) Object.assign(q, lane.u.sys ? { system: lane.u.sys, unit: lane.u.uid } : { unit: lane.u.uid });
       if (lane.cursor) q.cursor = lane.cursor;
       const res = await rec.queryCalls(q);
       if (res.error) throw new Error(res.error);
@@ -1945,18 +2029,25 @@ async function runSearch(more = false) {
       $("results").innerHTML = "";
       const store = rec.capabilities.includes("calls");
       if (f.unitName) {
-        // A unit name: the radios it matches, at most UNIT_NAME_MAX (fewer with several
-        // talkgroups ticked, as each radio is asked for in each talkgroup).
-        let found = unitsNamed(f.unitName, f.system);
-        if (!found.length && store && !unitScans.has(f.system ?? "") && !unitScans.has("")) {
+        // Unit names: the radios they match, at most UNIT_NAME_MAX in all (fewer with several
+        // talkgroups ticked, as each radio is asked for in each talkgroup). Several names
+        // (1.2.1): a radio matching any of them; unit IDs in the list are asked for as they are.
+        const named = () => f.unitNames.map((n) => ({ n, found: unitsNamed(n, f.system) }));
+        let per = named();
+        if (per.some((x) => !x.found.length) && store && !unitScans.has(f.system ?? "") && !unitScans.has("")) {
           status.textContent = "Looking through recent calls for radios with that name…";
           $("searchMore").disabled = true;
           await scanUnits(f.system);
           if (s0 !== search) return; // the filters changed meanwhile
-          found = unitsNamed(f.unitName, f.system);
+          per = named();
         }
+        const byKey = new Map();
+        for (const u of [...f.unitIds.map((uid) => ({ sys: f.system, uid })), ...per.flatMap((x) => x.found)]) byKey.set(unitKey(u.sys ?? "", u.uid), u);
+        const found = [...byKey.values()];
+        const missing = per.filter((x) => !x.found.length).map((x) => x.n);
+        if (missing.length && found.length) search.note += ` · no radio named ${missing.map((n) => `"${n}"`).join(", ")}`;
         const max = Math.max(1, Math.min(UNIT_NAME_MAX, Math.floor(40 / Math.max(1, f.talkgroups.length))));
-        if (store && found.length > max) search.note += ` · the name matches ${found.length} radios; searching the first ${max}`;
+        if (store && found.length > max) search.note += ` · ${f.unitNames.length + f.unitIds.length > 1 ? "the units match" : "the name matches"} ${found.length} radios; searching the first ${max}`;
         f.units = store ? found.slice(0, max) : found; // the recent calls are all filtered here: no limit needed
       }
       if (f.patched && f.talkgroups.length && store) {
@@ -1972,7 +2063,8 @@ async function runSearch(more = false) {
         // No known radio has that name: nothing to ask the call store for.
         search.done = true;
         drawResults();
-        status.textContent = `No radio named "${f.unitName}" in your unit names, the recorder's or recent calls. Search by unit ID, or name the radio in Settings > UNIT NAMES.`;
+        const names = f.unitNames.map((n) => `"${n}"`).join(", ");
+        status.textContent = `No radio named ${names} in your unit names, the recorder's or recent calls. Search by unit ID, or name the radio in Settings > UNIT NAMES.`;
         return;
       }
     }
@@ -2008,6 +2100,7 @@ async function runSearch(more = false) {
 }
 
 function drawResults() {
+  fillSites(); // sites named on these results (1.2.1)
   const dl = form.download.checked;
   $("results").innerHTML = search.rows
     .map((e, i) => {
@@ -2272,7 +2365,8 @@ function showFilters(open) {
 }
 function countFilters() {
   const set = new Set();
-  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && k !== "patched") set.add(k);
+  const onlySystem = form.system.options.length === 1; // picked by itself: not a filter you set (1.2.1)
+  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && k !== "patched" && !(k === "system" && onlySystem)) set.add(k);
   if (!form.patched.checked) set.add("patched"); // ticked at first: unticked is the filter
   const n = set.size;
   $("filterCount").hidden = !n;

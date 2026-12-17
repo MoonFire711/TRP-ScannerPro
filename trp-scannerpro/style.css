@@ -310,6 +310,8 @@ body.desktop .blotter-go { zoom: var(--desk-z, 1); }
 .multi summary::after { content: "▾"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #8b9099; }
 .multi[open] summary { border-color: #5a8fc0; }
 .multi-list { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 5; max-height: 45vh; overflow: auto; background: #1d2025; border: 1px solid #5a8fc0; border-radius: 8px; padding: 4px 8px; box-shadow: 0 8px 18px rgba(0,0,0,.6); min-width: 160px; }
+/* A list in the right-hand column opens from its right edge, so it stays on a 320-wide screen. */
+.search-form > .multi-field:nth-child(even) .multi-list { left: auto; right: 0; width: 100%; }
 .multi-list label.check { padding: 7px 0; font-size: 13px; color: #e8e8e8; }
 .multi-none { display: block; padding: 7px 0; color: #8b9099; }
 /* Talkgroups: the find box and CLEAR under it stay at the top of the list as it scrolls */

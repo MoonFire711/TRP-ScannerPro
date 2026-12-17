@@ -6,12 +6,20 @@ const ROOT = process.argv[2], CLIENT = process.argv[3], PORT = Number(process.en
 // The 5th entry is the talkgroup's description (1.2.0: shown under the name on the display).
 const TG = { metro: [[1001,"Metro PD Dispatch","Law Dispatch","Police","Patrol dispatch for all districts"],[1002,"Metro PD Tac 1","Law Tac","Police","Tactical ops for special events"],[2001,"Metro Fire Dispatch","Fire Dispatch","Fire",process.env.LONGDESC ? "Metro Fire Department main dispatch channel for all stations north and south of the river, including mutual aid" : "Station alerting and incident dispatch"],[2002,"Metro Fire Tac","Fire-Tac","Fire","Fireground operations"]], county: [[501,"County EMS","EMS Dispatch","EMS","Ambulance dispatch and hospital patches"],[502,"Public Works","Public Works","Services","Roads, water and snow removal"]] };
 let n = 0;
+// ONESYS=1 (1.2.0, one-system-search-test): a recorder with only the Metro system.
+const ONESYS = !!process.env.ONESYS;
+// SITES=1 (1.2.1, site-search-test): Metro has sites North, South and West (West never heard), its
+// calls taking North and South in turn, and now and then "Old Name", a site no longer in the
+// settings (as after renaming one); County has one site with no name (its calls say "county").
+const SITES = !!process.env.SITES;
+if (ONESYS) delete TG.county;
 function entry(sys, tgi, t, len = 3) {
+  if (ONESYS) sys = "metro";
   const [tg, alpha, tag, group, desc] = TG[sys][tgi];
   n++;
   return { path: `${sys}/2026/12/5/${tg}-${t}-${n}`, record: { short_name: sys, talkgroup: tg, talkgroup_tag: alpha, talkgroup_description: desc, talkgroup_group_tag: tag, talkgroup_group: group,
     start_time: Math.floor(t/1000), start_time_ms: t, stop_time: Math.floor(t/1000)+len, call_length: len, freq: 851012500 + tgi*25000, emergency: tg===2001 && n%5===0 ? 1 : 0, encrypted: 0,
-    system_type: "p25", srcList: [{ src: 1234567, tag: "Unit 12", pos: 0 }, { src: 7654321, tag: "", pos: len/2 }], site: "Site 1" } };
+    system_type: "p25", srcList: [{ src: 1234567, tag: "Unit 12", pos: 0 }, { src: 7654321, tag: "", pos: len/2 }], site: SITES ? (sys === "metro" ? (n % 7 === 0 ? "Old Name" : n % 2 ? "North" : "South") : "county") : "Site 1" } };
 }
 const now = Date.now();
 const hist = [entry("metro",0,now-60000), entry("county",0,now-40000), entry("metro",2,now-20000)].reverse();
@@ -59,15 +67,15 @@ server.on("upgrade", (req, sock) => {
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
   const send = (m) => { try { sock.write(frame(JSON.stringify(m))); } catch {} };
   send({type:"state", phase:"running", error:null, ended:false, restartNeeded:false, appRestart:[]});
-  send({type:"config", version:1, config:{systems:[{shortName:"metro", name:"Metro P25", enabled:true},{shortName:"county", name:"County", enabled:true},{shortName:"offsys", name:"Switched Off", enabled:false}], conventional:[], recording:{recordUnknown:!process.env.PATCHES, recordEncrypted:false}}});
+  send({type:"config", version:1, config:{systems:ONESYS ? [{shortName:"metro", name:"Metro P25", enabled:true}] : (SITES ? [{shortName:"metro", name:"Metro P25", enabled:true, sites:[{name:"North"},{name:"South"},{name:"West"}]},{shortName:"county", name:"County", enabled:true, sites:[{name:""}]}] : [{shortName:"metro", name:"Metro P25", enabled:true},{shortName:"county", name:"County", enabled:true},{shortName:"offsys", name:"Switched Off", enabled:false}]), conventional:[], recording:{recordUnknown:!process.env.PATCHES, recordEncrypted:false}}});
   for (const s of Object.keys(TG)) send({type:"talkgroups", system:s, talkgroups: [...TG[s].map(([number, alphaTag, tag, category, description]) => ({number, mode:"D", alphaTag, description, tag, category, priority:1, preferredNac:0, preferredSite:"", ignore:false})), {number: s==="metro"?1999:599, mode:"D", alphaTag:"IGNORED ONE", description:"", tag:"Law Tac", category:"", priority:-1, preferredNac:0, preferredSite:"", ignore:true}, {number: s==="metro"?1500:550, mode:"DE", alphaTag:"ENCRYPTED ONE", description:"", tag:"Law Tac", category:"", priority:1, preferredNac:0, preferredSite:"", ignore:false}, ...Array.from({length: 20}, (_, i) => ({number: (s==="metro"?3000:600)+i, mode:"D", alphaTag:`${s} Ops ${i}`, description:"", tag:"Operations", category:"", priority:1, preferredNac:0, preferredSite:"", ignore:false}))]});
   send({type:"history", entries: hist});
   send({type:"hello", version:"0.7.2-mock", platform:"linux", api:1, surveyBands:[], capabilities:["calls"], access:"listen"});
   let buf = Buffer.alloc(0);
   sock.on("data", (d) => { buf = Buffer.concat([buf,d]); while (buf.length>=2) { let len=buf[1]&127, off=2; if(len===126){len=buf.readUInt16BE(2);off=4;} else if(len===127){len=Number(buf.readBigUInt64BE(2));off=10;} if (buf.length<off+4+len) break; const mask=buf.slice(off,off+4); const pl=Buffer.from(buf.slice(off+4,off+4+len)); for(let i=0;i<pl.length;i++) pl[i]^=mask[i%4]; const op=buf[0]&15; buf=buf.slice(off+4+len); if(op===8){sock.end();return;} if(op!==1) continue; const m=JSON.parse(pl.toString());
-    if (m.type==="callsQuery") { let r = store.filter(e => (!m.system||e.record.short_name===m.system) && (m.talkgroup==null||e.record.talkgroup===m.talkgroup) && (m.from==null||e.record.start_time_ms>=m.from) && (m.to==null||e.record.start_time_ms<m.to)).sort((a,b)=>b.record.start_time_ms-a.record.start_time_ms); const start = Number(m.cursor||0); const lim=m.limit||100; send({type:"callsResult", id:m.id, entries:r.slice(start,start+lim), ...(start+lim<r.length?{next:String(start+lim)}:{})}); }
+    if (m.type==="callsQuery") { let r = store.filter(e => (!m.system||e.record.short_name===m.system) && (m.talkgroup==null||e.record.talkgroup===m.talkgroup) && (m.unit==null||(e.record.srcList??[]).some(x=>x.src===m.unit)) && (m.from==null||e.record.start_time_ms>=m.from) && (m.to==null||e.record.start_time_ms<m.to)).sort((a,b)=>b.record.start_time_ms-a.record.start_time_ms); const start = Number(m.cursor||0); const lim=m.limit||100; send({type:"callsResult", id:m.id, entries:r.slice(start,start+lim), ...(start+lim<r.length?{next:String(start+lim)}:{})}); }
   }});
-  const timer = setInterval(() => { const s = Math.random()<.6?"metro":"county"; const e = entry(s, Math.floor(Math.random()*TG[s].length), Date.now(), 3); store.unshift(e); send({type:"concluded", entry:e}); }, Number(process.env.EVERY||2500));
+  const timer = setInterval(() => { const s = ONESYS || Math.random()<.6?"metro":"county"; const e = entry(s, Math.floor(Math.random()*TG[s].length), Date.now(), 3); store.unshift(e); send({type:"concluded", entry:e}); }, Number(process.env.EVERY||2500));
   sock.on("close", () => clearInterval(timer)); sock.on("error", () => clearInterval(timer));
 });
 server.listen(PORT, () => console.log("mock on", PORT));

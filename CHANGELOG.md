@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.2.1]
+
+Search can take several units and filter by site, picks the only system by itself, and the
+display labels the frequency FREQ. Anything not listed below works as in 1.2.0.
+
+### Added
+- **Several units in the Unit box.** Units separated by commas find calls from any of them, such
+  as `Engine 7, Medic 1, 1234567`; in a list, an entry of numbers only is a unit ID (one number
+  alone is a unit ID, as before). A name with a comma in it goes in quotes, straight or a phone's
+  curly ones, such as `"Smith, J"`. Quotes only keep the comma in: part of a name still matches,
+  so `"Smith, J"` finds "Smith, John". A name with no radio is noted above the results. All the
+  names together search up to 20 radios, as one name did.
+- **Site filter in Search.** Pick a site to see only its calls. The list has the sites in TRP's
+  settings plus any site named on calls the app has loaded (an old site name, say), the same
+  under All systems (where each is followed by its system) as with a system picked. TRP's call
+  store can't search by site, so the app asks for the site's system and keeps that site's calls,
+  as for tags and groups.
+
+### Changed
+- **Search with one system.** When the recorder has only one system, Search picks it at once (no
+  All systems, which would be the same), so its talkgroups can be ticked straight away. It isn't
+  counted by FILTER and RESET keeps it. With several systems nothing changes.
+- **FREQ label.** The display's frequency is labeled FREQ instead of F, wherever the line has
+  room; on a 320-wide phone or a small phone held sideways it stays F, so nothing is cut off.
+- **Unit and Groups filters swapped.** In Search's filters, Unit ID or name now comes right after
+  Tags, and Groups after it. The Tags and Groups lists, in the right-hand column, open from
+  their right edge, so they aren't cut off on a 320-wide phone.
+
 ## [1.2.0]
 
 Search playback that follows your LIVE FEED choice, an AUTOPLAY switch, searching by radio and

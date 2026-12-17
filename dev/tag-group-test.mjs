@@ -32,6 +32,8 @@ console.log("tag options:", await p.$$eval("#tagPick input", i=>i.map(x=>x.value
 await p.check('#tagPick input[value="Fire Dispatch"]'); await p.check('#tagPick input[value="Law Dispatch"]'); await p.waitForTimeout(1200);
 console.log("2 tags:", await p.textContent("#tagPick summary"), "|", await st(), "|", await tagsCol());
 
+// 1.2.1: Groups sits right under Tags now, so the open Tags list covers it; tap elsewhere to close it.
+await p.click("#searchPanel h2"); await p.waitForTimeout(200);
 await p.click("#groupPick summary"); await p.waitForTimeout(200);
 console.log("tag list closed?", !(await p.$eval("#tagPick", d=>d.open)));
 await p.check('#groupPick input[value="Services"]'); await p.waitForTimeout(1200);

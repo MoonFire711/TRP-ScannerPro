@@ -47,7 +47,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 
 - An LCD-style display: 24-hour clock, system, tag, talkgroup name, its description (scrolling
   when too long for the line), TGID, unit ID and name,
-  frequency, talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
+  frequency (FREQ, or F where the line is narrow), talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
   3 seconds after the last one when nothing else is waiting (Settings > Backlight timeout: 0, 1, 3, 5,
   10 seconds or Always on). Double-tap it while nothing plays to
   light it for 5 seconds (not with Screen backlight off).
@@ -245,7 +245,12 @@ While it runs:
 
 ### Search
 
-- **Talkgroups** lists the system's talkgroups once a **System** is picked. Tick any number of
+- **Site** shows only one site's calls. It lists the sites in TRP's settings plus any other site
+  named on calls the app has loaded (an old site name, say); with All systems each is followed by
+  its system. TRP's call store can't search by site, so the app asks for that site's system and
+  keeps the site's calls, as it does for tags and groups (LOAD MORE reaches further back).
+- **Talkgroups** lists the system's talkgroups once a **System** is picked (with only one system,
+  it's picked for you and RESET keeps it). Tick any number of
   them. One talkgroup is looked up directly in TRP's call store. With several, the app pages
   through that system's calls and keeps the ticked ones, so a search of a large store can take a
   little longer.
@@ -265,7 +270,10 @@ While it runs:
 - **Unit ID or name**: a radio's ID (numbers only), or part of its name (yours, the recorder's, or
   the one on its calls). A name searches every radio that matches it, up to 20. The phone remembers
   radio names seen in calls, and reads the newest 5,000 calls in the store once when a name isn't
-  known yet.
+  known yet. Separate several units with commas (`Engine 7, Medic 1, 1234567`) to find calls from
+  any of them; in a list, numbers only are a unit ID. A name with a comma in it goes in quotes
+  (`"Smith, J"`); quotes only keep the comma in, and part of a name still matches. All together
+  search up to 20 radios.
 - **⟳** (next to AUTOPLAY) reloads the results with the newest calls without closing Search.
 - **AUTOPLAY** (next to COLUMNS, ticked at first): ticked, a line plays and then the newer results;
   unticked, only that line.

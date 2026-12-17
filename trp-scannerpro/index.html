@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.2.0">
+<link rel="stylesheet" href="style.css?v=1.2.1">
 </head>
 <body>
 <div id="app">
@@ -46,7 +46,7 @@
       </div>
       <div class="lcd-row"><span id="unitname" class="unitname"></span></div>
       <div class="lcd-row lcd-freq">
-        <span>F <b id="freq">0 Hz</b></span>
+        <span><span id="freqLabel">FREQ</span> <b id="freq">0 Hz</b></span>
         <span id="talk" class="talk">0:00</span>
       </div>
       <div class="lcd-row lcd-when">
@@ -126,10 +126,11 @@
     <label>From <input type="datetime-local" name="from"></label>
     <label>To <input type="datetime-local" name="to"></label>
     <label>System <select name="system"></select></label>
+    <label>Site <select name="site"></select></label>
     <div class="multi-field">Talkgroups <details class="multi" id="tgPick" data-find><summary>Pick a system first</summary><div class="multi-list"></div></details></div>
     <div class="multi-field">Tags <details class="multi" id="tagPick"><summary>All tags</summary><div class="multi-list"></div></details></div>
+    <label>Unit ID or name <input type="text" name="unit" placeholder="ID or radio name; commas for several" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
     <div class="multi-field">Groups <details class="multi" id="groupPick"><summary>All groups</summary><div class="multi-list"></div></details></div>
-    <label>Unit ID or name <input type="text" name="unit" placeholder="ID or radio name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
     <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
     <label>Sort <select name="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
     <label class="check"><input type="checkbox" name="emergency"> Emergency only</label>
@@ -262,23 +263,23 @@
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
-      <li>Tap anywhere once to turn on sound and to enter fullscreen mode. Mobile browsers may not play audio until you do.  The back button or back gesture takes you out of full screen mode until you tap the screen again.</li>
+      <li>Tap anywhere once to turn on sound and to enter fullscreen mode on Android. Mobile browsers may not play audio until you do.  The back button or back gesture takes you out of full screen mode until you tap the screen again.</li>
       <li>Tap <b>LIVE FEED</b> to start hearing new calls as they're recorded.</li>
       <li>A <b>long Press</b> means holding a key for about half a second. Keys with a long Press function have a small hint under their name.  Long Press the Rotate button to cycle the button colors.</li>
     </ul>
 
     <h3 id="g-keys">Keys</h3>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops all playback. During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.<br><b>Hold:</b> open your blotter page in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). On an iPhone or iPad, the hold shows an <b>OPEN BLOTTER</b> button for 5 seconds instead: tap it to open the page in Safari (iOS opens a page only from a tap). With no address set, holding LIVE FEED works like a tap.</dd>
+      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops the call playing (Search results keep playing). During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.<br><b>Hold:</b> open your blotter page (or any page you set) in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). On an iPhone or iPad, the hold shows an <b>OPEN BLOTTER</b> button for 5 seconds instead: tap it to open the page in Safari (iOS opens a page only from a tap). With no address set, holding LIVE FEED works like a tap.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> turn the screen backlight off or on (the same as Screen backlight off in Settings): while it's off, the display stays unlit during calls, and the playing line in the history and Search takes the unlit display's color. The choice is remembered.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The key shows <b>Day / Night</b>, and <b>Night mode</b> in Settings does the same. The choice is remembered.</dd>
       <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
-      <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
+      <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.  Multiple talkgroups can be avoided at a time.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
       <dt>SELECT TG</dt><dd><b>Tap:</b> open Select Talkgroups screen to choose which talkgroups play. Choices are remembered.<br><b>Hold:</b> turn every talkgroup back on without opening the Select Talkgroup screen. This also leaves a loaded scan list.</dd>
       <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. LIVE FEED is left as it is: when it's off, playback stops after the newest call.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
       <dt>SKIP NEXT</dt><dd><b>Tap:</b> end the call playing and go to the next one.<br><b>Hold:</b> while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback then carries on from there. With live or queued calls, a hold skips one call, like a tap.</dd>
       <dt>SEARCH</dt><dd><b>Tap:</b> open Search Recordings to find and play recorded calls.</dd>
-      <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT, then LANDSCAPE, then AUTO (follows the phone). AUTO is left out while the app is kept full screen: with Fullscreen on in Settings, and always in the app installed on your home screen (a saved AUTO becomes PORTRAIT there). Phones only. With Fullscreen off in Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made.<br><b>Hold:</b> change to the next key color/style.</dd>
+      <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT or LANDSCAPE, or AUTO (follows the phone) when the app isn't full screen (iPhone restricts this function).<br><b>Hold:</b> change to the next key color/style.</dd>
       <dt>VOL − / VOL +</dt><dd><b>Tap:</b> one step down or up (0 to 15). The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15).<br><b>Hold:</b> keep stepping until you let go. Once you let go, the volume bar's spot (bottom right) keeps the level: <b>Vol 1</b> to <b>Vol 14</b>, or <b>Vol Max</b> at 15. At volume 0 it reads a blinking, boxed <b>MUTE</b> instead, until the volume goes up again.</dd>
       <dt>⚙</dt><dd><b>Tap:</b> open Settings.</dd>
     </dl>
@@ -297,7 +298,7 @@
 
     <h3 id="g-display">Display</h3>
     <ul>
-      <li>From the top: the clock and Q: (calls waiting in the queue, up to 100; <b>Q:100+</b> means more are waiting and will be pulled in, oldest first, as the queue plays down; Q: blinks while queued calls are playing down), the system, the tag, the talkgroup name, its TGID and the talking unit's ID, the frequency, the talk time, and when the call was recorded.</li>
+      <li>From the top: the clock and Q: (calls waiting in the queue, up to 100; <b>Q:100+</b> means more are waiting and will be pulled in, oldest first, as the queue plays down; Q: blinks while queued calls are playing down), the system, the tag, the talkgroup name, its TGID and the talking unit's ID, the frequency (labeled <b>FREQ</b>, or <b>F</b> where the line is too narrow), the talk time, and when the call was recorded.</li>
       <li>Under the talkgroup name, a smaller line shows the talkgroup's <b>description</b> from the recorder's talkgroups file (empty when it has none). A description too long for the line scrolls slowly from right to left, round and round, so you can read all of it; the display never changes size for it.</li>
       <li>The display lights up during a call and stays lit for 3 seconds after the last recording finishes if no other recording is queued (change this with <b>Backlight timeout</b> in Settings). <b>Double-tap the display</b> while nothing plays to light it for 5 seconds, to read it more easily (not with Screen backlight off; if a call starts, the display goes back to lighting for the call and the backlight timeout after).</li>
       <li>The tags along the bottom show what's going on: KEYS LOCKED (hold PAUSE to unlock), LIVE, PAUSED, HOLD SYS, HOLD TG, AVOID (how many), REPLAY (playing from the history), SEARCH (playing search results), QUEUE (playing a call that waited in the queue), ALERT (an alert tone played before this call), EMERGENCY, ENC (encrypted) and PATCH (the call was on a patch).</li>
@@ -327,11 +328,12 @@
     <h3 id="g-search">Search</h3>
     <ul>
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
-      <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, talkgroups, tags, groups, unit, minimum length, sort, emergency, encrypted, patched calls and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
+      <li>Tap <b>FILTER</b> to open or fold the filters: dates, system, site, talkgroups, tags, unit, groups, minimum length, sort, emergency, encrypted, patched calls and download mode. Search opens with them folded. A yellow number on FILTER shows how many are set.</li>
       <li>Results update as you change filters, and every time Search opens they reload with the newest calls, using the filters that are set (while search results are still playing, the list stays as it is, so it shows what will play). Tap <b>⟳</b>, next to AUTOPLAY, to reload them at any time without closing Search; results already playing carry on to the end. Left of the queue count (Q:), <b>Live Feed On</b> in green or <b>Live Feed Off</b> in red shows whether LIVE FEED is on. <b>RESET</b>, at the bottom right below the filters, clears them all.</li>
-      <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups.</li>
+      <li><b>Site:</b> pick one site to see only its calls. With All systems, each site shows its system's name after it. The list has the recorder's sites plus any other site named on calls the app has loaded (such as an old site name).</li>
+      <li>Tick as many talkgroups, tags and groups as you like. Pick a system first to list its talkgroups (talkgroup numbers belong to a system). When the recorder has only one system, it's picked for you, and RESET keeps it.</li>
       <li><b>Include patched calls</b> (ticked at first): a ticked talkgroup's calls made while it was patched into another talkgroup are found too, even though the recorder files them under the patch's talkgroup. The phone remembers which patches each talkgroup was in from the calls it sees, and the first search for a talkgroup in a system also looks through the newest 5,000 calls in the recorder for patches. Untick it to see only calls on the ticked talkgroups themselves. Patch talkgroups the app has seen are also in the Talkgroups list as <b>Patch (number)</b> when they have no name, even if the recorder doesn't record unlisted talkgroups otherwise.</li>
-      <li><b>Unit ID or name:</b> type a radio's ID (numbers only) or part of its name: your name for it, the recorder's unit name or the name on its calls. A name finds every radio that matches it (up to 20). The phone remembers the radio names it sees in calls, and if a name isn't known yet, Search first looks through the newest 5,000 calls in the recorder for it.</li>
+      <li><b>Unit ID or name:</b> type a radio's ID (numbers only) or part of its name: your name for it, the recorder's unit name or the name on its calls. A name finds every radio that matches it (up to 20). The phone remembers the radio names it sees in calls, and if a name isn't known yet, Search first looks through the newest 5,000 calls in the recorder for it. <b>Several units:</b> separate them with commas, such as <i>Engine 7, Medic 1, 1234567</i>, to find calls from any of them (in a list, an entry of numbers only is a unit ID). A name with a comma in it goes in quotes, such as <i>"Smith, J"</i>. Quotes only keep the comma in; part of a name still matches, so <i>"Smith, J"</i> finds <i>Smith, John</i>. All the names together search up to 20 radios.</li>
       <li><b>Find a talkgroup:</b> the box at the top of the Talkgroups list shows only the talkgroups whose name (yours or the recorder's), ID or description has what you type, so you can tick or untick one quickly. Ticked talkgroups stay ticked while hidden. <b>CLEAR</b>, just under the box, unticks every talkgroup at once, hidden ones too. Closing the list clears the box.</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
       <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it. With <b>AUTOPLAY</b> ticked (next to COLUMNS; ticked at first and remembered), the newer results play after it; unticked, only that line plays. Unticking it while results play stops them once the call playing ends. Search never changes LIVE FEED: when it's on, new calls queue while results play, and the queue and live follow them; when it's off, playback simply stops. Encrypted calls that weren't decrypted can't be played. Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first, the full time and the TG number).</li>
@@ -346,7 +348,7 @@
       <li><b>Disable Volume Buttons</b>, under Key Beeps off: checked, VOL − and VOL + are grayed out and don't change the volume (the volume slider here still does). Off at first, and remembered.</li>
       <li><b>Alert tones</b>: ticked at first. Untick it to silence every alert tone without losing which talkgroups and units have one.</li>
       <li><b>PLAYBACK SPEED</b>, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the top of the display shows it in the middle, such as <b>SPD 1.5x</b>. The speed is remembered.</li>
-      <li><b>Keep the screen on</b> (needs the app opened over https://).  App not currently built with https available.</li>
+      <li><b>Keep the screen on</b> (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.</li>
       <li><b>Backlight timeout</b>: how long the display stays lit after a call ends: 0, 1, 3, 5 or 10 seconds, or <b>Always on</b> (it never goes out). 3 seconds at first. Screen backlight off overrides it.</li>
       <li><b>Screen backlight off</b>: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding HOLD SYS turns it on or off too.</li>
       <li><b>Night mode</b>, under Screen backlight off: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
@@ -365,7 +367,7 @@
       <li>On Android, the back button or back swipe on the main screen closes the app and stops playback, even with LIVE FEED on. To keep ScannerPro playing in the background, use the Home button or switch to another app instead.</li>
       <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST, while the app is playing or LIVE FEED is on.</li>
       <li>For playback to keep going with the screen off on Android, set your browser's battery use to <b>Unrestricted</b> (Settings → Apps → your browser → Battery) otherwise your app may close.  This can cause higher battery usage.</li>
-      <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.</li>
+      <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.  On iPhone, use the share option to save the app to your home screen.</li>
       <li>Your talkgroup choices, volume, playback speed, key style and settings are saved on this phone only.</li>
     </ul>
     <h3 id="g-computer">On a computer</h3>
@@ -374,7 +376,7 @@
       <li><b>Resize the display and keys:</b> drag the divider between them and the right-hand panel. They start at phone size and can't get smaller, or so large that the keys run off the screen. Double-click the divider for the automatic size again. With the divider selected (Tab), the arrow keys resize too. The size is saved, included in BACKUP SETTINGS, and cleared by RESET APP.</li>
       <li><b>SEARCH</b>, <b>SELECT TG</b>, Settings and its screens all open in that right-hand panel, so the display and keys stay in view and can be used. Close the screen to see the history again.</li>
       <li>The history and Search lines show more fields at first; any number can be picked under HISTORY COLUMNS and Search's COLUMNS, kept apart from the phone's choices. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
-      <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. ROTATE does nothing on a computer.</li>
+      <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer (holding it still changes the key style).</li>
     </ul>
     <h3 id="g-iphone">iPhone and iPad</h3>
     <ul>
@@ -396,6 +398,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.2.0"></script>
+<script type="module" src="app.js?v=1.2.1"></script>
 </body>
 </html>
