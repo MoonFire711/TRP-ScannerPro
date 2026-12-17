@@ -496,6 +496,7 @@ body.night.backlight-off .history tr.now td, body.night.backlight-off .results t
 .list-name { font-size: 11px; color: #ffd21f; letter-spacing: .04em; text-transform: none; }
 .tg-btn .bell { font-style: normal; color: #ffd21f; }
 .tg-btn .renamed { font-style: normal; color: #ffd21f; } /* your own name is set (1.2.0), like the bell for a tone */
+.tg-btn .flagmark, #unitList .flagmark { font-style: normal; color: #ffd21f; } /* a flag is set (1.2.2): its colored flag alone */
 .unit-add { display: flex; gap: 6px; margin: 10px 0; }
 .unit-add select, .unit-add input { min-width: 0; padding: 7px 8px; font-size: 13px; color: #e8e8e8; background: #1d2025; border: 1px solid #343840; border-radius: 8px; }
 .unit-add select { flex: 1.2; }
@@ -534,3 +535,65 @@ body.desktop.search-docked #searchPanel { padding-top: 8px; border: 1px solid #2
 /* Settings > RESET APP and its RESET button: red lettering, so it isn't pressed by mistake. */
 .reset-app-btn, .sheet .small-key.danger { color: #ff8a80; }
 body.desktop .sheet-wrap, body.desktop .toast { zoom: var(--desk-z, 1); }
+
+/* Flags (1.2.2): a small flag on a pole before a flagged talkgroup's or radio's name. Colored in the
+   history, the Search lines and the boxes; on the display, the display's own ink (a mask). */
+.tflag { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .2em; vertical-align: -.22em; background: center / contain no-repeat; }
+.tflag.f-orange { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%23f0973a%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-green { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%235fdc7a%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-blue { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%236a9cf0%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-cyan { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%235adbe8%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-red { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%23f06a6a%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-purple { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%23b47cf2%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-yellow { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%23f5dc55%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tflag.f-white { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22 fill=%22%23c3c8cf%22 stroke=%22%23111%22 stroke-width=%22.6%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22 fill=%22%23f4f6f8%22 stroke=%22%23111%22 stroke-width=%22.8%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.lcd-row.lcd-named { justify-content: flex-start; gap: 0; }
+.lcd-row > .lcd-flag { flex: none; width: .8em; height: .8em; margin-right: .22em; align-self: center; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221.9%22 y=%221%22 width=%221.6%22 height=%2214.2%22 rx=%22.8%22/%3E%3Cpath d=%22M4 2.2C6.4 1 8.4 3.4 10.8 2.2S14 1.6 14.6 2v6.6c-1.2-.4-2.4.2-3.8.8C8.4 10.6 6.4 8.2 4 9.4z%22/%3E%3C/svg%3E") center / contain no-repeat; }
+.lcd-row > .lcd-flag[hidden] { display: none; }
+.tgflag { font-size: 28px; }
+body.landscape .tgflag { font-size: 22px; }
+.unitflag { font-size: 13px; opacity: .85; }
+.lcd-row > .unitflag { width: 1em; height: 1em; }
+.sheet .flag-choices { grid-template-columns: repeat(3, 1fr); }
+.sheet .flag-choices .choice { padding: 8px; }
+
+/* Display look: green or amber monochrome (HOLD TG + ROTATE). After Night mode so it wins. */
+body.retro-green { --rt: 110, 255, 120; --rt-bg: #061409; }
+body.retro-amber { --rt: 255, 178, 48; --rt-bg: #150c02; }
+body.retro .lcd {
+  color: rgba(var(--rt), .34); text-shadow: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px), var(--rt-bg);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 1px 0 rgba(255, 255, 255, .06);
+}
+body.retro .lcd.lit, body.retro .lcd.egg {
+  color: rgb(var(--rt));
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 45%, rgba(var(--rt), .12), transparent 75%), var(--rt-bg);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 0 16px rgba(var(--rt), .28);
+  text-shadow: 0 0 4px rgba(var(--rt), .55), 2px 0 0 rgba(var(--rt), .16), -1px 0 1px rgba(var(--rt), .1);
+}
+body.retro .lcd.lit.paused { animation-name: rtpulse; }
+@keyframes rtpulse { 50% { filter: brightness(.72); } }
+body.retro.night .lcd { color: rgba(var(--rt), .24); }
+body.retro.night .lcd.lit, body.retro.night .lcd.egg { color: rgba(var(--rt), .7); box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 0 8px rgba(var(--rt), .14); text-shadow: 0 0 3px rgba(var(--rt), .35), 2px 0 0 rgba(var(--rt), .1); }
+body.retro .flag.alert { background: rgb(var(--rt)); border-color: rgb(var(--rt)); color: var(--rt-bg); text-shadow: none; }
+body.retro .history tr.now td, body.retro .results tr.now td { background: var(--rt-bg); color: rgb(var(--rt)); text-shadow: 0 0 4px rgba(var(--rt), .5); }
+body.retro.night .history tr.now td, body.retro.night .results tr.now td { color: rgba(var(--rt), .75); text-shadow: none; }
+body.retro.backlight-off .history tr.now td, body.retro.backlight-off .results tr.now td { background: var(--rt-bg); color: rgba(var(--rt), .45); text-shadow: none; }
+/* 12:00 AM */
+#lcd.glitch { animation: lcdglitch 2.4s steps(1, end) 1; }
+@keyframes lcdglitch {
+  0% { filter: brightness(.2); transform: none; } 6% { filter: brightness(1.5); transform: translateX(3px) skewX(-4deg); }
+  10% { filter: brightness(.3); transform: none; } 16% { filter: brightness(1.2) contrast(1.6); transform: translateX(-4px); }
+  22% { filter: brightness(.1); } 30% { filter: brightness(1.4) hue-rotate(40deg); transform: skewX(6deg) translateY(1px); }
+  36% { filter: brightness(.5); transform: none; } 44% { filter: brightness(1.1) contrast(2); transform: translateX(2px) scaleY(.96); }
+  52% { filter: brightness(.15); } 60% { filter: brightness(1.3); transform: translateX(-2px) skewX(-3deg); }
+  70% { filter: brightness(.4); transform: none; } 80% { filter: brightness(1.2); } 88% { filter: brightness(.6); } 100% { filter: none; transform: none; }
+}
+.lcd-msg {
+  position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 12px; border-radius: 9px; background: inherit; color: inherit; font-family: var(--mono); font-size: 20px; font-weight: 800; letter-spacing: .06em;
+}
+.lcd-msg .msg-line { display: inline-block; max-width: 100%; text-align: left; white-space: nowrap; }
+.lcd-msg .msg-cursor::after { content: "\2588"; animation: msgblink 1s steps(1, end) infinite; }
+.lcd-msg[hidden] { display: none; }
+@keyframes msgblink { 50% { opacity: 0; } }

@@ -18,7 +18,7 @@ ok("still line: 6 cells, hh:mm", row.length === 6 && /^\d\d:\d\d$/.test(row[2]),
 ok("header has no TG", !(await p.$eval(".results thead", t => [...t.querySelectorAll("th")].map(x=>x.textContent))).includes("TG"));
 await p.tap('#results tr[data-i="0"] button.play-btn'); await p.waitForTimeout(1200);
 const strip = await p.$eval('#results tr.now .strip-run span', s => s.textContent);
-ok("playing line: hh:mm:ss and TG", /\d\d:\d\d:\d\d/.test(strip) && /\d+$/.test(strip.trim()), strip);
+ok("playing line: hh:mm:ss, TG then system (1.2.2 order)", /\d\d:\d\d:\d\d/.test(strip) && /  \d+  (metro|county)$/.test(strip.trim()), strip);
 await p.tap('#results tr.now button.play-btn'); await p.waitForTimeout(500);
 const back = await p.$eval('#results tr[data-i="0"]', r => [...r.cells].map(c => c.textContent));
 ok("stopped line back to hh:mm", back.length === 6 && /^\d\d:\d\d$/.test(back[2]), back.join(" | "));

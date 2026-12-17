@@ -4,15 +4,23 @@ import { chromium } from "playwright";
 // patched calls to find (1.2.0). Pass the folder to write to:
 //   EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
-// main.png, glowing-keys.png, night-mode.png, select.png (a scan list loaded, alert tones set and a talkgroup renamed),
-// unit-name.png (the display held: naming the radio talking) and desktop.png (1440x900 with a
+// main.png, glowing-keys.png, night-mode.png (since 1.2.2 with flags on two talkgroups and a radio),
+// select.png (a scan list loaded, alert tones and flags set and a talkgroup renamed),
+// unit-name.png (the display held: naming the radio talking, with a tone and a flag) and desktop.png (1440x900 with a
 // mouse: the desktop layout with Search on the right; it replaced search.png in 1.1.0; since 1.2.0
 // Search has Metro PD Dispatch ticked and plays one of its patched calls).
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const p = await ctx.newPage();
-await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(1200);
+await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(600);
+// 1.2.2: flags on Metro PD Dispatch (red) and County EMS (green), and on Unit 12 (blue) in Metro,
+// so the display, the history and Select TG show them.
+await p.evaluate(() => {
+  localStorage.setItem("ts.tgFlags", JSON.stringify({ "metro:1001": "red", "county:501": "green", "metro:2001": "orange" }));
+  localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } }));
+});
+await p.reload(); await p.waitForTimeout(1200);
 await p.tap(".face"); await p.waitForTimeout(300); // the first tap turns on sound
 await p.tap('[data-act="live"]');
 await p.waitForTimeout(Number(process.env.WAIT ?? 30000)); // let the queue fill
@@ -53,14 +61,16 @@ for (let i = 0; i < 80 && (await p.textContent("#uid")) !== "1234567"; i++) awai
 await p.tap('[data-act="pause"]'); await p.waitForTimeout(400);
 const bx = await p.locator("#lcd").boundingBox();
 await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(400);
-await p.fill("#unitNameBox", "Engine 7"); await p.click('#sheet [data-tone="chirp"]'); await p.evaluate(() => document.activeElement?.blur());
+await p.fill("#unitNameBox", "Engine 7"); await p.click('#sheet [data-tone="chirp"]'); await p.click('#sheet [data-flag="blue"]'); await p.evaluate(() => document.activeElement?.blur());
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/unit-name.png` }); console.log("wrote unit-name.png");
 await ctx.close();
 // The desktop layout: the scanner on the left, Search (Metro PD Dispatch ticked, with its patched
 // calls: Include patched calls is ticked at first) on the right, a patched call playing.
 const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-await d.goto(process.env.URL ?? "http://localhost:8099/"); await d.waitForTimeout(1200);
+await d.goto(process.env.URL ?? "http://localhost:8099/"); await d.waitForTimeout(600);
+await d.evaluate(() => { localStorage.setItem("ts.tgFlags", JSON.stringify({ "metro:1001": "red" })); localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } })); }); // 1.2.2: flags in Search
+await d.reload(); await d.waitForTimeout(1200);
 await d.click(".face .lcd"); await d.waitForTimeout(300);
 await d.click('[data-act="live"]'); await d.waitForTimeout(Number(process.env.WAIT ?? 30000) / 2);
 await d.click('[data-act="search"]'); await d.waitForSelector('#results tr[data-i="4"]', { state: "attached", timeout: 15000 });

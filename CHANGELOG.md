@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.2.2]
+
+Colored flags for talkgroups and radios, new default columns, Settings in a new order, and the
+EMERG / ENC column renamed Status. Anything not listed below works as in 1.2.1.
+
+### Added
+- **Flags.** The boxes that set a talkgroup's name and alert tone (hold it in Select Talkgroups)
+  and a radio's name and alert tone (hold the display) have a new **FLAG** choice under ALERT TONE:
+  Off, or orange, green, blue, cyan, red, purple, yellow or white (the key styles' colors, but
+  picked on their own). A flagged talkgroup or radio gets a small flag on a pole right before its
+  name: in its color in the history and in Search's still and scrolling lines, and in the
+  display's own ink on the display's talkgroup and unit lines. No extra column is needed: the flag
+  goes in the Talkgroup name and Unit names fields. A flagged radio with no name at all shows by
+  its unit ID in the Unit names field. Flags are in the backup and cleared by RESET APP.
+- **Marks in Select Talkgroups.** A flagged talkgroup shows its colored flag under its name, next to
+  the 🔔 of an alert tone and "renamed".
+- **Flags in Settings > UNIT NAMES/FLAGS.** Each radio's flag shows after its name; a radio with only
+  a flag set is listed too.
+
+### Changed
+- **Default columns (phones and tablets).** Search's still line: date, time, name, system, length.
+  The scrolling line (also on a computer): date, time (hh:mm:ss), length, name, TG number, system.
+  The history: time, name, unit names, length. Anyone who never changed their columns gets the new
+  ones; columns you picked yourself are kept. A computer's own still-line and history defaults are
+  unchanged.
+- **Status column.** The "EMERG / ENC flags" field is now called **Status (EMERG / ENC)**, headed
+  Status, so it isn't confused with the new flags. Saved choices keep it.
+- **Settings order.** The options now run Key Beeps off, Disable Volume Buttons, Night mode, Screen
+  backlight off, Backlight timeout, Keep the screen on, Fullscreen, Alert tones. UNIT NAMES is now
+  **UNIT NAMES/FLAGS** (and its page Unit Names/Flags).
+- **Select Talkgroups marks.** The alert-tone mark is now the 🔔 alone, without the tone's name.
+- Wording: Select Talkgroups' note says a held talkgroup can be named, given an alert tone or
+  flagged; the Alert tones note says "radios you've given one" instead of "flagged".
+
 ## [1.2.1]
 
 Search can take several units and filter by site, picks the only system by itself, and the

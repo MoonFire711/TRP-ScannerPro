@@ -54,7 +54,7 @@ ok("tone picked: saved", (await ls("alertTgs"))?.[K] === "double");
 ok("tone picked: marked", await p.evaluate(() => document.querySelector('#sheet [data-tone="double"]').classList.contains("on")));
 await p.click("#sheet [data-done]"); await p.waitForTimeout(300);
 ok("DONE: box closed, Select TG still open", !(await sheetOpen()) && !(await p.evaluate(() => document.getElementById("selectPanel").hidden)));
-ok("bell on the line", /🔔 Double chirp/.test(await p.textContent(`.tg-btn[data-tg="${K}"]`)));
+ok("bell on the line, icon only (1.2.2)", await p.evaluate((k) => { const b = document.querySelector(`.tg-btn[data-tg="${k}"] .bell`); return b?.textContent === "🔔" && b.title === "Alert tone: Double chirp"; }, K));
 await p.tap(`.tg-btn[data-tg="${K}"]`); await p.waitForTimeout(200);
 ok("a tap still toggles the line", (await dot(K)) !== before);
 await p.tap(`.tg-btn[data-tg="${K}"]`); await p.waitForTimeout(200);

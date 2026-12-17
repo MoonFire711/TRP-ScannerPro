@@ -1,9 +1,9 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.1";
-import { StreamPlayer } from "./player.js?v=1.2.1";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.2";
+import { StreamPlayer } from "./player.js?v=1.2.2";
 
-const VERSION = "1.2.1";
+const VERSION = "1.2.2";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -75,6 +75,22 @@ function setNight(on) {
   const box = document.getElementById("nightOpt");
   if (box) box.checked = on;
 }
+// Display look: "" (as set by Night mode), "green" or "amber". Kept in this browser.
+const RETRO = ["", "green", "amber"];
+let retro = RETRO.includes(pref.get("retroLcd", "")) ? pref.get("retroLcd", "") : "";
+function applyRetro() {
+  document.body.classList.toggle("retro", !!retro);
+  for (const c of RETRO.slice(1)) document.body.classList.toggle(`retro-${c}`, retro === c);
+}
+applyRetro();
+function nextRetro() {
+  retro = RETRO[(RETRO.indexOf(retro) + 1) % RETRO.length];
+  if (retro) pref.set("retroLcd", retro);
+  else {
+    try { localStorage.removeItem("ts.retroLcd"); } catch { /* private mode */ }
+  }
+  applyRetro();
+}
 // Settings > Screen backlight off: the display doesn't light up while calls play.
 let backlightOff = pref.get("backlightOff", false);
 // body.backlight-off: the playing line in the history and Search takes the unlit display's color too.
@@ -103,18 +119,36 @@ let alertTgs = objPref("alertTgs"); // tgKey → tone
 // Unit names set on this phone, and unit alerts: "system:unit ID" → { name?, alert? }. A name set
 // here wins over the recording's own tag and the recorder's unit list.
 let units = objPref("unitNames");
+// Flags (1.2.2): a small flag on a pole before a talkgroup's or a radio's name, set in the same box
+// as its alert tone. Colored in the history, the Search lines and the boxes; on the display it's
+// drawn in the display's own ink, like the rest of its text. The colors match the key styles' but
+// aren't tied to them. Talkgroup flags: tgKey → color (ts.tgFlags); a radio's is kept with its name.
+const FLAGS = { orange: "Orange", green: "Green", blue: "Blue", cyan: "Cyan", red: "Red", purple: "Purple", yellow: "Yellow", white: "White" };
+let tgFlags = objPref("tgFlags");
+const flagOf = (v) => (Object.hasOwn(FLAGS, v) ? v : "");
+const tgFlag = (sys, tg) => flagOf(tgFlags[tgKey(sys ?? "", tg)]);
+const unitFlag = (sys, uid) => flagOf(myUnit(sys, uid)?.flag);
+// A colored flag for a list cell or a box (no text, so a cell's text and its search are unchanged).
+const flagHtml = (c) => (flagOf(c) ? `<i class="tflag f-${c}" role="img" aria-label="${FLAGS[c]} flag"></i>` : "");
+function setTgFlag(k, c) {
+  if (flagOf(c)) tgFlags[k] = c;
+  else delete tgFlags[k];
+  pref.set("tgFlags", tgFlags);
+  scheduleDraw();
+}
 let alertsOn = pref.get("alertsOn", true) !== false;
 const unitKey = (sys, uid) => `${sys ?? ""}:${uid}`;
 const myUnit = (sys, uid) => units[unitKey(sys, uid)];
 function unitLabel(sys, u) {
   return myUnit(sys, u.src)?.name || u.tag || rec.unitName(sys, u.src) || "";
 }
-function setUnit(sys, uid, { name = "", alert = "" }) {
+function setUnit(sys, uid, { name = "", alert = "", flag = "" }) {
   const k = unitKey(sys, uid);
   name = String(name).trim().slice(0, 40);
   if (!TONES[alert]) alert = "";
-  if (!name && !alert) delete units[k];
-  else units[k] = { ...(name ? { name } : {}), ...(alert ? { alert } : {}) };
+  flag = flagOf(flag);
+  if (!name && !alert && !flag) delete units[k];
+  else units[k] = { ...(name ? { name } : {}), ...(alert ? { alert } : {}), ...(flag ? { flag } : {}) };
   pref.set("unitNames", units);
   scheduleDraw();
 }
@@ -435,7 +469,7 @@ function backlightOn() {
   }
   if (playing) afterglowUntil = tapGlowUntil = 0;
   wasPlaying = playing;
-  return playing || Date.now() < afterglowUntil || Date.now() < tapGlowUntil;
+  return playing || Date.now() < afterglowUntil || Date.now() < tapGlowUntil || Date.now() < nightMsgUntil;
 }
 function setBacklightTimeout(v) {
   backlightTimeout = BACKLIGHT_TIMEOUTS.includes(v) ? v : "3";
@@ -454,6 +488,7 @@ $("backlightTimeoutOpt").addEventListener("change", (e) => {
 // then the usual 3 s afterglow. A hold (unit names) doesn't light it; Keys Locked doesn't stop it,
 // since the display isn't a key.
 const TAP_GLOW_MS = 5000;
+let nightMsgUntil = 0; // see checkNight
 let tapGlowUntil = 0;
 let tapGlowTimer = null;
 let lastLcdTap = 0;
@@ -506,6 +541,7 @@ function draw() {
     setText("systype", SYSTYPE[r.system_type] ?? "");
     setText("tag", tgTag(r) || " ");
     setText("tgname", tgName(r));
+    $("tgflag").hidden = !tgFlag(r.short_name, r.talkgroup);
     drawDesc(tgDesc(r));
     setText("tgid", String(r.talkgroup));
     setText("freq", r.freq ? `${hz.format(r.freq)} Hz` : "—");
@@ -518,6 +554,7 @@ function draw() {
     setText("systype", "");
     setText("tag", "TAG");
     setText("tgname", "TALKGROUP");
+    $("tgflag").hidden = true;
     drawDesc("");
     setText("tgid", "0");
     setText("freq", "0 Hz");
@@ -537,6 +574,7 @@ function drawTick() {
     setText("talk", "0:00");
     setText("uid", "0");
     setText("unitname", "");
+    $("unitflag").hidden = true;
     fitFreqLabel();
     return;
   }
@@ -546,6 +584,7 @@ function drawTick() {
   const u = currentUnit(r, t);
   setText("uid", u ? String(u.src) : "0");
   setText("unitname", u ? unitLabel(r.short_name, u) : "");
+  $("unitflag").hidden = !(u && unitFlag(r.short_name, u.src));
   updatePosition(t, total);
   fitFreqLabel();
 }
@@ -580,6 +619,7 @@ function drawFlags() {
   if (r?.emergency) f.push(["EMERGENCY", "alert"]);
   if (r?.encrypted) f.push(["ENC"]);
   if (r?.patched_talkgroups?.length) f.push(["PATCH"]);
+  if (stats.calls >= 1000 && stats.calls < 1100) f.push(["1000 CALLS"]);
   const html = f.map(([t, c]) => `<span class="flag ${c ?? ""}">${esc(t)}</span>`).join("");
   if ($("flags").innerHTML !== html) $("flags").innerHTML = html;
 }
@@ -591,7 +631,7 @@ function drawHistory() {
   const rows = scanner.played.slice(0, 100).map((e, i) => {
     const r = e.record;
     const d = startOf(r);
-    return `<tr data-i="${i}" class="${e.path === now ? "now" : ""}">${ids.map((id) => `<td class="c-${id}">${esc(String(COL[id].get(r, d) ?? ""))}</td>`).join("")}</tr>`;
+    return `<tr data-i="${i}" class="${e.path === now ? "now" : ""}">${ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], r, d)}</td>`).join("")}</tr>`;
   });
   while (rows.length < 3) rows.push(`<tr class="empty">${ids.map((id, k) => `<td class="c-${id}">${k ? "" : "-"}</td>`).join("")}</tr>`);
   const html = rows.join("");
@@ -1240,10 +1280,56 @@ for (const act of Object.keys(holdActions)) {
   k.addEventListener("contextmenu", (ev) => {
     if (act === "live" && !blotterUrl) return; // no blotter: as before 1.0.0
     ev.preventDefault(); // no long-press menu
+    if (pairHeld && (act === "holdTg" || act === "orient")) return; // held together (below)
     if (lockedOut(k)) return; // Lock Keys
     holdKey = k;
     longPress();
   });
+}
+
+// HOLD TG and ROTATE held together: the display's look (off, green, amber). Neither key's own hold
+// or tap happens then; each held alone is unchanged. Touch is followed by touch events (Firefox
+// cancels the pointer at its long-press point), a mouse or pen by pointer events.
+let pairHeld = false;
+{
+  const pair = ["holdTg", "orient"];
+  const down = new Set();
+  let timer = null;
+  let swallow = new Set(); // their releases after the pair fired aren't taps
+  const press = (act) => {
+    down.add(act);
+    if (!pair.every((a) => down.has(a))) return;
+    pairHeld = true;
+    clearTimeout(holdTimer); // neither key's own hold
+    holdKey = null;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!pair.every((a) => down.has(a)) || keysLocked || layoutEditing) return;
+      swallow = new Set(pair);
+      swallowKey = null;
+      nextRetro();
+      beep(true);
+      setTimeout(() => beep(true), 90);
+      navigator.vibrate?.(40);
+      scheduleDraw();
+    }, 600);
+  };
+  const release = (act) => {
+    down.delete(act);
+    pairHeld = false;
+    clearTimeout(timer);
+  };
+  for (const act of pair) {
+    const k = document.querySelector(`[data-act="${act}"]`);
+    k.addEventListener("touchstart", () => press(act), { passive: true });
+    for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, () => release(act));
+    k.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && press(act));
+    for (const e of ["pointerup", "pointercancel"]) k.addEventListener(e, (ev) => ev.pointerType !== "touch" && release(act));
+    k.addEventListener("click", (ev) => {
+      if (!swallow.delete(act)) return;
+      ev.stopImmediatePropagation();
+    }, true);
+  }
 }
 
 // VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
@@ -1525,7 +1611,7 @@ function drawTalkgroups() {
         lastTag = t.tag;
       }
       const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
-      html += `<button class="tg-btn" data-tg="${esc(t.key)}"><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell">🔔 ${esc(TONES[alertTgs[t.key]] ?? "")}</i>` : ""}</span></button>`;
+      html += `<button class="tg-btn" data-tg="${esc(t.key)}"><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span></button>`;
     }
     html += `</div></div>`;
   }
@@ -2065,7 +2151,7 @@ async function runSearch(more = false) {
         search.done = true;
         drawResults();
         const names = f.unitNames.map((n) => `"${n}"`).join(", ");
-        status.textContent = `No radio named ${names} in your unit names, the recorder's or recent calls. Search by unit ID, or name the radio in Settings > UNIT NAMES.`;
+        status.textContent = `No radio named ${names} in your unit names, the recorder's or recent calls. Search by unit ID, or name the radio in Settings > UNIT NAMES/FLAGS.`;
         return;
       }
     }
@@ -2111,12 +2197,13 @@ function drawResults() {
         ? `<a class="play-btn" href="${esc(rec.callUrl(e, "wav"))}" download="${esc(`${r.short_name}-${r.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.wav`)}" aria-label="Download">⬇</a>`
         : `<button class="play-btn" data-i="${i}" aria-label="Play">▶</button>`;
       // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
+      // The strip is HTML since 1.2.2 (its flags); each field escaped.
       const strip = cols.strip
         .map((id) => COL[id])
-        .map((c) => (c.strip ?? c.get)(r, d))
-        .filter((v) => v != null && v !== "")
+        .map((c) => (c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d)))
+        .filter((v) => v !== "")
         .join("  "); // two spaces between fields; the wider gap before it repeats is the strip's own padding
-      const cells = cols.still.map((id) => `<td>${esc(String(COL[id].get(r, d) ?? ""))}</td>`).join("");
+      const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d)}</td>`).join("");
       return `<tr data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
     })
     .join("");
@@ -2150,7 +2237,7 @@ let scrollSpeed = SCROLL_SPEEDS[pref.get("scrollSpeed", "normal")] ? pref.get("s
 function startRowScroll(tr) {
   if (tr._scrollCells) return;
   const cells = [...tr.cells].slice(1);
-  const text = tr.dataset.strip ?? cells.map((td) => td.textContent).join("   ");
+  const html = tr.dataset.strip ?? cells.map((td) => esc(td.textContent)).join("   ");
   const width = tr.clientWidth;
   if (!width) return; // panel hidden: try again on the next tick
   tr._scrollCells = cells;
@@ -2163,7 +2250,7 @@ function startRowScroll(tr) {
   const run = document.createElement("span");
   run.className = "strip-run";
   const a = document.createElement("span");
-  a.textContent = text;
+  a.innerHTML = html; // built by drawResults from escaped fields and the app's own flag tags
   const b = a.cloneNode(true); // second copy follows the first so the loop has no gap
   run.append(a, b);
   box.append(run);
@@ -2410,6 +2497,22 @@ const unitNames = (r) => {
   const names = list.filter((u) => u.src > 0).map((u) => unitLabel(r.short_name, u));
   return [...new Set(names.filter(Boolean))];
 };
+// The Unit names cell with flags (1.2.2): each flagged radio's flag before its name, and a flagged
+// radio with no name shown by its unit ID, so its flag isn't lost.
+function unitNamesHtml(r) {
+  const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
+  const seen = new Set();
+  const out = [];
+  for (const u of list) {
+    if (!(u.src > 0)) continue;
+    const f = unitFlag(r.short_name, u.src);
+    const name = unitLabel(r.short_name, u) || (f ? String(u.src) : "");
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push(flagHtml(f) + esc(name));
+  }
+  return out.join(", ");
+}
 const mhz = (f) => (f / 1e6).toFixed(5).replace(/0$/, "");
 const COLUMNS = [
   { id: "date", label: "Date (mm/dd)", head: "Date", get: (r, d) => mmdd(d) },
@@ -2419,17 +2522,19 @@ const COLUMNS = [
   { id: "system", label: "System", head: "System", get: (r) => r.short_name },
   { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
   { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
-  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r) },
+  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r), html: (r) => flagHtml(tgFlag(r.short_name, r.talkgroup)) + esc(tgName(r)) },
   { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
   { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
   { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
   { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
-  { id: "unitNames", label: "Unit names", head: "Unit names", get: (r) => unitNames(r).join(", ") },
+  { id: "unitNames", label: "Unit names", head: "Unit names", get: (r) => unitNames(r).join(", "), html: unitNamesHtml },
   { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
-  { id: "flags", label: "EMERG / ENC flags", head: "Flags", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
+  { id: "flags", label: "Status (EMERG / ENC)", head: "Status", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
 ];
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
+// A cell's HTML: html() where a field has one (flags), else its text, escaped.
+const cellHtml = (c, r, d) => (c.html ? c.html(r, d) : esc(String(c.get(r, d) ?? "")));
 // A computer (a window 1000px or wider, with a mouse) has room for more: any number of fields in
 // the history and in Search, and more
 // shown at first. Taken when the app opens; phones and tablets keep 5 and the defaults below.
@@ -2441,13 +2546,14 @@ const HIST_MAX = DESK_COLS ? COLUMNS.length : 5; // the history list
 const COL_DEFAULTS = DESK_COLS
   ? {
       still: ["date", "time", "len", "system", "tag", "name", "tg", "unitNames"],
-      strip: ["date", "timeSec", "len", "system", "name", "tg"],
+      strip: ["date", "timeSec", "len", "name", "tg", "system"], // shared with phones; new order in 1.2.2
       history: ["time", "name", "system", "tag", "tg", "unitNames", "len"],
     }
   : {
-      still: ["date", "time", "len", "system", "name"],
-      strip: ["date", "timeSec", "len", "system", "name", "tg"],
-      history: ["time", "name", "system", "tg", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS); Name second since 1.1.0
+      // 1.2.2: new still and strip orders. Anyone on the defaults (nothing saved) gets these.
+      still: ["date", "time", "name", "system", "len"],
+      strip: ["date", "timeSec", "len", "name", "tg", "system"],
+      history: ["time", "name", "unitNames", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS); Name second since 1.1.0; Unit names in place of System and TG since 1.2.2
     };
 const COL_MAX = { still: STILL_MAX, history: HIST_MAX, strip: Infinity };
 // A computer keeps its own history and still-line choices (ts.cols.desk.*), apart from the phone's,
@@ -3370,6 +3476,10 @@ addEventListener("popstate", (ev) => {
 
 const toneChoices = (cur) =>
   `<div class="choices">${[["", "Off"], ...Object.entries(TONES)].map(([v, t]) => `<button type="button" class="choice${(cur || "") === v ? " on" : ""}" data-tone="${v}">${t}</button>`).join("")}</div>`;
+// The flag choices (1.2.2): Off and the colors, each with its flag.
+const flagChoices = (cur) =>
+  `<div class="choices flag-choices">${[["", "Off"], ...Object.entries(FLAGS)].map(([v, t]) => `<button type="button" class="choice${flagOf(cur) === v ? " on" : ""}" data-flag="${v}">${flagHtml(v)}${t}</button>`).join("")}</div>`;
+const markFlag = (v) => $("sheetBody").querySelectorAll("[data-flag]").forEach((b) => b.classList.toggle("on", b.dataset.flag === v));
 const markTone = (v) => $("sheetBody").querySelectorAll("[data-tone]").forEach((b) => b.classList.toggle("on", b.dataset.tone === v));
 
 // Select TG: a talkgroup held names it (1.2.0) and picks its alert tone.
@@ -3387,10 +3497,18 @@ function pickTgAlert(btn) {
   // comes up; what's typed is kept as it's typed, and an empty box puts the recorder's name back.
   openSheet(name, `<div class="sheet-tg" data-tg="${esc(k)}"><p class="sub">${esc(systemLabel(k.split(":")[0]))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
     <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">
-    <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(alertTgs[k])}<div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div></div>`, (ev) => {
+    <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(alertTgs[k])}
+    <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(tgFlags[k])}<div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div></div>`, (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.done !== undefined) return closeSheet();
+    if (b.dataset.flag !== undefined) {
+      setTgFlag(k, b.dataset.flag);
+      markFlag(flagOf(b.dataset.flag));
+      beep(!!b.dataset.flag);
+      drawTalkgroups(); // the line's flag mark (1.2.2), like its bell
+      return;
+    }
     if (b.dataset.tone === undefined) return;
     setTgAlert(k, b.dataset.tone);
     markTone(b.dataset.tone);
@@ -3543,9 +3661,11 @@ function editUnit(sys, uid) {
   const u = myUnit(sys, uid) ?? {};
   const theirs = rec.unitName(sys, uid) || "";
   let tone = u.alert ?? "";
+  let flag = flagOf(u.flag);
   openSheet(`Unit ${uid}`, `<p class="sub">${esc(systemLabel(sys))}${theirs ? ` · recorder's name: ${esc(theirs)}` : " · no name from the recorder"}</p>
     <label class="field" for="unitNameBox">NAME</label><input type="text" id="unitNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(u.name ?? "")}" placeholder="${esc(theirs || "Name this radio")}">
     <label class="field">ALERT TONE</label>${toneChoices(tone)}
+    <label class="field">FLAG</label>${flagChoices(flag)}
     <div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div>`, (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
@@ -3554,15 +3674,19 @@ function editUnit(sys, uid) {
       markTone(tone);
       if (tone) playTone(tone);
       else beep(false);
+    } else if (b.dataset.flag !== undefined) {
+      flag = flagOf(b.dataset.flag);
+      markFlag(flag);
+      beep(!!flag);
     } else if (b.dataset.cancel !== undefined) closeSheet();
     else if (b.dataset.clear !== undefined) {
       setUnit(sys, uid, {});
       beep(false);
-      toast(`Unit ${uid}: your name and alert removed`);
+      toast(`Unit ${uid}: your name, alert and flag removed`);
       closeSheet();
       drawUnits();
     } else if (b.dataset.save !== undefined) {
-      setUnit(sys, uid, { name: $("unitNameBox").value, alert: tone });
+      setUnit(sys, uid, { name: $("unitNameBox").value, alert: tone, flag });
       beep();
       toast(myUnit(sys, uid) ? `Unit ${uid} saved` : `Unit ${uid}: nothing set`);
       closeSheet();
@@ -3611,7 +3735,7 @@ function drawUnits() {
     })
     .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
   $("unitList").innerHTML = all.length
-    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || ownUnitName(u.sys, u.uid))} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
+    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || ownUnitName(u.sys, u.uid))} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}${flagOf(u.flag) ? `${u.alert ? " " : ""}<i class="flagmark" title="${FLAGS[u.flag]} flag">${flagHtml(u.flag)}</i>` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
     : `<p class="panel-note">No unit names yet.</p>`;
 }
 $("unitList").addEventListener("click", (ev) => {
@@ -3660,7 +3784,7 @@ const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
-  heard: "object", alertTgs: "object", unitNames: "object", tgNames: "object", autoplay: "boolean",
+  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", autoplay: "boolean",
 };
 const typeOk = (v, t) => {
   if (t.endsWith("?") && v === null) return true;
@@ -3735,6 +3859,7 @@ $("restoreFile").addEventListener("change", async () => {
     take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
     take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
     take.tgNames ? `${Object.keys(take.tgNames).length} talkgroup names` : "",
+    take.tgFlags ? `${Object.keys(take.tgFlags).length} talkgroup flags` : "",
     take.disabled || take.only ? "Select TG choices" : "",
   ].filter(Boolean).join(", ");
   if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\nReplace my settings? The app will restart.`)) return;
@@ -3856,6 +3981,47 @@ function checkIdle() {
   player.keepAlive(hidden && !scanner.idle && !IS_IOS);
 }
 setInterval(checkIdle, 1000);
+// 12:00 AM with the app on screen: the backlight flickers, then a line for 10 s. Once a night;
+// not with Screen backlight off or over the boot screen. A tap on the display ends it.
+let nightDone = "";
+let nightTimers = [];
+function endNight() {
+  for (const t of nightTimers) clearTimeout(t);
+  nightTimers = [];
+  $("lcd").classList.remove("glitch");
+  $("lcdMsg").hidden = true;
+  nightMsgUntil = 0;
+  draw();
+}
+function checkNight() {
+  const d = new Date();
+  if (d.getHours() !== 0 || d.getMinutes() !== 0 || nightDone === ymd(d)) return;
+  if (document.visibilityState !== "visible" || backlightOff || egg) return;
+  nightDone = ymd(d);
+  const GLITCH_MS = 2400, SHOW_MS = 10000;
+  nightMsgUntil = Date.now() + GLITCH_MS + SHOW_MS + 100;
+  $("lcd").classList.add("glitch");
+  draw();
+  nightTimers.push(setTimeout(() => {
+    $("lcd").classList.remove("glitch");
+    // typed out a letter at a time, unevenly, with a block cursor after it
+    const text = "\u2026IS ANYONE OUT THERE?";
+    const box = $("lcdMsg");
+    box.innerHTML = `<span class="msg-line" style="width:${text.length + 1}ch"><span class="msg-text"></span><span class="msg-cursor"></span></span>`; // starts where the whole line will sit
+    box.hidden = false;
+    let at = 400;
+    for (let i = 1; i <= text.length; i++) {
+      at += (text[i - 1] === " " ? 230 : 120) + Math.random() * 60; // a little uneven, like a person
+      if (i === 1) at += 450; // a pause after the dots
+      nightTimers.push(setTimeout(() => (box.querySelector(".msg-text").textContent = text.slice(0, i)), at));
+    }
+  }, GLITCH_MS));
+  nightTimers.push(setTimeout(endNight, GLITCH_MS + SHOW_MS));
+}
+setInterval(checkNight, 1000);
+$("lcd").addEventListener("click", () => {
+  if (nightTimers.length) endNight();
+});
 document.addEventListener("visibilitychange", checkIdle);
 player.addEventListener("sleep", () => {
   // iPhone: back to the default audio session, so the phone has nothing of the app's to show.

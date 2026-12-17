@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-// Settings > Screen backlight off (under Keep the screen on): checked, the display doesn't light up
+// Settings > Screen backlight off (under Night mode since 1.2.2): checked, the display doesn't light up
 // while calls play, in day or Night mode, and the playing line in the history takes the unlit
 // display's color; unchecked (the default) it lights as before. Kept after reload. HOLD SYS held
 // turns it on or off (checkbox kept in step); a tap still holds the system.
@@ -13,8 +13,8 @@ const st = () => p.evaluate(() => { const l = document.getElementById("lcd"); re
 const waitPlaying = async () => { for (let i = 0; i < 80; i++) { if ((await st()).playing) return true; await p.waitForTimeout(200); } return false; };
 // placement
 await p.evaluate(() => (document.getElementById("menuPanel").hidden = false));
-const order = await p.evaluate(() => { const a = document.getElementById("awakeOpt"), c = document.getElementById("backlightOffOpt"); return !!(a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && c.getBoundingClientRect().top > a.getBoundingClientRect().bottom && c.closest("label").textContent.trim(); });
-check(order === "Screen backlight off", `checkbox under Keep the screen on, labelled: ${order}`);
+const order = await p.evaluate(() => { const a = document.getElementById("nightOpt"), c = document.getElementById("backlightOffOpt"); return !!(a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && c.getBoundingClientRect().top > a.getBoundingClientRect().bottom && c.closest("label").textContent.trim(); });
+check(order === "Screen backlight off", `checkbox under Night mode, labelled: ${order}`);
 check(!(await p.isChecked("#backlightOffOpt")), "off by default");
 await p.evaluate(() => (document.getElementById("menuPanel").hidden = true));
 // default: lights up
