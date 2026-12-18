@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.2.3-4">
+<link rel="stylesheet" href="style.css?v=1.2.3-5">
 </head>
 <body>
 <div id="app">
@@ -260,7 +260,7 @@
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -283,6 +283,7 @@
       <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT or LANDSCAPE, or AUTO (follows the phone) when the app isn't full screen (iPhone restricts this function).<br><b>Hold:</b> change to the next key color/style.</dd>
       <dt>VOL − / VOL +</dt><dd><b>Tap:</b> one step down or up (0 to 15). The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15).<br><b>Hold:</b> keep stepping until you let go. Once you let go, the volume bar's spot (bottom right) keeps the level: <b>Vol 1</b> to <b>Vol 14</b>, or <b>Vol Max</b> at 15. At volume 0 it reads a blinking, boxed <b>MUTE</b> instead, until the volume goes up again.</dd>
       <dt>⚙</dt><dd><b>Tap:</b> open Settings.</dd>
+      <dt>ROTATE + SEARCH</dt><dd><b>Hold both together</b> (about half a second, either one first; touch screens only): open the <b>Codes</b> screen, a reference card of radio codes from a <b>radio-codes.txt</b> file on your recorder (see <a href="#g-codes">Codes screen</a>). Neither key's own hold or tap happens. Not while the keys are locked. ✕ or back closes it.</dd>
     </dl>
 
     <h3 id="g-lights">Lights</h3>
@@ -365,6 +366,18 @@
       <li>The version, the connection to the recorder, and how many talkgroups you've avoided.</li>
     </ul>
 
+    <h3 id="g-codes">Codes screen</h3>
+    <p>Hold <b>ROTATE</b> and <b>SEARCH</b> together to open it. It shows the codes in a plain text file named <b>radio-codes.txt</b> that you put in ScannerPro's folder in the recorder's interfaces directory, next to index.html. The app doesn't come with any codes, so you can list the ones used where you live. With no file, the screen explains how to add one.</p>
+    <p>One item per line, with a <b>Tab</b> between the two columns:</p>
+    <ul>
+      <li><b># Title</b> starts a section. With two or more, links to each sit at the top.</li>
+      <li><b>Code</b> Tab <b>Text</b> is a row in two columns (10-4 Tab Acknowledged).</li>
+      <li>A line that starts with a Tab adds a smaller line under the row above.</li>
+      <li><b>!Label</b> Tab <b>Text</b> is a column header.</li>
+      <li>Any other line is a note. Blank lines are skipped.</li>
+    </ul>
+    <p>The file is read fresh each time the screen opens, isn't kept on the phone, and is shown only as plain text. Updating the app (from the store, or by copying a new folder over the old one) may remove it, so keep a copy.</p>
+
     <h3 id="g-tips">Tips</h3>
     <ul>
       <li>The Android back button or back swipe closes Search, Select Talkgroups, Settings and this guide.</li>
@@ -405,6 +418,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.2.3-4"></script>
+<script type="module" src="app.js?v=1.2.3-5"></script>
 </body>
 </html>

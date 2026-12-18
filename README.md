@@ -58,6 +58,9 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   DOWNLOAD for the audio.
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
+- A **Codes** screen (hold ROTATE and SEARCH together) that shows your own radio codes from a
+  `radio-codes.txt` file you put in the app's folder on the recorder. See
+  [The codes file](#the-codes-file).
 - Key styles: Backlight off (the default: keys with no color), or glowing orange, green, blue, cyan, red, purple or yellow,
   chosen in ⚙ Settings. Every key moves down while it's touched or held, like a real button.
 - **Lock Keys** (hold PAUSE): every key does nothing but give a low error beep, and the display
@@ -155,6 +158,7 @@ full app with no changes.
 
 **Updating:** installed from the store, click **Update to v…** on its card on the Interfaces page. Installed by hand, copy the new files over the old ones and reload the page. TRP reads interface files
 from disk on every request, so no restart is needed. The version shows next to the name at the top.
+An update may remove your `radio-codes.txt`, so keep a copy and put it back afterward.
 
 ## Using it
 
@@ -389,10 +393,40 @@ Other things to know:
 - TRP sends a changed file (or a talkgroup edited on its page) to the app straight away. Select
   Talkgroups and Search show it the next time you open them.
 
+## The codes file
+
+Holding **ROTATE** and **SEARCH** together (about half a second, either one first; touch screens
+only, and not while the keys are locked) opens the **Codes** screen. The app ships with no codes:
+it shows a plain text file named `radio-codes.txt` that you put in the app's folder in the
+recorder's interfaces directory, next to `index.html`. With no file, the screen explains how to
+add one. One item per line, with a Tab between the two columns:
+
+| Line | Shows as |
+|---|---|
+| `# Title` | a section heading; with two or more, links to each sit at the top |
+| `Code` Tab `Text` | a row in two columns |
+| Tab `Text` | a smaller line under the row above |
+| `!Label` Tab `Text` | a column header |
+| anything else | a note (blank lines are skipped) |
+
+```
+# Sample Codes
+10-4	Acknowledged
+10-20	Location
+
+# Sample Town Units
+!Label	Agency
+7Kilo	Sample Town Police
+```
+
+The file is fetched fresh each time the screen opens, never cached by the service worker, and
+shown only as plain text. It's listed in `.gitignore`, so a copy in your working folder isn't
+committed. Updating the app may remove it, so keep a copy.
+
 ## Security
 
 - Listen-only access: the app can't change TRP's settings or recording.
-- Everything from the recorder is escaped before it's shown. No outside scripts, fonts, analytics
+- Everything from the recorder, and the codes file, is escaped before it's shown. No outside scripts, fonts, analytics
   or ads, and nothing is sent anywhere except to your own recorder.
 - Preferences (volume, playback speed, key style, talkgroup choices) stay in the phone's browser storage.
 
@@ -406,8 +440,8 @@ section of [CHANGELOG.md](CHANGELOG.md).
 ## Development
 
 The app has no build step: `trp-scannerpro/` is served as it is. `app.js` is the main file;
-`search.js`, `layout.js`, `lists.js`, `settings.js` and `details.js` hold Search, the screen layout
-and rotation, scan lists and unit names, Settings, and the box a history line opens when held; `engine.js` has the playback rules and `player.js` the
+`search.js`, `layout.js`, `lists.js`, `settings.js`, `details.js` and `codes.js` hold Search, the screen layout
+and rotation, scan lists and unit names, Settings, the box a history line opens when held, and the Codes screen; `engine.js` has the playback rules and `player.js` the
 audio. Every file link carries `?v=` with the version (and a build mark when needed), the same in every file.
 
 The [`dev`](dev) folder has a mock recorder and browser tests. See [dev/README.md](dev/README.md).

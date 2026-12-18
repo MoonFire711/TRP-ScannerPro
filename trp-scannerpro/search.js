@@ -7,7 +7,7 @@ import {
   isPatched, learnPatches, learnUnits, mmdd, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.2.3-4";
+} from "./app.js?v=1.2.3-5";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, STILL_MAX, HIST_MAX, COL_DEFAULTS, COL_MAX, cols;

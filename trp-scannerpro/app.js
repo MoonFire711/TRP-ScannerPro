@@ -5,23 +5,23 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.3-4";
-import { StreamPlayer } from "./player.js?v=1.2.3-4";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.3-5";
+import { StreamPlayer } from "./player.js?v=1.2.3-5";
 import {
   callsSince, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.2.3-4";
+} from "./search.js?v=1.2.3-5";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.2.3-4";
+} from "./layout.js?v=1.2.3-5";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.2.3-4";
-import { initDetails } from "./details.js?v=1.2.3-4";
-import { initCodes, openCodes } from "./codes.js?v=1.2.3-4";
+} from "./lists.js?v=1.2.3-5";
+import { initDetails } from "./details.js?v=1.2.3-5";
+import { initCodes, openCodes } from "./codes.js?v=1.2.3-5";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.2.3-4";
+} from "./settings.js?v=1.2.3-5";
 
 const VERSION = "1.2.3";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight

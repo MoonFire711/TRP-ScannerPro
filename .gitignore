@@ -9,3 +9,5 @@ dev/*.png
 *.log
 /*.png
 dist/
+# An owner's own codes file, kept on their recorder only
+radio-codes.txt

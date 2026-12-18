@@ -7,7 +7,7 @@ import {
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.2.3-4";
+} from "./app.js?v=1.2.3-5";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;

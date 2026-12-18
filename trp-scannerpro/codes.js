@@ -1,25 +1,74 @@
-// TRP ScannerPro: a reference card of radio and medical dispatch codes, full screen; ✕ or back closes it.
+// TRP ScannerPro: a full-screen reference card, ✕ or back closes it. Its contents come from an
+// optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
+// as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { $, openPanel } from "./app.js?v=1.2.3-4";
-import { panels } from "./settings.js?v=1.2.3-4";
+import { $, openPanel } from "./app.js?v=1.2.3-5";
+import { panels } from "./settings.js?v=1.2.3-5";
 
-const TEN = [["10-0", "Caution"], ["10-1", "Signal Weak"], ["10-2", "Signal Good"], ["10-3", "Stop Transmitting"], ["10-4", "Affirmative (OK)"], ["10-5", "Relay (To)"], ["10-6", "Busy Unless Urgent"], ["10-7", "Out Of Service (On Break)"], ["10-8", "Back In Service"], ["10-9", "Say Again"], ["10-10", "Negative"], ["10-11", "Is ____ On Duty?"], ["10-12", "Stand By"], ["10-13", "Existing Conditions"], ["10-14", "Information"], ["10-15", "Message Delivered"], ["10-16", "Reply To Message"], ["10-17", "Enroute"], ["10-18", "Urgent"], ["10-19", "Station/headquarters"], ["10-20", "Location"], ["10-21", "Call ____ By Phone"], ["10-22", "Disregard"], ["10-23", "Arrived At Scene"], ["10-24", "Assignment Complete"], ["10-25", "Report To ____ (Meet)"], ["10-26", "Estimated Time Of Arrival"], ["10-27", "Driver Lic/Permit Info"], ["10-28", "Vehicle Ownership Info"], ["10-29", "Wants/Warrants Check"], ["10-30", "Danger/Caution"], ["10-31", "Pick Up ____"], ["10-32", "____ Units Needed"], ["10-33", "Help Me Quick"], ["10-34", "What Time Is It?"], ["10-35", "Message check"], ["10-36", "Security Check"], ["10-37", "Gang Activity"], ["10-38", "Computer Down"], ["10-39", "Urgent Use Lights & Siren(code 3)"], ["10-40", "Silent Run, No Lights(code 1)"], ["10-41", "Beginning Tour Of Duty"], ["10-42", "Ending Tour Of Duty"], ["10-43", "Shuttle"], ["10-44", "Permission To Leave"], ["10-45", "Animal Carcass At ____"], ["10-46", "Assist Motorist"], ["10-47", "Suspicious Vehicle/Person/Incident"], ["10-48", "Disturbing The Peace"], ["10-49", "Traffic Light Out At ____"], ["10-50", "Traffic Accident (PD, PI, F)"], ["10-51", "Wrecker Needed"], ["10-52", "Ambulance Needed"], ["10-53", "Traffic Control"], ["10-54", "Change To Channel ____"], ["10-55", "Intoxicated Driver"], ["10-56", "Intoxicated Pedestrian"], ["10-57", "Hit and Run (PD, PI, F)"], ["10-58", "Airplane Crash"], ["10-59", "Reckless Driver"], ["10-60", "Traffic Stop"], ["10-61", "Motor Inspection"], ["10-62", "Request Permission Car"], ["10-63", "Prepare To Copy"], ["10-64", "Vandalism"], ["10-65", "Juvenile Problem"], ["10-66", "Major Crime Alert"], ["10-67", "Paper Service"], ["10-68", "Runaway Juvenile"], ["10-69", "Missing Person"], ["10-70", "Fire Alarm"], ["10-71", "Nature Of Fire"], ["10-72", "Progress Report On Fire"], ["10-73", "Rape"], ["10-74", "Civil Disturbance"], ["10-75", "Domestic Problem"], ["10-76", "Meet Complainant"], ["10-77", "In Station"], ["10-78", "Back Up ____"], ["10-79", "Notify Coroner"], ["10-80", "Chase In Progress"], ["10-81", "Breathalyzer Report"], ["10-82", "Prisoner In Custody"], ["10-83", "Confidential Information"], ["10-84", "Visitors Present"], ["10-85", "Victim(s) Condition"], ["10-86", "Crime In Progress"], ["10-87", "Abandoned Car"], ["10-88", "Man With Gun"], ["10-89", "Bomb Threat"], ["10-90", "Bank Alarm At ____"], ["10-91", "Burglary"], ["10-92", "Theft"], ["10-93", "Unnecessary Use Of Radio"], ["10-94", "Contact Your Home"], ["10-95", "Out At Home"], ["10-96", "Mental Subject"], ["10-97", "Test Signal"], ["10-98", "Prison Break"], ["10-99", "Wanted/Stolen Indicated"]];
-const CONDITION = [["Alpha", "Fair"], ["Bravo", "Poor"], ["Charlie", "Critical"], ["Delta", "Possible Fatality"], ["Echo", "Obvious Fatality"]];
-const RESPONSE = [["Alpha", "BLS Cold"], ["Bravo", "BLS Hot"], ["Charlie", "ALS Hot, Nearest BLS Cold"], ["Delta", "ALS & BLS Hot"], ["Echo", "All responding units Hot"], ["Omega", "Public Service Call"]];
-const MEDICAL = [["1", "ABDOMINAL PAIN / PROBLEMS"], ["2", "ALLERGIES (REACTIONS) / ENVENOMATIONS (STINGS,BITES)"], ["3", "ANIMAL BITES / ATTACKS"], ["4", "ASSAULT / SEXUAL ASSAULT"], ["5", "BACK PAIN (NON-TRAUMATIC OR NON-RECENT TRAUMA)"], ["6", "BREATHING PROBLEMS"], ["7", "BURNS (SCALDS) / EXPLOSION"], ["8", "CARBON MONOXIDE / INHALATION / HAZMAT"], ["9", "CARDIAC OR RESPIRATORY ARREST / DEATH"], ["10", "CHEST PAIN (NON-TRAUMATIC)"], ["11", "CHOKING"], ["12", "CONVULSIONS / SEIZURES"], ["13", "DIABETIC PROBLEMS"], ["14", "DROWNING (NEAR) / DIVING / SCUBA ACCIDENT"], ["15", "ELECTROCUTION / LIGHTNING"], ["16", "EYE PROBLEMS / INJURIES"], ["17", "FALLS"], ["18", "HEADACHE"], ["19", "HEART PROBLEMS / A.I.C.D."], ["20", "HEAT / COLD EXPOSURE"], ["21", "HEMORRHAGE / LACERATIONS"], ["22", "INACCESSIBLE INCIDENT / OTHER ENTRAPMENTS (NON VEHICLE)"], ["23", "OVERDOSE / POISONING (INGESTION)"], ["24", "PREGNANCY / CHILDBIRTH / MISCARRIAGE"], ["25", "PSYCHIATRIC / ABNORMAL BEHAVIOR / SUICIDE ATTEMPT"], ["26", "SICK PERSON (SPECIFIC DIAGNOSIS)"], ["27", "STAB / GUN SHOT / PENETRATING TRAUMA"], ["28", "STROKE"], ["29", "TRAFFIC / TRANSPORTATION ACCIDENT"], ["30", "TRAUMATIC INJURIES (SPECIFIC)"], ["31", "UNCONSCIOUS / FAINTING"], ["32", "UNKNOWN PROBLEM (MAN DOWN)"], ["33", "TRANSFER / INTERFACILITY / PALLIATIVE CARE"], ["34", "AUTOMATIC CRASH NOTIFICATION (ACN)"]];
+const FILE = "radio-codes.txt";
+const MAX = 262144; // characters read at most
 
-const line = (code, text, extra = "") => `<div class="cd-row"><b>${esc(code)}</b><span>${esc(text)}${extra}</span></div>`;
-function codesHtml() {
-  const ten = TEN.map(([c, t]) => line(c, t, c === "10-85"
-    ? `<span class="cd-sub">${CONDITION.map(([a, b]) => `<span>${esc(a)} = ${esc(b)}</span>`).join("")}</span>`
-    : "")).join("");
-  return `<nav class="cd-toc"><a href="#cd-ten">10-codes</a><a href="#cd-dispatch">Dispatch codes</a><a href="#cd-medical">Medical codes</a></nav>
-    <h3 id="cd-ten">10-codes</h3>${ten}
-    <h3 id="cd-dispatch">Dispatch codes</h3>
-    <p class="panel-note">These are used for dispatching of medical calls. (BLS = Basic Life Support, ALS = Advanced Life Support)</p>
-    ${RESPONSE.map(([c, t]) => line(c, t)).join("")}
-    <h3 id="cd-medical">Medical codes</h3>
-    ${MEDICAL.map(([c, t]) => line(c, t)).join("")}`;
+// One item per line:
+//   # Heading          starts a section (with a link at the top when there are two or more)
+//   Code<Tab>Meaning   a row in two columns
+//   <Tab>text          a smaller line under the row above
+//   !Label<Tab>Meaning a column header row
+//   anything else      a note; blank lines are skipped
+function parse(text) {
+  const sections = [];
+  let cur = null;
+  const section = (title) => { cur = { title, items: [] }; sections.push(cur); };
+  for (const raw of text.replace(/^\uFEFF/, "").slice(0, MAX).split(/\r?\n/)) {
+    const l = raw.trimEnd();
+    if (!l.trim()) continue;
+    if (/^#\s/.test(l) || l === "#") { section(l.slice(1).replace(/\t+/g, " ").trim()); continue; }
+    if (!cur) section("");
+    const last = cur.items.at(-1);
+    if (l[0] === "\t") {
+      const sub = l.replace(/\t+/g, " ").trim();
+      if (last?.type === "row") last.subs.push(sub);
+      else cur.items.push({ type: "note", text: sub });
+      continue;
+    }
+    const tab = l.indexOf("\t");
+    if (tab < 0) { cur.items.push({ type: "note", text: l.trim() }); continue; }
+    let code = l.slice(0, tab).trim();
+    const head = code[0] === "!";
+    if (head) code = code.slice(1).trim();
+    cur.items.push({ type: head ? "head" : "row", code, text: l.slice(tab + 1).replace(/\t+/g, " ").trim(), subs: [] });
+  }
+  return sections.filter((s) => s.title || s.items.length);
+}
+
+function codesHtml(sections) {
+  const linked = sections.filter((s) => s.title).length > 1;
+  const toc = linked ? `<nav class="cd-toc">${sections.map((s, i) => s.title ? `<a href="#cd-s${i}">${esc(s.title)}</a>` : "").join("")}</nav>` : "";
+  return toc + sections.map((s, i) => {
+    const wide = s.items.some((it) => (it.type === "row" || it.type === "head") && it.code.length > 6);
+    const items = s.items.map((it) => it.type === "note"
+      ? `<p class="panel-note">${esc(it.text)}</p>`
+      : `<div class="cd-row${it.type === "head" ? " cd-head" : ""}"><b>${esc(it.code)}</b><span>${esc(it.text)}${it.subs.length ? `<span class="cd-sub">${it.subs.map((t) => `<span>${esc(t)}</span>`).join("")}</span>` : ""}</span></div>`).join("");
+    return `<section class="cd-sec${wide ? " cd-wide" : ""}">${s.title ? `<h3 id="cd-s${i}">${esc(s.title)}</h3>` : ""}${items}</section>`;
+  }).join("");
+}
+
+const EXAMPLE = "# Sample Codes\n10-4\tAcknowledged\n10-20\tLocation\n\n# Sample Town Units\nUnits you may hear on the town's dispatch channel:\n!Label\tAgency\n7Kilo\tSample Town Police\n9Lima\tSample Town Fire";
+function helpHtml(why) {
+  return `<div class="cd-help">
+    <h3>${esc(why)}</h3>
+    <p>To show your own codes here, make a plain text file named <b>${FILE}</b> and put it in this app's folder in the recorder's interfaces directory, next to <b>index.html</b>. Then open this screen again.</p>
+    <p>One item per line (put a <b>Tab</b> between the two columns, shown here as ⇥):</p>
+    <section class="cd-sec cd-wide">
+    <div class="cd-row"><b># Title</b><span>starts a section, with a link at the top</span></div>
+    <div class="cd-row"><b>Code⇥Text</b><span>a row in two columns</span></div>
+    <div class="cd-row"><b>⇥Text</b><span>a smaller line under the row above</span></div>
+    <div class="cd-row"><b>!Label⇥Text</b><span>a column header</span></div>
+    <div class="cd-row"><b>Other lines</b><span>a note (blank lines are skipped)</span></div>
+    </section>
+    <p>Example:</p>
+    <pre class="cd-example">${esc(EXAMPLE)}</pre>
+    <p>Keep a copy of the file: copying a new version of the app over its folder may replace it.</p>
+  </div>`;
 }
 
 function initCodes() {
@@ -28,7 +77,7 @@ function initCodes() {
   el.className = "overlay panel";
   el.hidden = true;
   el.innerHTML = `<div class="panel-head"><h2>Codes</h2><button class="icon-btn close" data-close="codesPanel" aria-label="Close">✕</button></div>
-    <div class="panel-body codes">${codesHtml()}</div>`;
+    <div class="panel-body codes"></div>`;
   document.body.append(el);
   panels.push("codesPanel");
   // The contents' links scroll within the card, leaving the back history alone.
@@ -39,9 +88,32 @@ function initCodes() {
     $(a.getAttribute("href").slice(1))?.scrollIntoView({ block: "start" });
   });
 }
+
+let asked = 0;
+async function loadCodes() {
+  const n = ++asked;
+  let html;
+  try {
+    const res = await fetch(FILE, { cache: "no-store" });
+    if (!res.ok || /html/i.test(res.headers.get("content-type") ?? "")) html = helpHtml(`No ${FILE} found`);
+    else {
+      const sections = parse(await res.text());
+      html = sections.length ? codesHtml(sections) : helpHtml(`${FILE} is empty`);
+    }
+  } catch {
+    html = helpHtml(`Couldn't reach the recorder to read ${FILE}`);
+  }
+  if (n !== asked) return; // a newer opening's answer wins
+  const body = $("codesPanel").querySelector(".panel-body");
+  body.innerHTML = html;
+  body.scrollTop = 0;
+}
 function openCodes() {
+  const body = $("codesPanel").querySelector(".panel-body");
+  body.innerHTML = `<p class="panel-note">Loading…</p>`;
   openPanel("codesPanel");
-  $("codesPanel").querySelector(".panel-body").scrollTop = 0;
+  body.scrollTop = 0;
+  loadCodes();
 }
 
 export { initCodes, openCodes };

@@ -4,8 +4,8 @@
 
 A history line held now shows everything about its recording, what's playing on the lock screen
 names the radio talking and the system, the talkgroup box has CLEAR, CANCEL and SAVE like a
-radio's, Settings has a new order and an Alert Tones off box, and the volume bar no longer runs off
-the display. Anything not listed below works as in 1.2.2.
+radio's, Settings has a new order and an Alert Tones off box, a Codes screen shows your own
+radio codes from a file on the recorder, and the volume bar no longer runs off the display. Anything not listed below works as in 1.2.2.
 
 ### Added
 - **Recording details.** **Hold** a line in the history (about half a second) to see everything
@@ -18,6 +18,15 @@ the display. Anything not listed below works as in 1.2.2.
   are cleared, as with RESET). **DOWNLOAD** saves the audio; when the recorder has already
   deleted the call's audio, a message says so. CLOSE, back or a tap outside closes the box. A
   double tap still plays the line, and the release that ends the hold plays nothing.
+- **Codes screen.** Hold **ROTATE** and **SEARCH** together (about half a second, either one first;
+  touch screens only, not while the keys are locked) to open a reference card of radio codes. The
+  app comes with no codes: it shows a plain text file named `radio-codes.txt` that you put in the
+  app's folder on the recorder, next to `index.html`, so you can list the codes used where you
+  live. Lines starting with `#` start sections (with links at the top), a Tab splits a line into
+  two columns, a line starting with a Tab adds a smaller line under the row above, `!` makes a
+  column header, and other lines are notes. With no file, the screen explains how to add one. The
+  file is read fresh each time, never cached and shown only as text. An update may remove it, so
+  keep a copy.
 
 ### Changed
 - **What's playing.** While a call plays, the lock screen and anywhere else the phone shows what's
@@ -52,7 +61,8 @@ the display. Anything not listed below works as in 1.2.2.
   the desktop layout, fitting the screen), `lists.js` (alert tones, flags, talkgroup names, scan
   lists, unit names) and `settings.js` (Settings, backup and restore, BUTTON LAYOUT). The code is
   unchanged and runs in the same order. The service worker caches the new files. The recording
-  details box is in `details.js`.
+  details box is in `details.js` and the Codes screen in `codes.js`. `radio-codes.txt` is in
+  `.gitignore` and never cached by the service worker.
 
 ## [1.2.2]
 

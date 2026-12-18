@@ -7,10 +7,10 @@ import {
   $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.2.3-4";
-import { tgKey } from "./engine.js?v=1.2.3-4";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.3-4";
-import { searchFor } from "./search.js?v=1.2.3-4";
+} from "./app.js?v=1.2.3-5";
+import { tgKey } from "./engine.js?v=1.2.3-5";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.3-5";
+import { searchFor } from "./search.js?v=1.2.3-5";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 let audio = null; // { path, file } once fetched
