@@ -1,9 +1,29 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
+// Parts of the app are in their own files: search.js (Search, COLUMNS), layout.js (rotation, desktop
+// layout, fitting the screen), lists.js (alert tones, flags, talkgroup names, scan lists, unit
+// names) and settings.js (the menu, backup and restore, BUTTON LAYOUT). What each part ran as the app
+// loaded is in an init function that this file calls where that part used to be, so everything still
+// runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.2";
-import { StreamPlayer } from "./player.js?v=1.2.2";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.3-4";
+import { StreamPlayer } from "./player.js?v=1.2.3-4";
+import {
+  callsSince, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
+} from "./search.js?v=1.2.3-4";
+import {
+  applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
+  orient, remeasure
+} from "./layout.js?v=1.2.3-4";
+import {
+  drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
+} from "./lists.js?v=1.2.3-4";
+import { initDetails } from "./details.js?v=1.2.3-4";
+import { initCodes, openCodes } from "./codes.js?v=1.2.3-4";
+import {
+  drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
+} from "./settings.js?v=1.2.3-4";
 
-const VERSION = "1.2.2";
+const VERSION = "1.2.3";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -724,7 +744,7 @@ setInterval(() => {
 // ---------- lifetime stats ----------
 // Kept in this browser (ts.stats): calls heard (live, queued or search; history replays aren't
 // counted again), time spent listening, emergencies, the longest call, and calls per talkgroup
-// and per system. Shown by the Search easter egg.
+// and per system. Shown by SEARCH held 3 s.
 const stats = Object.assign({ since: Date.now(), calls: 0, secs: 0, emerg: 0, longest: 0, tg: {}, sys: {} }, pref.get("stats", {}));
 let statsCounted = null;
 let statsDirty = false;
@@ -763,6 +783,7 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 // PAUSE goes on as it starts. A tap on SEARCH or back closes it, turning PAUSE off again
 // (only if the boot screen turned it on); a tap on PAUSE closes it and turns PAUSE off. Releasing after the hold doesn't open Search.
 const EGG_HOLD_MS = 3000;
+let cancelSearchHold = () => {}; // set below; a key held with SEARCH stops its own hold
 let egg = null; // { pausedByEgg, timers }
 function eggLine(html, cls = "") {
   const d = document.createElement("div");
@@ -882,6 +903,7 @@ function closeEgg(fromBack = false) {
     timer = null;
     downAt = 0;
   };
+  cancelSearchHold = () => (clearTimeout(timer), (timer = null));
   k.addEventListener("pointerdown", start);
   k.addEventListener("touchstart", start, { passive: true });
   k.addEventListener("pointerup", (ev) => ev.pointerType !== "touch" && end());
@@ -1174,7 +1196,7 @@ const holdActions = {
     const list = loadedList(); // every talkgroup on also leaves a loaded scan list
     scanner.enableAll();
     if (list) {
-      scanListName = null;
+      setScanListName(null);
       saveLists();
     }
     if (!$("selectPanel").hidden) drawTalkgroups();
@@ -1287,12 +1309,10 @@ for (const act of Object.keys(holdActions)) {
   });
 }
 
-// HOLD TG and ROTATE held together: the display's look (off, green, amber). Neither key's own hold
-// or tap happens then; each held alone is unchanged. Touch is followed by touch events (Firefox
-// cancels the pointer at its long-press point), a mouse or pen by pointer events.
+// Touch is followed by touch events (Firefox cancels the pointer at its long-press point), a mouse
+// or pen by pointer events.
 let pairHeld = false;
-{
-  const pair = ["holdTg", "orient"];
+function pairHold(pair, fire) {
   const down = new Set();
   let timer = null;
   let swallow = new Set(); // their releases after the pair fired aren't taps
@@ -1302,12 +1322,13 @@ let pairHeld = false;
     pairHeld = true;
     clearTimeout(holdTimer); // neither key's own hold
     holdKey = null;
+    cancelSearchHold();
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!pair.every((a) => down.has(a)) || keysLocked || layoutEditing) return;
       swallow = new Set(pair);
       swallowKey = null;
-      nextRetro();
+      fire();
       beep(true);
       setTimeout(() => beep(true), 90);
       navigator.vibrate?.(40);
@@ -1331,6 +1352,8 @@ let pairHeld = false;
     }, true);
   }
 }
+pairHold(["holdTg", "orient"], () => nextRetro());
+pairHold(["search", "orient"], () => openCodes());
 
 // VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
 // or it reaches 0 or 15. A tap is still one step (the click below).
@@ -1440,6 +1463,7 @@ for (const act of ["volDown", "volUp"]) {
 document.querySelector(".keys").addEventListener("click", (ev) => {
   const k = ev.target.closest(".key");
   if (!k) return;
+  if (keysLocked && !layoutEditing && k !== swallowKey && lockedSeq(k.dataset.act)) return;
   if (volKeysOff && isVolKey(k)) {
     toast("Volume buttons are off (Settings)");
     return;
@@ -1469,6 +1493,135 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
   if (!ok) toast("No call to act on");
   scheduleDraw();
 });
+
+// Keys Locked: a run of locked key presses, the last 11 kept (whatever came before, however slow).
+const SEQ = ["volUp", "volUp", "volDown", "volDown", "replay", "skip", "replay", "skip", "holdSys", "holdTg", "live"];
+let seqKeys = [];
+function lockedSeq(act) {
+  seqKeys = [...seqKeys, act].slice(-SEQ.length);
+  if (seqKeys.join() !== SEQ.join() || runner) return false;
+  seqKeys = [];
+  startRunner();
+  beep(true);
+  setTimeout(() => beep(true), 90);
+  return true;
+}
+const RUN_TOP = ["....#####.......", "...#######......", "...#########....", "...##oooo....#..", "...#ooo#o....#..", "....ooooo...###.", ".....ooo....#o#.", "....#####...#o#.", "...#######oo###.", "...###o###..###.", "...#######......", "....#####......."];
+const RUN_LEGS = [
+  ["....##..##......", "...##....##.....", "..##......##....", ".###......###..."],
+  ["....####........", ".....##.........", ".....###........", "....####........"],
+  ["....##.##.......", "....##..##......", "...##....##.....", "..###.....###..."],
+];
+const CLIMB = [
+  ["..oo...####..oo.", "..##..######.##.", "..##..######.##.", "..##...####..##.", "...###.oooo.###.", "....##########..", "....##########..", ".....########...", ".....########...", ".....###oo###...", ".....########...", ".....###..###...", ".....##....##...", "....##.....##...", "....#.......##..", "...##..........."],
+  [".oo....####...oo", ".##...######..##", ".##...######..##", ".##....####...##", "..###..oooo.###.", "....##########..", "....##########..", ".....########...", ".....########...", ".....###oo###...", ".....########...", ".....###..###...", ".....##....##...", ".....##.....##..", "....##.......#..", "............##.."],
+];
+// The tower: 21 x 44, drawn as lines (legs, rungs and cross braces) so it reads at any height.
+const TOWER_W = 21, TOWER_H = 44;
+function towerLines() {
+  const c = 10.5, top = 6, bot = 43.5;
+  const half = (y) => 1.5 + ((y - top) / (bot - top)) * 8; // half-width at height y
+  const L = [[c, 0, c, top], [c - 2.5, 1.6, c + 2.5, 1.6], [c - 3.5, top, c + 3.5, top]]; // mast, its crossbar, the platform
+  L.push([c - half(top), top, c - half(bot), bot], [c + half(top), top, c + half(bot), bot]);
+  const rungs = [6, 12, 18.5, 25.5, 33, 43.5];
+  for (let i = 0; i < rungs.length; i++) {
+    const y = rungs[i];
+    L.push([c - half(y), y, c + half(y), y]);
+    if (i) {
+      const y0 = rungs[i - 1];
+      L.push([c - half(y0), y0, c + half(y), y], [c + half(y0), y0, c - half(y), y]);
+    }
+  }
+  return L.map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`).join("");
+}
+const TOWER_RADIO = ["..#", "..#", "###", "#o#", "#o#", "###"]; // sits on the platform, right of the mast
+const pixels = (rows, dimOpacity = ".55") => {
+  let px = "";
+  rows.forEach((r, y) => [...r].forEach((c, x) => {
+    if (c !== ".") px += `<rect x="${x}" y="${y}" width="1.02" height="1.02"${c === "o" ? ` opacity="${dimOpacity}"` : ""}/>`;
+  }));
+  return px;
+};
+const svgOf = (w, h, px) => `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" fill="currentColor" shape-rendering="crispEdges">${px}</svg>`;
+// Walking: legs 0-2; with or without what's in its hand (the right-hand columns).
+function walkerSvg(i, holding) {
+  const top = holding ? RUN_TOP : RUN_TOP.map((r) => r.slice(0, 12).padEnd(16, "."));
+  const rows = [...top, ...RUN_LEGS[i]].map((r) => [...r]);
+  if (i === 1) rows[8][2] = "#";
+  return svgOf(16, 16, pixels(rows.map((r) => r.join(""))));
+}
+function towerSvg(withRadio) {
+  let px = `<g opacity=".55" stroke="currentColor" stroke-width=".9" stroke-linecap="square">${towerLines()}</g>`;
+  if (withRadio) px += `<g transform="translate(13 0)">${pixels(TOWER_RADIO)}</g>`;
+  return `<svg viewBox="0 0 ${TOWER_W} ${TOWER_H}" width="100%" height="100%" fill="currentColor">${px}</svg>`;
+}
+let runner = null; // { els, raf }
+function startRunner() {
+  const lcd = $("lcd");
+  const el = document.createElement("div");
+  el.className = "lcd-runner";
+  const tower = document.createElement("div");
+  tower.className = "lcd-tower";
+  lcd.append(tower, el);
+  document.body.classList.add("retro", "retro-amber", "runner-on");
+  document.body.classList.remove("retro-green");
+  lcd.classList.add("runner-lit");
+  const W = lcd.clientWidth, H = lcd.clientHeight;
+  // The tower: the middle of the display, about its full height.
+  const th = H - 8, tw = Math.round((th * TOWER_W) / TOWER_H);
+  tower.style.width = `${tw}px`;
+  tower.style.height = `${th}px`;
+  tower.style.left = `${Math.round((W - tw) / 2)}px`;
+  tower.innerHTML = towerSvg(true);
+  const size = Math.round(Math.min(64, Math.max(36, H * 0.22)));
+  el.style.width = el.style.height = `${size}px`;
+  const empty = [0, 1, 2, 1].map((i) => walkerSvg(i, false));
+  const full = [0, 1, 2, 1].map((i) => walkerSvg(i, true));
+  const climb = CLIMB.map((c) => svgOf(16, 16, pixels(c)));
+  const mid = (W - size) / 2;
+  const topY = -(th - size * 0.9); // hands at the platform
+  const IN = 1800, UP = 2200, GRAB = 400, DOWN = 1800, OUT = 1800;
+  const total = IN + UP + GRAB + DOWN + OUT;
+  const t0 = performance.now();
+  let shown = "", radioOn = true;
+  const show = (svg) => svg !== shown && (el.innerHTML = shown = svg);
+  const step = (now) => {
+    const t = now - t0;
+    let x = mid, y = 0;
+    if (t < IN) {
+      x = -size + ((mid + size) * t) / IN;
+      show(empty[Math.floor(t / 110) % 4]);
+    } else if (t < IN + UP) {
+      y = (topY * (t - IN)) / UP;
+      show(climb[Math.floor(t / 180) % 2]);
+    } else if (t < IN + UP + GRAB) {
+      y = topY;
+      if (radioOn) {
+        tower.innerHTML = towerSvg(false);
+        radioOn = false;
+      }
+    } else if (t < IN + UP + GRAB + DOWN) {
+      y = topY * (1 - (t - IN - UP - GRAB) / DOWN);
+      show(climb[Math.floor(t / 180) % 2]);
+    } else {
+      x = mid + ((W - mid) * (t - IN - UP - GRAB - DOWN)) / OUT;
+      show(full[Math.floor(t / 110) % 4]);
+    }
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    if (t < total) runner.raf = requestAnimationFrame(step);
+    else endRunner();
+  };
+  runner = { els: [el, tower], raf: requestAnimationFrame(step) };
+}
+function endRunner() {
+  if (!runner) return;
+  cancelAnimationFrame(runner.raf);
+  for (const e of runner.els) e.remove();
+  runner = null;
+  $("lcd").classList.remove("runner-lit");
+  document.body.classList.remove("runner-on");
+  applyRetro();
+}
 
 // ---------- panels ----------
 function openPanel(id) {
@@ -1663,1380 +1816,11 @@ $("tgAllOff").onclick = () => {
   drawTalkgroups();
 };
 
-// ---------- Search ----------
-const form = $("searchForm");
-const PAGE = 50;
-let search = null; // { filters, cursor, done, rows, pending (asc: everything fetched, shown a page at a time) }
+// ---------- Search (search.js) ----------
+initSearch();
 
-function fillSelect(sel, options, keep) {
-  const prev = keep ? sel.value : "";
-  sel.innerHTML = options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
-  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
-}
-function fillSearchSelects() {
-  const systems = systemShortNames();
-  // Only one system (1.2.1): it's picked at once, with no "All systems" (the same thing), so its
-  // talkgroups can be ticked straight away; RESET leaves it picked. Several: as before.
-  fillSelect(form.system, [...(systems.length === 1 ? [] : [["", "All systems"]]), ...systems.map((s) => [s, systemLabel(s)])], true);
-  const all = allTalkgroups(true, true); // only talkgroups the recorder records, as in SELECT TG, and patch supergroups (1.2.0)
-  const sysSel = form.system.value;
-  const tgs = sysSel ? all.get(sysSel) ?? [] : [];
-  // Alphabetical by the name shown; numbers inside names sort naturally (Ops 2 before Ops 10).
-  // The find box also matches each talkgroup's description and, when you've named it, the
-  // recorder's name (1.2.0), neither shown in the list.
-  const tgOpts = tgs
-    .map((t) => [String(t.talkgroup), `${t.alphaTag || (t.patched ? "Patch" : "TG")} (${t.talkgroup})`, [t.recorderTag !== t.alphaTag ? t.recorderTag : "", tgInfo(sysSel, t.talkgroup)?.description || ""].filter(Boolean).join(" ")])
-    .sort((x, y) => x[1].localeCompare(y[1], undefined, { numeric: true, sensitivity: "base" }));
-  fillChecks($("tgPick"), "talkgroup", tgOpts, "talkgroup", sysSel ? "" : "Pick a system first");
-  $("tgPick").classList.toggle("off", !sysSel);
-  if (!sysSel) $("tgPick").open = false;
-  const tags = new Set();
-  const groups = new Set();
-  for (const [sys, list] of all) {
-    if (sysSel && sys !== sysSel) continue;
-    for (const t of list) {
-      if (t.tag) tags.add(t.tag);
-      if (t.group) groups.add(t.group);
-    }
-  }
-  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
-  fillChecks($("tagPick"), "tag", [...tags].sort(byName).map((t) => [t, t]), "tag");
-  fillChecks($("groupPick"), "group", [...groups].sort(byName).map((t) => [t, t]), "group");
-  fillSites();
-}
-// Site (1.2.1): the system picked's sites (every system's, named with it, with All systems). Filled
-// again whenever more calls are loaded (the recorder's recent calls, Search results), so the list
-// is the same whichever system is picked.
-function fillSites() {
-  const sysSel = form.system.value;
-  const sites = searchSites().filter((x) => !sysSel || x.sys === sysSel);
-  const many = new Set(sites.map((x) => x.sys)).size > 1;
-  const opts = [["", "All sites"], ...sites.map((x) => [JSON.stringify([x.sys, x.site]), many ? `${x.site} (${systemLabel(x.sys)})` : x.site])];
-  const key = JSON.stringify(opts);
-  if (key === form.site.dataset.opts) return; // the same list: left alone (a list open on the screen stays open)
-  form.site.dataset.opts = key;
-  fillSelect(form.site, opts, true);
-}
-// The sites Search offers (1.2.1): each system's sites from the recorder's settings (a site with no
-// name is called by its system's short name, as its calls are), and any other site named on the
-// calls this phone has seen. Sorted by system, then site.
-function searchSites() {
-  const out = new Map();
-  const add = (sys, site) => {
-    if (sys && site) out.set(JSON.stringify([sys, site]), { sys, site });
-  };
-  for (const s of rec.config?.systems ?? []) for (const x of s.sites ?? []) add(s.shortName, x.name || s.shortName);
-  for (const e of [...rec.history, ...scanner.played, ...(search?.rows ?? [])]) add(e.record.short_name, e.record.site);
-  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
-  return [...out.values()].sort((a, b) => byName(a.sys, b.sys) || byName(a.site, b.site));
-}
-// Talkgroup, Tag and Group filters: a drop-down of checkboxes, any number ticked.
-// options: [value, label, extra?] in the order shown; extra is more text the find box matches
-// (the talkgroup's description). Ticks still offered are kept.
-function fillChecks(box, name, options, noun, empty = "") {
-  const keep = new Set([...box.querySelectorAll("input:checked")].map((c) => c.value));
-  // The Talkgroups list starts with a box to find one by name or ID. It has no name, so it isn't a
-  // filter itself and doesn't start a search; what's typed is kept while the list is redrawn.
-  const find = box.dataset.find != null && !empty && options.length;
-  const typed = box.querySelector(".multi-find")?.value ?? "";
-  box.querySelector(".multi-list").innerHTML =
-    (find ? `<div class="multi-head"><input type="search" class="multi-find" placeholder="Find: name, ID or description" autocomplete="off" enterkeyhint="done" aria-label="Find a ${noun}" value="${esc(typed)}"><button type="button" class="small-key multi-clear">CLEAR</button></div><span class="multi-none find-none" hidden>No match</span>` : "") +
-    (empty
-      ? `<span class="multi-none">${esc(empty)}</span>`
-      : options.length
-        ? options.map(([v, label, extra]) => `<label class="check"${extra ? ` data-find="${esc(extra)}"` : ""}><input type="checkbox" name="${name}" value="${esc(v)}" data-label="${esc(label)}"${keep.has(v) ? " checked" : ""}> ${esc(label)}</label>`).join("")
-        : `<span class="multi-none">No ${noun}s in use</span>`);
-  if (find) findInList(box);
-  summarizeChecks(box, noun, empty);
-}
-// CLEAR, under the Talkgroups find box: unticks every talkgroup, hidden ones too. It's grayed out
-// while none are ticked. The list stays open and what's typed in the find box is kept.
-function clearChecks(box) {
-  const on = [...box.querySelectorAll("input[type=checkbox]:checked")];
-  if (!on.length) return;
-  for (const c of on) c.checked = false;
-  on[0].dispatchEvent(new Event("change", { bubbles: true })); // searches again, as a tick would
-}
-// Shows only the lines whose name, ID or description holds every word typed (any case). Ticked
-// lines that are hidden stay ticked.
-function findInList(box) {
-  const words = (box.querySelector(".multi-find")?.value ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  let shown = 0;
-  for (const l of box.querySelectorAll(".multi-list label.check")) {
-    const text = `${l.textContent} ${l.dataset.find ?? ""}`.toLowerCase();
-    const hit = words.every((w) => text.includes(w));
-    l.hidden = !hit;
-    shown += hit;
-  }
-  const none = box.querySelector(".find-none");
-  if (none) none.hidden = shown > 0;
-}
-{
-  const box = $("tgPick");
-  box.addEventListener("input", (ev) => {
-    if (!ev.target.classList.contains("multi-find")) return;
-    ev.stopPropagation(); // not a filter: no search while typing
-    findInList(box);
-  });
-  box.addEventListener("click", (ev) => {
-    if (!ev.target.closest(".multi-clear")) return;
-    beep();
-    clearChecks(box);
-  });
-  box.addEventListener("keydown", (ev) => {
-    if (ev.target.classList.contains("multi-find") && ev.key === "Enter") {
-      ev.preventDefault(); // Enter (Done) just puts the keyboard away
-      ev.target.blur();
-    }
-  });
-  // Android keyboard: the find box sits at the top of the list and the list ends above the keyboard,
-  // so the box and the lines under it stay in sight while typing.
-  const list = box.querySelector(".multi-list");
-  const fit = () => {
-    const vv = window.visualViewport;
-    if (!vv || document.activeElement?.classList.contains("multi-find") !== true) return list.style.removeProperty("max-height");
-    const top = list.getBoundingClientRect().top;
-    list.style.maxHeight = `${Math.max(120, Math.floor(vv.offsetTop + vv.height - top - 8))}px`;
-  };
-  box.addEventListener("focusin", (ev) => {
-    if (!ev.target.classList.contains("multi-find")) return;
-    box.querySelector("summary").scrollIntoView({ block: "nearest" });
-    fit();
-    setTimeout(fit, 350); // once the keyboard is up
-  });
-  box.addEventListener("focusout", () => setTimeout(fit, 0));
-  window.visualViewport?.addEventListener("resize", fit);
-  box.addEventListener("toggle", () => {
-    if (box.open) return;
-    const f = box.querySelector(".multi-find");
-    if (f?.value) {
-      f.value = ""; // closed: the whole list again next time
-      findInList(box);
-    }
-  });
-}
-function summarizeChecks(box, noun, empty = "") {
-  const on = [...box.querySelectorAll("input:checked")].map((c) => c.dataset.label);
-  const clear = box.querySelector(".multi-clear");
-  if (clear) clear.disabled = !on.length;
-  box.querySelector("summary").textContent = empty || (!on.length ? `All ${noun}s` : on.length <= 2 ? on.join(", ") : `${on.length} ${noun}s`);
-}
-for (const [id, noun] of [["tgPick", "talkgroup"], ["tagPick", "tag"], ["groupPick", "group"]]) {
-  $(id).addEventListener("change", () => summarizeChecks($(id), noun));
-}
-// Tapping anywhere else closes an open list.
-document.addEventListener("click", (ev) => {
-  for (const d of document.querySelectorAll("details.multi[open]")) if (!d.contains(ev.target)) d.open = false;
-});
-form.system.addEventListener("change", fillSearchSelects);
-
-function openSearch() {
-  showFilters(false); // Search opens with its filters folded away, so more lines fit
-  fillSearchSelects();
-  countFilters();
-  // Every opening loads the results afresh, up to now, with the filters as they're set (before
-  // this, the list from the first opening stayed until a filter changed). A result still playing
-  // is moved to the middle of the new list again.
-  // Except while a run through the results is still playing (1.2.0): the list stays as it was, so
-  // it shows what will play; the first opening after the run ends (or ■) loads it afresh.
-  lastMarked = null;
-  if (scanner.search && search) drawResults();
-  else runSearch();
-}
-
-function readFilters() {
-  const fd = new FormData(form);
-  const f = Object.fromEntries(fd);
-  const ms = (v) => (v ? new Date(v).getTime() : undefined);
-  return {
-    system: f.system || undefined,
-    // Every ticked talkgroup is asked of the call store (several: one query each, merged newest first).
-    talkgroups: f.system ? fd.getAll("talkgroup").map(Number) : [],
-    // Unit: only digits is a unit ID, as before; anything else is a radio's name (1.2.0), yours
-    // or the recorder's, turned into the IDs of the radios it matches (unitsNamed) when searching.
-    // Several, separated by commas (1.2.1), find calls from any of them; a name with a comma in it
-    // goes in quotes. In a list, an entry of only digits is a unit ID (unitIds), the rest names.
-    ...unitFilter(f.unit ?? ""),
-    // Site (1.2.1): [system, site]. The call store can't filter by site, so it's done here, as for
-    // tags (with no system picked, the site's system is asked for).
-    site: f.site ? JSON.parse(f.site) : null,
-    from: ms(f.from),
-    to: ms(f.to),
-    tags: fd.getAll("tag"),
-    groups: fd.getAll("group"),
-    minLen: f.minLen ? Number(f.minLen) : 0,
-    emergency: !!f.emergency,
-    encrypted: !!f.encrypted,
-    // Include patched calls (1.2.0, ticked at first): a ticked talkgroup's calls made while it was
-    // patched into another talkgroup (recorded on that supergroup) are found too.
-    patched: !!f.patched,
-    asc: f.sort === "asc",
-  };
-}
-function matches(f, e) {
-  const r = e.record;
-  if (!tgHit(f, r)) return false;
-  // Ticked tags and groups together: a call passes with any one of them (with Include patched
-  // calls, a patched call passes with any of its talkgroups' tags and groups too).
-  const tagOk = (tg) => {
-    const x = tg === r.talkgroup ? r : { short_name: r.short_name, talkgroup: tg };
-    return f.tags.includes(tgTag(x)) || f.groups.includes(tgGroup(x));
-  };
-  if ((f.tags.length || f.groups.length) && !patchMembers(f, r).some(tagOk)) return false;
-  if (f.site && (r.short_name !== f.site[0] || (r.site ?? "") !== f.site[1])) return false;
-  if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
-  if (f.emergency && !r.emergency) return false;
-  if (!f.encrypted && r.encrypted && !r.decrypted) return false;
-  // Without a call store, the recent list is filtered here for everything.
-  if (!rec.capabilities.includes("calls")) {
-    if (f.system && r.short_name !== f.system) return false;
-    if (f.unit != null && !(r.srcList ?? []).some((s) => s.src === f.unit)) return false;
-    if (f.unitName && !unitNameHit(f, r)) return false;
-    const t = r.start_time_ms ?? r.start_time * 1000;
-    if (f.from != null && t < f.from) return false;
-    if (f.to != null && t >= f.to) return false;
-  }
-  return true;
-}
-
-// The call's talkgroup, and with Include patched calls every talkgroup patched with it.
-function patchMembers(f, r) {
-  return f.patched && isPatched(r) ? [r.talkgroup, ...r.patched_talkgroups.filter((tg) => tg !== r.talkgroup)] : [r.talkgroup];
-}
-// No talkgroup ticked, or the call is on one of them (or, with Include patched calls, one of them
-// was patched with it).
-function tgHit(f, r) {
-  return !f.talkgroups.length || patchMembers(f, r).some((tg) => f.talkgroups.includes(tg));
-}
-
-// ---- Unit filter by name ----
-// The Unit box split into entries (1.2.1): commas separate them, except inside quotes ("…", or the
-// curly quotes a phone keyboard types), which are taken off. Empty entries are dropped.
-function unitEntries(text) {
-  const out = [];
-  let cur = "", quoted = false, inQuote = false;
-  const push = () => {
-    const t = cur.trim();
-    if (t) out.push({ text: t, quoted });
-    cur = "";
-    quoted = false;
-  };
-  for (const ch of text) {
-    if (ch === '"' || ch === "\u201c" || ch === "\u201d") {
-      inQuote = !inQuote;
-      quoted = true;
-    } else if (ch === "," && !inQuote) push();
-    else cur += ch;
-  }
-  push();
-  return out;
-}
-// unit: one unit ID typed alone, as before 1.2.1. unitName: the box as typed (for messages);
-// unitNames: the names in it; unitIds: the unit IDs in a list of several.
-function unitFilter(text) {
-  const all = unitEntries(text);
-  if (all.length === 1 && !all[0].quoted && /^\d+$/.test(all[0].text)) return { unit: Number(all[0].text), unitName: "", unitNames: [], unitIds: [] };
-  const ids = all.length > 1 ? all.filter((x) => !x.quoted && /^\d+$/.test(x.text)).map((x) => Number(x.text)) : [];
-  const names = all.filter((x) => !(all.length > 1 && !x.quoted && /^\d+$/.test(x.text))).map((x) => x.text);
-  return { unit: undefined, unitName: all.length ? text.trim() : "", unitNames: [...new Set(names)], unitIds: [...new Set(ids)] };
-}
-// The call store filters by unit ID only, so a name is turned into the IDs of the radios it
-// matches. Known radios: the names set on this phone (Settings > UNIT NAMES), the recorder's unit
-// names and talker aliases, the radios saved from calls seen (unitDir) and those in the recent
-// calls. A radio matches when its names, together, hold every word typed (any case). A recorder
-// unit name given as a pattern (/…/) covers radios not listed one by one, so it can't be searched.
-const UNIT_NAME_MAX = 20; // radios searched at most for one name
-const nameWords = (t) => t.toLowerCase().split(/\s+/).filter(Boolean);
-function knownUnits() {
-  const m = new Map(); // unitKey → { sys, uid, names }
-  const add = (sys, uid, name) => {
-    if (!(uid > 0)) return;
-    const k = unitKey(sys, uid);
-    let u = m.get(k);
-    if (!u) m.set(k, (u = { sys, uid, names: new Set() }));
-    if (name) u.names.add(name);
-  };
-  for (const [k, v] of Object.entries(units)) {
-    const i = k.lastIndexOf(":");
-    add(k.slice(0, i), Number(k.slice(i + 1)), v.name);
-  }
-  for (const [k, name] of Object.entries(unitDir)) {
-    const i = k.lastIndexOf(":");
-    add(k.slice(0, i), Number(k.slice(i + 1)), name);
-  }
-  for (const [sys, rows] of Object.entries(rec.unitNameRows ?? {})) for (const r of rows ?? []) if (/^\d+$/.test(String(r.unit))) add(sys, Number(r.unit), r.name);
-  for (const [sys, list] of Object.entries(rec.aliases ?? {})) for (const [uid, alias] of Object.entries(list ?? {})) if (/^\d+$/.test(uid)) add(sys, Number(uid), alias);
-  for (const e of [...rec.history, ...scanner.played]) for (const x of e.record.srcList ?? []) add(e.record.short_name, x.src, x.tag);
-  for (const u of m.values()) {
-    const n = rec.unitName(u.sys, u.uid);
-    if (n) u.names.add(n);
-  }
-  return [...m.values()];
-}
-function unitsNamed(text, system) {
-  const words = nameWords(text);
-  return knownUnits()
-    .filter((u) => (!system || u.sys === system) && u.names.size && words.every((w) => [...u.names].join(" ").toLowerCase().includes(w)))
-    .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
-}
-// No known radio has the name: the newest calls in the call store (UNIT_SCAN_CALLS at most, in
-// the system picked) are read once to learn the radios named in them. Once a session for each
-// system (or all of them), as what's learned is saved.
-const UNIT_SCAN_CALLS = 5000;
-const unitScans = new Set();
-// Include patched calls (1.2.0): the first search for a talkgroup in a system reads the same newest
-// calls once to learn which supergroups its talkgroups were patched into (patchDir), so calls this
-// app never saw are found too. Once a session for each system.
-const patchScans = new Set();
-async function scanUnits(system) {
-  unitScans.add(system ?? "");
-  patchScans.add(system ?? ""); // the same look teaches the patches (1.2.0)
-  let cursor;
-  for (let got = 0; got < UNIT_SCAN_CALLS; ) {
-    const res = await rec.queryCalls({ limit: 500, ...(system ? { system } : {}), ...(cursor ? { cursor } : {}) });
-    if (res.error) throw new Error(res.error);
-    learnUnits(res.entries);
-    learnPatches(res.entries, true);
-    got += res.entries.length;
-    cursor = res.next;
-    if (!cursor || !res.entries.length) break;
-  }
-  saveUnitDir();
-}
-// Without a call store (the recent calls filtered here): a radio found by name, or one whose name
-// on the call itself matches.
-function unitNameHit(f, r) {
-  const lists = f.unitNames.map(nameWords);
-  const ids = new Set((f.units ?? []).map((u) => unitKey(u.sys, u.uid)));
-  return (r.srcList ?? []).some((x) => ids.has(unitKey(r.short_name, x.src)) || f.unitIds.includes(x.src) || (x.tag && lists.some((words) => words.every((w) => x.tag.toLowerCase().includes(w)))));
-}
-
-// The recorder's stored calls that started at or after `from` (ms), for topping up the queue after
-// it was full. Without a call store, the recent calls the recorder sent are all there is.
-async function callsSince(from) {
-  if (!rec.capabilities.includes("calls")) return rec.history.filter((e) => startMs(e) >= from);
-  const out = [];
-  let cursor;
-  for (let page = 0; page < 20; page++) {
-    const res = await rec.queryCalls({ from, limit: 500, ...(cursor ? { cursor } : {}) });
-    if (res.error) throw new Error(res.error);
-    out.push(...res.entries);
-    cursor = res.next;
-    if (!cursor) break;
-  }
-  return out;
-}
-
-async function fetchMatches(f, cursor, want, maxPages) {
-  // Pages through the recorder's call store (server filters: system, talkgroup, unit, time),
-  // keeping what also passes the filters it doesn't have (tag, group, length, …).
-  const out = [];
-  let scanned = 0;
-  if (!rec.capabilities.includes("calls")) {
-    return { rows: rec.history.filter((e) => matches(f, e)), next: undefined, scanned: rec.history.length, local: true };
-  }
-  if (f.talkgroups.length > 1 || f.units || f.sgs?.length) return fetchMulti(f, cursor, want, maxPages);
-  for (let page = 0; page < maxPages; page++) {
-    const q = { limit: 500 };
-    for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
-    if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
-    if (f.talkgroups.length === 1) q.talkgroup = f.talkgroups[0];
-    if (cursor) q.cursor = cursor;
-    const res = await rec.queryCalls(q);
-    if (res.error) throw new Error(res.error);
-    scanned += res.entries.length;
-    for (const e of res.entries) if (matches(f, e)) out.push(e);
-    cursor = res.next;
-    if (!cursor || out.length >= want) break;
-  }
-  return { rows: out, next: cursor, scanned };
-}
-
-// Several talkgroups ticked, or a unit name matching radios: the call store is asked for each
-// talkgroup and radio (it takes one of each at a time), and their calls are merged, newest first.
-// A call heard in more than one of these lists is shown once. Before 1.1.0 the system's calls were paged through and
-// the ticked talkgroups picked out, so a talkgroup with older calls could show only its newest few
-// until MORE was pressed many times. `state` carries each talkgroup's place for MORE.
-async function fetchMulti(f, state, want, maxPages) {
-  // With Include patched calls, the supergroups the ticked talkgroups were patched into are asked
-  // for too; their calls pass only while a ticked talkgroup was in the patch (matches).
-  const tgs = f.talkgroups.length ? [...f.talkgroups, ...(f.sgs ?? [])] : [undefined];
-  const us = f.units ?? [undefined];
-  const st = state ?? { seen: new Set(), lanes: tgs.flatMap((tg) => us.map((u) => ({ tg, u, buf: [], cursor: undefined, done: false }))) };
-  const out = [];
-  let scanned = 0, pages = 0;
-  const budget = maxPages * st.lanes.length; // as many pages for each talkgroup as one would get
-  const fill = async (lane) => {
-    while (!lane.buf.length && !lane.done && pages < budget) {
-      const q = { limit: 500 };
-      if (lane.tg != null) q.talkgroup = lane.tg;
-      for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
-      if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
-      if (lane.u) Object.assign(q, lane.u.sys ? { system: lane.u.sys, unit: lane.u.uid } : { unit: lane.u.uid });
-      if (lane.cursor) q.cursor = lane.cursor;
-      const res = await rec.queryCalls(q);
-      if (res.error) throw new Error(res.error);
-      pages++;
-      scanned += res.entries.length;
-      for (const e of res.entries) if (matches(f, e)) lane.buf.push(e);
-      lane.cursor = res.next;
-      if (!res.next) lane.done = true;
-    }
-  };
-  while (out.length < want) {
-    for (const lane of st.lanes) await fill(lane);
-    // The newest call at the head of any talkgroup's list goes next; a list still waiting for its
-    // next page (out of pages for now) stops the merge, so the order is never wrong.
-    if (st.lanes.some((l) => !l.buf.length && !l.done)) break;
-    const open = st.lanes.filter((l) => l.buf.length);
-    if (!open.length) break;
-    const lane = open.reduce((a, b) => (startMs(b.buf[0]) > startMs(a.buf[0]) ? b : a));
-    const e = lane.buf.shift();
-    if (st.seen.has(e.path)) continue;
-    st.seen.add(e.path);
-    out.push(e);
-  }
-  const more = st.lanes.some((l) => l.buf.length || !l.done);
-  return { rows: out, next: more ? st : undefined, scanned };
-}
-
-async function runSearch(more = false) {
-  const status = $("searchStatus");
-  let s0 = search;
-  try {
-    if (!more) {
-      const f = readFilters();
-      let note = "";
-      if (f.asc && f.from == null) {
-        f.from = Date.now() - 24 * 3600 * 1000;
-        note = " · oldest first without a From date covers the last 24 hours";
-      }
-      search = { f, note, cursor: undefined, rows: [], pending: [], done: false };
-      s0 = search;
-      $("results").innerHTML = "";
-      const store = rec.capabilities.includes("calls");
-      if (f.unitName) {
-        // Unit names: the radios they match, at most UNIT_NAME_MAX in all (fewer with several
-        // talkgroups ticked, as each radio is asked for in each talkgroup). Several names
-        // (1.2.1): a radio matching any of them; unit IDs in the list are asked for as they are.
-        const named = () => f.unitNames.map((n) => ({ n, found: unitsNamed(n, f.system) }));
-        let per = named();
-        if (per.some((x) => !x.found.length) && store && !unitScans.has(f.system ?? "") && !unitScans.has("")) {
-          status.textContent = "Looking through recent calls for radios with that name…";
-          $("searchMore").disabled = true;
-          await scanUnits(f.system);
-          if (s0 !== search) return; // the filters changed meanwhile
-          per = named();
-        }
-        const byKey = new Map();
-        for (const u of [...f.unitIds.map((uid) => ({ sys: f.system, uid })), ...per.flatMap((x) => x.found)]) byKey.set(unitKey(u.sys ?? "", u.uid), u);
-        const found = [...byKey.values()];
-        const missing = per.filter((x) => !x.found.length).map((x) => x.n);
-        if (missing.length && found.length) search.note += ` · no radio named ${missing.map((n) => `"${n}"`).join(", ")}`;
-        const max = Math.max(1, Math.min(UNIT_NAME_MAX, Math.floor(40 / Math.max(1, f.talkgroups.length))));
-        if (store && found.length > max) search.note += ` · ${f.unitNames.length + f.unitIds.length > 1 ? "the units match" : "the name matches"} ${found.length} radios; searching the first ${max}`;
-        f.units = store ? found.slice(0, max) : found; // the recent calls are all filtered here: no limit needed
-      }
-      if (f.patched && f.talkgroups.length && store) {
-        if (!patchScans.has(f.system) && !patchScans.has("")) {
-          status.textContent = "Looking through recent calls for patches…";
-          $("searchMore").disabled = true;
-          await scanUnits(f.system);
-          if (s0 !== search) return; // the filters changed meanwhile
-        }
-        f.sgs = supergroupsOf(f.system, f.talkgroups);
-      }
-      if (f.unitName && store && !f.units.length) {
-        // No known radio has that name: nothing to ask the call store for.
-        search.done = true;
-        drawResults();
-        const names = f.unitNames.map((n) => `"${n}"`).join(", ");
-        status.textContent = `No radio named ${names} in your unit names, the recorder's or recent calls. Search by unit ID, or name the radio in Settings > UNIT NAMES/FLAGS.`;
-        return;
-      }
-    }
-    status.textContent = "Searching…";
-    $("searchMore").disabled = true;
-    const s = search;
-    if (s.f.asc) {
-      if (!more) {
-        const got = await fetchMatches(s.f, undefined, 5000, 40);
-        s.pending = got.rows.reverse();
-        s.capped = !!got.next;
-      }
-      const page = s.pending.splice(0, PAGE);
-      s.rows.push(...page);
-      s.done = !s.pending.length;
-    } else {
-      const got = await fetchMatches(s.f, s.cursor, PAGE, 10);
-      s.rows.push(...got.rows);
-      learnUnits(got.rows);
-      learnPatches(got.rows, true);
-      s.cursor = got.next;
-      s.done = !got.next;
-      s.local = got.local;
-    }
-    if (s !== search) return; // the filters changed while this was loading
-    drawResults();
-    status.textContent = `${s.rows.length} recording${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.capped ? " (first 5,000 of the range)" : ""}${s.local ? " (recent calls only: the recorder's call store isn't open)" : ""}${s.note}`;
-  } catch (err) {
-    if (s0 === search) status.textContent = `Search failed: ${err.message}`;
-  } finally {
-    $("searchMore").disabled = false;
-  }
-}
-
-function drawResults() {
-  fillSites(); // sites named on these results (1.2.1)
-  const dl = form.download.checked;
-  $("results").innerHTML = search.rows
-    .map((e, i) => {
-      const r = e.record;
-      const d = startOf(r);
-      const btn = dl
-        ? `<a class="play-btn" href="${esc(rec.callUrl(e, "wav"))}" download="${esc(`${r.short_name}-${r.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.wav`)}" aria-label="Download">⬇</a>`
-        : `<button class="play-btn" data-i="${i}" aria-label="Play">▶</button>`;
-      // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
-      // The strip is HTML since 1.2.2 (its flags); each field escaped.
-      const strip = cols.strip
-        .map((id) => COL[id])
-        .map((c) => (c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d)))
-        .filter((v) => v !== "")
-        .join("  "); // two spaces between fields; the wider gap before it repeats is the strip's own padding
-      const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d)}</td>`).join("");
-      return `<tr data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
-    })
-    .join("");
-  $("resultsHead").innerHTML = `<tr><th></th>${cols.still.map((id) => `<th>${esc(COL[id].head)}</th>`).join("")}</tr>`;
-  $("searchMore").hidden = search.done;
-  markSearchPlaying();
-}
-let lastMarked = null;
-let searchStarted = false; // set when a line is started by hand, until it's been scrolled to
-function markSearchPlaying() {
-  const now = scanner.current?.from === "search" ? scanner.current.entry.path : null;
-  for (const tr of $("results").rows) {
-    const on = tr.dataset.path === now;
-    // Each search call that starts is scrolled to the middle of the results, as the history does.
-    // Quickly when playback starts on a line (▶ or a double-tap), more slowly as the run moves on.
-    if (on && now !== lastMarked) centerRow($("searchPanel").querySelector(".panel-body"), tr, searchStarted ? SCROLL_FAST_MS : SCROLL_NEXT_MS);
-    tr.classList.toggle("now", on);
-    if (on) startRowScroll(tr);
-    else stopRowScroll(tr);
-    const b = tr.querySelector("button.play-btn");
-    if (b) b.textContent = on ? "■" : "▶";
-  }
-  lastMarked = now;
-  if (now) searchStarted = false;
-}
-// The playing search line scrolls as one strip, right to left, so the whole line can be read.
-// Only the stop button stays put. The row's own cells are kept and put back when it stops.
-// Search > COLUMNS > Scroll speed (saved): pixels a second.
-const SCROLL_SPEEDS = { slow: 30, normal: 50, fast: 75 };
-let scrollSpeed = SCROLL_SPEEDS[pref.get("scrollSpeed", "normal")] ? pref.get("scrollSpeed", "normal") : "normal";
-function startRowScroll(tr) {
-  if (tr._scrollCells) return;
-  const cells = [...tr.cells].slice(1);
-  const html = tr.dataset.strip ?? cells.map((td) => esc(td.textContent)).join("   ");
-  const width = tr.clientWidth;
-  if (!width) return; // panel hidden: try again on the next tick
-  tr._scrollCells = cells;
-  for (const td of cells) td.remove();
-  const td = document.createElement("td");
-  td.colSpan = cells.length;
-  td.className = "strip-cell";
-  const box = document.createElement("div");
-  box.className = "strip";
-  const run = document.createElement("span");
-  run.className = "strip-run";
-  const a = document.createElement("span");
-  a.innerHTML = html; // built by drawResults from escaped fields and the app's own flag tags
-  const b = a.cloneNode(true); // second copy follows the first so the loop has no gap
-  run.append(a, b);
-  box.append(run);
-  td.append(box, "\u00a0"); // the space keeps the row height
-  tr.append(td);
-  const dist = a.offsetWidth;
-  if (dist) {
-    tr._scrollAnim = run.animate(
-      [{ transform: "translateX(0)" }, { transform: `translateX(-${dist}px)` }],
-      { duration: (dist / SCROLL_SPEEDS[scrollSpeed]) * 1000, iterations: Infinity, easing: "linear" },
-    );
-  }
-}
-function stopRowScroll(tr) {
-  if (!tr._scrollCells) return;
-  tr._scrollAnim?.cancel();
-  tr.querySelector(".strip-cell")?.remove();
-  tr.append(...tr._scrollCells);
-  tr._scrollCells = null;
-  tr._scrollAnim = null;
-}
-const startMs = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
-function playSearchRow(i) {
-  const e = search.rows[i];
-  if (!e) return;
-  // An encrypted call that wasn't decrypted has no audio to hear: it isn't started (a run through
-  // the results passes over these too).
-  if (e.record.encrypted && !e.record.decrypted) {
-    beep(false);
-    toast("Encrypted call: there's no audio to play");
-    return;
-  }
-  // Oldest first, so playback runs forward in time from the line picked to the newest result.
-  const list = [...search.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
-  const start = list.indexOf(e);
-  searchStarted = true;
-  scanner.playSearchFrom(list, start, { autoplay });
-  beep();
-  markSearchPlaying();
-}
-// Search > AUTOPLAY (saved, on at first): on, a line plays and then the newer results; off, just
-// the line picked. Unticked during a run, the run ends once the call playing is over.
-let autoplay = pref.get("autoplay", true) !== false;
-$("autoplay").checked = autoplay;
-$("autoplay").addEventListener("change", (ev) => {
-  autoplay = ev.target.checked;
-  pref.set("autoplay", autoplay);
-  if (!autoplay) scanner.endSearchRun();
-  beep();
-});
-let lastResultTap = { i: -1, t: 0 };
-// A result line held (0.6 s, without sliding the list): FILTER opens, the line's system is picked
-// and its talkgroup ticked, added to any already ticked in that system. The release that ends the
-// hold is not a tap, so it doesn't count toward a double-tap.
-function filterByRow(i) {
-  const r = search?.rows[i]?.record;
-  if (!r) return false;
-  if (form.system.value !== r.short_name) {
-    form.system.value = r.short_name;
-    fillSearchSelects();
-  }
-  const c = [...$("tgPick").querySelectorAll('input[name="talkgroup"]')].find((x) => x.value === String(r.talkgroup));
-  if (!c) {
-    toast("That talkgroup isn't in the Talkgroups list");
-    return false;
-  }
-  const had = c.checked;
-  c.checked = true;
-  summarizeChecks($("tgPick"), "talkgroup");
-  countFilters();
-  showFilters(true);
-  $("searchForm").scrollIntoView?.({ block: "nearest" });
-  toast(had ? `Already in the filter: ${c.dataset.label}` : `Added to the filter: ${c.dataset.label}`);
-  if (!had) searchSoon(150);
-  return true;
-}
-{
-  const HOLD_MS = 600;
-  let timer = null;
-  let at = null; // where the press started
-  let row = null;
-  let fired = false;
-  let swallow = null;
-  // The click that follows the release comes at once, or not at all: a tap after that is a tap.
-  const released = () => setTimeout(() => (swallow = null), 300);
-  const fire = () => {
-    timer = null;
-    if (!row) return;
-    fired = true;
-    swallow = row;
-    lastResultTap = { i: -1, t: 0 };
-    const ok = filterByRow(Number(row.dataset.i));
-    beep(ok);
-    if (ok) navigator.vibrate?.(40);
-  };
-  const cancel = () => {
-    clearTimeout(timer);
-    timer = null;
-    row = null;
-  };
-  const start = (ev, x, y) => {
-    const tr = ev.target.closest?.("tr[data-i]");
-    if (!tr || ev.target.closest(".play-btn")) return; // the ▶ / ⬇ button keeps its own press
-    clearTimeout(timer);
-    row = tr;
-    at = { x, y };
-    fired = false;
-    swallow = null;
-    timer = setTimeout(fire, HOLD_MS);
-  };
-  const move = (x, y) => {
-    if (timer && Math.hypot(x - at.x, y - at.y) > 10) cancel(); // sliding the list, not holding
-  };
-  const res = $("results");
-  res.addEventListener("touchstart", (ev) => ev.touches.length === 1 ? start(ev, ev.touches[0].clientX, ev.touches[0].clientY) : cancel(), { passive: true });
-  res.addEventListener("touchmove", (ev) => move(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
-  for (const e of ["touchend", "touchcancel"]) res.addEventListener(e, (ev) => {
-    if (timer) cancel();
-    // FILTER just opened and moved the lines down: the finger now lies over the form, so the
-    // release mustn't tap whatever is under it there.
-    else if (fired) {
-      if (ev.cancelable) ev.preventDefault();
-      released();
-    }
-  });
-  res.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && ev.button === 0 && start(ev, ev.clientX, ev.clientY));
-  res.addEventListener("pointermove", (ev) => ev.pointerType !== "touch" && move(ev.clientX, ev.clientY));
-  res.addEventListener("pointerup", (ev) => {
-    if (ev.pointerType === "touch") return;
-    if (timer) cancel();
-    else if (fired) released();
-  });
-  $("searchPanel").querySelector(".panel-body").addEventListener("scroll", () => timer && cancel(), { passive: true });
-  // Firefox on Android ends the touch at its own long-press point and sends "contextmenu": that
-  // counts as the hold. Elsewhere it's just the browser's menu, which a line doesn't need.
-  res.addEventListener("contextmenu", (ev) => {
-    if (!ev.target.closest("tr[data-i]") || ev.target.closest(".play-btn")) return;
-    ev.preventDefault();
-    if (timer && !fired) {
-      clearTimeout(timer);
-      fire();
-    }
-  });
-  // The release after a hold: not a tap, on the line or on whatever the opened FILTER put under it.
-  document.addEventListener("click", (ev) => {
-    if (!swallow) return;
-    swallow = null;
-    ev.stopImmediatePropagation();
-    ev.preventDefault();
-  }, { capture: true });
-}
-$("results").addEventListener("click", (ev) => {
-  const b = ev.target.closest("button.play-btn");
-  if (b) {
-    const e = search.rows[Number(b.dataset.i)];
-    if (scanner.current?.from === "search" && scanner.current.entry.path === e.path) {
-      scanner.stopSearchPlayback();
-      beep();
-      markSearchPlaying();
-    } else playSearchRow(Number(b.dataset.i));
-    return;
-  }
-  // Double-tap a line to play it.
-  const tr = ev.target.closest("tr[data-i]");
-  if (!tr || form.download.checked) return;
-  const i = Number(tr.dataset.i);
-  const now = Date.now();
-  if (lastResultTap.i === i && now - lastResultTap.t < 450) {
-    playSearchRow(i);
-    lastResultTap = { i: -1, t: 0 };
-  } else lastResultTap = { i, t: now };
-});
-// Results follow the filters as they change: no Search button. Typing waits for a pause.
-let searchTimer = null;
-function searchSoon(ms) {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => runSearch(false), ms);
-}
-form.addEventListener("submit", (ev) => {
-  ev.preventDefault(); // Enter on the keyboard: search now
-  searchSoon(0);
-});
-form.addEventListener("input", (ev) => {
-  if (ev.target.name === "download" || !ev.target.name) return; // not a filter (the talkgroup find box)
-  const typing = ev.target.type === "number" || ev.target.type === "text";
-  searchSoon(typing ? 600 : 250);
-});
-form.addEventListener("change", (ev) => {
-  if (ev.target.name === "download" || !ev.target.name) return;
-  searchSoon(ev.target.type === "number" ? 600 : 150);
-});
-form.download.addEventListener("change", () => search && drawResults());
-// FILTER folds the whole form (From through RESET) away. While folded, the button shows how many
-// filters are set, so a filtered list is never mistaken for everything.
-function showFilters(open) {
-  form.hidden = !open;
-  dockSearch();
-  $("filterToggle").setAttribute("aria-expanded", String(open));
-  $("filterToggle").classList.toggle("open", open);
-}
-function countFilters() {
-  const set = new Set();
-  const onlySystem = form.system.options.length === 1; // picked by itself: not a filter you set (1.2.1)
-  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && k !== "patched" && !(k === "system" && onlySystem)) set.add(k);
-  if (!form.patched.checked) set.add("patched"); // ticked at first: unticked is the filter
-  const n = set.size;
-  $("filterCount").hidden = !n;
-  $("filterCount").textContent = n;
-}
-$("filterToggle").onclick = () => {
-  beep();
-  showFilters(form.hidden);
-};
-form.addEventListener("input", countFilters);
-form.addEventListener("change", countFilters);
-$("searchReset").onclick = () => {
-  form.reset();
-  // The Talkgroup, Tag and Group checkboxes are redrawn with ticks kept, so form.reset() alone
-  // would put them back: untick them all here.
-  for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
-  fillSearchSelects();
-  for (const d of document.querySelectorAll("details.multi")) d.open = false;
-  countFilters();
-  beep();
-  searchSoon(0);
-};
-$("searchMore").onclick = () => (beep(), runSearch(true));
-// ⟳ (1.2.0): load the results afresh, up to now, with the filters as they're set; even while
-// results play (they carry on to the end), as it's asked for.
-$("searchRefresh").onclick = () => {
-  beep();
-  lastMarked = null;
-  searchSoon(0);
-};
-
-// ---------- Search > COLUMNS ----------
-// The fields a search line can show. get() gives the still line's cell; strip() (when set) the text
-// for the playing line's scrolling strip, where there are no column headings.
-const unitIds = (r) => [...new Set((r.srcList?.length ? r.srcList.map((s) => s.src) : [r.src]).filter((u) => u > 0))];
-// The names (aliases) of the radios heard on a call, as the display shows them under TGID: the tag
-// the recording carries, or the recorder's unit list. Units with no name are left out.
-const unitNames = (r) => {
-  const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
-  const names = list.filter((u) => u.src > 0).map((u) => unitLabel(r.short_name, u));
-  return [...new Set(names.filter(Boolean))];
-};
-// The Unit names cell with flags (1.2.2): each flagged radio's flag before its name, and a flagged
-// radio with no name shown by its unit ID, so its flag isn't lost.
-function unitNamesHtml(r) {
-  const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
-  const seen = new Set();
-  const out = [];
-  for (const u of list) {
-    if (!(u.src > 0)) continue;
-    const f = unitFlag(r.short_name, u.src);
-    const name = unitLabel(r.short_name, u) || (f ? String(u.src) : "");
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-    out.push(flagHtml(f) + esc(name));
-  }
-  return out.join(", ");
-}
-const mhz = (f) => (f / 1e6).toFixed(5).replace(/0$/, "");
-const COLUMNS = [
-  { id: "date", label: "Date (mm/dd)", head: "Date", get: (r, d) => mmdd(d) },
-  { id: "time", label: "Time (hh:mm)", head: "Time", get: (r, d) => hm(d) },
-  { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
-  { id: "len", label: "Length", head: "Dur", get: (r) => dur(r.call_length) },
-  { id: "system", label: "System", head: "System", get: (r) => r.short_name },
-  { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
-  { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
-  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r), html: (r) => flagHtml(tgFlag(r.short_name, r.talkgroup)) + esc(tgName(r)) },
-  { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
-  { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
-  { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
-  { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
-  { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
-  { id: "unitNames", label: "Unit names", head: "Unit names", get: (r) => unitNames(r).join(", "), html: unitNamesHtml },
-  { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
-  { id: "flags", label: "Status (EMERG / ENC)", head: "Status", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
-];
-const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
-// A cell's HTML: html() where a field has one (flags), else its text, escaped.
-const cellHtml = (c, r, d) => (c.html ? c.html(r, d) : esc(String(c.get(r, d) ?? "")));
-// A computer (a window 1000px or wider, with a mouse) has room for more: any number of fields in
-// the history and in Search, and more
-// shown at first. Taken when the app opens; phones and tablets keep 5 and the defaults below.
-const DESK_COLS = DESKTOP_MQ.matches;
-// On a computer there's no limit: every field can be picked, for the history and Search's still line.
-const STILL_MAX = DESK_COLS ? COLUMNS.length : 5; // Search's still line
-const HIST_MAX = DESK_COLS ? COLUMNS.length : 5; // the history list
-// The defaults are the lines as they were before COLUMNS.
-const COL_DEFAULTS = DESK_COLS
-  ? {
-      still: ["date", "time", "len", "system", "tag", "name", "tg", "unitNames"],
-      strip: ["date", "timeSec", "len", "name", "tg", "system"], // shared with phones; new order in 1.2.2
-      history: ["time", "name", "system", "tag", "tg", "unitNames", "len"],
-    }
-  : {
-      // 1.2.2: new still and strip orders. Anyone on the defaults (nothing saved) gets these.
-      still: ["date", "time", "name", "system", "len"],
-      strip: ["date", "timeSec", "len", "name", "tg", "system"],
-      history: ["time", "name", "unitNames", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS); Name second since 1.1.0; Unit names in place of System and TG since 1.2.2
-    };
-const COL_MAX = { still: STILL_MAX, history: HIST_MAX, strip: Infinity };
-// A computer keeps its own history and still-line choices (ts.cols.desk.*), apart from the phone's,
-// so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
-const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
-function savedCols(list) {
-  const v = pref.get(colKey(list), null);
-  let ids = Array.isArray(v) ? [...new Set(v.filter((id) => COL[id]))] : [];
-  ids = ids.slice(0, COL_MAX[list]);
-  return ids.length ? ids : [...COL_DEFAULTS[list]];
-}
-const cols = { still: savedCols("still"), strip: savedCols("strip"), history: savedCols("history") };
-function saveCols(list) {
-  const same = cols[list].join() === COL_DEFAULTS[list].join();
-  if (same) {
-    try { localStorage.removeItem(`ts.${colKey(list)}`); } catch { /* private mode */ }
-  } else pref.set(colKey(list), cols[list]);
-}
-// Each list: the ticked fields in their order (▲▼ move them), then the unticked ones.
-function drawColumns(lists = ["still", "strip"]) {
-  for (const list of lists) {
-    const on = cols[list];
-    const order = [...on, ...COLUMNS.map((c) => c.id).filter((id) => !on.includes(id))];
-    $(`${list}Cols`).innerHTML = order
-      .map((id) => {
-        const i = on.indexOf(id);
-        const ticked = i >= 0;
-        const full = !ticked && on.length >= COL_MAX[list];
-        const last = ticked && on.length === 1; // a line keeps at least one field
-        return `<li class="col-row${ticked ? " on" : ""}" data-id="${id}">
-          <label><input type="checkbox" ${ticked ? "checked" : ""} ${full || last ? "disabled" : ""}><span>${esc(COL[id].label)}</span></label>
-          <button type="button" class="small-key arrow" data-move="-1" aria-label="Move up" ${!ticked || i === 0 ? "disabled" : ""}>▲</button><button type="button" class="small-key arrow" data-move="1" aria-label="Move down" ${!ticked || i === on.length - 1 ? "disabled" : ""}>▼</button>
-        </li>`;
-      })
-      .join("");
-  }
-  $("stillCount").textContent = `${cols.still.length} of ${STILL_MAX}`;
-  $("historyCount").textContent = `${cols.history.length} of ${COL_MAX.history}`;
-  for (const k of document.querySelectorAll("[data-speed]")) {
-    const sel = k.dataset.speed === scrollSpeed;
-    k.classList.toggle("sel", sel);
-    k.setAttribute("aria-pressed", String(sel));
-  }
-}
-// COLUMNS opens on top of Search; ✕ or back returns to Search.
-$("columnsBtn").onclick = () => {
-  beep();
-  history.replaceState({ panel: "searchPanel", columns: true }, "");
-  history.pushState({ panel: "columnsPanel" }, "");
-  drawColumns();
-  $("searchPanel").hidden = true;
-  dockSearch();
-  $("columnsPanel").hidden = false;
-  $("columnsPanel").querySelector(".panel-body").scrollTop = 0;
-};
-function colsChange(ev) {
-  const box = ev.target.closest('input[type="checkbox"]');
-  if (!box) return;
-  const list = box.closest(".col-list").dataset.list;
-  const id = box.closest(".col-row").dataset.id;
-  const on = cols[list];
-  if (box.checked && !on.includes(id) && on.length < COL_MAX[list]) on.push(id);
-  else if (!box.checked && on.length > 1) on.splice(on.indexOf(id), 1);
-  saveCols(list);
-  beep();
-  redrawCols(list);
-}
-// Search Columns lists still and strip; History Columns lists history.
-function redrawCols(list) {
-  if (list === "history") {
-    drawColumns(["history"]);
-    drawHistory();
-  } else drawColumns();
-}
-function colsClick(ev) {
-  const mv = ev.target.closest("[data-move]");
-  const def = ev.target.closest("[data-col-defaults]");
-  const sp = ev.target.closest("[data-speed]");
-  if (mv) {
-    const list = mv.closest(".col-list").dataset.list;
-    const on = cols[list];
-    const i = on.indexOf(mv.closest(".col-row").dataset.id);
-    const j = i + Number(mv.dataset.move);
-    if (i < 0 || j < 0 || j >= on.length) return;
-    [on[i], on[j]] = [on[j], on[i]];
-    saveCols(list);
-  } else if (def) {
-    cols[def.dataset.colDefaults] = [...COL_DEFAULTS[def.dataset.colDefaults]];
-    saveCols(def.dataset.colDefaults);
-  } else if (sp) {
-    scrollSpeed = sp.dataset.speed;
-    pref.set("scrollSpeed", scrollSpeed);
-  } else return;
-  beep();
-  redrawCols(mv?.closest(".col-list").dataset.list ?? def?.dataset.colDefaults ?? "still");
-}
-for (const id of ["columnsPanel", "historyColsPanel"]) {
-  $(id).addEventListener("change", colsChange);
-  $(id).addEventListener("click", colsClick);
-}
-// Settings > HISTORY COLUMNS: a page of its own, on top of Settings; ✕ or back returns to Settings.
-$("historyColsBtn").onclick = () => {
-  beep();
-  history.replaceState({ panel: "menuPanel", histCols: true }, "");
-  history.pushState({ panel: "historyColsPanel" }, "");
-  drawColumns(["history"]);
-  $("menuPanel").hidden = true;
-  $("historyColsPanel").hidden = false;
-  $("historyColsPanel").querySelector(".panel-body").scrollTop = 0;
-};
-
-// ---------- orientation ----------
-// Portrait lock by default. ROTATE cycles PORTRAIT → LANDSCAPE → AUTO (follows the phone).
-// Browsers lock only in fullscreen, and fullscreen needs a tap: so the lock is made on the first
-// tap (and again after the app comes back, since leaving it ends fullscreen).
-let orient = pref.get("orient2", "portrait");
-// Fullscreen and the rotation lock are for phones only, never a desktop browser.
-const IS_PHONE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
-// iPhone / iPad (an iPad's Safari says "Macintosh", but has a touch screen). iOS has no rotation lock
-// for web pages, and on iPhone no fullscreen for the page: those are left out there, with a note.
-const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-document.body.classList.toggle("ios", IS_IOS);
-// Whether this browser can put the page in fullscreen at all (Android: yes; iPhone: no).
-const CAN_FULL = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-// Menu > Fullscreen (phones, saved): on, a tap goes fullscreen (and back, after leaving it); off,
-// taps never do, and only the rotation lock is tried (installed apps allow it without fullscreen).
-let fullscreenOn = pref.get("fullscreen", true) && CAN_FULL; // the saved choice is left as it is
-let needsTapForLock = IS_PHONE;
-// The installed app opens full screen by itself (the manifest's "display": "fullscreen"), with no
-// fullscreen request from the page, so Android shows no "swipe to exit" hint. There, taps never ask
-// for fullscreen; the rotation lock still works, since installed apps may lock without it. In a
-// browser tab the page's own fullscreen also matches this media query, hence the second check.
-const appFull = () => matchMedia("(display-mode: fullscreen)").matches && !document.fullscreenElement;
-// ROTATE's AUTO only where the app isn't kept full screen: with Settings > Fullscreen ticked, or in
-// the installed app (always full screen), ROTATE goes PORTRAIT → LANDSCAPE only. A saved AUTO
-// becomes PORTRAIT there.
-const autoOk = () => !IS_PHONE || !(fullscreenOn || appFull());
-function dropAuto() {
-  if (orient !== "auto" || autoOk()) return;
-  orient = "portrait";
-  pref.set("orient2", orient);
-}
-dropAuto();
-// AUTO: follow the phone. Unlocking alone goes back to the app's default, and an installed app's
-// default is the manifest's portrait, so AUTO stayed portrait there. A lock to "any" turns the
-// rotation back over to the phone; where no lock is allowed, unlocking is all there is.
-async function followPhone() {
-  try {
-    await screen.orientation.lock("any");
-  } catch {
-    try {
-      screen.orientation?.unlock?.();
-    } catch {
-      /* not locked */
-    }
-  }
-}
-async function lockNow(mode) {
-  try {
-    await screen.orientation.lock(mode);
-  } catch (err) {
-    // Some browsers refuse a new lock over an old one: release, then once more.
-    try {
-      screen.orientation.unlock();
-    } catch {
-      /* not locked */
-    }
-    await screen.orientation.lock(mode);
-  }
-}
-function applyOrientation() {
-  // Called inside a tap, before anything else in it, so the browser still counts the tap.
-  // On a phone: fullscreen (hides the address bar), then the lock unless ROTATE is on AUTO.
-  needsTapForLock = false;
-  if (!IS_PHONE) {
-    layout();
-    return Promise.resolve(false);
-  }
-  const el = document.documentElement;
-  const full = document.fullscreenElement || appFull() || !fullscreenOn
-    ? Promise.resolve()
-    : el.requestFullscreen
-      ? el.requestFullscreen({ navigationUI: "hide" })
-      : el.webkitRequestFullscreen
-        ? Promise.resolve(el.webkitRequestFullscreen())
-        : Promise.reject(new Error("no fullscreen"));
-  return full
-    .then(() => {
-      if (orient !== "auto") return lockNow(orient);
-      return followPhone();
-    })
-    .then(() => true)
-    .catch(() => {
-      // Fullscreen off: a lock refused without fullscreen stays refused, so don't ask on every tap.
-      needsTapForLock = fullscreenOn;
-      return false;
-    })
-    .finally(layout);
-}
-let deskZoom = 1;
-function layout() {
-  // The layout follows the screen as it actually is, so nothing overlaps even if a lock fails.
-  // Firefox on Android can keep innerWidth and innerHeight from before a turn while the visual
-  // viewport already has the new size, so that's used when it can be: not zoomed in, and no typing
-  // box open (the phone keyboard shrinks the visual viewport, not the window). Elsewhere they agree.
-  const vv = window.visualViewport;
-  const useVV = vv && Math.abs(vv.scale - 1) < 0.01 && vv.width > 0 && vv.height > 0 && !typing();
-  const w = useVV ? vv.width : innerWidth, h = useVV ? vv.height : innerHeight;
-  const desktop = DESKTOP_MQ.matches;
-  const landscape = !desktop && w > h && Math.min(w, h) < 700;
-  document.body.classList.toggle("desktop", desktop);
-  // Desktop: the app fills the window's width (8px margins), up to 2400px on ultrawide screens, where
-  // it stays centered. It's drawn at its normal size; the browser's own zoom makes it larger or
-  // smaller, and the divider sizes the display and keys. (--desk-z stays 1: it was an automatic
-  // zoom, taken out in favor of the browser's.)
-  const cw = document.documentElement.clientWidth;
-  const deskW = Math.min(cw - 16, 2400);
-  deskZoom = 1;
-  document.documentElement.style.setProperty("--desk-z", String(deskZoom));
-  document.documentElement.style.setProperty("--desk-w", `${(deskW / deskZoom).toFixed(2)}px`);
-  document.body.classList.toggle("landscape", landscape);
-  applyScan();
-  dockSearch();
-  scheduleDraw();
-}
-// Desktop: the divider between the scanner and the right-hand panel sizes the display and keys.
-// scanPref is the size picked (1 = handheld size; null = automatic: 1x, the same as the rest of the app).
-// It's kept within what fits: at least 1x so it stays readable, and no larger than lets every key
-// stay on screen and leaves the right-hand panel 480px of room. --scan-k scales the display and keys
-// on top of the app's zoom.
-let scanPref = pref.get("deskScan", null);
-let scanNow = 1;
-function scanLimits() {
-  const root = document.documentElement;
-  const k = Number(root.style.getPropertyValue("--scan-k")) || 1;
-  const s = deskZoom * k;
-  const top = $("lcd").getBoundingClientRect().top;
-  const keys = [...document.querySelectorAll(".keys .key")];
-  const bottom = keys.length ? Math.max(...keys.map((x) => x.getBoundingClientRect().bottom)) : top;
-  const perScale = (bottom - top) / s; // the display, the sound line and the keys at 1x
-  const byHeight = (root.clientHeight - 10 - top) / perScale;
-  const app = $("app").getBoundingClientRect();
-  const byWidth = (app.width - (24 + 18 + 480) * deskZoom) / 440;
-  return { min: 1, max: Math.max(1, Math.floor(Math.min(byHeight, byWidth) * 100) / 100) };
-}
-function applyScan() {
-  const root = document.documentElement, split = $("deskSplit");
-  if (!document.body.classList.contains("desktop")) {
-    root.style.removeProperty("--scan-k");
-    return;
-  }
-  const want = typeof scanPref === "number" && Number.isFinite(scanPref) ? scanPref : deskZoom;
-  // Twice: the first pass measures the scanner at its old size, the second checks the new one.
-  for (let i = 0; i < 2; i++) {
-    const { min, max } = scanLimits();
-    scanNow = Math.min(max, Math.max(min, want));
-    root.style.setProperty("--scan-k", (scanNow / deskZoom).toFixed(4));
-    split.setAttribute("aria-valuemin", String(Math.round(min * 100)));
-    split.setAttribute("aria-valuemax", String(Math.round(max * 100)));
-  }
-  split.setAttribute("aria-valuenow", String(Math.round(scanNow * 100)));
-  split.setAttribute("aria-valuetext", scanPref == null ? `${Math.round(scanNow * 100)}% (automatic)` : `${Math.round(scanNow * 100)}%`);
-}
-function setScan(v, save) {
-  scanPref = v;
-  applyScan();
-  if (v != null) scanPref = scanNow; // kept as it's shown, within what fits
-  if (save) {
-    if (scanPref == null) {
-      try { localStorage.removeItem("ts.deskScan"); } catch {}
-    } else pref.set("deskScan", Math.round(scanPref * 100) / 100);
-  }
-  dockSearch();
-  scheduleDraw();
-}
-{
-  const split = $("deskSplit");
-  let drag = null;
-  split.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    drag = { x: ev.clientX, s: scanNow };
-    split.setPointerCapture(ev.pointerId);
-    split.classList.add("dragging");
-    document.body.classList.add("split-dragging");
-  });
-  split.addEventListener("pointermove", (ev) => {
-    if (!drag) return;
-    setScan(drag.s + (ev.clientX - drag.x) / 440, false); // the scanner is 440px wide at 1x
-  });
-  const end = () => {
-    if (!drag) return;
-    drag = null;
-    split.classList.remove("dragging");
-    document.body.classList.remove("split-dragging");
-    setScan(scanPref, true);
-  };
-  split.addEventListener("pointerup", end);
-  split.addEventListener("pointercancel", end);
-  split.addEventListener("lostpointercapture", end);
-  split.addEventListener("dblclick", () => setScan(null, true)); // back to the automatic size
-  split.addEventListener("keydown", (ev) => {
-    const step = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[ev.key];
-    if (step) setScan(scanNow + step, true);
-    else if (ev.key === "Home") setScan(1, true);
-    else if (ev.key === "End") setScan(99, true);
-    else if (ev.key === "Enter" || ev.key === "Delete" || ev.key === "Backspace") setScan(null, true);
-    else return;
-    ev.preventDefault();
-  });
-}
-// Search sits below the backlit display (beside it in landscape, where the history stays under the
-// display), so the call playing stays in view. The display is covered only while the filters are
-// open (and by the COLUMNS screen, which is a page of its own). The keys are under Search as before.
-function dockSearch() {
-  const open = !$("searchPanel").hidden;
-  const docked = open && form.hidden;
-  document.body.classList.toggle("search-docked", docked);
-  const s = document.body.style;
-  if (document.body.classList.contains("desktop")) {
-    // Desktop: Search, Select TG, Settings and the other screens all open in the history's place in
-    // the right-hand panel, so the display and keys stay in view and can be used.
-    // The screens are drawn at the same zoom as the app, so their place is given in zoomed pixels.
-    const h = document.querySelector(".history-wrap").getBoundingClientRect();
-    const z = deskZoom;
-    s.setProperty("--dock-top", `${(h.top / z).toFixed(2)}px`);
-    s.setProperty("--dock-left", `${(h.left / z).toFixed(2)}px`);
-    s.setProperty("--dock-right", `${((document.documentElement.clientWidth - h.right) / z).toFixed(2)}px`);
-    s.setProperty("--dock-bottom", `${((document.documentElement.clientHeight - h.bottom) / z).toFixed(2)}px`);
-    return;
-  }
-  if (!docked) return;
-  const lcd = $("lcd").getBoundingClientRect();
-  if (document.body.classList.contains("landscape")) {
-    s.setProperty("--dock-top", `${Math.round(lcd.top)}px`);
-    s.setProperty("--dock-left", `${Math.round(lcd.right + 10)}px`);
-  } else {
-    s.setProperty("--dock-top", `${Math.round(lcd.bottom + 8)}px`);
-    s.setProperty("--dock-left", "0px");
-  }
-}
-function cycleOrientation() {
-  if (IS_IOS) {
-    toast("iPhone doesn't let web apps lock rotation: use Rotation Lock in Control Center");
-    return true;
-  }
-  orient = { portrait: "landscape", landscape: "auto", auto: "portrait" }[orient];
-  if (orient === "auto" && !autoOk()) orient = "portrait";
-  pref.set("orient2", orient);
-  if (!IS_PHONE) {
-    toast("Rotation lock works on phones only");
-    return true;
-  }
-  (fullscreenOn ? applyOrientation() : rotateWithoutFullscreen()).then((ok) => toast(orient === "auto" ? "Rotation unlocked: follows the phone" : ok ? `Locked to ${orient}` : "This browser won't lock rotation here"));
-  return true;
-}
-// Keeping the lock (1.1.0). Firefox on Android can drop a page's lock while it's full screen (its own
-// media handling sets the rotation again, for one), and the app then turned with the phone though
-// ROTATE said PORTRAIT or LANDSCAPE. So when the screen turns to the other way than ROTATE asks
-// while the app is full screen, the lock is made again. At most once a second, so a browser that
-// keeps refusing it isn't asked over and over. Where the lock holds (Chrome) this never comes up.
-let relockAt = 0;
-function keepLock() {
-  if (!IS_PHONE || orient === "auto" || needsTapForLock) return;
-  if (!(document.fullscreenElement || appFull())) return;
-  const type = screen.orientation?.type ?? "";
-  if (!type || type.startsWith(orient)) return;
-  if (Date.now() - relockAt < 1000) return;
-  relockAt = Date.now();
-  lockNow(orient).catch(() => {}).finally(layout);
-}
-screen.orientation?.addEventListener?.("change", keepLock);
-// ROTATE with Settings > Fullscreen off. Where the browser locks rotation without fullscreen (some
-// installed apps), it just locks. Where it needs fullscreen, this ROTATE press goes fullscreen for
-// the lock (the Fullscreen setting itself stays off), and turning ROTATE to AUTO leaves the
-// fullscreen that ROTATE started. The back gesture also leaves it, which ends the lock until ROTATE
-// is pressed again.
-let rotateFull = false; // in fullscreen because ROTATE asked for it
-async function rotateWithoutFullscreen() {
-  if (orient === "auto") {
-    await followPhone();
-    if (rotateFull && document.fullscreenElement) {
-      rotateFull = false;
-      try {
-        await document.exitFullscreen();
-      } catch {
-        /* already out */
-      }
-    }
-    layout();
-    return true;
-  }
-  try {
-    await lockNow(orient);
-    return true;
-  } catch {
-    // Refused without fullscreen: go fullscreen (the tap still counts), then lock.
-    if (document.fullscreenElement || appFull()) return false; // already full screen: the lock itself was refused
-    try {
-      const el = document.documentElement;
-      await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve(el.webkitRequestFullscreen?.()));
-      rotateFull = !!document.fullscreenElement;
-      await lockNow(orient);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      layout();
-    }
-  }
-}
-// ---------- fitting the screen ----------
-// The app is as tall as the window measured here (100dvh in the CSS is only the fallback). Coming
-// back from another tab or app (the Blotter page, a call, the home screen) or going in or out of
-// fullscreen, the browser's toolbars can still be sliding when the first event comes, and a height
-// taken then could leave the bottom keys partly off the screen. So the height is taken again on
-// every way back and once more a little later, when the toolbars have settled. While a typing box
-// has focus nothing is changed, so the on-screen keyboard doesn't squeeze the app (the boxes make
-// their own room as before).
-function typing() {
-  const a = document.activeElement;
-  return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(a.type)));
-}
-function fitHeight() {
-  if (typing()) return;
-  const vv = window.visualViewport;
-  let h = innerHeight;
-  // Not zoomed in: the visual viewport is the truest height, and it's never stale when innerHeight is.
-  if (vv && Math.abs(vv.scale - 1) < 0.01 && vv.height > 0) h = Math.min(h, vv.height);
-  h = Math.round(h);
-  if (h > 0) document.documentElement.style.setProperty("--app-h", `${h}px`);
-  // The page itself never scrolls; a scroll left over from the toolbars would push the keys down.
-  if (scrollX || scrollY) scrollTo(0, 0);
-}
-let refitTimers = [];
-function remeasure() {
-  fitHeight();
-  layout();
-  refitTimers.forEach(clearTimeout);
-  refitTimers = [250, 800, 1600].map((ms) =>
-    setTimeout(() => {
-      fitHeight();
-      layout();
-    }, ms)
-  );
-}
-addEventListener("resize", remeasure);
-screen.orientation?.addEventListener?.("change", remeasure);
-window.visualViewport?.addEventListener("resize", () => {
-  if (!typing()) remeasure();
-});
-addEventListener("focus", remeasure);
-addEventListener("pageshow", remeasure);
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") remeasure();
-});
-document.addEventListener("fullscreenchange", () => {
-  // Leaving fullscreen (back gesture, switching apps) ends the lock: make it again on the next tap.
-  if (!document.fullscreenElement && IS_PHONE && fullscreenOn) needsTapForLock = true;
-  if (!document.fullscreenElement) rotateFull = false;
-  remeasure();
-});
-document.addEventListener("webkitfullscreenchange", remeasure);
-// Firefox on Android, full screen, turned to landscape: its resize and orientation events can come
-// before the window has its new size, and none comes after, so the app kept the portrait layout in
-// a landscape window and the keys sat over the display (1.1.0). The page's own size changing is
-// watched as well, whatever the events say, and so is the orientation media query.
-if (window.ResizeObserver) {
-  let seen = "";
-  new ResizeObserver(() => {
-    const now = `${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`;
-    if (now === seen) return;
-    seen = now;
-    remeasure();
-  }).observe(document.documentElement);
-}
-matchMedia("(orientation: landscape)").addEventListener?.("change", remeasure);
-// A typing box closing: the keyboard is going away, so measure once it has.
-document.addEventListener("focusout", (ev) => {
-  const t = ev.target;
-  if (t?.tagName === "TEXTAREA" || (t?.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(t.type))) setTimeout(() => !typing() && remeasure(), 300);
-});
-
+// ---------- orientation (layout.js) ----------
+initLayout();
 // ---------- background, lock screen, screen on ----------
 // The anchor started on the first tap holds the lock-screen controls (player.js). If Android
 // pauses it (screen off, another app's sound), it's started again at once.
@@ -3119,14 +1903,18 @@ let lastMeta = null;
 function updateMediaSession() {
   if (!("mediaSession" in navigator) || player.asleep) return; // idle: the card stays cleared (1.2.0)
   const r = scanner.display?.record;
-  const key = r ? `${r.short_name}:${r.talkgroup}:${r.start_time}` : "";
+  // Artist: the name of the radio talking, as the display shows it, following it through the call;
+  // a radio with no name gives the talkgroup's tag. Album: the system.
+  const u = r ? currentUnit(r, scanner.position) : null;
+  const unitName = u ? unitLabel(r.short_name, u) : "";
+  const key = r ? `${r.short_name}:${r.talkgroup}:${r.start_time}:${unitName}` : "";
   syncMsState();
   if (key === lastMeta) return;
   lastMeta = key;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: r ? tgName(r) : "TRP ScannerPro",
-    artist: r ? `${systemLabel(r.short_name)}${tgTag(r) ? " · " + tgTag(r) : ""}` : "",
-    album: "TRP ScannerPro",
+    artist: r ? unitName || tgTag(r) || "" : "",
+    album: r ? systemLabel(r.short_name) : "TRP ScannerPro",
     artwork: [{ src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }],
   });
 }
@@ -3150,85 +1938,8 @@ function updatePosition(t, total) {
   }
 }
 
-// ---------- menu ----------
-function drawMenu() {
-  $("volSlider").value = vol;
-  rangeFill($("volSlider"));
-  $("speedSlider").value = speed;
-  rangeFill($("speedSlider"));
-  $("beepsOpt").checked = !beeps; // "Key Beeps off": ticked means no beeps
-  $("alertsOpt").checked = alertsOn;
-  $("volKeysOffOpt").checked = volKeysOff;
-  $("awakeOpt").checked = awake;
-  $("backlightOffOpt").checked = backlightOff;
-  $("backlightTimeoutOpt").value = backlightTimeout;
-  $("backlightTimeoutOpt").disabled = backlightOff;
-  $("nightOpt").checked = pref.get("night", false) === true;
-  $("blotterUrl").value = blotterUrl;
-  drawBlotterField(false);
-  const canAwake = "wakeLock" in navigator && isSecureContext;
-  $("awakeOpt").disabled = !canAwake;
-  $("awakeNote").textContent = canAwake ? "" : "Keeping the screen on needs the app opened over https://. Not available on this address.";
-  // Phones: a saved On/Off setting. Desktop: a button, since taps never go fullscreen there.
-  $("fullscreenOptRow").hidden = !IS_PHONE || !CAN_FULL;
-  $("fullscreenOpt").checked = fullscreenOn;
-  $("fullscreenNote").hidden = !(IS_PHONE && CAN_FULL && appFull());
-  $("fullscreenBtn").hidden = IS_PHONE || !CAN_FULL;
-  $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
-  $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
-}
-$("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
-{
-  const saved = pref.get("keyStyle", DEFAULT_KEY_STYLE);
-  $("keyStyleOpt").value = keyStyleOf(saved);
-}
-$("keyStyleOpt").addEventListener("change", (e) => {
-  const v = KEY_STYLES.includes(e.target.value) ? e.target.value : DEFAULT_KEY_STYLE;
-  pref.set("keyStyle", v);
-  applyKeyStyle(v);
-});
-$("beepsOpt").addEventListener("change", (e) => (beeps = !e.target.checked, pref.set("beeps", beeps)));
-$("volKeysOffOpt").addEventListener("change", (e) => {
-  volKeysOff = e.target.checked;
-  pref.set("volKeysOff", volKeysOff);
-  document.body.classList.toggle("vol-keys-off", volKeysOff);
-});
-$("awakeOpt").addEventListener("change", (e) => (awake = e.target.checked, pref.set("awake", awake), updateWakeLock()));
-$("backlightOffOpt").checked = backlightOff;
-$("backlightTimeoutOpt").disabled = backlightOff;
-$("backlightOffOpt").addEventListener("change", (e) => setBacklightOff(e.target.checked));
-$("nightOpt").addEventListener("change", (e) => setNight(e.target.checked));
-$("fullscreenOpt").addEventListener("change", async (e) => {
-  fullscreenOn = e.target.checked;
-  pref.set("fullscreen", fullscreenOn);
-  if (fullscreenOn) {
-    dropAuto(); // AUTO isn't offered while Fullscreen is on
-    scheduleDraw();
-    // This tap counts: go fullscreen and lock now.
-    if (!(await applyOrientation())) toast("This browser won't go fullscreen here");
-  } else {
-    needsTapForLock = false;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-    } catch {
-      /* already out */
-    }
-    // Keep ROTATE's lock where the browser allows it without fullscreen (an installed app).
-    (orient === "auto" ? followPhone() : lockNow(orient)).catch(() => {});
-    layout();
-  }
-});
-$("fullscreenBtn").onclick = async () => {
-  beep();
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-  } catch {
-    toast("This browser won't go fullscreen here");
-  }
-  drawMenu();
-};
-
+// ---------- menu (settings.js) ----------
+initMenu();
 // ---------- toast ----------
 function toast(msg) {
   const t = $("toast");
@@ -3239,8 +1950,6 @@ function toast(msg) {
 }
 
 // ---------- (no notes on this one) ----------
-// Three quick taps on the display: cracked glass over a broken LCD, from where it was tapped.
-// Two quick taps put it back. Calls, the backlight and everything else carry on as usual.
 {
   const lcd = $("lcd");
   let taps = [];
@@ -3269,7 +1978,6 @@ function toast(msg) {
         pts.push([px, py]);
         if (pts.length === 2) rings[0].push([px, py]);
         if (pts.length === 4) rings[1].push([px, py]);
-        // now and then a branch splits off
         if (rnd() < 0.12 && d > 20) {
           let ba = a + (rnd() < 0.5 ? 1 : -1) * (0.4 + rnd() * 0.6), bx = px, by = py;
           const b = [[bx, by]];
@@ -3281,14 +1989,12 @@ function toast(msg) {
           }
           lines.push([b, 0.8]);
         }
-        if (d > far * (0.35 + rnd() * 0.65) && i % 3 === 2) break; // some cracks stop short
+        if (d > far * (0.35 + rnd() * 0.65) && i % 3 === 2) break;
       }
       lines.push([pts, 1.3]);
     }
     for (const r of rings) if (r.length > 2) lines.push([[...r, r[0]], 0.9]);
     const path = (pts) => "M" + pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join("L");
-    // The LCD behind: a dark bleed spreading from the hit, a smaller one off to the side, and a few
-    // columns of dead and stuck pixels running the full height.
     const blobs = [];
     const R = Math.min(w, h) * (0.45 + rnd() * 0.15);
     blobs.push([x, y, R * 1.25, R * 0.85, rnd() * 180]);
@@ -3317,7 +2023,6 @@ function toast(msg) {
         ${lines.map(([p, sw]) => `<path d="${path(p)}" stroke="rgba(255,255,255,.35)" stroke-width="${(sw + 0.8).toFixed(1)}" transform="translate(.7 .7)"/>`).join("")}
         ${lines.map(([p, sw]) => `<path d="${path(p)}" stroke="rgba(0,0,0,.92)" stroke-width="${sw}"/>`).join("")}
       </g>`;
-    // Ids are per crack, so a second display (none now) couldn't borrow them.
     const id = `c${Math.floor(rnd() * 1e9)}`;
     svg.innerHTML = svg.innerHTML.replaceAll('id="ink"', `id="${id}i"`).replaceAll("url(#ink)", `url(#${id}i)`).replaceAll('id="rough"', `id="${id}r"`).replaceAll("url(#rough)", `url(#${id}r)`);
     return svg;
@@ -3361,559 +2066,13 @@ function toast(msg) {
   });
 }
 
-// ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
-
-// A press held 0.6 s on `sel` inside `box` calls onHold(element). Sliding (scrolling) isn't a
-// hold, and the release after a hold taps nothing. Firefox on Android ends the touch at its own
-// long-press point and sends "contextmenu": that counts as the hold too.
-function onHold(box, sel, fn, scroller = null) {
-  const HOLD_MS = 600;
-  let timer = null, at = null, el = null, fired = false, swallow = false;
-  const cancel = () => {
-    clearTimeout(timer);
-    timer = null;
-    el = null;
-  };
-  const fire = () => {
-    timer = null;
-    if (!el) return;
-    fired = true;
-    swallow = true;
-    navigator.vibrate?.(40);
-    fn(el);
-  };
-  const start = (ev, x, y) => {
-    const t = ev.target.closest?.(sel);
-    if (!t || !box.contains(t)) return;
-    clearTimeout(timer);
-    el = t;
-    at = { x, y };
-    fired = false;
-    swallow = false;
-    timer = setTimeout(fire, HOLD_MS);
-  };
-  const move = (x, y) => timer && Math.hypot(x - at.x, y - at.y) > 10 && cancel();
-  const released = () => setTimeout(() => (swallow = false), 300);
-  box.addEventListener("touchstart", (ev) => (ev.touches.length === 1 ? start(ev, ev.touches[0].clientX, ev.touches[0].clientY) : cancel()), { passive: true });
-  box.addEventListener("touchmove", (ev) => move(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
-  for (const e of ["touchend", "touchcancel"]) box.addEventListener(e, (ev) => {
-    if (timer) cancel();
-    else if (fired) {
-      if (ev.cancelable) ev.preventDefault();
-      released();
-    }
-  });
-  box.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && ev.button === 0 && start(ev, ev.clientX, ev.clientY));
-  box.addEventListener("pointermove", (ev) => ev.pointerType !== "touch" && move(ev.clientX, ev.clientY));
-  box.addEventListener("pointerup", (ev) => {
-    if (ev.pointerType === "touch") return;
-    if (timer) cancel();
-    else if (fired) released();
-  });
-  scroller?.addEventListener("scroll", () => timer && cancel(), { passive: true });
-  box.addEventListener("contextmenu", (ev) => {
-    if (!ev.target.closest?.(sel)) return;
-    ev.preventDefault();
-    if (timer && !fired) {
-      clearTimeout(timer);
-      fire();
-    }
-  });
-  document.addEventListener("click", (ev) => {
-    if (!swallow || !box.contains(ev.target)) return;
-    swallow = false;
-    ev.stopImmediatePropagation();
-    ev.preventDefault();
-  }, { capture: true });
-}
-
-// The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
-// a tap outside it and the back gesture (which leaves the screen under it open).
-let sheetState = null;
-let sheetPop = false; // the box closed by its own button: the back that takes its entry away does nothing else
-// A box opened by a hold appears under the finger (or mouse) still pressing: the release that ends
-// the hold mustn't press whatever button of the box is under it (a tone, say). So the box takes no
-// click until a new press starts in it (or a key, for the keyboard).
-let sheetArmed = false;
-for (const t of ["pointerdown", "touchstart", "keydown"]) $("sheet").addEventListener(t, () => (sheetArmed = true), { capture: true, passive: true });
-function openSheet(title, html, onClick) {
-  $("sheetTitle").textContent = title;
-  $("sheetBody").innerHTML = html;
-  sheetArmed = false;
-  $("sheet").onclick = (ev) => {
-    if (!sheetArmed) return;
-    if (ev.target === $("sheet")) return closeSheet();
-    onClick?.(ev);
-  };
-  if ($("sheet").hidden) {
-    sheetState = history.state;
-    history.pushState({ ...(history.state ?? {}), sheet: true }, "");
-  }
-  $("sheet").hidden = false;
-}
-function closeSheet(fromBack = false) {
-  if ($("sheet").hidden) return;
-  $("sheet").hidden = true;
-  $("sheetBody").innerHTML = "";
-  if (tgRenamed) afterTgRename();
-  if (!fromBack && history.state?.sheet) {
-    sheetPop = true;
-    history.back();
-  }
-}
-// Back with the box open closes only the box (runs before the panels' own back handling).
-addEventListener("popstate", (ev) => {
-  if (sheetPop) {
-    sheetPop = false;
-    ev.stopImmediatePropagation();
-    return;
-  }
-  if ($("sheet").hidden) return;
-  ev.stopImmediatePropagation();
-  closeSheet(true);
-  history.replaceState(sheetState, "");
-}, { capture: true });
-
-const toneChoices = (cur) =>
-  `<div class="choices">${[["", "Off"], ...Object.entries(TONES)].map(([v, t]) => `<button type="button" class="choice${(cur || "") === v ? " on" : ""}" data-tone="${v}">${t}</button>`).join("")}</div>`;
-// The flag choices (1.2.2): Off and the colors, each with its flag.
-const flagChoices = (cur) =>
-  `<div class="choices flag-choices">${[["", "Off"], ...Object.entries(FLAGS)].map(([v, t]) => `<button type="button" class="choice${flagOf(cur) === v ? " on" : ""}" data-flag="${v}">${flagHtml(v)}${t}</button>`).join("")}</div>`;
-const markFlag = (v) => $("sheetBody").querySelectorAll("[data-flag]").forEach((b) => b.classList.toggle("on", b.dataset.flag === v));
-const markTone = (v) => $("sheetBody").querySelectorAll("[data-tone]").forEach((b) => b.classList.toggle("on", b.dataset.tone === v));
-
-// Select TG: a talkgroup held names it (1.2.0) and picks its alert tone.
-function tgByKey(k) {
-  for (const list of allTalkgroups(false).values()) for (const t of list) if (t.key === k) return t;
-  return null;
-}
-function pickTgAlert(btn) {
-  const k = btn.dataset.tg;
-  const t = tgByKey(k);
-  const theirs = t?.recorderTag || "";
-  const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
-  // No beep as it opens (the hold buzzes): the only sound in this box is a tone picked in it, so a
-  // beep can't be taken for a tone that's set (1.1.0). The NAME box isn't focused, so no keyboard
-  // comes up; what's typed is kept as it's typed, and an empty box puts the recorder's name back.
-  openSheet(name, `<div class="sheet-tg" data-tg="${esc(k)}"><p class="sub">${esc(systemLabel(k.split(":")[0]))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
-    <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">
-    <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(alertTgs[k])}
-    <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(tgFlags[k])}<div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div></div>`, (ev) => {
-    const b = ev.target.closest("button");
-    if (!b) return;
-    if (b.dataset.done !== undefined) return closeSheet();
-    if (b.dataset.flag !== undefined) {
-      setTgFlag(k, b.dataset.flag);
-      markFlag(flagOf(b.dataset.flag));
-      beep(!!b.dataset.flag);
-      drawTalkgroups(); // the line's flag mark (1.2.2), like its bell
-      return;
-    }
-    if (b.dataset.tone === undefined) return;
-    setTgAlert(k, b.dataset.tone);
-    markTone(b.dataset.tone);
-    if (b.dataset.tone) playTone(b.dataset.tone);
-    else beep(false);
-    drawTalkgroups();
-  });
-}
-onHold($("tgList"), ".tg-btn", pickTgAlert, $("tgList"));
-$("sheetBody").addEventListener("input", (ev) => {
-  if (ev.target.id !== "tgNameBox") return;
-  const k = ev.target.closest(".sheet-tg")?.dataset.tg;
-  if (!k) return;
-  setTgName(k, ev.target.value);
-  tgRenamed = k; // the list is redrawn when the box closes, not while typing (it may move the line)
-});
-// A talkgroup renamed: once its box closes (DONE, back or a tap outside), the list is redrawn in
-// the new order and scrolled so that talkgroup sits in the middle of it again.
-let tgRenamed = null;
-function afterTgRename() {
-  const k = tgRenamed;
-  tgRenamed = null;
-  if (!k || $("selectPanel").hidden) return;
-  drawTalkgroups();
-  const btn = [...$("tgList").querySelectorAll(".tg-btn")].find((b) => b.dataset.tg === k);
-  centerRow($("tgList"), btn);
-}
-$("sheetBody").addEventListener("keydown", (ev) => {
-  if (ev.key === "Enter" && ev.target.id === "tgNameBox") ev.target.blur();
-});
-$("alertsOpt").addEventListener("change", (e) => {
-  alertsOn = e.target.checked;
-  pref.set("alertsOn", alertsOn);
-});
-
-// ---- scan lists (Select TG > LISTS) ----
-// A list is a name and the talkgroups on in it. Loading one turns exactly those on; while it's
-// loaded, talkgroups heard for the first time come in off. Nothing is saved into a list unless
-// SAVE AS or UPDATE is pressed; a list changed since it was loaded shows a *.
-let scanLists = (Array.isArray(pref.get("scanLists", [])) ? pref.get("scanLists", []) : []).filter((l) => l && typeof l.name === "string" && Array.isArray(l.on));
-let scanListName = pref.get("scanListName", null);
-const knownKeys = () => [...allTalkgroups(true).values()].flat().map((t) => t.key);
-function talkgroupsOff() {
-  if (!scanner.only) return scanner.disabled.size;
-  return knownKeys().filter((k) => !scanner.only.has(k)).length;
-}
-function saveLists() {
-  pref.set("scanLists", scanLists);
-  pref.set("scanListName", scanListName);
-}
-function loadedList() {
-  if (!scanner.only) return null; // ALL ON (or SELECT TG held) left the list
-  return scanLists.find((l) => l.name === scanListName) ?? null;
-}
-function listChanged(l) {
-  const on = new Set(l.on);
-  return on.size !== scanner.only.size || [...on].some((k) => !scanner.only.has(k));
-}
-function drawListName() {
-  const l = loadedList();
-  $("listName").textContent = l ? `${l.name}${listChanged(l) ? " *" : ""}` : "";
-}
-function currentOn() {
-  return scanner.only ? [...scanner.only] : knownKeys().filter((k) => scanner.isEnabled(k));
-}
-function drawLists() {
-  const l = loadedList();
-  const rows = scanLists
-    .map((x, i) => {
-      const here = x === l;
-      return `<div class="list-row${here ? " loaded" : ""}"><button type="button" class="pick" data-load="${i}"><b>${esc(x.name)}${here && listChanged(x) ? " *" : ""}</b><span>${x.on.length} talkgroups${here ? " · loaded" : ""}</span></button><button type="button" class="small-key" data-update="${i}">UPDATE</button><button type="button" class="small-key" data-rename="${i}">RENAME</button><button type="button" class="small-key" data-del="${i}">DELETE</button></div>`;
-    })
-    .join("");
-  const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b><span>${l ? "Keep these talkgroups on; new ones come in on" : "Loaded · new talkgroups come in on"}</span></button></div>`;
-  return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p>${rows || `<p class="sub">No lists yet.</p>`}${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
-}
-function listsChanged() {
-  saveLists();
-  drawListName();
-  if (!$("selectPanel").hidden) drawTalkgroups();
-  $("sheetBody").innerHTML = drawLists();
-}
-function openLists() {
-  beep();
-  openSheet("Scan lists", drawLists(), (ev) => {
-    const b = ev.target.closest("button");
-    if (!b) return;
-    const d = b.dataset;
-    if (d.done !== undefined) return closeSheet();
-    if (d.load !== undefined) {
-      const x = scanLists[Number(d.load)];
-      scanner.setSelection(x.on);
-      scanListName = x.name;
-      beep();
-      toast(`Scan list: ${x.name}`);
-    } else if (d.none !== undefined) {
-      const on = new Set(currentOn());
-      scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
-      scanListName = null;
-      beep();
-      toast("No scan list: new talkgroups come in on");
-    } else if (d.update !== undefined) {
-      const x = scanLists[Number(d.update)];
-      x.on = currentOn();
-      if (!scanner.only) scanner.setSelection(x.on);
-      scanListName = x.name;
-      beep();
-      toast(`Saved into ${x.name}`);
-    } else if (d.rename !== undefined) {
-      const x = scanLists[Number(d.rename)];
-      const name = prompt("New name for this list", x.name)?.trim().slice(0, 30);
-      if (!name || name === x.name) return;
-      if (scanLists.some((y) => y.name === name)) return toast("There's already a list with that name");
-      if (scanListName === x.name) scanListName = name;
-      x.name = name;
-      beep();
-    } else if (d.del !== undefined) {
-      const x = scanLists[Number(d.del)];
-      if (!confirm(`Delete the list "${x.name}"? The talkgroups on now stay on.`)) return;
-      scanLists.splice(Number(d.del), 1);
-      if (scanListName === x.name) {
-        const on = new Set(currentOn());
-        scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
-        scanListName = null;
-      }
-      beep(false);
-    } else if (d.save !== undefined) {
-      const name = $("listNew").value.trim().slice(0, 30);
-      if (!name) return toast("Type a name for the list first");
-      const on = currentOn();
-      const have = scanLists.find((y) => y.name === name);
-      if (have && !confirm(`Replace the list "${name}" with the talkgroups on now?`)) return;
-      if (have) have.on = on;
-      else scanLists.push({ name, on });
-      scanner.setSelection(on);
-      scanListName = name;
-      beep();
-      toast(`Saved and loaded: ${name}`);
-    } else return;
-    listsChanged();
-  });
-  $("sheetBody").addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.target.id === "listNew") ev.target.blur();
-  });
-}
-$("tgLists").onclick = openLists;
-
-// ---- unit names ----
-function editUnit(sys, uid) {
-  const u = myUnit(sys, uid) ?? {};
-  const theirs = rec.unitName(sys, uid) || "";
-  let tone = u.alert ?? "";
-  let flag = flagOf(u.flag);
-  openSheet(`Unit ${uid}`, `<p class="sub">${esc(systemLabel(sys))}${theirs ? ` · recorder's name: ${esc(theirs)}` : " · no name from the recorder"}</p>
-    <label class="field" for="unitNameBox">NAME</label><input type="text" id="unitNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(u.name ?? "")}" placeholder="${esc(theirs || "Name this radio")}">
-    <label class="field">ALERT TONE</label>${toneChoices(tone)}
-    <label class="field">FLAG</label>${flagChoices(flag)}
-    <div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div>`, (ev) => {
-    const b = ev.target.closest("button");
-    if (!b) return;
-    if (b.dataset.tone !== undefined) {
-      tone = b.dataset.tone;
-      markTone(tone);
-      if (tone) playTone(tone);
-      else beep(false);
-    } else if (b.dataset.flag !== undefined) {
-      flag = flagOf(b.dataset.flag);
-      markFlag(flag);
-      beep(!!flag);
-    } else if (b.dataset.cancel !== undefined) closeSheet();
-    else if (b.dataset.clear !== undefined) {
-      setUnit(sys, uid, {});
-      beep(false);
-      toast(`Unit ${uid}: your name, alert and flag removed`);
-      closeSheet();
-      drawUnits();
-    } else if (b.dataset.save !== undefined) {
-      setUnit(sys, uid, { name: $("unitNameBox").value, alert: tone, flag });
-      beep();
-      toast(myUnit(sys, uid) ? `Unit ${uid} saved` : `Unit ${uid}: nothing set`);
-      closeSheet();
-      drawUnits();
-    }
-  });
-  $("sheetBody").addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.target.id === "unitNameBox") ev.target.blur();
-  });
-}
-$("lcd").addEventListener("click", tapGlow); // a hold's release click is swallowed by onHold
-// The display held: name the unit talking (the one on the display's unit line).
-onHold($("lcd"), "#lcd", () => {
-  if (egg) return;
-  if (keysLocked) return beep(false);
-  const r = scanner.display?.record;
-  const u = r && (currentUnit(r, scanner.position) ?? { src: r.src });
-  if (!u || !(u.src > 0)) {
-    beep(false);
-    toast("No radio ID on the display");
-    return;
-  }
-  editUnit(r.short_name ?? "", u.src); // no beep: see pickTgAlert
-});
-// Settings > UNIT NAMES: every name and unit alert set on this phone, by system and ID.
-// A radio with only a tone set shows its own name: the recorder's, else the tag it had on a recent
-// call (as the display showed it), else "Unit 1234". That's for the list only, and isn't saved as a
-// name of yours (1.1.0).
-function ownUnitName(sys, uid) {
-  const theirs = rec.unitName(sys, uid);
-  if (theirs) return theirs;
-  for (let i = rec.history.length - 1; i >= 0; i--) {
-    const r = rec.history[i]?.record ?? rec.history[i];
-    if (r?.short_name !== sys) continue;
-    const tag = r.srcList?.find((x) => x.src === uid && x.tag)?.tag;
-    if (tag) return tag;
-  }
-  return `Unit ${uid}`;
-}
-function drawUnits() {
-  if ($("unitsPanel").hidden) return;
-  const all = Object.entries(units)
-    .map(([k, v]) => {
-      const i = k.lastIndexOf(":");
-      return { sys: k.slice(0, i), uid: Number(k.slice(i + 1)), ...v };
-    })
-    .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
-  $("unitList").innerHTML = all.length
-    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || ownUnitName(u.sys, u.uid))} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}${flagOf(u.flag) ? `${u.alert ? " " : ""}<i class="flagmark" title="${FLAGS[u.flag]} flag">${flagHtml(u.flag)}</i>` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
-    : `<p class="panel-note">No unit names yet.</p>`;
-}
-$("unitList").addEventListener("click", (ev) => {
-  const b = ev.target.closest("button");
-  if (!b) return;
-  const k = b.dataset.edit ?? b.dataset.del;
-  const i = k.lastIndexOf(":");
-  const sys = k.slice(0, i), uid = Number(k.slice(i + 1));
-  if (b.dataset.edit) {
-    beep();
-    editUnit(sys, uid);
-  } else if (confirm(`Remove your name${units[k]?.alert ? " and alert" : ""} for unit ${uid}?`)) {
-    setUnit(sys, uid, {});
-    beep(false);
-    drawUnits();
-  }
-});
-$("unitAddBtn").onclick = () => {
-  const uid = Number($("unitAddId").value.trim());
-  if (!Number.isInteger(uid) || uid <= 0) {
-    beep(false);
-    return toast("Type the unit's ID (a number)");
-  }
-  $("unitAddId").value = "";
-  beep();
-  editUnit($("unitAddSys").value, uid);
-};
-$("unitAddId").addEventListener("keydown", (ev) => ev.key === "Enter" && $("unitAddBtn").click());
-// A page of its own, on top of Settings; ✕ or back returns to Settings.
-$("unitsBtn").onclick = () => {
-  beep();
-  history.replaceState({ panel: "menuPanel", units: true }, "");
-  history.pushState({ panel: "unitsPanel" }, "");
-  const sys = systemShortNames();
-  $("unitAddSys").innerHTML = sys.map((s) => `<option value="${esc(s)}">${esc(systemLabel(s))}</option>`).join("");
-  $("menuPanel").hidden = true;
-  $("unitsPanel").hidden = false;
-  $("unitsPanel").querySelector(".panel-body").scrollTop = 0;
-  drawUnits();
-};
-
-// ---- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) ----
-// One .json file with every setting kept in this browser (the ts.* entries), except the usage
-// stats. Restore takes only the settings it knows, each checked, and asks before replacing.
-const BACKUP_KEYS = {
-  awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
-  vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
-  keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
-  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", autoplay: "boolean",
-};
-const typeOk = (v, t) => {
-  if (t.endsWith("?") && v === null) return true;
-  t = t.replace("?", "");
-  if (t === "array") return Array.isArray(v);
-  if (t === "object") return !!v && typeof v === "object" && !Array.isArray(v);
-  if (t === "number") return typeof v === "number" && Number.isFinite(v);
-  return typeof v === t;
-};
-$("backupBtn").onclick = () => {
-  beep();
-  const settings = {};
-  for (const k of Object.keys(BACKUP_KEYS)) {
-    try {
-      const raw = localStorage.getItem(`ts.${k}`);
-      if (raw !== null) settings[k] = JSON.parse(raw);
-    } catch {
-      /* unreadable: left out */
-    }
-  }
-  const d = new Date();
-  const two = (n) => String(n).padStart(2, "0");
-  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`; // local time, no colons
-  const file = { app: "TRP ScannerPro", kind: "settings", version: VERSION, saved: d.toISOString(), settings };
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
-  a.download = `ScannerPro-backup-${stamp}.json`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  toast("Settings saved to a file");
-};
-$("restoreBtn").onclick = () => {
-  beep();
-  $("restoreFile").value = "";
-  $("restoreFile").click();
-};
-$("restoreFile").addEventListener("change", async () => {
-  const f = $("restoreFile").files?.[0];
-  $("restoreFile").value = ""; // the same file can be picked again
-  if (!f) return;
-  let data = null;
-  try {
-    if (f.size > 2_000_000) throw new Error("too big");
-    data = JSON.parse(await f.text());
-  } catch {
-    data = null;
-  }
-  if (!data || data.app !== "TRP ScannerPro" || data.kind !== "settings" || !typeOk(data.settings, "object")) {
-    beep(false);
-    toast("That isn't a TRP ScannerPro settings file");
-    return;
-  }
-  const take = {};
-  for (const [k, v] of Object.entries(data.settings)) {
-    if (!Object.hasOwn(BACKUP_KEYS, k) || !typeOk(v, BACKUP_KEYS[k])) continue;
-    if (k === "blotterUrl") {
-      const u = blotterUrlOf(v);
-      if (v && !u) continue; // the same check as the Settings box
-      take[k] = u;
-    } else take[k] = v;
-  }
-  const n = Object.keys(take).length;
-  if (!n) {
-    beep(false);
-    toast("Nothing in that file this app can use");
-    return;
-  }
-  const what = [
-    `${n} settings`,
-    take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
-    take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
-    take.tgNames ? `${Object.keys(take.tgNames).length} talkgroup names` : "",
-    take.tgFlags ? `${Object.keys(take.tgFlags).length} talkgroup flags` : "",
-    take.disabled || take.only ? "Select TG choices" : "",
-  ].filter(Boolean).join(", ");
-  if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\nReplace my settings? The app will restart.`)) return;
-  for (const k of Object.keys(BACKUP_KEYS)) {
-    try {
-      localStorage.removeItem(`ts.${k}`);
-    } catch {
-      /* private mode */
-    }
-  }
-  for (const [k, v] of Object.entries(take)) pref.set(k, v);
-  location.reload();
-});
-
-// Settings > RESET APP (1.1.0): everything this app keeps in the browser goes (every "ts." entry:
-// settings, Select TG choices, avoids, scan lists, alert tones, unit names, the BLOTTER URL, button
-// layout, columns, usage stats), after a box that says so and offers RESET or CANCEL. Then the app
-// starts again as on a first install, on the main screen. The recorder's recordings aren't touched.
-function resetApp() {
-  unitDirDirty = false; // the saved radio names aren't written back as the page closes
-  const keys = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k?.startsWith("ts.")) keys.push(k);
-    }
-    for (const k of keys) localStorage.removeItem(k);
-  } catch {
-    /* private mode */
-  }
-  try {
-    sessionStorage.clear();
-  } catch {
-    /* private mode */
-  }
-  location.replace(location.pathname + location.search); // a fresh start on the main screen
-}
-$("resetAppBtn").onclick = () => {
-  beep();
-  openSheet(
-    "Reset the app?",
-    `<p class="sub">Everything you've set in this app on this ${IS_PHONE ? "phone" : "device"} goes back to the way it was when first installed: all settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, the button layout, the columns and the usage stats. This can't be undone, so tap BACKUP SETTINGS first if you may want them back. The recordings on the recorder aren't touched. The app restarts.</p><div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key danger" data-reset>RESET</button></div>`,
-    (ev) => {
-      if (ev.target.closest("[data-cancel]")) {
-        beep();
-        closeSheet();
-      } else if (ev.target.closest("[data-reset]")) {
-        beep();
-        resetApp();
-      }
-    }
-  );
-};
-
+// ---------- 1.1.0: alert tones, scan lists, unit names, settings backup (lists.js) ----------
+initLists();
+// ---------- a history line held: the recording's details (details.js, 1.2.3) ----------
+initDetails();
+initCodes();
+// ---------- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) (settings.js) ----------
+initBackup();
 // ---------- opening ----------
 // The app opens straight into the scanner with LIVE FEED off. The first tap (on LIVE FEED or
 // anything else) is what browsers need before they allow sound and the portrait lock.
@@ -3981,15 +2140,19 @@ function checkIdle() {
   player.keepAlive(hidden && !scanner.idle && !IS_IOS);
 }
 setInterval(checkIdle, 1000);
-// 12:00 AM with the app on screen: the backlight flickers, then a line for 10 s. Once a night;
-// not with Screen backlight off or over the boot screen. A tap on the display ends it.
 let nightDone = "";
 let nightTimers = [];
+function nightLook(on) {
+  if (!on) return applyRetro();
+  document.body.classList.add("retro", "retro-green");
+  document.body.classList.remove("retro-amber");
+}
 function endNight() {
   for (const t of nightTimers) clearTimeout(t);
   nightTimers = [];
-  $("lcd").classList.remove("glitch");
+  $("lcd").classList.remove("glitch", "glitch-out");
   $("lcdMsg").hidden = true;
+  nightLook(false);
   nightMsgUntil = 0;
   draw();
 }
@@ -3998,10 +2161,11 @@ function checkNight() {
   if (d.getHours() !== 0 || d.getMinutes() !== 0 || nightDone === ymd(d)) return;
   if (document.visibilityState !== "visible" || backlightOff || egg) return;
   nightDone = ymd(d);
-  const GLITCH_MS = 2400, SHOW_MS = 10000;
-  nightMsgUntil = Date.now() + GLITCH_MS + SHOW_MS + 100;
+  const GLITCH_MS = 2400, SHOW_MS = 10000, OUT_MS = 1000;
+  nightMsgUntil = Date.now() + GLITCH_MS + SHOW_MS + OUT_MS + 100;
   $("lcd").classList.add("glitch");
   draw();
+  nightTimers.push(setTimeout(() => nightLook(true), 1260));
   nightTimers.push(setTimeout(() => {
     $("lcd").classList.remove("glitch");
     // typed out a letter at a time, unevenly, with a block cursor after it
@@ -4016,7 +2180,8 @@ function checkNight() {
       nightTimers.push(setTimeout(() => (box.querySelector(".msg-text").textContent = text.slice(0, i)), at));
     }
   }, GLITCH_MS));
-  nightTimers.push(setTimeout(endNight, GLITCH_MS + SHOW_MS));
+  nightTimers.push(setTimeout(() => $("lcd").classList.add("glitch-out"), GLITCH_MS + SHOW_MS));
+  nightTimers.push(setTimeout(endNight, GLITCH_MS + SHOW_MS + OUT_MS));
 }
 setInterval(checkNight, 1000);
 $("lcd").addEventListener("click", () => {
@@ -4063,248 +2228,42 @@ $("history").addEventListener("click", (ev) => {
 });
 
 // Back button / back swipe closes the panel that's open, instead of leaving the app.
-// ---------- Button Layout ----------
-// The keys' order is the grid's order. A custom order is saved in this browser only (localStorage),
-// as a list of the keys' data-act names; each key keeps its own tap, hold and light wherever it sits.
-const keysNav = document.querySelector(".keys");
-const keyEls = () => [...keysNav.querySelectorAll(":scope > .key")];
-const DEFAULT_ORDER = keyEls().map((k) => k.dataset.act);
-function applyKeyOrder(order) {
-  const byAct = new Map(keyEls().map((k) => [k.dataset.act, k]));
-  for (const a of order) keysNav.append(byAct.get(a));
-}
-function savedKeyOrder() {
-  const o = pref.get("keyOrder", null);
-  const ok = Array.isArray(o) && o.length === DEFAULT_ORDER.length && DEFAULT_ORDER.every((a) => o.includes(a));
-  return ok ? o : DEFAULT_ORDER;
-}
-applyKeyOrder(savedKeyOrder());
-
-let layoutEditing = false;
-let layoutBefore = null; // the order when editing started, put back by CANCEL or back
-// Slide every key from where it was to where the DOM now puts it (FLIP).
-function slideKeys(change, ms = 260, skip = null) {
-  const before = new Map(keyEls().map((k) => [k, k.getBoundingClientRect()]));
-  change();
-  for (const k of keyEls()) {
-    if (k === skip) continue;
-    const a = before.get(k), b = k.getBoundingClientRect();
-    const dx = a.left - b.left, dy = a.top - b.top;
-    if (dx || dy) k.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: ms, easing: "ease-out" });
-  }
-}
-function startLayout() {
-  beep();
-  $("menuPanel").hidden = true;
-  history.replaceState({ panel: "layout" }, ""); // back (or CANCEL / SAVE) leaves the editor
-  layoutBefore = keyEls().map((k) => k.dataset.act);
-  layoutEditing = true;
-  document.body.classList.add("layout-edit");
-}
-function endLayout(save) {
-  if (!layoutEditing) return;
-  dropDrag(false);
-  layoutEditing = false;
-  document.body.classList.remove("layout-edit");
-  const order = keyEls().map((k) => k.dataset.act);
-  if (save) {
-    if (order.join() === DEFAULT_ORDER.join()) {
-      try { localStorage.removeItem("ts.keyOrder"); } catch { /* private mode */ }
-    } else pref.set("keyOrder", order);
-    toast("Button layout saved");
-  } else applyKeyOrder(layoutBefore);
-  // SAVE or CANCEL: take the editor's history entry away too, the same as ✕ does for the panels.
-  // (Before 1.0.0 it was left behind, so the next back did nothing and a second back was needed to
-  // leave the app.) When back ended the editor, the entry is already gone.
-  if (history.state?.panel === "layout") history.back();
-  scheduleDraw();
-}
-$("layoutBtn").onclick = startLayout;
-$("layoutSave").onclick = () => (beep(true), endLayout(true));
-$("layoutCancel").onclick = () => (beep(), endLayout(false));
-$("layoutDefault").onclick = () => {
-  beep();
-  dropDrag(false);
-  slideKeys(() => applyKeyOrder(DEFAULT_ORDER), 450);
-};
-
-// Dragging: hold a key (0.4 s) to pick it up; it follows the finger. Resting over another key
-// for half a second slides that key into the picked-up key's place; letting go over a key swaps them at
-// once; letting go anywhere else puts the key back in its place.
-const LIFT_MS = 400, HOVER_MS = 500;
-let drag = null; // { key, id, x0, y0, liftTimer, lifted, over, hoverTimer }
-function slotOf(k) { return { x: k.offsetLeft, y: k.offsetTop }; }
-function keyUnder(x, y) {
-  return keyEls().find((k) => {
-    if (k === drag?.key) return false;
-    const r = k.getBoundingClientRect();
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  });
-}
-function swapWith(other) {
-  const k = drag.key;
-  slideKeys(() => {
-    const mark = document.createElement("i");
-    k.replaceWith(mark);
-    other.replaceWith(k);
-    mark.replaceWith(other);
-  }, 260, k);
-  navigator.vibrate?.(15);
-}
-function followPointer(x, y) {
-  const s = slotOf(drag.key);
-  drag.key.style.transform = `translate(${x - drag.grabX - s.x}px, ${y - drag.grabY - s.y}px) scale(1.06)`;
-}
-function dropDrag(swap = true) {
-  if (!drag) return;
-  clearTimeout(drag.liftTimer);
-  clearTimeout(drag.hoverTimer);
-  const { key, lifted, over } = drag;
-  if (lifted) {
-    if (swap && over) swapWith(over);
-    const from = key.style.transform;
-    key.style.transform = "";
-    key.classList.remove("dragging");
-    if (from) key.animate([{ transform: from }, { transform: "none" }], { duration: 200, easing: "ease-out" });
-  }
-  drag = null;
-}
-const navPoint = (cx, cy) => {
-  const r = keysNav.getBoundingClientRect();
-  return { x: cx - r.left, y: cy - r.top };
-};
-function dragStart(key, cx, cy) {
-  if (!key || drag) return;
-  const p = navPoint(cx, cy), s = slotOf(key);
-  drag = { key, grabX: p.x - s.x, grabY: p.y - s.y, startX: cx, startY: cy, lifted: false, over: null };
-  drag.liftTimer = setTimeout(() => {
-    if (!drag) return;
-    drag.lifted = true;
-    key.classList.add("dragging");
-    beep();
-    navigator.vibrate?.(30);
-  }, LIFT_MS);
-}
-function dragMove(cx, cy) {
-  if (!drag) return;
-  if (!drag.lifted) {
-    // Moving well before the hold time is up isn't a hold: forget it.
-    if (Math.hypot(cx - drag.startX, cy - drag.startY) > 12) dropDrag(false);
-    return;
-  }
-  const p = navPoint(cx, cy);
-  followPointer(p.x, p.y);
-  const over = keyUnder(cx, cy) ?? null;
-  if (over === drag.over) return;
-  drag.over?.classList.remove("swap-target");
-  clearTimeout(drag.hoverTimer);
-  drag.over = over;
-  if (!over) return;
-  over.classList.add("swap-target");
-  drag.hoverTimer = setTimeout(() => {
-    if (!drag || drag.over !== over) return;
-    over.classList.remove("swap-target");
-    swapWith(over);
-    drag.over = null;
-    followPointer(p.x, p.y); // its new place moved under the finger
-  }, HOVER_MS);
-}
-// Touch uses touch events: Firefox on Android cancels the pointer at its own long-press point,
-// but the touch carries on. A mouse or pen uses pointer events.
-const inBar = (ev) => !!ev.target.closest?.("#layoutBar");
-for (const type of ["click", "contextmenu"]) {
-  keysNav.addEventListener(type, (ev) => {
-    if (!layoutEditing || inBar(ev)) return;
-    ev.stopPropagation(); // while editing, the keys do nothing else
-    ev.preventDefault();
-  }, { capture: true });
-}
-keysNav.addEventListener("touchstart", (ev) => {
-  if (!layoutEditing || inBar(ev)) return;
-  ev.stopPropagation();
-  const t = ev.changedTouches[0];
-  dragStart(ev.target.closest(".key"), t.clientX, t.clientY);
-}, { capture: true, passive: true });
-keysNav.addEventListener("touchmove", (ev) => {
-  if (!layoutEditing || !drag) return;
-  ev.stopPropagation();
-  if (ev.cancelable) ev.preventDefault(); // no scrolling while a key is held
-  const t = ev.touches[0];
-  dragMove(t.clientX, t.clientY);
-}, { capture: true, passive: false });
-for (const type of ["touchend", "touchcancel"]) {
-  keysNav.addEventListener(type, (ev) => {
-    if (!layoutEditing || inBar(ev)) return;
-    ev.stopPropagation();
-    dropDrag(type === "touchend");
-  }, { capture: true });
-}
-keysNav.addEventListener("pointerdown", (ev) => {
-  if (!layoutEditing || inBar(ev)) return;
-  ev.stopPropagation();
-  if (ev.pointerType === "touch") return;
-  const key = ev.target.closest(".key");
-  key?.setPointerCapture?.(ev.pointerId);
-  dragStart(key, ev.clientX, ev.clientY);
-}, { capture: true });
-keysNav.addEventListener("pointermove", (ev) => {
-  if (!layoutEditing || ev.pointerType === "touch") return;
-  dragMove(ev.clientX, ev.clientY);
-}, { capture: true });
-for (const type of ["pointerup", "pointercancel"]) {
-  keysNav.addEventListener(type, (ev) => {
-    if (!layoutEditing || inBar(ev)) return;
-    ev.stopPropagation();
-    if (ev.pointerType !== "touch") dropDrag(type === "pointerup");
-  }, { capture: true });
-}
-
-const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel"];
-addEventListener("popstate", () => {
-  if (egg) {
-    closeEgg(true); // back closes the boot screen / stats, and nothing else
-    return;
-  }
-  if (layoutEditing) endLayout(false); // back cancels Button Layout
-  for (const id of panels) $(id).hidden = true;
-  // Back from the User's Guide returns to the Menu it was opened from.
-  if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols || history.state.units)) {
-    history.replaceState({ panel: "menuPanel" }, "");
-    $("menuPanel").hidden = false;
-    drawMenu();
-  } else if (history.state?.panel === "searchPanel" && history.state.columns) {
-    // Back from COLUMNS returns to Search, with its lines redrawn in the new columns.
-    history.replaceState({ panel: "searchPanel" }, "");
-    $("searchPanel").hidden = false;
-    dockSearch();
-    if (search) drawResults();
-  } else if (history.state?.panel) history.replaceState(null, "");
-  dockSearch();
-  scheduleDraw(); // LIVE FEED's light depends on whether Search is open
-});
-// Menu > USER'S GUIDE: a page of its own, on top of the Menu; ✕ or back returns to the Menu.
-$("guideBtn").onclick = () => {
-  beep();
-  history.replaceState({ panel: "menuPanel", guide: true }, "");
-  history.pushState({ panel: "guidePanel" }, "");
-  $("menuPanel").hidden = true;
-  $("guidePanel").hidden = false;
-  $("guidePanel").querySelector(".panel-body").scrollTop = 0;
-};
-// The guide's contents links scroll within the page, without changing the address or history.
-$("guidePanel").addEventListener("click", (ev) => {
-  const a = ev.target.closest('a[href^="#g-"]');
-  if (!a) return;
-  ev.preventDefault();
-  $(a.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
-});
-
-$("ver").textContent = `v${VERSION}`;
-fitHeight();
-layout();
-draw();
-
+// ---------- Button Layout (settings.js) ----------
+initButtonLayout();
 // ---------- installable app (only on https://; plain http works as a home-screen shortcut) ----------
 if ("serviceWorker" in navigator && isSecureContext) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+
+// For the files split out of app.js, which can't assign to its variables.
+function setAlertsOn(v) {
+  return (alertsOn = v);
+}
+
+// For the files split out of app.js, which can't assign to its variables.
+function setUnitDirDirty(v) {
+  return (unitDirDirty = v);
+}
+function setBeeps(v) {
+  return (beeps = v);
+}
+function setVolKeysOff(v) {
+  return (volKeysOff = v);
+}
+function setAwake(v) {
+  return (awake = v);
+}
+
+// For the files split out of app.js (search.js and the others), which use these.
+export {
+  $, alertsOn, alertTgs, allTalkgroups, applyKeyStyle, awake, backlightOff, backlightTimeout, beep,
+  beeps, blotterUrl, blotterUrlOf, centerRow, closeEgg, currentUnit, DEFAULT_KEY_STYLE, DESKTOP_MQ,
+  dockSearch, draw, drawBlotterField, drawHistory, drawTalkgroups, dur, egg, flagHtml, flagOf,
+  FLAGS, hm, hms, isPatched, KEY_STYLES, keysLocked, keyStyleOf, learnPatches, learnUnits, mmdd,
+  myTgName, myUnit, openPanel, playTone, pref, rangeFill, rec, saveUnitDir, scanner, scheduleDraw,
+  SCROLL_FAST_MS, SCROLL_NEXT_MS, setAlertsOn, setAwake, setBacklightOff, setBeeps, setNight,
+  setTgAlert, setTgFlag, setTgName, setUnit, setUnitDirDirty, setVol, setVolKeysOff, speed,
+  startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tapGlow, tgDesc, tgFlag, tgFlags,
+  tgGroup, tgInfo, tgName, tgTag, toast, TONES, unitDir, unitDirDirty, unitFlag, unitKey,
+  unitLabel, units, updateWakeLock, VERSION, vol, volKeysOff, ymd
+};

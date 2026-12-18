@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 // HOLD TG held: Night mode on/off (kept after reload); a tap still holds the talkgroup.
-// Settings > Night mode: right above Screen backlight off (1.2.2), unticked at first, and in step with HOLD TG's hold both ways.
+// Settings > Night mode: right below Screen backlight off (1.2.3), unticked at first, and in step with HOLD TG's hold both ways.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
 const errs=[]; p.on("pageerror", e=>errs.push(e.message));
@@ -22,7 +22,7 @@ ok("tap HOLD TG still holds", /on/.test((await st()).holdTg.replace("led","")), 
 await p.tap('[data-act="holdTg"]'); await p.waitForTimeout(300);
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 const labels = await p.evaluate(() => [...document.querySelectorAll(".menu > label")].map((l) => l.textContent.trim()));
-ok("Settings: Night mode right above Screen backlight off", labels[labels.indexOf("Screen backlight off") - 1] === "Night mode", labels.join(" | "));
+ok("Settings: Night mode right below Screen backlight off (1.2.3)", labels[labels.indexOf("Screen backlight off") + 1] === "Night mode", labels.join(" | "));
 ok("Settings: Night mode unticked (night off)", !(await p.isChecked("#nightOpt")) && !(await st()).night);
 await p.click("#nightOpt"); await p.waitForTimeout(200);
 ok("ticked: Night mode on and kept", (await st()).night && (await p.evaluate(() => localStorage.getItem("ts.night"))) === "true");

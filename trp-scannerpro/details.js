@@ -1,0 +1,172 @@
+// TRP ScannerPro: a line of the history held (1.2.3) opens a box with everything about that
+// recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
+// that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
+// audio (when the recorder still has it).
+import { escapeHtml as esc } from "/api/client.js";
+import {
+  $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
+  scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
+  TONES, unitFlag, ymd
+} from "./app.js?v=1.2.3-4";
+import { tgKey } from "./engine.js?v=1.2.3-4";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.3-4";
+import { searchFor } from "./search.js?v=1.2.3-4";
+
+let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
+let audio = null; // { path, file } once fetched
+
+const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
+const yesNo = (v) => (v ? "Yes" : "No");
+const mhz = (f) => `${(f / 1e6).toFixed(5).replace(/0$/, "")} MHz`;
+
+// The radios that talked, in the order they first keyed up, each with every time it keyed up.
+function talkers(r) {
+  const list = r.srcList?.length ? r.srcList : r.src > 0 ? [{ src: r.src, pos: 0 }] : [];
+  const by = new Map();
+  for (const s of list) {
+    if (!(s.src > 0)) continue;
+    const u = by.get(s.src) ?? { src: s.src, tag: "", at: [] };
+    if (s.tag && !u.tag) u.tag = s.tag;
+    u.at.push(dur(Math.max(0, Math.floor(s.pos ?? 0))));
+    by.set(s.src, u);
+  }
+  return [...by.values()];
+}
+
+function detailsHtml(e) {
+  const r = e.record;
+  const sys = r.short_name;
+  const key = tgKey(sys ?? "", r.talkgroup);
+  const start = startOf(r);
+  const len = Number(r.call_length) || 0;
+  const end = r.stop_time ? new Date(r.stop_time * 1000) : new Date(start.getTime() + len * 1000);
+  const day = start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  const tone = alertTgs[key];
+  const flag = tgFlag(sys, r.talkgroup);
+  const patched = isPatched(r)
+    ? r.patched_talkgroups.filter((t) => t !== r.talkgroup)
+      .map((t) => esc(`${myTgName(tgKey(sys, t)) || tgInfo(sys, t)?.alphaTag || "TG"} (${t})`)).join("<br>")
+    : "";
+  const units = talkers(r).map((u) => {
+    const mine = myUnit(sys, u.src);
+    const theirs = u.tag || rec.unitName(sys, u.src) || "";
+    const f = unitFlag(sys, u.src);
+    return `<button type="button" class="dt-unit" data-unit="${u.src}">
+      <span class="dt-unit-id">${flagHtml(f)}${u.src}</span>
+      <span class="dt-unit-names">${mine?.name ? `<b>${esc(mine.name)}</b> (your name)<br>` : ""}${theirs ? esc(theirs) : mine?.name ? "" : "No name from the recorder"}</span>
+      <span class="dt-unit-at">${esc(u.at.join(", "))}</span>
+    </button>`;
+  }).join("");
+  const site = r.site || "";
+  const type = r.system_type ? SYSTYPE[r.system_type] ?? String(r.system_type).toUpperCase() : "";
+  return `<p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
+    <h4 class="dt-head">CALL</h4>
+    ${row("Date", esc(day))}
+    ${row("Start", esc(hms(start)))}
+    ${row("End", esc(hms(end)))}
+    ${row("Length", esc(dur(len)))}
+    ${row("Frequency", r.freq ? esc(mhz(r.freq)) : "")}
+    ${row("Emergency", yesNo(r.emergency))}
+    ${row("Encrypted", yesNo(r.encrypted))}
+    <h4 class="dt-head">TALKGROUP</h4>
+    ${row("Number", `${esc(String(r.talkgroup))} <span class="dt-dim">(hex ${Number(r.talkgroup).toString(16).toUpperCase()})</span>`)}
+    ${row("Alpha tag", esc(r.talkgroup_tag || tgInfo(sys, r.talkgroup)?.alphaTag || ""))}
+    ${row("Description", esc(tgDesc(r)))}
+    ${row("Tag", esc(tgTag(r)))}
+    ${row("Group", esc(tgGroup(r)))}
+    ${row("Patched with", patched)}
+    ${row("Your name", esc(myTgName(key) || ""))}
+    ${row("Alert tone", tone ? esc(TONES[tone] ?? tone) : "")}
+    ${row("Flag", flag ? `${flagHtml(flag)}${esc(FLAGS[flag])}` : "")}
+    <h4 class="dt-head">UNITS</h4>
+    ${units || `<p class="dt-dim">No radio IDs on this call.</p>`}
+    <h4 class="dt-head">SYSTEM</h4>
+    ${row("Name", esc(systemLabel(sys)))}
+    ${row("Short name", esc(sys ?? ""))}
+    ${row("Site", esc(site))}
+    ${row("Type", esc(type))}
+    <div class="row-btns">
+      <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
+      <button type="button" class="small-key" data-download>DOWNLOAD</button>
+      <button type="button" class="small-key" data-close-details>CLOSE</button>
+    </div>`;
+}
+
+// The audio as a file named like the Search download: system-talkgroup-date_time, .wav or .m4a
+// (the recorder answers with whichever it kept). null when the recorder no longer has it.
+async function fetchAudio(e) {
+  if (audio?.path === e.path) return audio.file;
+  try {
+    const res = await fetch(rec.callUrl(e, "wav"));
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const m4a = /mp4|m4a|aac/i.test(blob.type);
+    const d = startOf(e.record);
+    const name = `${e.record.short_name}-${e.record.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.${m4a ? "m4a" : "wav"}`;
+    const file = new File([blob], name, { type: blob.type || (m4a ? "audio/mp4" : "audio/wav") });
+    audio = { path: e.path, file };
+    return file;
+  } catch {
+    return null;
+  }
+}
+const noAudio = () => toast("The recorder no longer has this call's audio");
+
+async function download(e) {
+  const file = await fetchAudio(e);
+  if (!file) return noAudio();
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// Search opens once the box's own entry has left the back history, so the back gesture then
+// closes Search and comes back here, as from any panel.
+function thenSearch(what) {
+  const go = () => searchFor(what) && openPanel("searchPanel");
+  closeSheet(); // its entry leaves the history a moment later (history.back)
+  let tries = 0;
+  const wait = () => (history.state?.sheet && ++tries < 50 ? setTimeout(wait, 20) : go());
+  setTimeout(wait, 0);
+}
+
+function openDetails(e) {
+  if (!e?.record) return;
+  audio = null;
+  openSheet(tgName(e.record), detailsHtml(e), (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    const r = e.record;
+    if (b.dataset.unit) {
+      beep();
+      thenSearch({ system: r.short_name, unit: b.dataset.unit });
+    } else if (b.dataset.searchTg !== undefined) {
+      beep();
+      thenSearch({ system: r.short_name, talkgroup: r.talkgroup });
+    } else if (b.dataset.download !== undefined) {
+      beep();
+      download(e);
+    } else if (b.dataset.closeDetails !== undefined) {
+      beep(false);
+      closeSheet();
+    }
+  });
+}
+
+function initDetails() {
+  const box = $("history");
+  const keep = (ev) => {
+    const tr = ev.target.closest?.("tr[data-i]");
+    heldEntry = tr ? scanner.played[Number(tr.dataset.i)] ?? null : null;
+  };
+  box.addEventListener("touchstart", keep, { capture: true, passive: true });
+  box.addEventListener("pointerdown", keep, { capture: true, passive: true });
+  onHold(box, "tr[data-i]", () => openDetails(heldEntry), document.querySelector(".history-wrap"));
+}
+
+export { initDetails, openDetails };

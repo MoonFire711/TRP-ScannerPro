@@ -1,5 +1,59 @@
 # Changelog
 
+## [1.2.3]
+
+A history line held now shows everything about its recording, what's playing on the lock screen
+names the radio talking and the system, the talkgroup box has CLEAR, CANCEL and SAVE like a
+radio's, Settings has a new order and an Alert Tones off box, and the volume bar no longer runs off
+the display. Anything not listed below works as in 1.2.2.
+
+### Added
+- **Recording details.** **Hold** a line in the history (about half a second) to see everything
+  about that recording in a box, in four parts. **Call:** date, start and end time, length,
+  frequency, emergency and encrypted. **Talkgroup:** number (with hex), alpha tag, description,
+  tag and group, the talkgroups patched with it, and your name, alert tone and flag when set.
+  **Units:** each radio that talked, by ID, with the recorder's name, your name and flag, and the
+  times it keyed up in the call. **System:** name, short name, site and type. Tap a radio to open
+  Search for its calls, or **SEARCH THIS TALKGROUP** for the talkgroup's (Search's other filters
+  are cleared, as with RESET). **DOWNLOAD** saves the audio; when the recorder has already
+  deleted the call's audio, a message says so. CLOSE, back or a tap outside closes the box. A
+  double tap still plays the line, and the release that ends the hold plays nothing.
+
+### Changed
+- **What's playing.** While a call plays, the lock screen and anywhere else the phone shows what's
+  playing list the talkgroup's name as the title (as before), the radio talking as the artist and
+  the system as the album. The artist is the radio's name as the display shows it (yours or the
+  recorder's) and changes as different radios talk; a radio with no name gives the talkgroup's tag.
+  Before, the artist was the system and tag and the album was TRP ScannerPro.
+- **The talkgroup box** (hold a talkgroup in Select Talkgroups) works like a radio's box, with
+  **CLEAR**, **CANCEL** and **SAVE** in place of DONE. The name, alert tone and flag you pick are
+  kept when you tap SAVE; CANCEL, back or a tap outside the box leave the talkgroup as it was, and
+  CLEAR removes your name, tone and flag. Before, each choice was kept as soon as it was picked.
+- **Settings order.** Backlight timeout now sits right under Key style, and the options run
+  Backlight timeout, Screen backlight off, Night mode, Key Beeps off, Disable Volume Buttons, Keep
+  the screen on, Alert Tones off, Fullscreen. Backlight timeout's first choice reads just "0 seconds", so
+  the box is narrower and sits next to its name on one line.
+- **Alert Tones off.** The Settings box that was "Alert tones" (ticked at first) is now
+  **Alert Tones off**, unticked at first, like Key Beeps off. Tick it to silence every alert tone
+  without losing which talkgroups and units have one. Your current choice carries over: if you had
+  Alert tones unticked, Alert Tones off shows ticked. Backups from earlier versions restore the same way.
+
+### Fixed
+- **Volume bar cut off.** Playing a call from an earlier day (its REC line has the date) or with a
+  long site name, the volume bar pushed its end and level number off the right side of the
+  display. The bar now always shows whole; while it's up, the REC line ends in "…" where it runs
+  out of room, and is whole again when the bar goes.
+- **Updates not reaching a phone.** A phone that had opened the app before could keep using old
+  copies of its files after an update. The app now asks the recorder for fresh files each time it
+  opens, so an update shows up as soon as the new files are in place.
+
+### Internal
+- `app.js` is split into smaller files: `search.js` (Search and COLUMNS), `layout.js` (rotation,
+  the desktop layout, fitting the screen), `lists.js` (alert tones, flags, talkgroup names, scan
+  lists, unit names) and `settings.js` (Settings, backup and restore, BUTTON LAYOUT). The code is
+  unchanged and runs in the same order. The service worker caches the new files. The recording
+  details box is in `details.js`.
+
 ## [1.2.2]
 
 Colored flags for talkgroups and radios, new default columns, Settings in a new order, and the
@@ -202,8 +256,7 @@ in 1.0.0.
   radio talking and give it an alert tone. Your name wins over the recording's tag and the
   recorder's name, on the display, in the history and in Search. Names are kept per system.
   Settings > **UNIT NAMES** (at the top of the Settings buttons) lists them all, with EDIT, DELETE
-  and **ADD** by system and ID for a radio that isn't on the display. The display's taps (the
-  cracked glass) are unchanged.
+  and **ADD** by system and ID for a radio that isn't on the display.
 - **Settings backup.** Settings > **BACKUP SETTINGS** saves a small text file named like
   `ScannerPro-backup-2026-12-15_0930.json` (local date and time) with every setting, the Select TG
   choices, scan lists, alert tones, unit names and the BLOTTER URL (not the usage stats).
@@ -239,8 +292,7 @@ in 1.0.0.
 - **Double-tap the display** while no call plays to light it for 5 seconds, to read it more easily.
   It does nothing with Screen backlight off. If a call starts in those 5 seconds, the usual
   lighting takes over: lit during the call, then 3 seconds after the last one. A single tap or a
-  hold (unit names) doesn't light it, Keys Locked doesn't stop it (the display isn't a key), and
-  the cracked-glass taps still work (the two taps that mend the glass don't light it).
+  hold (unit names) doesn't light it, and Keys Locked doesn't stop it (the display isn't a key).
 - The back gesture closes the alert, scan list or unit name box without closing the screen under it.
 - Screenshots: all retaken on 1.1.0 (Select Talkgroups now shows a scan list and an alert tone),
   plus a new one of naming a unit (6 in all, about 2 MB together).

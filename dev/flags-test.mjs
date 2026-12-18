@@ -34,19 +34,20 @@ ok("FLAG: Off and 8 colors, each color with its flag", choices.length === 9 && c
 ok("FLAG: Off marked at first", await p.evaluate(() => document.querySelector('#sheet [data-flag=""]').classList.contains("on")));
 ok("FLAG below ALERT TONE", await p.evaluate(() => { const f = [...document.querySelectorAll("#sheet .field")].map((x) => x.textContent); return f.indexOf("FLAG") > f.indexOf("ALERT TONE") && f.indexOf("ALERT TONE") >= 0; }));
 await p.click('#sheet [data-flag="green"]'); await p.waitForTimeout(150);
-ok("green: saved at once", (await ls("tgFlags"))?.[K] === "green");
+ok("green: marked, kept only with SAVE (1.2.3)", !(await ls("tgFlags"))?.[K] && await p.evaluate(() => document.querySelector('#sheet [data-flag="green"]').classList.contains("on")));
 await p.click('#sheet [data-flag="red"]'); await p.waitForTimeout(150);
+await p.click("#sheet [data-save]"); await p.waitForTimeout(300); await hold(`.tg-btn[data-tg="${K}"]`);
 ok("red: saved and marked", (await ls("tgFlags"))?.[K] === "red" && await p.evaluate(() => document.querySelector('#sheet [data-flag="red"]').classList.contains("on") && !document.querySelector('#sheet [data-flag="green"]').classList.contains("on")));
 ok("no tone set by a flag", !(await ls("alertTgs"))?.[K]);
 await shot("tg-box");
-await p.click("#sheet [data-done]"); await p.waitForTimeout(300); await shot("select-tg"); await hold(`.tg-btn[data-tg="${K}"]`);
-await p.click("#sheet [data-done]"); await p.waitForTimeout(300);
+await p.click("#sheet [data-cancel]"); await p.waitForTimeout(300); await shot("select-tg"); await hold(`.tg-btn[data-tg="${K}"]`);
+await p.click("#sheet [data-cancel]"); await p.waitForTimeout(300);
 ok("Select TG line: flag icon only, in its color", await p.evaluate((k) => { const m = document.querySelector(`.tg-btn[data-tg="${k}"] .flagmark`); return !!m && m.textContent === "" && !!m.querySelector(".tflag.f-red"); }, K));
 await hold(`.tg-btn[data-tg="metro:1002"]`);
-await p.click('#sheet [data-flag="cyan"]'); await p.click('#sheet [data-flag=""]'); await p.waitForTimeout(150);
+await p.click('#sheet [data-flag="cyan"]'); await p.click("#sheet [data-save]"); await p.waitForTimeout(300); await hold(`.tg-btn[data-tg="metro:1002"]`);
+await p.click('#sheet [data-flag=""]'); await p.click("#sheet [data-save]"); await p.waitForTimeout(300);
 ok("Off removes it", !(await ls("tgFlags"))?.["metro:1002"] && (await ls("tgFlags"))?.[K] === "red");
 ok("Select TG line: no flag mark once Off", await p.evaluate(() => !document.querySelector('.tg-btn[data-tg="metro:1002"] .flagmark') && !!document.querySelector('.tg-btn[data-tg="metro:1001"] .flagmark')));
-await p.click("#sheet [data-done]"); await p.waitForTimeout(300);
 await p.click('[data-close="selectPanel"]').catch(() => p.tap('[data-act="select"]')); await p.waitForTimeout(300);
 
 // ---- a flagged call on the display ----
@@ -126,11 +127,12 @@ ok("UNIT NAMES/FLAGS page: each radio's flag icon, no color name", ul.length ===
 await shot("unit-list");
 await p.click('[data-close="unitsPanel"]'); await p.waitForTimeout(300);
 const setOrder = await p.$$eval("#menuPanel label:has(#beepsOpt), #menuPanel label:has(#volKeysOffOpt), #menuPanel label:has(#nightOpt), #menuPanel label:has(#backlightOffOpt), #menuPanel label:has(#backlightTimeoutOpt), #menuPanel label:has(#awakeOpt), #menuPanel label:has(#fullscreenOpt), #menuPanel label:has(#alertsOpt)", (x) => x.map((l) => l.querySelector("input,select").id).join());
-ok("Settings: options in the 1.2.2 order", setOrder === "beepsOpt,volKeysOffOpt,nightOpt,backlightOffOpt,backlightTimeoutOpt,awakeOpt,fullscreenOpt,alertsOpt", setOrder);
+ok("Settings: options in the 1.2.3 order", setOrder === "backlightTimeoutOpt,backlightOffOpt,nightOpt,beepsOpt,volKeysOffOpt,awakeOpt,alertsOpt,fullscreenOpt", setOrder);
 const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
 const file = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
 ok("backup: talkgroup flags and unit flags in it", file.settings.tgFlags?.[K] === "red" && file.settings.unitNames?.["metro:1234567"]?.flag === "blue", JSON.stringify(file.settings.tgFlags));
-ok("backup: version 1.2.2", file.version === "1.2.2");
+const appVersion = (await (await fetch(URL + "interface.json")).json()).version;
+ok("backup: the app's version", file.version === appVersion, `${file.version} / ${appVersion}`);
 
 ok("no page errors", errs.length === 0, errs.join(" | "));
 await b.close();

@@ -1,0 +1,452 @@
+// TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
+// (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
+// unchanged.
+import { escapeHtml as esc } from "/api/client.js";
+import {
+  $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, currentUnit, drawTalkgroups, egg,
+  flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
+  setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
+  toast, TONES, unitKey, units
+} from "./app.js?v=1.2.3-4";
+
+// Set when app.js calls the init function below.
+let scanLists, scanListName;
+
+// ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
+// A press held 0.6 s on `sel` inside `box` calls onHold(element). Sliding (scrolling) isn't a
+// hold, and the release after a hold taps nothing. Firefox on Android ends the touch at its own
+// long-press point and sends "contextmenu": that counts as the hold too.
+function onHold(box, sel, fn, scroller = null) {
+  const HOLD_MS = 600;
+  let timer = null, at = null, el = null, fired = false, swallow = false;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+    el = null;
+  };
+  const fire = () => {
+    timer = null;
+    if (!el) return;
+    fired = true;
+    swallow = true;
+    navigator.vibrate?.(40);
+    fn(el);
+  };
+  const start = (ev, x, y) => {
+    const t = ev.target.closest?.(sel);
+    if (!t || !box.contains(t)) return;
+    clearTimeout(timer);
+    el = t;
+    at = { x, y };
+    fired = false;
+    swallow = false;
+    timer = setTimeout(fire, HOLD_MS);
+  };
+  const move = (x, y) => timer && Math.hypot(x - at.x, y - at.y) > 10 && cancel();
+  const released = () => setTimeout(() => (swallow = false), 300);
+  box.addEventListener("touchstart", (ev) => (ev.touches.length === 1 ? start(ev, ev.touches[0].clientX, ev.touches[0].clientY) : cancel()), { passive: true });
+  box.addEventListener("touchmove", (ev) => move(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
+  for (const e of ["touchend", "touchcancel"]) box.addEventListener(e, (ev) => {
+    if (timer) cancel();
+    else if (fired) {
+      if (ev.cancelable) ev.preventDefault();
+      released();
+    }
+  });
+  box.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && ev.button === 0 && start(ev, ev.clientX, ev.clientY));
+  box.addEventListener("pointermove", (ev) => ev.pointerType !== "touch" && move(ev.clientX, ev.clientY));
+  box.addEventListener("pointerup", (ev) => {
+    if (ev.pointerType === "touch") return;
+    if (timer) cancel();
+    else if (fired) released();
+  });
+  scroller?.addEventListener("scroll", () => timer && cancel(), { passive: true });
+  box.addEventListener("contextmenu", (ev) => {
+    if (!ev.target.closest?.(sel)) return;
+    ev.preventDefault();
+    if (timer && !fired) {
+      clearTimeout(timer);
+      fire();
+    }
+  });
+  document.addEventListener("click", (ev) => {
+    if (!swallow || !box.contains(ev.target)) return;
+    swallow = false;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+  }, { capture: true });
+}
+
+// The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
+// a tap outside it and the back gesture (which leaves the screen under it open).
+let sheetState = null;
+let sheetPop = false; // the box closed by its own button: the back that takes its entry away does nothing else
+// A box opened by a hold appears under the finger (or mouse) still pressing: the release that ends
+// the hold mustn't press whatever button of the box is under it (a tone, say). So the box takes no
+// click until a new press starts in it (or a key, for the keyboard).
+let sheetArmed = false;
+function openSheet(title, html, onClick) {
+  $("sheetTitle").textContent = title;
+  $("sheetBody").innerHTML = html;
+  sheetArmed = false;
+  $("sheet").onclick = (ev) => {
+    if (!sheetArmed) return;
+    if (ev.target === $("sheet")) return closeSheet();
+    onClick?.(ev);
+  };
+  if ($("sheet").hidden) {
+    sheetState = history.state;
+    history.pushState({ ...(history.state ?? {}), sheet: true }, "");
+  }
+  $("sheet").hidden = false;
+}
+function closeSheet(fromBack = false) {
+  if ($("sheet").hidden) return;
+  $("sheet").hidden = true;
+  $("sheetBody").innerHTML = "";
+  if (tgRenamed) afterTgRename();
+  if (!fromBack && history.state?.sheet) {
+    sheetPop = true;
+    history.back();
+  }
+}
+
+const toneChoices = (cur) =>
+  `<div class="choices">${[["", "Off"], ...Object.entries(TONES)].map(([v, t]) => `<button type="button" class="choice${(cur || "") === v ? " on" : ""}" data-tone="${v}">${t}</button>`).join("")}</div>`;
+// The flag choices (1.2.2): Off and the colors, each with its flag.
+const flagChoices = (cur) =>
+  `<div class="choices flag-choices">${[["", "Off"], ...Object.entries(FLAGS)].map(([v, t]) => `<button type="button" class="choice${flagOf(cur) === v ? " on" : ""}" data-flag="${v}">${flagHtml(v)}${t}</button>`).join("")}</div>`;
+const markFlag = (v) => $("sheetBody").querySelectorAll("[data-flag]").forEach((b) => b.classList.toggle("on", b.dataset.flag === v));
+const markTone = (v) => $("sheetBody").querySelectorAll("[data-tone]").forEach((b) => b.classList.toggle("on", b.dataset.tone === v));
+
+// Select TG: a talkgroup held names it (1.2.0) and picks its alert tone.
+function tgByKey(k) {
+  for (const list of allTalkgroups(false).values()) for (const t of list) if (t.key === k) return t;
+  return null;
+}
+function pickTgAlert(btn) {
+  const k = btn.dataset.tg;
+  const t = tgByKey(k);
+  const theirs = t?.recorderTag || "";
+  const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
+  // Like a radio's box (1.2.3): the name, tone and flag picked here are kept only with SAVE; CANCEL,
+  // back or a tap outside leaves the talkgroup as it was, and CLEAR removes your name, tone and flag.
+  let tone = alertTgs[k] ?? "";
+  let flag = flagOf(tgFlags[k]);
+  // No beep as it opens (the hold buzzes): the only sound in this box is a tone picked in it, so a
+  // beep can't be taken for a tone that's set (1.1.0). The NAME box isn't focused, so no keyboard
+  // comes up; an empty box puts the recorder's name back.
+  openSheet(name, `<div class="sheet-tg" data-tg="${esc(k)}"><p class="sub">${esc(systemLabel(k.split(":")[0]))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
+    <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">
+    <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(tone)}
+    <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(flag)}<div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div></div>`, (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.tone !== undefined) {
+      tone = b.dataset.tone;
+      markTone(tone);
+      if (tone) playTone(tone);
+      else beep(false);
+    } else if (b.dataset.flag !== undefined) {
+      flag = flagOf(b.dataset.flag);
+      markFlag(flag);
+      beep(!!flag);
+    } else if (b.dataset.cancel !== undefined) closeSheet();
+    else if (b.dataset.clear !== undefined || b.dataset.save !== undefined) {
+      const save = b.dataset.save !== undefined;
+      const newName = save ? $("tgNameBox").value : "";
+      if (myTgName(k) !== String(newName).trim().slice(0, 40)) tgRenamed = k; // redrawn and centered as it closes
+      setTgName(k, newName);
+      setTgAlert(k, save ? tone : "");
+      setTgFlag(k, save ? flag : "");
+      if (save) {
+        beep();
+        toast(`${myTgName(k) || name} saved`);
+      } else {
+        beep(false);
+        toast(`${name}: your name, alert and flag removed`);
+      }
+      closeSheet();
+      drawTalkgroups();
+    }
+  });
+}
+// A talkgroup renamed: once its box closes (DONE, back or a tap outside), the list is redrawn in
+// the new order and scrolled so that talkgroup sits in the middle of it again.
+let tgRenamed = null;
+function afterTgRename() {
+  const k = tgRenamed;
+  tgRenamed = null;
+  if (!k || $("selectPanel").hidden) return;
+  drawTalkgroups();
+  const btn = [...$("tgList").querySelectorAll(".tg-btn")].find((b) => b.dataset.tg === k);
+  centerRow($("tgList"), btn);
+}
+const knownKeys = () => [...allTalkgroups(true).values()].flat().map((t) => t.key);
+function talkgroupsOff() {
+  if (!scanner.only) return scanner.disabled.size;
+  return knownKeys().filter((k) => !scanner.only.has(k)).length;
+}
+function saveLists() {
+  pref.set("scanLists", scanLists);
+  pref.set("scanListName", scanListName);
+}
+function loadedList() {
+  if (!scanner.only) return null; // ALL ON (or SELECT TG held) left the list
+  return scanLists.find((l) => l.name === scanListName) ?? null;
+}
+function listChanged(l) {
+  const on = new Set(l.on);
+  return on.size !== scanner.only.size || [...on].some((k) => !scanner.only.has(k));
+}
+function drawListName() {
+  const l = loadedList();
+  $("listName").textContent = l ? `${l.name}${listChanged(l) ? " *" : ""}` : "";
+}
+function currentOn() {
+  return scanner.only ? [...scanner.only] : knownKeys().filter((k) => scanner.isEnabled(k));
+}
+function drawLists() {
+  const l = loadedList();
+  const rows = scanLists
+    .map((x, i) => {
+      const here = x === l;
+      return `<div class="list-row${here ? " loaded" : ""}"><button type="button" class="pick" data-load="${i}"><b>${esc(x.name)}${here && listChanged(x) ? " *" : ""}</b><span>${x.on.length} talkgroups${here ? " · loaded" : ""}</span></button><button type="button" class="small-key" data-update="${i}">UPDATE</button><button type="button" class="small-key" data-rename="${i}">RENAME</button><button type="button" class="small-key" data-del="${i}">DELETE</button></div>`;
+    })
+    .join("");
+  const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b><span>${l ? "Keep these talkgroups on; new ones come in on" : "Loaded · new talkgroups come in on"}</span></button></div>`;
+  return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p>${rows || `<p class="sub">No lists yet.</p>`}${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
+}
+function listsChanged() {
+  saveLists();
+  drawListName();
+  if (!$("selectPanel").hidden) drawTalkgroups();
+  $("sheetBody").innerHTML = drawLists();
+}
+function openLists() {
+  beep();
+  openSheet("Scan lists", drawLists(), (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if (d.done !== undefined) return closeSheet();
+    if (d.load !== undefined) {
+      const x = scanLists[Number(d.load)];
+      scanner.setSelection(x.on);
+      scanListName = x.name;
+      beep();
+      toast(`Scan list: ${x.name}`);
+    } else if (d.none !== undefined) {
+      const on = new Set(currentOn());
+      scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
+      scanListName = null;
+      beep();
+      toast("No scan list: new talkgroups come in on");
+    } else if (d.update !== undefined) {
+      const x = scanLists[Number(d.update)];
+      x.on = currentOn();
+      if (!scanner.only) scanner.setSelection(x.on);
+      scanListName = x.name;
+      beep();
+      toast(`Saved into ${x.name}`);
+    } else if (d.rename !== undefined) {
+      const x = scanLists[Number(d.rename)];
+      const name = prompt("New name for this list", x.name)?.trim().slice(0, 30);
+      if (!name || name === x.name) return;
+      if (scanLists.some((y) => y.name === name)) return toast("There's already a list with that name");
+      if (scanListName === x.name) scanListName = name;
+      x.name = name;
+      beep();
+    } else if (d.del !== undefined) {
+      const x = scanLists[Number(d.del)];
+      if (!confirm(`Delete the list "${x.name}"? The talkgroups on now stay on.`)) return;
+      scanLists.splice(Number(d.del), 1);
+      if (scanListName === x.name) {
+        const on = new Set(currentOn());
+        scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
+        scanListName = null;
+      }
+      beep(false);
+    } else if (d.save !== undefined) {
+      const name = $("listNew").value.trim().slice(0, 30);
+      if (!name) return toast("Type a name for the list first");
+      const on = currentOn();
+      const have = scanLists.find((y) => y.name === name);
+      if (have && !confirm(`Replace the list "${name}" with the talkgroups on now?`)) return;
+      if (have) have.on = on;
+      else scanLists.push({ name, on });
+      scanner.setSelection(on);
+      scanListName = name;
+      beep();
+      toast(`Saved and loaded: ${name}`);
+    } else return;
+    listsChanged();
+  });
+  $("sheetBody").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "listNew") ev.target.blur();
+  });
+}
+
+// ---- unit names ----
+function editUnit(sys, uid) {
+  const u = myUnit(sys, uid) ?? {};
+  const theirs = rec.unitName(sys, uid) || "";
+  let tone = u.alert ?? "";
+  let flag = flagOf(u.flag);
+  openSheet(`Unit ${uid}`, `<p class="sub">${esc(systemLabel(sys))}${theirs ? ` · recorder's name: ${esc(theirs)}` : " · no name from the recorder"}</p>
+    <label class="field" for="unitNameBox">NAME</label><input type="text" id="unitNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(u.name ?? "")}" placeholder="${esc(theirs || "Name this radio")}">
+    <label class="field">ALERT TONE</label>${toneChoices(tone)}
+    <label class="field">FLAG</label>${flagChoices(flag)}
+    <div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div>`, (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.tone !== undefined) {
+      tone = b.dataset.tone;
+      markTone(tone);
+      if (tone) playTone(tone);
+      else beep(false);
+    } else if (b.dataset.flag !== undefined) {
+      flag = flagOf(b.dataset.flag);
+      markFlag(flag);
+      beep(!!flag);
+    } else if (b.dataset.cancel !== undefined) closeSheet();
+    else if (b.dataset.clear !== undefined) {
+      setUnit(sys, uid, {});
+      beep(false);
+      toast(`Unit ${uid}: your name, alert and flag removed`);
+      closeSheet();
+      drawUnits();
+    } else if (b.dataset.save !== undefined) {
+      setUnit(sys, uid, { name: $("unitNameBox").value, alert: tone, flag });
+      beep();
+      toast(myUnit(sys, uid) ? `Unit ${uid} saved` : `Unit ${uid}: nothing set`);
+      closeSheet();
+      drawUnits();
+    }
+  });
+  $("sheetBody").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "unitNameBox") ev.target.blur();
+  });
+}
+// Settings > UNIT NAMES: every name and unit alert set on this phone, by system and ID.
+// A radio with only a tone set shows its own name: the recorder's, else the tag it had on a recent
+// call (as the display showed it), else "Unit 1234". That's for the list only, and isn't saved as a
+// name of yours (1.1.0).
+function ownUnitName(sys, uid) {
+  const theirs = rec.unitName(sys, uid);
+  if (theirs) return theirs;
+  for (let i = rec.history.length - 1; i >= 0; i--) {
+    const r = rec.history[i]?.record ?? rec.history[i];
+    if (r?.short_name !== sys) continue;
+    const tag = r.srcList?.find((x) => x.src === uid && x.tag)?.tag;
+    if (tag) return tag;
+  }
+  return `Unit ${uid}`;
+}
+function drawUnits() {
+  if ($("unitsPanel").hidden) return;
+  const all = Object.entries(units)
+    .map(([k, v]) => {
+      const i = k.lastIndexOf(":");
+      return { sys: k.slice(0, i), uid: Number(k.slice(i + 1)), ...v };
+    })
+    .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
+  $("unitList").innerHTML = all.length
+    ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || ownUnitName(u.sys, u.uid))} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}${flagOf(u.flag) ? `${u.alert ? " " : ""}<i class="flagmark" title="${FLAGS[u.flag]} flag">${flagHtml(u.flag)}</i>` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
+    : `<p class="panel-note">No unit names yet.</p>`;
+}
+
+// What ran here as app.js loaded, in the same order; app.js calls it at the same point.
+function initLists() {
+  for (const t of ["pointerdown", "touchstart", "keydown"]) $("sheet").addEventListener(t, () => (sheetArmed = true), { capture: true, passive: true });
+  // Back with the box open closes only the box (runs before the panels' own back handling).
+  addEventListener("popstate", (ev) => {
+    if (sheetPop) {
+      sheetPop = false;
+      ev.stopImmediatePropagation();
+      return;
+    }
+    if ($("sheet").hidden) return;
+    ev.stopImmediatePropagation();
+    closeSheet(true);
+    history.replaceState(sheetState, "");
+  }, { capture: true });
+  onHold($("tgList"), ".tg-btn", pickTgAlert, $("tgList"));
+  $("sheetBody").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "tgNameBox") ev.target.blur();
+  });
+  $("alertsOpt").addEventListener("change", (e) => {
+    setAlertsOn(!e.target.checked); // ticked = Alert Tones off
+    pref.set("alertsOn", alertsOn);
+  });
+
+  // ---- scan lists (Select TG > LISTS) ----
+  // A list is a name and the talkgroups on in it. Loading one turns exactly those on; while it's
+  // loaded, talkgroups heard for the first time come in off. Nothing is saved into a list unless
+  // SAVE AS or UPDATE is pressed; a list changed since it was loaded shows a *.
+  scanLists = (Array.isArray(pref.get("scanLists", [])) ? pref.get("scanLists", []) : []).filter((l) => l && typeof l.name === "string" && Array.isArray(l.on));
+  scanListName = pref.get("scanListName", null);
+  $("tgLists").onclick = openLists;
+  $("lcd").addEventListener("click", tapGlow); // a hold's release click is swallowed by onHold
+  // The display held: name the unit talking (the one on the display's unit line).
+  onHold($("lcd"), "#lcd", () => {
+    if (egg) return;
+    if (keysLocked) return beep(false);
+    const r = scanner.display?.record;
+    const u = r && (currentUnit(r, scanner.position) ?? { src: r.src });
+    if (!u || !(u.src > 0)) {
+      beep(false);
+      toast("No radio ID on the display");
+      return;
+    }
+    editUnit(r.short_name ?? "", u.src); // no beep: see pickTgAlert
+  });
+  $("unitList").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    const k = b.dataset.edit ?? b.dataset.del;
+    const i = k.lastIndexOf(":");
+    const sys = k.slice(0, i), uid = Number(k.slice(i + 1));
+    if (b.dataset.edit) {
+      beep();
+      editUnit(sys, uid);
+    } else if (confirm(`Remove your name${units[k]?.alert ? " and alert" : ""} for unit ${uid}?`)) {
+      setUnit(sys, uid, {});
+      beep(false);
+      drawUnits();
+    }
+  });
+  $("unitAddBtn").onclick = () => {
+    const uid = Number($("unitAddId").value.trim());
+    if (!Number.isInteger(uid) || uid <= 0) {
+      beep(false);
+      return toast("Type the unit's ID (a number)");
+    }
+    $("unitAddId").value = "";
+    beep();
+    editUnit($("unitAddSys").value, uid);
+  };
+  $("unitAddId").addEventListener("keydown", (ev) => ev.key === "Enter" && $("unitAddBtn").click());
+  // A page of its own, on top of Settings; ✕ or back returns to Settings.
+  $("unitsBtn").onclick = () => {
+    beep();
+    history.replaceState({ panel: "menuPanel", units: true }, "");
+    history.pushState({ panel: "unitsPanel" }, "");
+    const sys = systemShortNames();
+    $("unitAddSys").innerHTML = sys.map((s) => `<option value="${esc(s)}">${esc(systemLabel(s))}</option>`).join("");
+    $("menuPanel").hidden = true;
+    $("unitsPanel").hidden = false;
+    $("unitsPanel").querySelector(".panel-body").scrollTop = 0;
+    drawUnits();
+  };
+}
+
+// For app.js, which can't assign to this file's variables.
+function setScanListName(v) {
+  return (scanListName = v);
+}
+
+export {
+  closeSheet, drawListName, initLists, loadedList, onHold, openSheet, saveLists, scanListName,
+  setScanListName, talkgroupsOff
+};

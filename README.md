@@ -52,7 +52,10 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   10 seconds or Always on). Double-tap it while nothing plays to
   light it for 5 seconds (not with Screen backlight off).
 - A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
-  then the queue, then live. With LIVE FEED off, a double-tap plays just that one call.
+  then the queue, then live. With LIVE FEED off, a double-tap plays just that one call. **Hold** a
+  line to see everything about the recording: the call, the talkgroup, the radios that talked (with
+  when each keyed up) and the system, with a tap on a radio or SEARCH THIS TALKGROUP to search, and
+  DOWNLOAD for the audio.
 - Keys: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, SEARCH,
   ROTATE, VOL − and VOL +, with red/green status lights (LIVE FEED shows amber while paused).
 - Key styles: Backlight off (the default: keys with no color), or glowing orange, green, blue, cyan, red, purple or yellow,
@@ -90,7 +93,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   patched are found when you search for it, though TRP files them under the patch's supergroup,
   and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous and
-  pause/play on the lock screen. With LIVE FEED off and nothing left to play, it lets go of the audio (no media
+  pause/play on the lock screen. What's playing shows as the talkgroup (title), the radio talking
+  (artist, or the talkgroup's tag for a radio with no name) and the system (album). With LIVE FEED off and nothing left to play, it lets go of the audio (no media
   notification) and, in the background, disconnects from the recorder until you come back.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 
@@ -186,7 +190,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then (with **AUTOPLAY** ticked) the newer results. LIVE FEED is left as it is: when it's on, the queue and live follow; when it's off, playback stops. The playing line scrolls so you can read all of it. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | VOL − / VOL + | 16 steps. The steps sound even (each is a little quieter than the one above), key beeps follow the volume, and the app starts at full volume (15). **Hold** to keep stepping until you let go or the volume reaches 0 or 15. Once no volume key is pressed, the volume bar's spot keeps the level in bold: **Vol 1** to **Vol 14**, or **Vol Max** at 15; at volume 0 it reads a blinking, boxed **MUTE**. |
-| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (Backlight off at first: keys with no color; or seven glowing colors), then, in this order: **Key Beeps off** (unticked at first: keys beep), **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), **Night mode** (unticked at first; HOLD TG held does the same), **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), **Backlight timeout**, keep the screen on (HTTPS only), Fullscreen on/off (phones; a FULLSCREEN button on a computer), **Alert tones** (ticked at first; unticked silences every alert tone); then **UNIT NAMES/FLAGS** (every radio name, unit alert and flag set on this phone, with ADD by ID), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields (any number on a computer) for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), **BACKUP SETTINGS** and **RESTORE SETTINGS** (every setting, Select TG choice, scan list, alert tone, unit name, flag and the BLOTTER URL, in a file named like `ScannerPro-backup-2026-12-15_0930.json`; restoring asks first, then restarts the app), **RESET APP** (everything set in the app on this device back to a first install: settings, Select TG choices and avoids, scan lists, alert tones, unit names, flags, the BLOTTER URL, button layout, columns and usage stats; asks first with RESET or CANCEL, then restarts; the recorder isn't touched), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
+| ⚙ Settings | Volume, **PLAYBACK SPEED** (0.5x to 2.0x in 0.25 steps, voices keep their pitch; SPD 1.5x shows at the top center of the display when it isn't 1.0x), key style (Backlight off at first: keys with no color; or seven glowing colors), then, in this order: **Backlight timeout**, **Screen backlight off** (the display stays unlit while calls play, day or Night mode, and the playing line in the history and Search takes its unlit color; HOLD SYS held toggles it), **Night mode** (unticked at first; HOLD TG held does the same), **Key Beeps off** (unticked at first: keys beep), **Disable Volume Buttons** (VOL − and VOL + grayed out and doing nothing; the volume slider still works; off at first), keep the screen on (HTTPS only), **Alert Tones off** (unticked at first; ticked silences every alert tone), Fullscreen on/off (phones; a FULLSCREEN button on a computer); then **UNIT NAMES/FLAGS** (every radio name, unit alert and flag set on this phone, with ADD by ID), version and connection info, a **USER'S GUIDE** to the keys, lights and screens, **HISTORY COLUMNS** to pick up to 5 fields (any number on a computer) for the history list and their order, **BUTTON LAYOUT** to rearrange the keys, **BLOTTER URL** (an http:// or https:// page that LIVE FEED's hold opens, kept in this browser only and never in the app's files; empty turns it off), **BACKUP SETTINGS** and **RESTORE SETTINGS** (every setting, Select TG choice, scan list, alert tone, unit name, flag and the BLOTTER URL, in a file named like `ScannerPro-backup-2026-12-15_0930.json`; restoring asks first, then restarts the app), **RESET APP** (everything set in the app on this device back to a first install: settings, Select TG choices and avoids, scan lists, alert tones, unit names, flags, the BLOTTER URL, button layout, columns and usage stats; asks first with RESET or CANCEL, then restarts; the recorder isn't touched), and, at the bottom, **REPORT AN ISSUE**, which opens this repository's GitHub Issues page. |
 
 ### Select Talkgroups
 
@@ -198,8 +202,9 @@ fold its talkgroups away behind the bar, and tap it again to bring them back. Fo
 beep. Folded systems stay folded the next time you open the screen, and their ON, OFF and
 light still work. The filter box finds talkgroups by name (yours or TRP's), number, tag, group or
 description. While there's text in it, every matching talkgroup shows, folded or not. Hold a talkgroup
-to give it your own name, an alert tone or a flag; under its number it then shows **renamed**, a
-🔔 and its colored flag.
+to give it your own name, an alert tone or a flag, then **SAVE** (or **CANCEL**, or **CLEAR** to
+remove all three), as in a radio's box; under its number it then shows **renamed**, a 🔔 and its
+colored flag.
 
 The light on a tag, group or system key shows its talkgroups: **green** all on, **yellow** some on,
 **red** all off. An avoided talkgroup counts as off. Pressing a tag or group key turns all of its
@@ -324,6 +329,11 @@ play while PAUSE is on. Android also sends a pause when earphones are unplugged,
 drops off or another app starts playing, so those pause ScannerPro too. A pause Android sends by
 itself as the screen goes off (within 2 seconds) is ignored.
 
+**What's playing:** while a call plays, the lock screen and anywhere else the phone or computer
+shows what's playing list the talkgroup's name as the title, the radio talking as the artist (its
+name as the display shows it, following the call from radio to radio; the talkgroup's tag when the
+radio has no name) and the system as the album.
+
 **Idle:** with LIVE FEED off, PAUSE off, and no call, queue, history replay or search results left
 to play, the app lets go of its audio once it's out of view (another app, the home screen, the
 screen off), or as soon as the last call ends there: the silent
@@ -394,6 +404,11 @@ screenshots and `SHA256SUMS` that TRP's installer and interface store expect. It
 section of [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
+
+The app has no build step: `trp-scannerpro/` is served as it is. `app.js` is the main file;
+`search.js`, `layout.js`, `lists.js`, `settings.js` and `details.js` hold Search, the screen layout
+and rotation, scan lists and unit names, Settings, and the box a history line opens when held; `engine.js` has the playback rules and `player.js` the
+audio. Every file link carries `?v=` with the version (and a build mark when needed), the same in every file.
 
 The [`dev`](dev) folder has a mock recorder and browser tests. See [dev/README.md](dev/README.md).
 

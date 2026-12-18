@@ -108,7 +108,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   await p.goBack(); await p.waitForTimeout(300);
   await p.dblclick("#deskSplit"); await p.waitForTimeout(300); s2 = await st();
   ok("double-click: back to the automatic size (1x), nothing saved", s2.saved === null && s2.now === 100, JSON.stringify(s2));
-  ok("the size is in the settings backup", await p.evaluate(async () => /deskScan: "number\?"/.test(await (await fetch("app.js")).text())));
+  ok("the size is in the settings backup", await p.evaluate(async () => /deskScan: "number\?"/.test(await (await fetch("settings.js")).text())));
   await p.close();
   const ph = await (await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })).newPage();
   await ph.goto(url); await ph.waitForTimeout(1000);

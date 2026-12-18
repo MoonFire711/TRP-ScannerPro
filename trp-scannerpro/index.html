@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.2.2">
+<link rel="stylesheet" href="style.css?v=1.2.3-4">
 </head>
 <body>
 <div id="app">
@@ -219,18 +219,18 @@
       <p id="speedNote" class="panel-note">Voices keep their normal pitch at every speed.</p>
     </div>
     <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="purple">Glowing purple</option><option value="yellow">Glowing yellow</option><option value="unlit">Backlight off</option></select></label>
+    <label>Backlight timeout <select id="backlightTimeoutOpt"><option value="0">0 seconds</option><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="always">Always on</option></select></label>
+    <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
+    <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
     <label class="check"><input id="beepsOpt" type="checkbox"> Key Beeps off</label>
     <label class="check"><input id="volKeysOffOpt" type="checkbox"> Disable Volume Buttons</label>
-    <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
-    <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
-    <label>Backlight timeout <select id="backlightTimeoutOpt"><option value="0">0 seconds (off when the call ends)</option><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="always">Always on</option></select></label>
     <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
     <p id="awakeNote" class="panel-note"></p>
+    <label class="check"><input id="alertsOpt" type="checkbox"> Alert Tones off</label>
+    <p id="alertsNote" class="panel-note">A short tone just before calls from talkgroups or radios you've given one. Hold a talkgroup in Select TG, or hold the display to give the radio talking a tone. Tick to silence every tone without losing your choices.</p>
     <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
     <p id="fullscreenNote" class="panel-note" hidden>The app on your home screen always opens full screen. This setting is for the app in a browser tab.</p>
     <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
-    <label class="check"><input id="alertsOpt" type="checkbox"> Alert tones</label>
-    <p id="alertsNote" class="panel-note">A short tone just before calls from talkgroups or radios you've given one. Hold a talkgroup in Select TG, or hold the display to give the radio talking a tone. Untick to silence every tone without losing your choices.</p>
     <div class="settings-buttons">
       <button id="unitsBtn" class="small-key guide-btn">UNIT NAMES/FLAGS</button>
       <button id="historyColsBtn" class="small-key guide-btn">HISTORY COLUMNS</button>
@@ -312,6 +312,7 @@
     <ul>
       <li>The list under the display keeps the last 100 calls you heard, newest at the top. Slide it to scroll.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
+      <li><b>Hold</b> a line (about half a second) to see everything about that recording in a box. <b>Call:</b> date, start and end time, length, frequency, emergency and encrypted. <b>Talkgroup:</b> its number (with hex), alpha tag, description, tag and group, the talkgroups patched with it, and your name, alert tone and flag when you've set them. <b>Units:</b> each radio that talked, by ID, with the recorder's name, your name and flag, and when it keyed up in the call (0:00, 0:07). <b>System:</b> name, short name, site and type. Tap a radio to search its calls, or <b>SEARCH THIS TALKGROUP</b> for the talkgroup's. <b>DOWNLOAD</b> saves the audio; if the recorder has already deleted that call's audio, it says so. <b>CLOSE</b>, back or a tap outside the box closes it.</li>
       <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
       <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, nothing queues and playback stops after the newest call. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
@@ -322,7 +323,7 @@
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
       <li>Type in the filter box to find talkgroups by name (yours or the recorder's), number, tag or description.</li>
-      <li><b>Hold a talkgroup</b> (about half a second) to give it <b>your own name</b>, an <b>alert tone</b> or a <b>flag</b>. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows <b>renamed</b> after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the <b>flag</b>: Off or a color; it shows at once before the talkgroup's name in the history, Search and on the display.</li>
+      <li><b>Hold a talkgroup</b> (about half a second) to give it <b>your own name</b>, an <b>alert tone</b> or a <b>flag</b>. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows <b>renamed</b> after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the <b>flag</b>: Off or a color; it shows before the talkgroup's name in the history, Search and on the display. Tap <b>SAVE</b> to keep what you picked, <b>CANCEL</b> (or back, or a tap outside the box) to leave the talkgroup as it was, or <b>CLEAR</b> to remove your name, tone and flag from it.</li>
       <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
       <li>Groups reference categories listed in your talkgroups.csv file in Trunk Recorder Pro.  If you don't use that column, you won't see groups.</li>
     </ul>
@@ -348,14 +349,14 @@
     <ul>
       <li>Volume and key style (Backlight off at first: keys with no color; or seven glowing colors).</li>
       <li><b>PLAYBACK SPEED</b>, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the top of the display shows it in the middle, such as <b>SPD 1.5x</b>. The speed is remembered.</li>
-      <li>Then the options, in this order. <b>Key Beeps off</b>: unticked at first, so keys beep; tick it to silence them.</li>
-      <li><b>Disable Volume Buttons</b>: checked, VOL − and VOL + are grayed out and don't change the volume (the volume slider here still does). Off at first, and remembered.</li>
-      <li><b>Night mode</b>: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
+      <li>Then the options, in this order. <b>Backlight timeout</b>, right under key style: how long the display stays lit after a call ends: 0, 1, 3, 5 or 10 seconds, or <b>Always on</b> (it never goes out). 3 seconds at first. Screen backlight off overrides it.</li>
       <li><b>Screen backlight off</b>: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding HOLD SYS turns it on or off too.</li>
-      <li><b>Backlight timeout</b>: how long the display stays lit after a call ends: 0, 1, 3, 5 or 10 seconds, or <b>Always on</b> (it never goes out). 3 seconds at first. Screen backlight off overrides it.</li>
+      <li><b>Night mode</b>: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
+      <li><b>Key Beeps off</b>: unticked at first, so keys beep; tick it to silence them.</li>
+      <li><b>Disable Volume Buttons</b>: checked, VOL − and VOL + are grayed out and don't change the volume (the volume slider here still does). Off at first, and remembered.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.</li>
+      <li><b>Alert Tones off</b>: unticked at first. Tick it to silence every alert tone without losing which talkgroups and units have one.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.</li>
-      <li><b>Alert tones</b>: ticked at first. Untick it to silence every alert tone without losing which talkgroups and units have one.</li>
       <li><b>UNIT NAMES/FLAGS</b>: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. <b>ADD</b> names or flags a unit by its ID, even one that isn't on the display.</li>
       <li><b>HISTORY COLUMNS</b> picks up to 5 fields (any number on a computer) for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, name, unit names and length (on a computer: time, name, system, tag, TG, unit names and length). ✕ or back returns to Settings.</li>
       <li><b>BLOTTER URL</b>, under BUTTON LAYOUT: the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows <b>Blotter</b> and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.</li>
@@ -368,6 +369,7 @@
     <ul>
       <li>The Android back button or back swipe closes Search, Select Talkgroups, Settings and this guide.</li>
       <li>On Android, the back button or back swipe on the main screen closes the app and stops playback, even with LIVE FEED on. To keep ScannerPro playing in the background, use the Home button or switch to another app instead.</li>
+      <li>While a call plays, the lock screen and anywhere else your phone shows what's playing list the <b>talkgroup</b> as the title, the <b>radio talking</b> as the artist (its name, yours or the recorder's; the talkgroup's tag when the radio has no name) and the <b>system</b> as the album. The artist changes as different radios talk.</li>
       <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST, while the app is playing or LIVE FEED is on.</li>
       <li>The lock-screen <b>pause</b> button works as <b>PAUSE</b>: the call stops and new calls keep stacking in the queue, and the button turns to <b>play</b>; press it to carry on. A headset's play/pause button does the same, and unplugging earphones, a Bluetooth headset dropping off or another app starting to play also pause ScannerPro.</li>
       <li>With the screen off or another app in front, ScannerPro keeps playing new calls as they come in while LIVE FEED is on.</li>
@@ -403,6 +405,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.2.2"></script>
+<script type="module" src="app.js?v=1.2.3-4"></script>
 </body>
 </html>

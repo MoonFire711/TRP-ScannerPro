@@ -90,7 +90,10 @@ button { font: inherit; color: inherit; }
 .talk { font-size: 18px; font-weight: 800; }
 .lcd-when { font-size: 12px; }
 .lcd-when > span { opacity: .85; } /* set per item, so MUTE can show at full strength */
-.vol { font-weight: 700; }
+.vol { font-weight: 700; flex: none; }
+/* The REC line gives way (ends in "…") when it and the volume bar don't both fit, as with an older
+   call's date or a long site name. */
+.lcd-when > #when { min-width: 0; }
 /* After a volume change: the level ("Vol 7", "Vol Max") in bold, steady, no box.
    Volume 0: MUTE, boxed like the flags and blinking like the Q: count while the queue plays down. */
 .vol.idle { opacity: 1; font-size: 13px; font-weight: 900; letter-spacing: .06em; line-height: 1; white-space: nowrap; }
@@ -556,8 +559,26 @@ body.landscape .tgflag { font-size: 22px; }
 .lcd-row > .unitflag { width: 1em; height: 1em; }
 .sheet .flag-choices { grid-template-columns: repeat(3, 1fr); }
 .sheet .flag-choices .choice { padding: 8px; }
+.codes { color: #c9ced6; font-size: 14px; }
+.codes h3 { margin: 16px 0 6px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #cfd3d9; border-bottom: 1px solid #2c3036; padding-bottom: 4px; }
+.codes .cd-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.codes .cd-toc a { color: #9fc3ff; text-decoration: none; font-size: 13px; padding: 4px 10px; border: 1px solid #343840; border-radius: 999px; }
+.codes .cd-row { display: grid; grid-template-columns: 4.2em 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px solid #1f2328; }
+.codes .cd-row b { color: #e8e8e8; white-space: nowrap; }
+.codes .cd-sub { display: block; margin-top: 3px; color: #8b9099; font-size: 13px; }
+.codes .cd-sub span { display: block; }
+/* A history line held (1.2.3): the recording's details. */
+.sheet .dt-head { margin: 12px 0 4px; font-size: 12px; letter-spacing: .08em; color: #8b9099; border-bottom: 1px solid #2c3036; padding-bottom: 3px; }
+.sheet .dt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; font-size: 14px; color: #c9ced6; }
+.sheet .dt-row > span { flex: none; color: #8b9099; }
+.sheet .dt-row > b { font-weight: 600; color: #e8e8e8; text-align: right; overflow-wrap: anywhere; }
+.sheet .dt-dim { color: #8b9099; font-weight: 400; font-size: 13px; }
+.sheet .dt-unit { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; width: 100%; margin: 4px 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #343840; background: #23272d; color: #e8e8e8; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.sheet .dt-unit-id { font-weight: 700; white-space: nowrap; }
+.sheet .dt-unit-names { color: #c9ced6; overflow-wrap: anywhere; }
+.sheet .dt-unit-at { color: #8b9099; font-size: 12px; text-align: right; }
 
-/* Display look: green or amber monochrome (HOLD TG + ROTATE). After Night mode so it wins. */
+/* Display look: green or amber monochrome. After Night mode so it wins. */
 body.retro-green { --rt: 110, 255, 120; --rt-bg: #061409; }
 body.retro-amber { --rt: 255, 178, 48; --rt-bg: #150c02; }
 body.retro .lcd {
@@ -565,7 +586,7 @@ body.retro .lcd {
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px), var(--rt-bg);
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 1px 0 rgba(255, 255, 255, .06);
 }
-body.retro .lcd.lit, body.retro .lcd.egg {
+body.retro .lcd.lit, body.retro .lcd.egg, body.retro .lcd.runner-lit {
   color: rgb(var(--rt));
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 45%, rgba(var(--rt), .12), transparent 75%), var(--rt-bg);
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 0 16px rgba(var(--rt), .28);
@@ -574,12 +595,16 @@ body.retro .lcd.lit, body.retro .lcd.egg {
 body.retro .lcd.lit.paused { animation-name: rtpulse; }
 @keyframes rtpulse { 50% { filter: brightness(.72); } }
 body.retro.night .lcd { color: rgba(var(--rt), .24); }
-body.retro.night .lcd.lit, body.retro.night .lcd.egg { color: rgba(var(--rt), .7); box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 0 8px rgba(var(--rt), .14); text-shadow: 0 0 3px rgba(var(--rt), .35), 2px 0 0 rgba(var(--rt), .1); }
+body.retro.night .lcd.lit, body.retro.night .lcd.egg, body.retro.night .lcd.runner-lit { color: rgba(var(--rt), .7); box-shadow: inset 0 2px 10px rgba(0, 0, 0, .8), 0 0 8px rgba(var(--rt), .14); text-shadow: 0 0 3px rgba(var(--rt), .35), 2px 0 0 rgba(var(--rt), .1); }
 body.retro .flag.alert { background: rgb(var(--rt)); border-color: rgb(var(--rt)); color: var(--rt-bg); text-shadow: none; }
 body.retro .history tr.now td, body.retro .results tr.now td { background: var(--rt-bg); color: rgb(var(--rt)); text-shadow: 0 0 4px rgba(var(--rt), .5); }
 body.retro.night .history tr.now td, body.retro.night .results tr.now td { color: rgba(var(--rt), .75); text-shadow: none; }
 body.retro.backlight-off .history tr.now td, body.retro.backlight-off .results tr.now td { background: var(--rt-bg); color: rgba(var(--rt), .45); text-shadow: none; }
-/* 12:00 AM */
+.lcd-runner { position: absolute; left: 0; bottom: 6px; z-index: 3; pointer-events: none; color: rgb(var(--rt, 255, 178, 48)); will-change: transform; }
+.lcd-runner svg { display: block; }
+.lcd-tower { position: absolute; bottom: 4px; z-index: 2; pointer-events: none; color: rgb(var(--rt, 255, 178, 48)); }
+.lcd-tower svg { display: block; }
+body.runner-on #flags { visibility: hidden; }
 #lcd.glitch { animation: lcdglitch 2.4s steps(1, end) 1; }
 @keyframes lcdglitch {
   0% { filter: brightness(.2); transform: none; } 6% { filter: brightness(1.5); transform: translateX(3px) skewX(-4deg); }
@@ -588,6 +613,12 @@ body.retro.backlight-off .history tr.now td, body.retro.backlight-off .results t
   36% { filter: brightness(.5); transform: none; } 44% { filter: brightness(1.1) contrast(2); transform: translateX(2px) scaleY(.96); }
   52% { filter: brightness(.15); } 60% { filter: brightness(1.3); transform: translateX(-2px) skewX(-3deg); }
   70% { filter: brightness(.4); transform: none; } 80% { filter: brightness(1.2); } 88% { filter: brightness(.6); } 100% { filter: none; transform: none; }
+}
+#lcd.glitch-out { animation: lcdglitchout 1s steps(1, end) 1 forwards; }
+@keyframes lcdglitchout {
+  0% { filter: brightness(.2); } 8% { filter: brightness(1.4); transform: translateX(2px) skewX(-3deg); } 16% { filter: brightness(.1); transform: none; }
+  30% { filter: brightness(1.2) contrast(1.6); } 40% { filter: brightness(.25); } 55% { filter: brightness(1.3); transform: translateX(-3px); }
+  64% { filter: brightness(.1); transform: none; } 78% { filter: brightness(1.1); } 86% { filter: brightness(.15); } 100% { filter: brightness(.1); }
 }
 .lcd-msg {
   position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; text-align: center;

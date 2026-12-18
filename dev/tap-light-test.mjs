@@ -44,13 +44,7 @@ ok("Keys Locked: double tap still lights the display", await lit());
 await load({ backlightOff: true });
 await dbl(); await p.waitForTimeout(200);
 ok("Screen backlight off: double tap does nothing", !(await lit()));
-// triple tap cracks the glass (lit too); two taps put it back and don't count as a light
 await load();
-await tapAt(); await p.waitForTimeout(100); await tapAt(); await p.waitForTimeout(100); await tapAt(); await p.waitForTimeout(200);
-ok("triple tap: cracked glass", await p.evaluate(() => !!document.querySelector("#lcd svg")));
-await p.waitForTimeout(5500);
-await dbl(); await p.waitForTimeout(200);
-ok("double tap on cracked glass: repaired, stays dark", !(await p.evaluate(() => !!document.querySelector("#lcd svg"))) && !(await lit()));
 // a call starting during the 5 s takes over
 await p.waitForTimeout(800);
 await p.tap(".face"); await dbl(); await p.waitForTimeout(100);

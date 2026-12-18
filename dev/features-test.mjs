@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import fs from "node:fs";
 // 1.1.0 features in the browser, against the mock (EVERY=4000):
 // - Alert tones: a held Select TG line opens the alert box (the release toggles nothing), a tone
-//   shows a bell on the line and is kept; a flagged call shows ALERT; Settings > Alert tones off: none.
+//   shows a bell on the line and is kept; a flagged call shows ALERT; Settings > Alert Tones off ticked: none.
 // - Scan lists: LISTS, SAVE AS loads the list (name in the heading), a change adds *, UPDATE
 //   clears it, No list unloads, SELECT TG held leaves the list, DELETE.
 // - Unit names: the display held opens the unit box; a saved name shows on the display (over the
@@ -39,7 +39,7 @@ ok("Key Beeps off: the label", (await p.textContent('label:has(#beepsOpt)')).tri
 ok("Key Beeps off: unticked at first (beeps on)", !(await p.isChecked("#beepsOpt")));
 await p.click("#beepsOpt"); ok("ticked: beeps saved off", (await ls("beeps")) === false);
 await p.click("#beepsOpt"); ok("unticked: beeps saved on", (await ls("beeps")) === true);
-ok("Alert tones: ticked at first", await p.isChecked("#alertsOpt"));
+ok("Alert Tones off: unticked at first", !(await p.isChecked("#alertsOpt")));
 await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 
 // ---- alert tones ----
@@ -49,19 +49,28 @@ const before = await dot(K);
 await hold(`.tg-btn[data-tg="${K}"]`);
 ok("held line: alert box open", await sheetOpen());
 ok("held line: the release didn't toggle it", (await dot(K)) === before, `${before} -> ${await dot(K)}`);
+ok("buttons: CLEAR, CANCEL, SAVE (1.2.3)", await p.evaluate(() => [...document.querySelectorAll("#sheetBody .row-btns button")].map((b) => b.textContent).join() === "CLEAR,CANCEL,SAVE"));
 await p.click('#sheet [data-tone="double"]'); await p.waitForTimeout(200);
-ok("tone picked: saved", (await ls("alertTgs"))?.[K] === "double");
-ok("tone picked: marked", await p.evaluate(() => document.querySelector('#sheet [data-tone="double"]').classList.contains("on")));
-await p.click("#sheet [data-done]"); await p.waitForTimeout(300);
-ok("DONE: box closed, Select TG still open", !(await sheetOpen()) && !(await p.evaluate(() => document.getElementById("selectPanel").hidden)));
+ok("tone picked: marked, not kept before SAVE", await p.evaluate(() => document.querySelector('#sheet [data-tone="double"]').classList.contains("on")) && !(await ls("alertTgs"))?.[K]);
+await p.click("#sheet [data-cancel]"); await p.waitForTimeout(300);
+ok("CANCEL: closed, nothing kept", !(await sheetOpen()) && !(await ls("alertTgs"))?.[K]);
+await hold(`.tg-btn[data-tg="${K}"]`);
+await p.fill("#tgNameBox", "My Dispatch"); await p.click('#sheet [data-tone="double"]'); await p.waitForTimeout(200);
+ok("name typed: not kept before SAVE", !(await ls("tgNames"))?.[K]);
+await p.click("#sheet [data-save]"); await p.waitForTimeout(300);
+ok("SAVE: box closed, Select TG still open, name and tone kept", !(await sheetOpen()) && !(await p.evaluate(() => document.getElementById("selectPanel").hidden)) && (await ls("alertTgs"))?.[K] === "double" && (await ls("tgNames"))?.[K] === "My Dispatch");
 ok("bell on the line, icon only (1.2.2)", await p.evaluate((k) => { const b = document.querySelector(`.tg-btn[data-tg="${k}"] .bell`); return b?.textContent === "🔔" && b.title === "Alert tone: Double chirp"; }, K));
 await p.tap(`.tg-btn[data-tg="${K}"]`); await p.waitForTimeout(200);
 ok("a tap still toggles the line", (await dot(K)) !== before);
 await p.tap(`.tg-btn[data-tg="${K}"]`); await p.waitForTimeout(200);
 // Back with the box open closes only the box.
 await hold(`.tg-btn[data-tg="${K}"]`);
+await p.click('#sheet [data-tone="chirp"]'); await p.waitForTimeout(100);
 await p.goBack(); await p.waitForTimeout(400);
-ok("back: box closed, Select TG still open", !(await sheetOpen()) && !(await p.evaluate(() => document.getElementById("selectPanel").hidden)));
+ok("back: box closed, Select TG still open, the tone picked not kept", !(await sheetOpen()) && !(await p.evaluate(() => document.getElementById("selectPanel").hidden)) && (await ls("alertTgs"))?.[K] === "double");
+await hold(`.tg-btn[data-tg="${K}"]`);
+await p.click("#sheet [data-clear]"); await p.waitForTimeout(300);
+ok("CLEAR: name and tone removed, closed", !(await sheetOpen()) && !(await ls("alertTgs"))?.[K] && !(await ls("tgNames"))?.[K]);
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
 // Every talkgroup flagged: a call plays with ALERT.
 await p.evaluate(() => {
@@ -73,8 +82,12 @@ await p.tap('[data-act="live"]');
 let flagged = false;
 for (let i = 0; i < 24 && !flagged; i++) { await p.waitForTimeout(500); flagged = /ALERT/.test(await p.textContent("#flags")); }
 ok("flagged call: ALERT on the display", flagged, await p.textContent("#flags"));
+ok("Alert Tones off ticked: tones off stored", await p.evaluate(() => { const c = document.getElementById("alertsOpt"); c.checked = true; c.dispatchEvent(new Event("change")); return localStorage.getItem("ts.alertsOn"); }) === "false");
 await p.evaluate(() => localStorage.setItem("ts.alertsOn", "false"));
 await p.reload(); await p.waitForTimeout(800);
+await p.click("#menuBtn"); await p.waitForTimeout(300);
+ok("Alert Tones off: still ticked after a reload", await p.isChecked("#alertsOpt"));
+await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="live"]');
 let seen = false, any = false;
 for (let i = 0; i < 24; i++) { await p.waitForTimeout(500); const f = await p.textContent("#flags"); if (/ALERT/.test(f)) seen = true; if (await p.evaluate(() => !!document.querySelector("#history tr[data-i]"))) any = true; }
@@ -133,7 +146,7 @@ const sys = await p.textContent("#system");
 const saved = await ls("unitNames");
 ok("saved by system and ID", Object.values(saved ?? {})[0]?.name === "Engine 7" && Object.values(saved)[0].alert === "warble" && /:1234567$/.test(Object.keys(saved)[0]), JSON.stringify(saved));
 ok("your name wins on the display", (await p.textContent("#unitname")) === "Engine 7");
-ok("no crack from the hold", await p.evaluate(() => !document.querySelector(".lcd-crack")));
+ok("nothing drawn over the display by the hold", await p.evaluate(() => !document.querySelector(".lcd-crack")));
 await p.tap('[data-act="pause"]'); await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 const order = await p.$$eval(".settings-buttons > *", (x) => x.map((e) => e.id || e.className));

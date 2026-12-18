@@ -44,9 +44,10 @@ ok("opens silent: no beep or tone", box.snd === before, `${before} -> ${box.snd}
 await p.evaluate(() => document.querySelector('#sheetBody [data-tone="chirp"]').click()); await p.waitForTimeout(200);
 ok("a click with no new press in the box (the hold's release) picks nothing", !(await p.evaluate(() => localStorage.getItem("ts.alertTgs"))) && (await p.evaluate(() => window.__snd)) === before);
 await p.tap('#sheetBody [data-tone="warble"]'); await p.waitForTimeout(300);
-const after = await p.evaluate((k) => ({ set: JSON.parse(localStorage.getItem("ts.alertTgs") ?? "{}")[k], snd: window.__snd }), k);
-ok("a real tap on Warble picks it and plays it", after.set === "warble" && after.snd > before, JSON.stringify(after));
-await p.tap("#sheetBody [data-done]"); await p.waitForTimeout(300);
-ok("DONE closes the box", await p.evaluate(() => document.getElementById("sheet").hidden));
+const picked = await p.evaluate(() => ({ on: document.querySelector("#sheetBody .choice.on")?.textContent, snd: window.__snd }));
+ok("a real tap on Warble picks it and plays it", picked.on === "Warble" && picked.snd > before, JSON.stringify(picked));
+await p.tap("#sheetBody [data-save]"); await p.waitForTimeout(300);
+const after = await p.evaluate((k) => ({ set: JSON.parse(localStorage.getItem("ts.alertTgs") ?? "{}")[k], closed: document.getElementById("sheet").hidden }), k);
+ok("SAVE keeps it and closes the box", after.set === "warble" && after.closed, JSON.stringify(after));
 ok("no page errors", !errs.length, errs.join("; "));
 await b.close();
