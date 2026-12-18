@@ -1,13 +1,14 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
+import { openSheet, closeSheet } from "./lists.js?v=1.2.4-6";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.2.3-5";
+} from "./app.js?v=1.2.4-6";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, STILL_MAX, HIST_MAX, COL_DEFAULTS, COL_MAX, cols;
@@ -146,6 +147,7 @@ function openSearch() {
 let fresh = false;
 function searchFor({ system, talkgroup = null, unit = "" }) {
   form.reset();
+  syncDates();
   for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
   for (const d of document.querySelectorAll("details.multi")) d.open = false;
   form.system.value = system ?? "";
@@ -166,6 +168,106 @@ function searchFor({ system, talkgroup = null, unit = "" }) {
   return true;
 }
 
+// Save the form values, not the resolved unit IDs, patch groups or timestamps.
+// Each run uses the current recorder data and the listener's local calendar.
+function timeBounds(period, now = new Date()) {
+  if (period === "today" || period === "yesterday") {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (period === "today") return { from: +today };
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    return { from: +yesterday, to: +today };
+  }
+  return { from: +now - Number(period) * 60000 };
+}
+
+function syncDates() {
+  const relative = !!form.period.value;
+  form.from.disabled = form.to.disabled = relative;
+  if (relative) form.from.value = form.to.value = "";
+}
+
+function savedSearches() {
+  const rows = pref.get("savedSearches", []);
+  return Array.isArray(rows) ? rows.filter((r) => r && typeof r.name === "string" &&
+    Array.isArray(r.fields) && r.fields.every((pair) => Array.isArray(pair) && pair.length === 2 &&
+      pair.every((v) => typeof v === "string"))) : [];
+}
+
+function restoreFields(fields) {
+  form.reset();
+  const values = new URLSearchParams(fields);
+  form.system.value = values.get("system") || "";
+  fillSearchSelects();
+  for (const input of form.elements) {
+    if (!input.name || input.name === "system") continue;
+    if (input.type === "checkbox") input.checked = values.getAll(input.name).includes(input.value);
+    else input.value = values.get(input.name) ?? "";
+  }
+  for (const d of form.querySelectorAll("details.multi")) d.open = false;
+  fillSearchSelects();
+  syncDates();
+  countFilters();
+  const restored = new FormData(form);
+  return fields.every(([key, value]) => !value || restored.getAll(key).includes(value));
+}
+
+function writeSaved(rows) {
+  pref.set("savedSearches", rows);
+  if (JSON.stringify(savedSearches()) === JSON.stringify(rows)) return true;
+  toast("Could not save on this device");
+  return false;
+}
+
+function showSaved() {
+  const rows = savedSearches();
+  const options = [...form.period.options];
+  const list = rows.map(({ name, fields }, i) => {
+    const values = new URLSearchParams(fields);
+    const range = options.find((o) => o.value === values.get("period"))?.textContent || "Custom dates";
+    return `<div class="saved-row"><button class="choice" data-load="${i}">${esc(name)}
+      <small>${esc(values.get("system") || "All systems")} · ${esc(range)}</small></button>
+      <button class="small-key danger" data-remove="${i}" aria-label="Delete ${esc(name)}">DELETE</button></div>`;
+  }).join("");
+  openSheet("Saved searches", `<p class="sub">Tap a name to run it. Save the same name again to update it.</p>
+    <label class="field" for="presetName">Save current filters as</label>
+    <input id="presetName" type="text" maxlength="60" placeholder="Search name" autocomplete="off">
+    <div class="row-btns"><button class="small-key" id="savePreset">SAVE</button>
+    <button class="small-key" id="closeSaved">CLOSE</button></div>
+    <div class="dt-head">ON THIS DEVICE</div>${list || '<p class="panel-note">No saved searches yet.</p>'}`, (ev) => {
+    const button = ev.target.closest("button");
+    if (!button) return;
+    if (button.id === "closeSaved") return closeSheet();
+    if (button.id === "savePreset") {
+      const name = $("presetName").value.trim();
+      if (!name) return $("presetName").focus();
+      const i = rows.findIndex((r) => r.name.toLowerCase() === name.toLowerCase());
+      if (i >= 0 && !confirm("Replace the filters saved as " + rows[i].name + "?")) return;
+      const next = rows.slice();
+      next[i < 0 ? rows.length : i] = { name, fields: [...new FormData(form)] };
+      if (writeSaved(next)) {
+        closeSheet();
+        toast("Search saved");
+      }
+    } else if (button.dataset.remove != null) {
+      const i = Number(button.dataset.remove);
+      if (confirm("Delete " + rows[i].name + "?") && writeSaved(rows.filter((_, j) => i !== j))) showSaved();
+    } else if (button.dataset.load != null) {
+      const before = [...new FormData(form)];
+      const saved = rows[Number(button.dataset.load)];
+      if (!restoreFields(saved.fields)) {
+        restoreFields(before);
+        toast("A saved filter is unavailable. Search unchanged.");
+        return;
+      }
+      closeSheet();
+      showFilters(false);
+      lastMarked = null;
+      searchSoon(0);
+    }
+  });
+}
+
 function readFilters() {
   const fd = new FormData(form);
   const f = Object.fromEntries(fd);
@@ -182,8 +284,7 @@ function readFilters() {
     // Site (1.2.1): [system, site]. The call store can't filter by site, so it's done here, as for
     // tags (with no system picked, the site's system is asked for).
     site: f.site ? JSON.parse(f.site) : null,
-    from: ms(f.from),
-    to: ms(f.to),
+    ...(f.period ? timeBounds(f.period) : { from: ms(f.from), to: ms(f.to) }),
     tags: fd.getAll("tag"),
     groups: fd.getAll("group"),
     minLen: f.minLen ? Number(f.minLen) : 0,
@@ -310,12 +411,27 @@ const unitScans = new Set();
 // calls once to learn which supergroups its talkgroups were patched into (patchDir), so calls this
 // app never saw are found too. Once a session for each system.
 const patchScans = new Set();
+// TRP queues requests while offline, and a response to a lost socket may never
+// arrive. Release the caller on disconnect and remove the listener after each query.
+async function queryCalls(q) {
+  if (!rec.connected) throw new Error("Recorder disconnected");
+  let off;
+  const disconnected = new Promise((_, reject) => {
+    off = rec.on("connection", (up) => {
+      if (!up) reject(new Error("Recorder disconnected"));
+    });
+  });
+  try {
+    return await Promise.race([rec.queryCalls(q), disconnected]);
+  } finally {
+    off();
+  }
+}
+
 async function scanUnits(system) {
-  unitScans.add(system ?? "");
-  patchScans.add(system ?? ""); // the same look teaches the patches (1.2.0)
   let cursor;
   for (let got = 0; got < UNIT_SCAN_CALLS; ) {
-    const res = await rec.queryCalls({ limit: 500, ...(system ? { system } : {}), ...(cursor ? { cursor } : {}) });
+    const res = await queryCalls({ limit: 500, ...(system ? { system } : {}), ...(cursor ? { cursor } : {}) });
     if (res.error) throw new Error(res.error);
     learnUnits(res.entries);
     learnPatches(res.entries, true);
@@ -323,6 +439,9 @@ async function scanUnits(system) {
     cursor = res.next;
     if (!cursor || !res.entries.length) break;
   }
+  // Only a completed scan counts. A disconnect should allow another attempt.
+  unitScans.add(system ?? "");
+  patchScans.add(system ?? ""); // the same look teaches the patches (1.2.0)
   saveUnitDir();
 }
 // Without a call store (the recent calls filtered here): a radio found by name, or one whose name
@@ -340,7 +459,7 @@ async function callsSince(from) {
   const out = [];
   let cursor;
   for (let page = 0; page < 20; page++) {
-    const res = await rec.queryCalls({ from, limit: 500, ...(cursor ? { cursor } : {}) });
+    const res = await queryCalls({ from, limit: 500, ...(cursor ? { cursor } : {}) });
     if (res.error) throw new Error(res.error);
     out.push(...res.entries);
     cursor = res.next;
@@ -364,7 +483,7 @@ async function fetchMatches(f, cursor, want, maxPages) {
     if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
     if (f.talkgroups.length === 1) q.talkgroup = f.talkgroups[0];
     if (cursor) q.cursor = cursor;
-    const res = await rec.queryCalls(q);
+    const res = await queryCalls(q);
     if (res.error) throw new Error(res.error);
     scanned += res.entries.length;
     for (const e of res.entries) if (matches(f, e)) out.push(e);
@@ -388,17 +507,22 @@ async function fetchMulti(f, state, want, maxPages) {
   const out = [];
   let scanned = 0, pages = 0;
   const budget = maxPages * st.lanes.length; // as many pages for each talkgroup as one would get
+  // Reserve pages before awaiting a response. Workers share the budget and stop
+  // taking new work when the filters change or a sibling request fails.
+  const owner = search;
+  let failed = false;
   const fill = async (lane) => {
     while (!lane.buf.length && !lane.done && pages < budget) {
+      if (failed || owner !== search) return;
+      pages++;
       const q = { limit: 500 };
       if (lane.tg != null) q.talkgroup = lane.tg;
       for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
       if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
       if (lane.u) Object.assign(q, lane.u.sys ? { system: lane.u.sys, unit: lane.u.uid } : { unit: lane.u.uid });
       if (lane.cursor) q.cursor = lane.cursor;
-      const res = await rec.queryCalls(q);
+      const res = await queryCalls(q);
       if (res.error) throw new Error(res.error);
-      pages++;
       scanned += res.entries.length;
       for (const e of res.entries) if (matches(f, e)) lane.buf.push(e);
       lane.cursor = res.next;
@@ -406,7 +530,24 @@ async function fetchMulti(f, state, want, maxPages) {
     }
   };
   while (out.length < want) {
-    for (const lane of st.lanes) await fill(lane);
+    const empty = st.lanes.filter((l) => !l.buf.length && !l.done);
+    if (empty.length && pages < budget) {
+      let index = 0;
+      const worker = async () => {
+        try {
+          while (!failed && owner === search && index < empty.length && pages < budget) {
+            await fill(empty[index++]);
+          }
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      };
+      const results = await Promise.allSettled(Array.from({ length: Math.min(4, empty.length) }, worker));
+      const error = results.find((r) => r.status === "rejected");
+      if (error) throw error.reason;
+      if (owner !== search) break;
+    }
     // The newest call at the head of any talkgroup's list goes next; a list still waiting for its
     // next page (out of pages for now) stops the merge, so the order is never wrong.
     if (st.lanes.some((l) => !l.buf.length && !l.done)) break;
@@ -504,7 +645,7 @@ async function runSearch(more = false) {
   } catch (err) {
     if (s0 === search) status.textContent = `Search failed: ${err.message}`;
   } finally {
-    $("searchMore").disabled = false;
+    if (s0 === search) $("searchMore").disabled = false;
   }
 }
 
@@ -647,6 +788,7 @@ function searchSoon(ms) {
 // FILTER folds the whole form (From through RESET) away. While folded, the button shows how many
 // filters are set, so a filtered list is never mistaken for everything.
 function showFilters(open) {
+  $("searchPanel").scrollTop = 0;
   form.hidden = !open;
   dockSearch();
   $("filterToggle").setAttribute("aria-expanded", String(open));
@@ -797,6 +939,8 @@ function colsClick(ev) {
 // What ran as app.js loaded, in order.
 function initSearch() {
   form = $("searchForm");
+  form.period.addEventListener("change", syncDates);
+  $("savedBtn").onclick = $("saveFilters").onclick = () => { beep(); showSaved(); };
   {
     const box = $("tgPick");
     box.addEventListener("input", (ev) => {
@@ -978,6 +1122,7 @@ function initSearch() {
   form.addEventListener("change", countFilters);
   $("searchReset").onclick = () => {
     form.reset();
+    syncDates();
     // The Talkgroup, Tag and Group checkboxes are redrawn with ticks kept, so form.reset() alone
     // would put them back: untick them all here.
     for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;

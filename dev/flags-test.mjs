@@ -3,7 +3,7 @@ import fs from "node:fs";
 // 1.2.2 flags, against the mock (EVERY=4000):
 // - Select TG: a held line's box has FLAG (Off + 8 colors, each with its flag); a pick is saved at
 //   once and marked; Off removes it.
-// - The unit box (display held): FLAG saved with the name on SAVE, not on CANCEL; CLEAR removes it.
+// - The unit box (unit name tapped): FLAG saved with the name on SAVE, not on CANCEL; CLEAR removes it.
 // - The display: a flag before the talkgroup name and the unit name, in the display's own ink (no
 //   color), still; none for calls that aren't flagged.
 // - The history: a colored flag before a flagged talkgroup's name; Unit names with each radio's
@@ -63,18 +63,18 @@ ok("display: the name's text unchanged", (await p.textContent("#tgname")) === "M
 ok("display: no unit flag yet", await p.evaluate(() => document.getElementById("unitflag").hidden));
 
 // ---- the unit box ----
-await hold("#lcd");
+await p.tap("#unitname");
 ok("unit box open with FLAG", await sheetOpen() && (await p.$$("#sheet [data-flag]")).length === 9);
 await p.click('#sheet [data-flag="blue"]'); await p.click("#sheet [data-cancel]"); await p.waitForTimeout(300);
 ok("CANCEL: no flag saved", !(await ls("unitNames")));
-await hold("#lcd");
+await p.tap("#unitname");
 await p.click('#sheet [data-flag="blue"]'); await shot("unit-box"); await p.click("#sheet [data-save]"); await p.waitForTimeout(300);
 const un = await ls("unitNames");
 ok("SAVE: the flag alone kept (no name or tone)", JSON.stringify(Object.values(un ?? {})[0]) === '{"flag":"blue"}' && /^metro:1234567$/.test(Object.keys(un)[0]), JSON.stringify(un));
 const uf = await p.evaluate(() => { const f = document.getElementById("unitflag"); return { shown: !f.hidden && f.offsetWidth > 0, bg: getComputedStyle(f).backgroundColor, ink: getComputedStyle(document.getElementById("lcd")).color }; });
 ok("display: flag before the unit name, in the display's ink", uf.shown && uf.bg === uf.ink, JSON.stringify(uf));
 ok("display: unit name unchanged", (await p.textContent("#unitname")) === "Unit 12");
-await hold("#lcd");
+await p.tap("#unitname");
 ok("unit box: blue marked when opened again", await p.evaluate(() => document.querySelector('#sheet [data-flag="blue"]').classList.contains("on")));
 await p.click("#sheet [data-cancel]"); await p.waitForTimeout(300);
 // a second radio, with no name anywhere, flagged too (as if from UNIT NAMES)

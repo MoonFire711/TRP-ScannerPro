@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.2.4]
+
+- The talkgroup description wraps onto a second line and ends with ... when needed.
+  TGID sits above the larger UID, with the bold unit name beside UID.
+- Tap a talkgroup or bold unit name on the display to edit its name, alert tone and flag.
+  Hold the display to open the same Call Details as a held history row. Q still opens
+  the queue without the dotted underline.
+- Tap the tower between the clock and Q for the displayed recording's reception and voice decoding
+  details. Hold a history line to see the same measurements in Call Details.
+- Tap Q to see the age, estimated playback time and talkgroups in the queue. Resume waiting
+  calls, skip to the last 30 seconds, clear the queue or jump to live. Speed stays under manual control.
+- Settings adds an optional maximum queue age and a sleep timer that stops listening and
+  disconnects. If the browser won't close, a dark page replaces the scanner.
+- Save and reuse Search filters, including seven relative time ranges. Settings backups include
+  saved searches and the maximum queue age.
+
+- When a full queue needs more calls and the recorder disconnects or returns an error, the
+  scanner waits between attempts (1 to 30 seconds) and retries when the connection returns.
+- Skipping a recording that failed to play no longer cuts off the next recording.
+- The scanner keeps a rolling list of 10,000 recording paths for duplicate detection during
+  long sessions. The playback queue and visible history still hold up to 100 calls each.
+- Search can request up to four groups of results at once when combining talkgroups or radios.
+  Calls are still merged in time order and duplicates appear once.
+- History reuses existing rows as calls arrive and moves the highlight during replay.
+  Changing a name, flag or column refreshes the affected display.
+
 ## [1.2.3]
 
 A history line held now shows everything about its recording, what's playing on the lock screen

@@ -75,14 +75,15 @@ await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
 await p.click('[data-act="search"]'); await p.waitForTimeout(800);
 ok("LIVE FEED on: label green, run still playing", (await p.textContent("#searchLive")) === "Live Feed On" && !!(await p.$("#results tr.now")));
-await p.waitForTimeout(4500); // let a live call queue up
+// Wait for a queued call, without aiming the tap at a fixed track transition.
+await p.waitForFunction(() => parseInt(document.getElementById("searchQueue").textContent.slice(2)) > 0);
 const q0 = Number((await p.textContent("#searchQueue")).slice(2));
 await p.tap('#results tr.now button.play-btn'); await p.waitForTimeout(500);
 const led = (a) => p.$eval(`[data-act="${a}"] .led`, l => l.className);
 ok("■ turns PAUSE on", (await led("pause")) === "led on", await led("pause"));
 ok("■ keeps LIVE FEED on", (await led("live")) !== "led off", await led("live"));
 ok("■ keeps the queue", Number((await p.textContent("#searchQueue")).slice(2)) >= q0 && q0 > 0, `before ${q0}, after ${await p.textContent("#searchQueue")}`);
-await p.waitForTimeout(3000);
+await p.waitForFunction((before) => parseInt(document.getElementById("searchQueue").textContent.slice(2)) > before, q0, { timeout: 10000 });
 ok("nothing plays after ■, queue keeps building", !(await p.$("#results tr.now")) && Number((await p.textContent("#searchQueue")).slice(2)) > q0, await p.textContent("#searchQueue"));
 await p.tap('#results tr[data-i="3"] button.play-btn'); await p.waitForTimeout(800);
 ok("starting another line turns PAUSE off", (await led("pause")) === "led off" && !!(await p.$("#results tr.now")), await led("pause"));

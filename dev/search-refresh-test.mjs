@@ -20,7 +20,7 @@ const t2 = await top();
 ok("reopened: newer calls at the top", t2 && t2 !== t1, `${t1} -> ${t2}`);
 // With a filter: system set, then closed and reopened later: still filtered, and fresh.
 await p.click("#filterToggle"); await p.waitForTimeout(200);
-await p.selectOption('#searchForm [name="system"]', { index: 1 }); await p.waitForTimeout(1500);
+await p.selectOption('#searchForm [name="system"]', 'metro'); await p.waitForTimeout(1500);
 const sys = await p.inputValue('#searchForm [name="system"]');
 const before = await top();
 await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(12000);

@@ -13,7 +13,14 @@ const PLAYED_KEEP = 100;
 // first, from the recorder's stored calls since then (through o.fetchSince). Until it has caught
 // up, new calls join that way too, so the queue stays in time order.
 export const QUEUE_MAX = 100;
+// Keep room for the recent history and several thousand search results.
+export const SEEN_MAX = 10000;
 const startMs = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
+// Age starts when a recording ends, so a long transmission can still play.
+export function completedMs(e) {
+  const r = e.record;
+  return r.stop_time_ms || r.stop_time * 1000 || startMs(e) + (Number(r.call_length) || 0) * 1000;
+}
 const REPLAY_STEP_MS = 1500;
 
 export class Scanner {
@@ -54,7 +61,15 @@ export class Scanner {
     this.display = null; // the entry the screen shows (stays after it ends)
     this.played = []; // entries listened to, newest first
     this.endedAt = null; // seconds into `display` where it stopped (for the talk time after it ends)
-    this._seen = new Set(); // paths already offered to the queue
+    this._seen = new Set();
+    this._recent = [];
+    this._oldest = 0;
+    this._retry = null;
+    this._retryMs = 1000;
+    this._generation = 0;
+    this._playId = 0;
+    this.maxAge = 0;
+    this._discardBefore = 0;
     this._fresh = new WeakSet(); // calls that start the moment they arrive (nothing ahead of them)
     this._replayIdx = 0;
     this._replayAt = 0;
@@ -75,7 +90,10 @@ export class Scanner {
     player.addEventListener("error", () => {
       if (!this.current) return;
       this.onError("Couldn't play that recording");
-      setTimeout(() => this._finished(), 400);
+      const id = this._playId;
+      setTimeout(() => {
+        if (this._playId === id && !this.paused) this._finished();
+      }, 400);
     });
   }
 
@@ -108,9 +126,18 @@ export class Scanner {
 
   // ---- recordings arriving ----
 
+  // Ring buffer keeps eviction constant-time during continuous operation.
+  _remember(path) {
+    if (this._seen.has(path)) return;
+    if (this._recent.length === SEEN_MAX) this._seen.delete(this._recent[this._oldest]);
+    this._recent[this._oldest] = path;
+    this._oldest = (this._oldest + 1) % SEEN_MAX;
+    this._seen.add(path);
+  }
+
   /** The recordings there were when the app opened: none of them is queued. */
   prime(entries) {
-    for (const e of entries) this._seen.add(e.path);
+    for (const e of entries) this._remember(e.path);
   }
 
   /** After a reconnect: offer the recordings made while the link was down, oldest first. */
@@ -125,10 +152,10 @@ export class Scanner {
   /** A recording just finished on the recorder. */
   offer(e, kick = true) {
     if (this._seen.has(e.path)) return;
-    this._seen.add(e.path);
+    this._remember(e.path);
     // Live Feed off: nothing is queued, unless Pause is on (then calls stack up).
     if (!this.liveFeed && !this.paused) return;
-    if (!this.allowed(e)) return;
+    if (!this.allowed(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
     if (this.overflowFrom != null || this.queue.length >= QUEUE_MAX) {
       // Full, or still catching up after it was: this call is fetched in its turn later.
       if (this.overflowFrom == null) this.overflowFrom = startMs(e);
@@ -137,12 +164,61 @@ export class Scanner {
       if (kick) this.onChange();
       return;
     }
+    // A long pause or a large search can outlast the rolling cache.
+    if (this._recent.length === SEEN_MAX && (this.current?.entry.path === e.path ||
+        this.queue.some((q) => q.path === e.path) || this.played.some((q) => q.path === e.path))) return;
     if (kick && !this.current && !this.paused && !this.queue.length && !this.history && !this.search) this._fresh.add(e);
     this.queue.push(e);
     if (kick) {
       this._kick();
       this.onChange();
     }
+  }
+
+  // The age cap applies only to waiting live calls, never history or Search.
+  pruneQueue(now = Date.now()) {
+    if (!this.maxAge) return;
+    const cutoff = now - this.maxAge * 1000;
+    if (!this.queue.some((e) => completedMs(e) < cutoff)) return;
+    this.queue = this.queue.filter((e) => completedMs(e) >= cutoff);
+    this._refill();
+    this.onChange();
+  }
+
+  clearQueue() {
+    this.queue = [];
+    this.overflowFrom = null;
+    this._held = [];
+    this._discardBefore = 0;
+    this._generation++;
+    this._clearRetry();
+    this.onChange();
+  }
+
+  // Stop all runs and invalidate pending refills. Jump to live waits for the next call.
+  stopListening(live = false) {
+    this._stop();
+    this.blocked = this.paused = this.history = false;
+    this.search = null;
+    this.liveFeed = live;
+    this.clearQueue();
+  }
+
+  // Leave replay or Search and play the waiting queue at the user's selected speed.
+  catchUpQueue(recentOnly = false) {
+    if (recentOnly) {
+      this._discardBefore = Date.now() - 30000;
+      this.queue = this.queue.filter((e) => completedMs(e) >= this._discardBefore);
+    }
+    this.history = this.paused = false;
+    this.search = null;
+    if (this.current && (this.current.from !== "live" ||
+        (recentOnly && completedMs(this.current.entry) < this._discardBefore))) {
+      this._stop();
+    } else if (this.current?.resumeAt != null) this._play(this.current);
+    this._refill();
+    this._kick();
+    this.onChange();
   }
 
   // ---- keys ----
@@ -175,6 +251,8 @@ export class Scanner {
       if (!this.paused) {
         this.queue = [];
         this.overflowFrom = null;
+        this._generation++;
+        this._clearRetry();
         // ...and a run through the history.
         if (this.history) {
           this.history = false;
@@ -439,7 +517,7 @@ export class Scanner {
     this.queue = this.queue.filter((e) => !list.some((x) => x.path === e.path)); // played as results instead
     if (this.current?.from === "live") this.queue.unshift(this.current.entry);
     this.search = autoplay ? { list, next: start + 1 } : null;
-    for (const e of list) this._seen.add(e.path);
+    for (const e of list) this._remember(e.path);
     this._start(list[start], "search");
     return true;
   }
@@ -493,9 +571,10 @@ export class Scanner {
     }
     while (this.queue.length) {
       const e = this.queue.shift();
+      if (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000) continue;
       if (this.allowed(e)) {
         this._start(e, "live");
-        this.current.queued = !this._fresh.has(e); // it waited in the queue: QUEUE on the display
+        this.current.queued = !this._fresh.has(e);
         this._refill();
         return;
       }
@@ -503,19 +582,34 @@ export class Scanner {
     this._refill();
   }
 
+  // TRP sends history before hello. Wait until the socket accepts queries.
+  reconnected() {
+    this._clearRetry();
+    this._refill();
+  }
+
+  _clearRetry() {
+    clearTimeout(this._retry);
+    this._retry = null;
+    this._retryMs = 1000;
+  }
+
   /** Room in the queue again after it was full: fetch the calls it missed, oldest first. */
   async _refill() {
     if (this.overflowFrom == null || this._refilling || this.queue.length >= QUEUE_MAX || !this.fetchSince) return;
     if (!this.liveFeed && !this.paused) {
+      this._clearRetry();
       this.overflowFrom = null; // LIVE FEED went off: nothing is queued now
       return;
     }
+    if (this._retry !== null) return;
+    const generation = this._generation;
     this._refilling = true;
     this._held = [];
     const from = this.overflowFrom;
     try {
       const got = [...(await this.fetchSince(from)), ...this._held];
-      if (this.overflowFrom !== from) return; // cleared or reset meanwhile
+      if (generation !== this._generation || this.overflowFrom !== from) return; // cleared or reset meanwhile
       const have = new Set([...this.queue, ...this.played].map((e) => e.path));
       if (this.current) have.add(this.current.entry.path);
       const missed = [...new Map(got.map((e) => [e.path, e])).values()]
@@ -524,8 +618,10 @@ export class Scanner {
       const room = QUEUE_MAX - this.queue.length;
       const take = [];
       let rest = null;
+      const cutoff = Math.max(this._discardBefore, this.maxAge ? Date.now() - this.maxAge * 1000 : 0);
       for (const e of missed) {
-        this._seen.add(e.path);
+        if (cutoff && completedMs(e) < cutoff) continue;
+        this._remember(e.path);
         if (!this.allowed(e)) continue;
         if (take.length >= room) {
           rest = e;
@@ -533,14 +629,23 @@ export class Scanner {
         }
         take.push(e);
       }
+      this._clearRetry();
       this.queue.push(...take);
       // More than there was room for: carry on from the first one left over. Otherwise caught up.
       this.overflowFrom = rest ? startMs(rest) : null;
     } catch {
-      /* the recorder didn't answer: try again when the queue next moves */
+      if (generation === this._generation && this.overflowFrom === from && (this.liveFeed || this.paused)) {
+        this._retry = setTimeout(() => {
+          this._retry = null;
+          this._refill();
+        }, this._retryMs);
+        this._retryMs = Math.min(30000, this._retryMs * 2);
+      }
+      return; // _kick would immediately retry an empty queue
     } finally {
       this._refilling = false;
       this._held = [];
+      if (generation !== this._generation) this._refill();
     }
     this._kick();
     this.onChange();
@@ -559,6 +664,7 @@ export class Scanner {
   }
 
   _play(cur) {
+    this._playId++;
     const at = cur.resumeAt ?? 0;
     cur.resumeAt = undefined;
     // An alert tone (flagged talkgroup or unit) plays just before a call that starts from the top.

@@ -7,10 +7,10 @@ import {
   $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.2.3-5";
-import { tgKey } from "./engine.js?v=1.2.3-5";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.3-5";
-import { searchFor } from "./search.js?v=1.2.3-5";
+} from "./app.js?v=1.2.4-6";
+import { tgKey } from "./engine.js?v=1.2.4-6";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.4-6";
+import { searchFor } from "./search.js?v=1.2.4-6";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 let audio = null; // { path, file } once fetched
@@ -31,6 +31,70 @@ function talkers(r) {
     by.set(s.src, u);
   }
   return [...by.values()];
+}
+
+// Use the recorded site's copy, even when another site ranked first.
+function quality(r) {
+  const copies = Array.isArray(r.copies) ? r.copies : [];
+  const only = copies.length === 1 ? copies[0] : null;
+  const copy = copies.find(c => r.site_id != null && c.site_id === r.site_id)
+    ?? copies.find(c => r.site && c.site === r.site && (r.site_id == null || c.site_id == null))
+    ?? (only && (r.site_id == null || only.site_id == null) &&
+        (!r.site || !only.site || r.site === only.site) ? only : null);
+  const snr = r.snr ?? copy?.snr;
+  const pct = r.clean_voice_pct;
+  const clean = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : null;
+  const grade = clean == null ? "" : clean >= 99 ? "Excellent" : clean >= 95 ? "Good"
+    : clean >= 90 ? "Fair" : clean >= 80 ? "Poor" : "Very poor";
+  return { copy, snr, clean, grade };
+}
+
+function drawQuality(r) {
+  const btn = $("qualityBtn");
+  btn.hidden = !r;
+  if (!r) return;
+  const { snr, clean, grade } = quality(r);
+  const bars = Number.isFinite(snr) ? 1 + Number(snr >= 5) + Number(snr >= 10) + Number(snr >= 20) : 0;
+  btn.querySelectorAll("i").forEach((bar, i) => bar.classList.toggle("filled", i < bars));
+  const label = clean == null ? "—" : clean.toFixed(1).replace(/\.0$/, "") + "%";
+  $("qualityPct").textContent = label;
+  $("qualityPct").dataset.grade = grade;
+  btn.setAttribute("aria-label", `Recording quality, SNR ${bars ? snr.toFixed(1) + " dB" : "unavailable"}, clean voice ${clean == null ? "unavailable" : label}`);
+}
+
+function qualityHtml(r) {
+  const { copy, snr, clean, grade } = quality(r);
+  const measure = (n, unit) => Number.isFinite(n) ? n.toFixed(1) + " " + unit : "";
+  // Prefer the saved audio's intervals. Analog copies use zero placeholders.
+  const intervals = Array.isArray(r.errorList) ? r.errorList.filter(x => x.frames > 0) : [];
+  const frames = intervals.length ? intervals : copy?.frames > 0 ? [copy] : [];
+  const total = key => frames.length && frames.every(x => Number.isFinite(x[key]))
+    ? frames.reduce((sum, x) => sum + x[key], 0) : "";
+  const rows = [
+    row("Voice quality", grade),
+    row("Clean voice", clean == null ? "" : clean.toFixed(1) + "%"),
+    row("Signal strength", measure(r.signal ?? copy?.signal, "dBFS")),
+    row("Noise floor", measure(r.noise, "dBFS")),
+    row("Signal-to-noise", measure(snr, "dB")),
+    row("Frequency error", r.freq_error ? measure(r.freq_error, "Hz") : ""),
+    row("Voice frames", total("frames")),
+    row("Bad frames", total("bad_frames")),
+    row("Corrected bit errors", total("error_count"))
+  ].join("");
+  return (rows || '<p class="dt-dim">No reception measurements for this recording.</p>')
+    + row("Recording site", esc(r.site || copy?.site || ""))
+    + row("Receiver ID", Number.isInteger(copy?.source_id) ? copy.source_id : "");
+}
+
+function showQuality(ev) {
+  ev.stopPropagation();
+  const r = scanner.display?.record;
+  if (!r) return;
+  beep();
+  openSheet("RECORDING QUALITY", `<p class="sub">${esc(tgName(r))} · ${esc(hms(startOf(r)))}</p>
+    ${qualityHtml(r)}
+    <div class="row-btns"><button type="button" class="small-key" data-close-quality>CLOSE</button></div>`,
+    event => { if (event.target.closest("[data-close-quality]")) closeSheet(); });
 }
 
 function detailsHtml(e) {
@@ -85,6 +149,8 @@ function detailsHtml(e) {
     ${row("Short name", esc(sys ?? ""))}
     ${row("Site", esc(site))}
     ${row("Type", esc(type))}
+    <h4 class="dt-head">RECORDING QUALITY</h4>
+    ${qualityHtml(r)}
     <div class="row-btns">
       <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
       <button type="button" class="small-key" data-download>DOWNLOAD</button>
@@ -159,6 +225,7 @@ function openDetails(e) {
 }
 
 function initDetails() {
+  $("qualityBtn").addEventListener("click", showQuality);
   const box = $("history");
   const keep = (ev) => {
     const tr = ev.target.closest?.("tr[data-i]");
@@ -169,4 +236,4 @@ function initDetails() {
   onHold(box, "tr[data-i]", () => openDetails(heldEntry), document.querySelector(".history-wrap"));
 }
 
-export { initDetails, openDetails };
+export { drawQuality, initDetails, openDetails };

@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and BUTTON LAYOUT.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.2.3-5";
+import { drawResults, search } from "./search.js?v=1.2.4-6";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.2.3-5";
-import { closeSheet, openSheet } from "./lists.js?v=1.2.3-5";
+} from "./layout.js?v=1.2.4-6";
+import { closeSheet, openSheet } from "./lists.js?v=1.2.4-6";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, setVolKeysOff, speed, toast, updateWakeLock, VERSION, vol, volKeysOff
-} from "./app.js?v=1.2.3-5";
+} from "./app.js?v=1.2.4-6";
 
 // Set when app.js calls the init function below.
 let keysNav, DEFAULT_ORDER;
@@ -49,6 +49,7 @@ function drawMenu() {
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
+  maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", autoplay: "boolean",
@@ -341,6 +342,7 @@ function initBackup() {
     }
     const what = [
       `${n} settings`,
+      take.savedSearches?.length ? `${take.savedSearches.length} saved searches` : "",
       take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
       take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
       take.tgNames ? `${Object.keys(take.tgNames).length} talkgroup names` : "",

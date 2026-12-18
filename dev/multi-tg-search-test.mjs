@@ -39,7 +39,22 @@ try {
   let one = await rows();
   ok("one quiet talkgroup: all 5 of its calls, today's and 4 older days", one.length === 5 && one.every((r) => r[2] === "Metro PD Tac 1") && new Set(one.map((r) => r[0])).size === 5, JSON.stringify(one));
 
+  // Hold each response briefly so simultaneous requests are observable even on localhost.
+  await p.evaluate(async () => {
+    const { rec } = await import(document.querySelector('script[src*="app.js"]').src);
+    const query = rec.queryCalls.bind(rec);
+    let active = 0;
+    window.peakQueries = 0;
+    rec.queryCalls = async (q) => {
+      window.peakQueries = Math.max(window.peakQueries, ++active);
+      try {
+        const [result] = await Promise.all([query(q), new Promise((resolve) => setTimeout(resolve, 60))]);
+        return result;
+      } finally { active--; }
+    };
+  });
   await tick(2002);
+  ok("independent requests overlap", await p.evaluate(() => window.peakQueries === 2));
   let two = await rows();
   ok("a second talkgroup with no calls ticked too: the same 5 calls, not fewer", JSON.stringify(two) === JSON.stringify(one), `${await status()} ${JSON.stringify(two)}`);
   ok("and the list is complete (no MORE)", await p.evaluate(() => document.getElementById("searchMore").hidden));

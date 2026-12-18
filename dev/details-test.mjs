@@ -1,5 +1,6 @@
+// Run the mock with CYCLE=1 so the test radio belongs to Metro on every run.
 import { chromium } from "playwright";
-// 1.2.3: a history line held opens the recording's details: CALL, TALKGROUP, UNITS and SYSTEM, in
+// 1.2.3: a history line held opens the recording's details: CALL, TALKGROUP, UNITS, SYSTEM and RECORDING QUALITY, in
 // that order, with your name, tone and flag when set, each radio with the times it keyed up, and
 // SEARCH THIS TALKGROUP, DOWNLOAD and CLOSE (no SHARE, no replay).
 // The release after the hold plays nothing and presses nothing in the box; a double tap still plays.
@@ -39,7 +40,7 @@ const rowRec = await p.evaluate(() => document.querySelector('#history tr[data-i
 await hold('#history tr[data-i="1"]');
 ok("held line: the details box opens", await p.isVisible("#sheet"));
 const heads = await p.$$eval("#sheetBody .dt-head", (x) => x.map((h) => h.textContent).join());
-ok("sections in order: Call, Talkgroup, Units, System", heads === "CALL,TALKGROUP,UNITS,SYSTEM", heads);
+ok("sections in order: Call, Talkgroup, Units, System, Recording Quality", heads === "CALL,TALKGROUP,UNITS,SYSTEM,RECORDING QUALITY", heads);
 const labels = await p.$$eval("#sheetBody .dt-row > span", (x) => x.map((s) => s.textContent));
 for (const l of ["Date", "Start", "End", "Length", "Frequency", "Emergency", "Encrypted", "Number", "Alpha tag", "Tag", "Group", "Name", "Short name", "Site", "Type"]) ok(`shows ${l}`, labels.includes(l), labels.join("|"));
 ok("number with hex", /\(hex [0-9A-F]+\)/.test(await p.textContent("#sheetBody")));

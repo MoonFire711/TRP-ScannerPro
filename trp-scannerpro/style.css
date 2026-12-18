@@ -65,13 +65,13 @@ button { font: inherit; color: inherit; }
 .lcd-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd-top { font-size: 14px; }
 .clock { font-weight: 700; letter-spacing: .05em; }
-/* top row: clock | NO LINK or SPD, centered on the display | Q: */
-.lcd-row.lcd-top { display: grid; grid-template-columns: 1fr auto 1fr; }
-.lcd-top .queue { justify-self: end; }
-.lcd-mid { display: flex; justify-content: center; gap: 10px; }
+/* Equal outer tracks keep the meter centered even with an empty or very full queue. */
+.lcd-row.lcd-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 26px; container-type: inline-size; }
+.lcd-top .queue-btn { grid-column: 3; max-width: 100%; flex-wrap: wrap-reverse; justify-content: flex-end; row-gap: 0; }
+.lcd-status { flex: none; font-size: 14px; }
 .lcd-link { font-weight: 700; }
 .spd { font-weight: 700; letter-spacing: .05em; } /* SPD 1.5x: playback speed when not normal, plain text */
-.lcd-mid > span:empty { display: none; }
+.lcd-status > span:empty { display: none; }
 .lcd-link:not(:empty) + .spd { display: none; } /* NO LINK / REC IDLE takes the spot; SPD comes back with the link */
 .queue { font-weight: 700; }
 .queue.draining, .search-q.draining { animation: q-blink 1s steps(2) infinite; } /* the queue is playing down */
@@ -79,14 +79,35 @@ button { font: inherit; color: inherit; }
 .system { font-size: 16px; font-weight: 700; text-transform: uppercase; }
 .systype { font-size: 12px; opacity: .8; }
 .system.app-name { text-transform: none; }
+.lcd-tag { align-items: center; }
+#qualityBtn:not([hidden]) { display: flex; flex: none; align-items: center; gap: 2px; height: 26px;
+  padding: 0 2px; border: 0; background: transparent; cursor: pointer; font-size: 13px; }
+#qualityBtn i { width: 4px; height: 4px; align-self: flex-end; margin-bottom: 5px; background: currentColor; opacity: .2; }
+#qualityBtn i:nth-of-type(2) { height: 8px; }
+#qualityBtn i:nth-of-type(3) { height: 12px; }
+#qualityBtn i:nth-of-type(4) { height: 16px; }
+#qualityBtn i.filled { opacity: 1; }
+#qualityPct { width: 5ch; font-variant-numeric: tabular-nums; text-align: right; margin-left: 3px; }
+body:not(.night) .lcd.lit #qualityPct:not([data-grade=""]) { color: #064927; }
+body:not(.night) .lcd.lit #qualityPct[data-grade="Fair"] { color: #614900; }
+body:not(.night) .lcd.lit #qualityPct[data-grade="Poor"] { color: #803500; }
+body:not(.night) .lcd.lit #qualityPct[data-grade="Very poor"] { color: #8a1020; }
 .tag { font-size: 14px; text-transform: uppercase; opacity: .9; }
+.lcd-named > button {
+  appearance: none; background: transparent; border: 0; padding: 0; margin: 0;
+  min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: inherit; -webkit-text-fill-color: currentColor;
+}
+.lcd-named > button:enabled { cursor: pointer; }
+.lcd-named > button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 .tgname { font-size: 28px; font-weight: 800; line-height: 1.15; }
+.lcd-ids { gap: 0; }
 .lcd-ids, .lcd-freq { font-size: 14px; }
-.unitname { font-size: 13px; opacity: .85; }
-/* The description line (1.2.0): one line, never wrapping; too long, it scrolls (drawDesc). */
+.unitname { font-size: 15px; font-weight: 700; }
+.lcd-row .display-id { flex: none; margin-left: auto; padding-left: 8px; }
+.lcd-row.lcd-unit-id { font-size: 16px; }
+/* drawDesc fits whole words into two fixed rows, reserving room for TGID. */
 .lcd-row > .tgdesc { font-size: 13px; opacity: .85; flex: 1; min-width: 0; text-overflow: clip; }
-.desc-run { display: inline-block; white-space: nowrap; will-change: transform; }
-.desc-gap { padding-right: 3em; }
 .talk { font-size: 18px; font-weight: 800; }
 .lcd-when { font-size: 12px; }
 .lcd-when > span { opacity: .85; } /* set per item, so MUTE can show at full strength */
@@ -633,3 +654,48 @@ body.runner-on #flags { visibility: hidden; }
 .lcd-msg .msg-cursor::after { content: "\2588"; animation: msgblink 1s steps(1, end) infinite; }
 .lcd-msg[hidden] { display: none; }
 @keyframes msgblink { 50% { opacity: 0; } }
+
+/* Q opens the queue. Keep the age readable beside the clock on narrow screens. */
+.queue-btn, button.search-q { cursor: pointer; border: 0; padding: 0; background: transparent; }
+.queue-btn { justify-self: end; display: flex; gap: 6px; align-items: baseline; color: inherit; white-space: nowrap; }
+#queueAge { font-size: .85em; font-variant-numeric: tabular-nums; }
+#queueAge:empty { display: none; }
+@container (max-width: 325px) {
+  .lcd-top .queue-btn { column-gap: 3px; font-size: 12px; }
+  #qualityBtn:not([hidden]) { font-size: 12px; gap: 1px; }
+}
+@container (max-width: 280px) {
+  .lcd-top .queue-btn { font-size: 11px; }
+  #qualityBtn svg { width: 17px; }
+}
+#queueTotals .dt-row > span { flex: 1; overflow-wrap: anywhere; }
+#queueTotals .dt-row > b { font-variant-numeric: tabular-nums; }
+.sleep-box { border-block: 1px solid #343840; padding-bottom: 6px; }
+.sleep-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#sleepMinutes { width: 5em; }
+#sleepLeft, #maxAge { margin-left: auto; font-variant-numeric: tabular-nums; }
+#maxAge { min-width: 0; }
+#savedBtn { margin-left: auto; margin-right: 8px; }
+.search-form .period-label { grid-column: 1/-1; flex-direction: row; align-items: center; gap: 10px; white-space: nowrap; }
+.period-label select { flex: 1; }
+.search-form .search-buttons { justify-content: space-between; }
+.saved-row { display: flex; gap: 8px; align-items: center; margin-block: 8px; }
+.saved-row .choice { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.saved-row small { display: block; margin-top: 4px; color: #abb9ca; }
+@media (max-width: 380px) {
+  #searchPanel .panel-head h2 { font-size: 13px; }
+  .lcd-row.lcd-top { font-size: 12px; gap: 4px; }
+}
+/* Keep the bottom filter controls reachable with a short viewport or keyboard. */
+body:not(.search-docked) #searchPanel { overflow-y: auto; }
+body:not(.search-docked) #searchPanel > .panel-body { min-height: 100px; }
+#searchForm { flex: none; }
+#queueTotals .dt-head + .dt-row { margin-top: 4px; }
+.queue-groups { max-height: 24vh; overflow: auto; }
+body:not(.landscape):not(.desktop) .face { min-height: 290px; }
+body:not(.desktop) #app { overflow-y: auto; }
+@media (max-height: 710px) {
+  body:not(.landscape):not(.desktop) .history-wrap { min-height: 60px; }
+  body:not(.landscape):not(.desktop) .keys { row-gap: 16px; column-gap: 14px; }
+  body:not(.landscape):not(.desktop) .key { font-size: 11px; }
+}

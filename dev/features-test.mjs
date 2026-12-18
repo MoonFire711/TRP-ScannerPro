@@ -5,7 +5,7 @@ import fs from "node:fs";
 //   shows a bell on the line and is kept; a flagged call shows ALERT; Settings > Alert Tones off ticked: none.
 // - Scan lists: LISTS, SAVE AS loads the list (name in the heading), a change adds *, UPDATE
 //   clears it, No list unloads, SELECT TG held leaves the list, DELETE.
-// - Unit names: the display held opens the unit box; a saved name shows on the display (over the
+// - Unit names: tapping the unit name opens the unit box; a saved name shows on the display (over the
 //   recording's own tag) and in Settings > UNIT NAMES; ADD by ID; DELETE; back closes only the box.
 // - Backup: BACKUP SETTINGS downloads ScannerPro-backup-YYYY-MM-DD_HHMM.json; RESTORE SETTINGS
 //   puts it back after asking; a foreign file is refused.
@@ -131,16 +131,16 @@ await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
 // ---- unit names ----
 await p.evaluate(() => localStorage.removeItem("ts.alertTgs"));
 await p.reload(); await p.waitForTimeout(800);
-await hold("#lcd");
-ok("display held with nothing on it: no box", !(await sheetOpen()) && /No radio ID/.test(await p.textContent("#toast")));
+await hold("#clock");
+ok("display held with nothing on it: no box", !(await sheetOpen()));
 await p.tap('[data-act="live"]');
 for (let i = 0; i < 24 && (await p.textContent("#uid")) !== "1234567"; i++) await p.waitForTimeout(250);
 await p.tap('[data-act="pause"]'); await p.waitForTimeout(300); // hold the call on screen, first unit talking
 const uid = await p.textContent("#uid");
 ok("a call on the display, unit 1234567 talking", uid === "1234567", uid);
 ok("before: the recording's own tag", (await p.textContent("#unitname")) === "Unit 12");
-await hold("#lcd");
-ok("display held: unit box open", await sheetOpen() && /Unit 1234567/.test(await p.textContent("#sheetTitle")));
+await p.tap("#unitname");
+ok("unit name tapped: unit box open", await sheetOpen() && /Unit 1234567/.test(await p.textContent("#sheetTitle")));
 await p.fill("#unitNameBox", "Engine 7"); await p.click('#sheet [data-tone="warble"]'); await p.click("#sheet [data-save]"); await p.waitForTimeout(300);
 const sys = await p.textContent("#system");
 const saved = await ls("unitNames");

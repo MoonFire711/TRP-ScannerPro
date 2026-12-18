@@ -75,7 +75,16 @@ server.on("upgrade", (req, sock) => {
   sock.on("data", (d) => { buf = Buffer.concat([buf,d]); while (buf.length>=2) { let len=buf[1]&127, off=2; if(len===126){len=buf.readUInt16BE(2);off=4;} else if(len===127){len=Number(buf.readBigUInt64BE(2));off=10;} if (buf.length<off+4+len) break; const mask=buf.slice(off,off+4); const pl=Buffer.from(buf.slice(off+4,off+4+len)); for(let i=0;i<pl.length;i++) pl[i]^=mask[i%4]; const op=buf[0]&15; buf=buf.slice(off+4+len); if(op===8){sock.end();return;} if(op!==1) continue; const m=JSON.parse(pl.toString());
     if (m.type==="callsQuery") { let r = store.filter(e => (!m.system||e.record.short_name===m.system) && (m.talkgroup==null||e.record.talkgroup===m.talkgroup) && (m.unit==null||(e.record.srcList??[]).some(x=>x.src===m.unit)) && (m.from==null||e.record.start_time_ms>=m.from) && (m.to==null||e.record.start_time_ms<m.to)).sort((a,b)=>b.record.start_time_ms-a.record.start_time_ms); const start = Number(m.cursor||0); const lim=m.limit||100; send({type:"callsResult", id:m.id, entries:r.slice(start,start+lim), ...(start+lim<r.length?{next:String(start+lim)}:{})}); }
   }});
-  const timer = setInterval(() => { const s = ONESYS || Math.random()<.6?"metro":"county"; const e = entry(s, Math.floor(Math.random()*TG[s].length), Date.now(), 3); store.unshift(e); send({type:"concluded", entry:e}); }, Number(process.env.EVERY||2500));
+  // A predictable stream for tests that need a particular talkgroup or radio.
+  let sequence = 0;
+  const timer = setInterval(() => {
+    const cycle = process.env.CYCLE === "1";
+    const s = cycle || ONESYS || Math.random() < .6 ? "metro" : "county";
+    const i = cycle ? sequence++ % TG[s].length : Math.floor(Math.random() * TG[s].length);
+    const e = entry(s, i, Date.now(), 3);
+    store.unshift(e);
+    send({ type: "concluded", entry: e });
+  }, Number(process.env.EVERY || 2500));
   sock.on("close", () => clearInterval(timer)); sock.on("error", () => clearInterval(timer));
 });
-server.listen(PORT, () => console.log("mock on", PORT));
+server.listen(PORT, process.env.MOCK_HOST, () => console.log("mock on", PORT));

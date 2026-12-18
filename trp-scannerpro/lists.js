@@ -1,13 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
+import { entryKey } from "./engine.js?v=1.2.4-6";
 import { escapeHtml as esc } from "/api/client.js";
 import {
-  $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, currentUnit, drawTalkgroups, egg,
+  $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.2.3-5";
+} from "./app.js?v=1.2.4-6";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -33,13 +34,15 @@ function onHold(box, sel, fn, scroller = null) {
     fn(el);
   };
   const start = (ev, x, y) => {
+    // A new press ends suppression of the previous hold, including taps on Q or the tower.
+    fired = false;
+    swallow = false;
+    if (box.id === "lcd" && ev.target.closest?.("#qualityBtn, #queueBtn")) return;
     const t = ev.target.closest?.(sel);
     if (!t || !box.contains(t)) return;
     clearTimeout(timer);
     el = t;
     at = { x, y };
-    fired = false;
-    swallow = false;
     timer = setTimeout(fire, HOLD_MS);
   };
   const move = (x, y) => timer && Math.hypot(x - at.x, y - at.y) > 10 && cancel();
@@ -124,8 +127,7 @@ function tgByKey(k) {
   for (const list of allTalkgroups(false).values()) for (const t of list) if (t.key === k) return t;
   return null;
 }
-function pickTgAlert(btn) {
-  const k = btn.dataset.tg;
+function pickTgAlert(k) {
   const t = tgByKey(k);
   const theirs = t?.recorderTag || "";
   const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
@@ -357,7 +359,7 @@ function drawUnits() {
 }
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
-function initLists() {
+function initLists(openDetails) {
   for (const t of ["pointerdown", "touchstart", "keydown"]) $("sheet").addEventListener(t, () => (sheetArmed = true), { capture: true, passive: true });
   // Back with the box open closes only the box (runs before the panels' own back handling).
   addEventListener("popstate", (ev) => {
@@ -371,7 +373,7 @@ function initLists() {
     closeSheet(true);
     history.replaceState(sheetState, "");
   }, { capture: true });
-  onHold($("tgList"), ".tg-btn", pickTgAlert, $("tgList"));
+  onHold($("tgList"), ".tg-btn", btn => pickTgAlert(btn.dataset.tg), $("tgList"));
   $("sheetBody").addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && ev.target.id === "tgNameBox") ev.target.blur();
   });
@@ -387,20 +389,28 @@ function initLists() {
   scanLists = (Array.isArray(pref.get("scanLists", [])) ? pref.get("scanLists", []) : []).filter((l) => l && typeof l.name === "string" && Array.isArray(l.on));
   scanListName = pref.get("scanListName", null);
   $("tgLists").onclick = openLists;
-  $("lcd").addEventListener("click", tapGlow); // a hold's release click is swallowed by onHold
-  // The display held: name the unit talking (the one on the display's unit line).
-  onHold($("lcd"), "#lcd", () => {
+  const lcd = $("lcd");
+  lcd.addEventListener("click", tapGlow);
+  // Capture what was visible when the press began, even if another unit or call starts.
+  const displayed = () => ({ entry: scanner.display, uid: Number($("uid").textContent) });
+  let pressed;
+  lcd.addEventListener("pointerdown", () => { pressed = displayed(); }, { capture: true });
+  onHold(lcd, "#lcd", () => {
+    if (egg || !pressed?.entry) return;
+    if (keysLocked) return beep(false);
+    openDetails(pressed.entry);
+  });
+  function editDisplayed(ev) {
+    ev.stopPropagation();
     if (egg) return;
     if (keysLocked) return beep(false);
-    const r = scanner.display?.record;
-    const u = r && (currentUnit(r, scanner.position) ?? { src: r.src });
-    if (!u || !(u.src > 0)) {
-      beep(false);
-      toast("No radio ID on the display");
-      return;
-    }
-    editUnit(r.short_name ?? "", u.src); // no beep: see pickTgAlert
-  });
+    const { entry, uid } = ev.detail && pressed ? pressed : displayed();
+    if (!entry?.record) return;
+    if (ev.currentTarget === $("tgname")) pickTgAlert(entryKey(entry));
+    else if (uid > 0) editUnit(entry.record.short_name ?? "", uid);
+  }
+  $("tgname").addEventListener("click", editDisplayed);
+  $("unitname").addEventListener("click", editDisplayed);
   $("unitList").addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;

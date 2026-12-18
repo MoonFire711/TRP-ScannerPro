@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 // Settings > PLAYBACK SPEED: under Volume, 0.5x to 2.0x in 0.25 steps, kept in this browser, a speed
-// "SPD 1.5x" at the top center of the display when not 1.0x, the playing call
+// "SPD 1.5x" at the right of the TAG line when not 1.0x, the playing call
 // speeding up (talk time) without starting over. Run against the mock (see dev/README.md).
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { args: ["--autoplay-policy=no-user-gesture-required"] });
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
@@ -25,17 +25,17 @@ check((await p.textContent("#speedVal")) === "1.0x normal", "shows 1.0x normal")
 const setVal = (v) => p.evaluate((v) => { const s = document.getElementById("speedSlider"); s.value = v; s.dispatchEvent(new Event("input", { bubbles: true })); }, v);
 await setVal(1.5); await p.waitForTimeout(500);
 check((await saved()) === "1.5", `saved 1.5: ${await saved()}`);
-check((await spd()) === "SPD 1.5x", `top of the display: "${await spd()}"`);
+check((await spd()) === "SPD 1.5x", `TAG line: "${await spd()}"`);
 check(!/\dx/.test(await flags()), `not with the flags at the bottom: "${await flags()}"`);
-{ const g = await p.evaluate(() => { const s = document.getElementById("spd"), r = s.getBoundingClientRect(), row = s.closest(".lcd-row").getBoundingClientRect(), cs = getComputedStyle(s); return { mid: Math.abs((r.left + r.right) / 2 - (row.left + row.right) / 2), top: s.closest(".lcd-top") !== null, border: cs.borderTopStyle }; });
-  check(g.top && g.mid < 3 && g.border === "none", `centered in the top row, no border ${JSON.stringify(g)}`); }
+{ const g = await p.evaluate(() => { const s = document.getElementById("spd"), r = s.getBoundingClientRect(), row = s.closest(".lcd-row").getBoundingClientRect(), cs = getComputedStyle(s); return { gap: Math.abs(r.right - row.right), tag: s.closest(".lcd-tag") !== null, border: cs.borderTopStyle }; });
+  check(g.tag && g.gap < 3 && g.border === "none", `right aligned on TAG line, no border ${JSON.stringify(g)}`); }
 check((await p.textContent("#speedVal")) === "1.5x", "value reads 1.5x");
 await setVal(0.75); await p.waitForTimeout(500);
-check((await spd()) === "SPD 0.75x", `top: "${await spd()}"`);
+check((await spd()) === "SPD 0.75x", `TAG line: "${await spd()}"`);
 // a slider move keeps the new speed
 await setVal(1.25); await p.waitForTimeout(500);
 check((await saved()) === "1.25", "a slider move keeps 1.25");
-// NO LINK / REC IDLE takes the top center; SPD hides until it clears
+// NO LINK / REC IDLE takes the status slot; SPD hides until it clears
 await p.evaluate(() => { document.getElementById("link").textContent = "NO LINK"; });
 check(!(await p.isVisible("#spd")), "NO LINK showing: SPD hidden");
 await p.evaluate(() => { document.getElementById("link").textContent = ""; });

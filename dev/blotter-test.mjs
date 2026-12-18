@@ -35,8 +35,8 @@ const setField = async (v) => {
 
 // No address: no hint, and a hold works like a tap, as before.
 ok("no address: no Blotter hint", !(await hint()));
-const order = await p.evaluate(() => [...document.querySelector(".settings-buttons").children].map((e) => e.id || e.className));
-ok("field sits between BUTTON LAYOUT and USER'S GUIDE", order.indexOf("blotter-row") === order.indexOf("layoutBtn") + 1 && order.indexOf("guideBtn") === order.indexOf("blotter-row") + 1, order.join(","));
+const order = await p.$$eval("#menuPanel :is(#layoutBtn, #maxAge, #sleepMinutes, #blotterUrl, #guideBtn)", els => els.map(e => e.id));
+ok("queue age and sleep timer between Button Layout and Blotter URL", order.join() === "layoutBtn,maxAge,sleepMinutes,blotterUrl,guideBtn", order.join());
 let before = await liveOn(); await hold(); let after = await liveOn();
 ok("no address: holding LIVE FEED toggles it like a tap", before !== after && opened.length === 0, `${before}->${after}`);
 await p.tap(live); await p.waitForTimeout(300);

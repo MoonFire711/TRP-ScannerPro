@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
 // main.png, glowing-keys.png, night-mode.png (since 1.2.2 with flags on two talkgroups and a radio),
 // select.png (a scan list loaded, alert tones and flags set and a talkgroup renamed),
-// unit-name.png (the display held: naming the radio talking, with a tone and a flag) and desktop.png (1440x900 with a
+// unit-name.png (unit name tapped: naming the radio talking, with a tone and a flag) and desktop.png (1440x900 with a
 // mouse: the desktop layout with Search on the right; it replaced search.png in 1.1.0; since 1.2.0
 // Search has Metro PD Dispatch ticked and plays one of its patched calls).
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
@@ -55,12 +55,11 @@ await p.evaluate(() => document.querySelector('.tg-btn[data-tg="metro:2001"]')?.
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/select.png` }); console.log("wrote select.png");
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(400);
-// The display held while a call plays: the unit name box, filled in.
+// Tap the unit name while a call plays: the unit name box, filled in.
 await p.tap('[data-act="live"]');
 for (let i = 0; i < 80 && (await p.textContent("#uid")) !== "1234567"; i++) await p.waitForTimeout(250);
 await p.tap('[data-act="pause"]'); await p.waitForTimeout(400);
-const bx = await p.locator("#lcd").boundingBox();
-await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(400);
+await p.tap("#unitname");
 await p.fill("#unitNameBox", "Engine 7"); await p.click('#sheet [data-tone="chirp"]'); await p.click('#sheet [data-flag="blue"]'); await p.evaluate(() => document.activeElement?.blur());
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/unit-name.png` }); console.log("wrote unit-name.png");

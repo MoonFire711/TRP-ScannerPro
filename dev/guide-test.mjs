@@ -12,7 +12,15 @@ ok("guide open, menu hidden", (await shown("guidePanel")) && !(await shown("menu
 if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/guide-top.png" });
 const sc = await p.$eval("#guidePanel .panel-body", (e) => ({ h: e.scrollHeight, c: e.clientHeight }));
 ok("guide scrolls", sc.h > sc.c * 2, JSON.stringify(sc));
-await p.click('#guidePanel a[href="#g-lights"]'); await p.waitForTimeout(900);
+const links = await p.$$eval(".guide-toc a", as => as.map(a => a.hash.slice(1)));
+const headings = await p.$$eval("#guidePanel h3[id]", hs => hs.map(h => h.id));
+ok("contents match section order", links.length > 0 && links.join() === headings.join());
+const buttons = await p.$$eval(".keys .key", keys => keys.map(k => [...k.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim()));
+const keyGuide = await p.$$eval(".guide-keys dt", entries => entries.map(e => e.textContent.trim()));
+ok("guide matches the default keypad", buttons.length === 12 && buttons.every((name, i) => keyGuide[i] === name));
+await p.click('#guidePanel a[href="#g-lights"]');
+// Smooth scrolling takes longer when the destination is farther down the page.
+await p.waitForFunction(() => document.getElementById("g-lights").getBoundingClientRect().top < 120, null, { timeout: 5000 });
 const top = await p.$eval("#g-lights", (e) => e.getBoundingClientRect().top);
 ok("contents link scrolls to Lights", top < 120, String(top));
 ok("address unchanged", !(await p.evaluate(() => location.hash)));

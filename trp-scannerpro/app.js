@@ -5,25 +5,26 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.3-5";
-import { StreamPlayer } from "./player.js?v=1.2.3-5";
+import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.2.4-6";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.4-6";
+import { StreamPlayer } from "./player.js?v=1.2.4-6";
 import {
   callsSince, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.2.3-5";
+} from "./search.js?v=1.2.4-6";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.2.3-5";
+} from "./layout.js?v=1.2.4-6";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.2.3-5";
-import { initDetails } from "./details.js?v=1.2.3-5";
-import { initCodes, openCodes } from "./codes.js?v=1.2.3-5";
+} from "./lists.js?v=1.2.4-6";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.2.4-6";
+import { initCodes, openCodes } from "./codes.js?v=1.2.4-6";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.2.3-5";
+} from "./settings.js?v=1.2.4-6";
 
-const VERSION = "1.2.3";
+const VERSION = "1.2.4";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -138,6 +139,7 @@ const objPref = (k) => {
 let alertTgs = objPref("alertTgs"); // tgKey → tone
 // Unit names set on this phone, and unit alerts: "system:unit ID" → { name?, alert? }. A name set
 // here wins over the recording's own tag and the recorder's unit list.
+let historyRevision = 0;
 let units = objPref("unitNames");
 // Flags (1.2.2): a small flag on a pole before a talkgroup's or a radio's name, set in the same box
 // as its alert tone. Colored in the history, the Search lines and the boxes; on the display it's
@@ -153,6 +155,7 @@ const flagHtml = (c) => (flagOf(c) ? `<i class="tflag f-${c}" role="img" aria-la
 function setTgFlag(k, c) {
   if (flagOf(c)) tgFlags[k] = c;
   else delete tgFlags[k];
+  historyRevision++;
   pref.set("tgFlags", tgFlags);
   scheduleDraw();
 }
@@ -169,6 +172,7 @@ function setUnit(sys, uid, { name = "", alert = "", flag = "" }) {
   flag = flagOf(flag);
   if (!name && !alert && !flag) delete units[k];
   else units[k] = { ...(name ? { name } : {}), ...(alert ? { alert } : {}), ...(flag ? { flag } : {}) };
+  historyRevision++;
   pref.set("unitNames", units);
   scheduleDraw();
 }
@@ -181,6 +185,7 @@ function setTgName(k, name) {
   name = String(name).trim().slice(0, 40);
   if (name) tgNames[k] = name;
   else delete tgNames[k];
+  historyRevision++;
   pref.set("tgNames", tgNames);
   scheduleDraw();
 }
@@ -328,6 +333,7 @@ function learnTalkgroup(e, onlyPatched = false) {
   if (heard[k]) {
     if (patched && !heard[k].patched) {
       heard[k].patched = true;
+      historyRevision++;
       pref.set("heard", heard);
     }
     return;
@@ -337,6 +343,7 @@ function learnTalkgroup(e, onlyPatched = false) {
   heard[k] = { system: r.short_name, talkgroup: r.talkgroup, alphaTag: r.talkgroup_tag || "", tag: r.talkgroup_group_tag || "", group: r.talkgroup_group || "", ...(patched ? { patched: true } : {}) };
   const keys = Object.keys(heard);
   if (keys.length > 3000) delete heard[keys[0]];
+  historyRevision++;
   pref.set("heard", heard);
 }
 
@@ -530,6 +537,8 @@ function draw() {
   const e = scanner.display;
   const r = e?.record;
   countStats();
+  drawQuality(r);
+  $("tgname").disabled = r?.talkgroup == null;
   const lcd = $("lcd");
   // Settings > Screen backlight off: the display stays unlit while calls play (day and Night mode).
   const lightUp = backlightOn();
@@ -546,6 +555,7 @@ function draw() {
   // "+": the queue was full and more calls are waiting to be pulled in as it empties.
   const q = `Q:${scanner.queue.length}${scanner.overflowFrom != null ? "+" : ""}`;
   setText("queue", q);
+  showQueueAge();
   setText("searchQueue", q);
   // Q: blinks while queued calls are playing down; steady when it's empty or nothing plays from it.
   const draining = !!scanner.current?.queued && !scanner.paused && scanner.queue.length > 0;
@@ -562,8 +572,8 @@ function draw() {
     setText("tag", tgTag(r) || " ");
     setText("tgname", tgName(r));
     $("tgflag").hidden = !tgFlag(r.short_name, r.talkgroup);
-    drawDesc(tgDesc(r));
     setText("tgid", String(r.talkgroup));
+    drawDesc(tgDesc(r));
     setText("freq", r.freq ? `${hz.format(r.freq)} Hz` : "—");
     const d = startOf(r);
     const today = ymd(d) === ymd(new Date());
@@ -594,6 +604,7 @@ function drawTick() {
     setText("talk", "0:00");
     setText("uid", "0");
     setText("unitname", "");
+    $("unitname").disabled = true;
     $("unitflag").hidden = true;
     fitFreqLabel();
     return;
@@ -601,9 +612,12 @@ function drawTick() {
   const t = scanner.position;
   const total = r.call_length ?? 0;
   setText("talk", `${dur(t)} / ${dur(total)}`);
-  const u = currentUnit(r, t);
+  const u = currentUnit(r, t) ?? (r.src > 0 ? { src: r.src } : null);
   setText("uid", u ? String(u.src) : "0");
-  setText("unitname", u ? unitLabel(r.short_name, u) : "");
+  const label = u ? unitLabel(r.short_name, u) : "";
+  const canEdit = u?.src > 0;
+  if ($("unitname").disabled === canEdit) $("unitname").disabled = !canEdit;
+  setText("unitname", label || (canEdit ? `Unit ${u.src}` : ""));
   $("unitflag").hidden = !(u && unitFlag(r.short_name, u.src));
   updatePosition(t, total);
   fitFreqLabel();
@@ -644,21 +658,58 @@ function drawFlags() {
   if ($("flags").innerHTML !== html) $("flags").innerHTML = html;
 }
 
+// The engine replaces played on insertion. Metadata and column edits also change cell text.
+// On replay only the highlighted row changes. Keep the other DOM nodes (and scroll) intact.
+let historyView, historyEntries, historyRows;
 function drawHistory() {
-  const now = scanner.current?.entry.path;
-  // The fields picked under Settings > HISTORY COLUMNS (at first: time, system, TG, name, length).
-  const ids = cols.history;
-  const rows = scanner.played.slice(0, 100).map((e, i) => {
-    const r = e.record;
-    const d = startOf(r);
-    return `<tr data-i="${i}" class="${e.path === now ? "now" : ""}">${ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], r, d)}</td>`).join("")}</tr>`;
-  });
-  while (rows.length < 3) rows.push(`<tr class="empty">${ids.map((id, k) => `<td class="c-${id}">${k ? "" : "-"}</td>`).join("")}</tr>`);
-  const html = rows.join("");
-  if ($("history").innerHTML !== html) $("history").innerHTML = html;
+  const inputs = [cols.history.join(","), historyRevision, rec.talkgroupRows,
+    rec.talkgroupEdits, rec.unitNameRows];
+  if (!historyView || inputs.some((value, i) => value !== historyView[i])) {
+    historyView = inputs;
+    historyRows = new WeakMap();
+    historyEntries = null;
+  }
+  const body = $("history");
+  if (historyEntries !== scanner.played) {
+    syncHistoryRows(body, cols.history);
+    historyEntries = scanner.played;
+  }
+  const path = scanner.current?.entry.path;
+  const index = path == null ? -1 : scanner.played.findIndex((e) => e.path === path);
+  const old = body.querySelector("tr.now");
+  const next = index < 0 ? null : body.children[index];
+  if (old !== next) {
+    old?.classList.remove("now");
+    next?.classList.add("now");
+  }
+  followHistory();
+}
+
+function syncHistoryRows(body, ids) {
+  // Reuse cells for unchanged entries. data-i always points into the current playback list.
   const head = `<tr>${ids.map((id) => `<th class="c-${id}">${esc(COL[id].head)}</th>`).join("")}</tr>`;
   if ($("historyHead").innerHTML !== head) $("historyHead").innerHTML = head;
-  followHistory();
+  const rows = scanner.played.map((e, i) => {
+    let row = historyRows.get(e);
+    if (!row) {
+      const d = startOf(e.record);
+      row = document.createElement("tr");
+      row.innerHTML = ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], e.record, d)}</td>`).join("");
+      historyRows.set(e, row);
+    }
+    row.dataset.i = i;
+    return row;
+  });
+  while (rows.length < 3) {
+    const empty = document.createElement("tr");
+    empty.className = "empty";
+    empty.innerHTML = ids.map((id, k) => `<td class="c-${id}">${k ? "" : "-"}</td>`).join("");
+    rows.push(empty);
+  }
+  rows.forEach((row, i) => {
+    if (body.children[i] !== row) body.insertBefore(row, body.children[i] ?? null);
+  });
+  while (body.children.length > rows.length) body.lastElementChild.remove();
 }
 // While calls from the history replay, each one that starts is scrolled to the middle of the
 // list (newest at the top, so near the top the list can't scroll further and the line moves up
@@ -939,43 +990,48 @@ function volGain(v = vol) {
 }
 // Settings > Disable Volume Buttons: VOL − / VOL + grayed out and doing nothing; the slider still works.
 let volKeysOff = pref.get("volKeysOff", false);
-// The display's description line (1.2.0), under the talkgroup name: always there (empty when a
-// talkgroup has none), so the display never changes height. Text too long for it scrolls slowly
-// right to left, round and round, after a short stop at the start; it never wraps.
-const DESC_PX_PER_S = 30;
-let descShown = null;
-let descWidth = 0;
-let descAnim = null;
-function drawDesc(text, force = false) {
-  const box = $("tgdesc");
-  const w = box.clientWidth;
-  if (!force && text === descShown && w === descWidth) return;
+// Wrap whole words into the two available widths. Only the second row shares space with TGID.
+let descShown, descWidth;
+const descMeasure = document.createElement("canvas").getContext("2d");
+function drawDesc(text) {
+  const first = $("tgdesc"), second = $("descNext");
+  const widths = [first.clientWidth, second.clientWidth];
+  const key = widths.join(",");
+  if (text === descShown && key === descWidth) return;
   descShown = text;
-  descWidth = w;
-  descAnim?.cancel();
-  descAnim = null;
-  box.textContent = "";
-  if (!text) return;
-  const run = document.createElement("span");
-  run.className = "desc-run";
-  const a = document.createElement("span");
-  a.textContent = text;
-  run.append(a);
-  box.append(run);
-  if (!w || a.offsetWidth <= w) return; // fits: still
-  a.className = "desc-gap"; // a gap before the text comes round again
-  run.append(a.cloneNode(true)); // the second copy follows the first, so the loop has no jump
-  const dist = a.offsetWidth;
-  const scrollMs = (dist / DESC_PX_PER_S) * 1000;
-  const holdMs = 2000; // read the start first
-  const total = holdMs + scrollMs;
-  descAnim = run.animate(
-    [{ transform: "translateX(0)" }, { transform: "translateX(0)", offset: holdMs / total }, { transform: `translateX(-${dist}px)` }],
-    { duration: total, iterations: Infinity, easing: "linear" },
-  );
+  descWidth = key;
+  if (!text || !widths[0] || !widths[1]) {
+    first.textContent = second.textContent = "";
+    return;
+  }
+  const style = getComputedStyle(first);
+  descMeasure.font = style.fontSize + " " + style.fontFamily;
+  const words = text.match(/\S+/g) || [];
+  let index = 0;
+  function fit(width, suffix = "") {
+    let line = "";
+    while (index < words.length) {
+      const trial = line ? line + " " + words[index] : words[index];
+      if (descMeasure.measureText(trial + suffix).width > width - 1) break;
+      line = trial;
+      index++;
+    }
+    return line + suffix;
+  }
+  first.textContent = fit(widths[0]);
+  const next = index;
+  let tail = fit(widths[1]);
+  if (index < words.length) {
+    index = next;
+    tail = fit(widths[1], "...");
+  }
+  second.textContent = tail;
 }
-// The line's width changes (rotating, a window resized): measured again.
-if ("ResizeObserver" in window) new ResizeObserver(() => drawDesc(descShown ?? "")).observe($("descRow"));
+if ("ResizeObserver" in window) {
+  const resizeDesc = new ResizeObserver(() => drawDesc(descShown ?? ""));
+  resizeDesc.observe($("tgdesc"));
+  resizeDesc.observe($("descNext"));
+}
 if ("ResizeObserver" in window) new ResizeObserver(() => fitFreqLabel()).observe($("freqLabel").closest(".lcd-row")); // FREQ or F (1.2.1)
 document.body.classList.toggle("vol-keys-off", volKeysOff);
 const isVolKey = (k) => k?.dataset.act === "volDown" || k?.dataset.act === "volUp";
@@ -1818,6 +1874,7 @@ $("tgAllOff").onclick = () => {
 
 // ---------- Search (search.js) ----------
 initSearch();
+initPlaybackControls(expireSleepTimer);
 
 // ---------- orientation (layout.js) ----------
 initLayout();
@@ -2067,7 +2124,7 @@ function toast(msg) {
 }
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup (lists.js) ----------
-initLists();
+initLists(openDetails);
 // ---------- a history line held: the recording's details (details.js, 1.2.3) ----------
 initDetails();
 initCodes();
@@ -2123,6 +2180,7 @@ function unpark() {
 // A reconnect already on its way when the app parked (the link had dropped just before) closes again.
 rec.on("connection", (up) => {
   if (up && parked) rec._ws?.close();
+  else if (up) scanner.reconnected();
 });
 function checkIdle() {
   if (!player.unlocked) return;
@@ -2267,3 +2325,15 @@ export {
   tgGroup, tgInfo, tgName, tgTag, toast, TONES, unitDir, unitDirDirty, unitFlag, unitKey,
   unitLabel, units, updateWakeLock, VERSION, vol, volKeysOff, ymd
 };
+
+// A tab opened by the user often cannot close itself. Unload the entire app in
+// that case so timers, audio and the recorder connection all stop.
+function expireSleepTimer() {
+  scanner.stopListening();
+  player.sleep();
+  park();
+  awake = false; // only this session, preserve the saved screen preference
+  updateWakeLock();
+  window.close();
+  if (!window.closed) location.replace("sleep.html");
+}

@@ -4,7 +4,7 @@ const b = await chromium.launch(process.env.CHROME ? { executablePath: process.e
 const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true })).newPage();
 const errs=[]; p.on("pageerror", e=>errs.push(e.message));
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(800);
-await p.tap('[data-act="live"]'); await p.waitForTimeout(45000);
+await p.tap('[data-act="live"]'); await p.waitForSelector('#history tr[data-i="12"]', { state: "attached", timeout: 90000 });
 await p.tap('[data-act="live"]'); await p.waitForTimeout(3500); // LIVE FEED off
 const wrap = ".history-wrap";
 for (const [scroll, line] of [[0, 8], [120, 12]]) {

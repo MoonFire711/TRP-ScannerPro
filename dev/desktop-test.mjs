@@ -162,7 +162,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   const p = await (await b.newContext({ viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true })).newPage(); p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(1200);
   const g = await geo(p);
-  ok("touch tablet 1280x800: no desktop layout, 5 history columns", !g.desktop && g.heads === 5, JSON.stringify(g));
+  ok("touch tablet 1280x800: no desktop layout, 4 default history columns", !g.desktop && g.heads === 4, JSON.stringify(g));
   await p.close();
 }
 // a phone
@@ -170,7 +170,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage(); p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(1200);
   const g = await geo(p);
-  ok("phone: the phone layout as before", !g.desktop && !g.landscape && g.heads === 5 && g.keys.t >= g.hist.b - 1 && g.app.w === 412, JSON.stringify(g));
+  ok("phone: the phone layout as before", !g.desktop && !g.landscape && g.heads === 4 && g.keys.t >= g.hist.b - 1 && g.app.w === 412, JSON.stringify(g));
   await p.close();
 }
 ok("no page errors", !errs.length, errs.join("; "));
