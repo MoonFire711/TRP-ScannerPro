@@ -4,6 +4,8 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
+In **v1.3.0**, recognize a dispatch by its signal name and backlight color. [Set up signals and backlights](#signals-and-backlights) or [choose a talkgroup color](#select-talkgroups).
+
 ![Main screen](trp-scannerpro/screenshots/main.png)
 
 Its layout and feature set take their lead from [Rdio Scanner](https://github.com/chuot/rdio-scanner)
@@ -102,13 +104,13 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   (artist, or the talkgroup's tag for a radio with no name) and the system (album). With LIVE FEED off and nothing left to play, it lets go of the audio (no media
   notification) and, in the background, disconnects from the recorder until you come back.
 
-| Select Talkgroups | Naming a unit (tap the unit name) |
+| Select Talkgroups | Talkgroup settings |
 |---|---|
-| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Naming a unit](trp-scannerpro/screenshots/unit-name.png) |
+| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Talkgroup settings](trp-scannerpro/screenshots/talkgroup.png) |
 
-| Night mode | Glowing keys |
+| Night mode | Signal settings |
 |---|---|
-| ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Glowing keys](trp-scannerpro/screenshots/glowing-keys.png) |
+| ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Signal settings](trp-scannerpro/screenshots/signals.png) |
 
 | On a computer: the desktop layout, with Search on the right finding a talkgroup's patched calls |
 |---|
@@ -177,7 +179,7 @@ stay off when the app opens again: SELECT TG's light shows yellow while any are 
 Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. It matches the clock color in every display mode. Tap it to see the voice quality rating. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.
 
 Hold a history line to find the same measurements under **Recording quality**, just below **System** in Call Details.
-Available readings include voice quality, clean voice percentage, signal strength, noise floor, SNR, frequency error, voice frames, bad frames, corrected bit errors, site and receiver ID.
+Available readings include voice quality, clean voice percentage, signal strength, noise floor, SNR, frequency error, voice frames, bad frames, corrected bit errors, site, radio source and receiver ID.
 
 One bar means less than 5 dB, two start at 5 dB, three at 10 dB and four at 20 dB.
 The voice rating uses the clean percentage. Excellent starts at 99%, Good at 95%, Fair at 90%
@@ -187,12 +189,14 @@ network packets lost. The meter works with one site and requires no additional s
 
 ### Display shortcuts
 
-- **Tap the talkgroup name** to edit its name, alert tone and flag. Holding a talkgroup in SELECT TG opens the same editor.
+- Dotted lines mark four shortcuts. Tap **Q** for the queue, the meter for Recording Quality, the talkgroup name for its settings or the unit name to edit the radio.
+- Under **Radio source**, look for the receiver that recorded the call. ScannerPro uses the current name or label for the saved receiver ID. **Unknown** means the ID or name is unavailable. **Bad frames** counts damaged voice frames. It cannot tell you how much speech was missing.
+- **Tap the talkgroup name** to edit its name, alert tone, flag and backlight. Holding a talkgroup in SELECT TG opens the same editor.
 - **Talkgroup descriptions** wrap at word boundaries. If the text exceeds two lines, the second line ends with ... before TGID. Hold the display to read the full description under **Talkgroup** in Call Details.
 - **Tap the bold unit name** to edit that radio’s name, alert tone and flag. An unnamed radio shows as **Unit** followed by its ID. You can also manage radios in Settings > UNIT NAMES/FLAGS.
 - **Hold the display** for about half a second to open **Call Details** for the recording on screen. You can hold either name, too. Holding a history row opens the same details for that recording. A quick tap on the tower opens just Recording Quality.
 
-Choose **SAVE** to apply a name, alert tone or flag. **CANCEL** leaves everything unchanged. **CLEAR** removes all three choices for that talkgroup or unit.
+Choose **SAVE** to apply a name, alert tone or flag. **CANCEL** leaves everything unchanged. **CLEAR** resets all choices for that talkgroup or unit, including any talkgroup backlight.
 
 ### The queue
 
@@ -273,13 +277,23 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 - Groups reference categories listed in your talkgroups.csv file in Trunk Recorder Pro.  If you don't use that column, you won't see groups.
 - Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.
 - Tap a talkgroup to turn it on or off. Only talkgroups the recorder records are listed.  If you don't see it, check your talkgroups.csv file in Trunk Recorder Pro for a priority column with a -1 set for the talkgroup.
-- **Hold a talkgroup** (about half a second) to give it **your own name**, an **alert tone** or a **flag**. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows **renamed** after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the **alert tone**: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the **flag**: Off or a color; it shows before the talkgroup's name in the history, Search and on the display. **CLEAR** removes the name, tone and flag. **CANCEL**, Back or a tap outside leaves them unchanged. **SAVE** keeps your choices.
+- To change a talkgroup’s color, tap its name on the display or hold it in **SELECT TG**. Check the description under the name, choose one of eight **BACKLIGHT** colors and tap **SAVE**. A matching outline around the on/off button marks that choice in Select Talkgroups. Choose **Default** and save to remove just the color. The flag and alert tone are independent.
+- **Hold a talkgroup** (about half a second) to give it **your own name**, an **alert tone** or a **flag**. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows **renamed** after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the **alert tone**: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the **flag**: Off or a color; it shows before the talkgroup's name in the history, Search and on the display. **CLEAR** removes the name, tone, flag and backlight color. **CANCEL**, Back or a tap outside leaves them unchanged. **SAVE** keeps your choices.
 
 The light on a tag, group or system key shows its talkgroups: **green** all on, **yellow** some on,
 **red** all off. An avoided talkgroup counts as off. Pressing a tag or group key turns all of its
 talkgroups **off** when its light is green, and all of them **on** when it's yellow or red. Turning
 them on also lets back any of them that were avoided, as tapping an avoided talkgroup does. A
 talkgroup with both a tag and a group is changed by either key.
+
+### Signals and backlights
+
+- A bell beside the TGID shows up to two signal names. **+2** means two more are listed. Hold the display or a history row and scroll to **Signals** at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.
+- Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open **Settings → SIGNALS** below **UNIT NAMES/FLAGS**. Pick a color beside a signal to save it on this device. Choose **Default** to remove that override.
+- The first signal with an assigned color takes priority over the talkgroup color. Without either color, the usual day or Night mode backlight applies. **Screen backlight off** overrides both.
+- For a brief alert, check **Flicker signal color for 3 seconds**. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.
+- Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.
+- Missing a signal? Turn on **Show signal diagnostics** in **Settings → SIGNALS**, then reopen Call Details and scroll to the bottom. Look for missing patterns, a talkgroup filter or a different pattern type. For a frequency miss, compare the saved and expected tones with the allowed difference. Diagnostics are off by default.
 
 ### Search
 
@@ -366,15 +380,16 @@ talkgroup with both a tag and a group is changed by either key.
 - **Alert Tones off**: unticked at first. Tick it to silence every alert tone without losing which talkgroups and units have one.
 - **Fullscreen** on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.
 - **UNIT NAMES/FLAGS**: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. **ADD** names or flags a unit by its ID, even one that isn't on the display.
+- **SIGNALS** sets signal colors, flicker and diagnostics. See Signals and backlights above.
 - **HISTORY COLUMNS** picks up to 5 fields (any number on a computer) for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use **▲▼** to set the order. **DEFAULTS** puts back time, name, unit names and length (on a computer: time, name, system, tag, TG, unit names and length). ✕ or back returns to Settings. See [History columns](#history-columns) for the complete field list.
 - **BUTTON LAYOUT** lets you hold and drag a key. Hover over another key for half a second or release on it to swap them. DEFAULT restores the original order. SAVE keeps the layout on this device. CANCEL discards your edits.
 - **Maximum queue age** defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.
 - **Sleep timer** runs once for 1 to 1,440 minutes. Tap START, RESTART or CANCEL. When time runs out, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser blocks closing, a dark page replaces the scanner. A suspended browser may finish shutdown when it wakes. Reloading the scanner cancels the timer.
 - **BLOTTER URL** stores the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows **Blotter** and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.
 - **USER'S GUIDE** opens the in-app guide. Tap a section in the contents to jump to it.
-- **BACKUP SETTINGS** saves your settings, Select TG choices, scan lists, alert tones, unit names, talkgroup names, flags, button layout, columns, maximum queue age, saved searches and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file).
+- **BACKUP SETTINGS** saves your settings, Select TG choices, scan lists, alert tones, unit names, talkgroup names, flags, talkgroup and signal colors, flicker and diagnostic settings, button layout, columns, maximum queue age, saved searches and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file).
 - **RESTORE SETTINGS** loads a backup on this device or another one. Review the contents and confirm to restart the app with those settings. Nothing is sent anywhere.
-- **RESET APP** puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, talkgroup name, flag, saved radio name, the BLOTTER URL, the button layout, the columns, saved searches, maximum queue age and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.
+- **RESET APP** puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, talkgroup name, flag, backlight color, signal preference, saved radio name, the BLOTTER URL, the button layout, the columns, saved searches, maximum queue age and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.
 - **REPORT AN ISSUE** opens [GitHub Issues](https://github.com/MoonFire711/TRP-ScannerPro/issues).
 - The information at the bottom shows the app and recorder versions, connection, access level, call store status and number of avoided talkgroups.
 

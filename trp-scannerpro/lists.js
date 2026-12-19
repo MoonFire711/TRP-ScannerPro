@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.2.5-4";
+import { entryKey } from "./engine.js?v=1.3.0";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
-  setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
+  tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.2.5-4";
+} from "./app.js?v=1.3.0";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -127,21 +127,32 @@ function tgByKey(k) {
   for (const list of allTalkgroups(false).values()) for (const t of list) if (t.key === k) return t;
   return null;
 }
-function pickTgAlert(k) {
+function pickTgAlert(k, record) {
   const t = tgByKey(k);
+  const sys = k.split(":")[0];
+  const description = (record ? tgDesc(record) : tgInfo(sys, t?.talkgroup)?.description)?.trim();
   const theirs = t?.recorderTag || "";
   const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
-  // Like a radio's box (1.2.3): the name, tone and flag picked here are kept only with SAVE; CANCEL,
-  // back or a tap outside leaves the talkgroup as it was, and CLEAR removes your name, tone and flag.
+  // Keep edits local until SAVE. CLEAR resets all four talkgroup preferences.
+  let backlight = tgBacklight(k);
   let tone = alertTgs[k] ?? "";
   let flag = flagOf(tgFlags[k]);
   // No beep as it opens (the hold buzzes): the only sound in this box is a tone picked in it, so a
   // beep can't be taken for a tone that's set (1.1.0). The NAME box isn't focused, so no keyboard
   // comes up; an empty box puts the recorder's name back.
-  openSheet(name, `<div class="sheet-tg" data-tg="${esc(k)}"><p class="sub">${esc(systemLabel(k.split(":")[0]))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
+  openSheet(name, `<div class="sheet-tg" data-tg="${esc(k)}">
+    ${description ? `<p class="tg-description">${esc(description)}</p>` : ""}
+    <p class="sub">${esc(systemLabel(sys))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
     <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">
     <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(tone)}
-    <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(flag)}<div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div></div>`, (ev) => {
+    <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(flag)}
+    <label class="field" id="backlightLabel">BACKLIGHT</label>
+    <p class="sub">Use this color while the talkgroup plays in day or Night mode.</p>
+    <div class="choices backlight-choices" role="group" aria-labelledby="backlightLabel">
+      ${[["", "Default"], ...Object.entries(FLAGS)].map(([color, label]) =>
+        `<button type="button" class="choice" data-backlight="${color}" aria-pressed="${color === backlight}">${label}</button>`).join("")}
+    </div>
+    <div class="row-btns"><button type="button" class="small-key" data-clear>CLEAR</button><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key" data-save>SAVE</button></div></div>`, (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.tone !== undefined) {
@@ -153,6 +164,11 @@ function pickTgAlert(k) {
       flag = flagOf(b.dataset.flag);
       markFlag(flag);
       beep(!!flag);
+    } else if (b.dataset.backlight !== undefined) {
+      backlight = flagOf(b.dataset.backlight);
+      for (const choice of b.parentElement.children)
+        choice.setAttribute("aria-pressed", String(choice === b));
+      beep(!!backlight);
     } else if (b.dataset.cancel !== undefined) closeSheet();
     else if (b.dataset.clear !== undefined || b.dataset.save !== undefined) {
       const save = b.dataset.save !== undefined;
@@ -161,12 +177,13 @@ function pickTgAlert(k) {
       setTgName(k, newName);
       setTgAlert(k, save ? tone : "");
       setTgFlag(k, save ? flag : "");
+      setTgBacklight(k, save ? backlight : "");
       if (save) {
         beep();
         toast(`${myTgName(k) || name} saved`);
       } else {
         beep(false);
-        toast(`${name}: your name, alert and flag removed`);
+        toast(`${name}: talkgroup settings cleared`);
       }
       closeSheet();
       drawTalkgroups();
@@ -315,7 +332,7 @@ function editUnit(sys, uid) {
     else if (b.dataset.clear !== undefined) {
       setUnit(sys, uid, {});
       beep(false);
-      toast(`Unit ${uid}: your name, alert and flag removed`);
+      toast(`Unit ${uid}: talkgroup settings cleared`);
       closeSheet();
       drawUnits();
     } else if (b.dataset.save !== undefined) {
@@ -406,7 +423,7 @@ function initLists(openDetails) {
     if (keysLocked) return beep(false);
     const { entry, uid } = ev.detail && pressed ? pressed : displayed();
     if (!entry?.record) return;
-    if (ev.currentTarget === $("tgname")) pickTgAlert(entryKey(entry));
+    if (ev.currentTarget === $("tgname")) pickTgAlert(entryKey(entry), entry.record);
     else if (uid > 0) editUnit(entry.record.short_name ?? "", uid);
   }
   $("tgname").addEventListener("click", editDisplayed);

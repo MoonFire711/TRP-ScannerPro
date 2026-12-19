@@ -5,26 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.2.5-4";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.5-4";
-import { StreamPlayer } from "./player.js?v=1.2.5-4";
+import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.3.0";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.0";
+import { StreamPlayer } from "./player.js?v=1.3.0";
 import {
   queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.2.5-4";
+} from "./search.js?v=1.3.0";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.2.5-4";
+} from "./layout.js?v=1.3.0";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.2.5-4";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.2.5-4";
-import { initCodes, openCodes } from "./codes.js?v=1.2.5-4";
+} from "./lists.js?v=1.3.0";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.0";
+import { callSignals, initSignals, signalTint } from "./signals.js?v=1.3.0";
+import { initCodes, openCodes } from "./codes.js?v=1.3.0";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.2.5-4";
+} from "./settings.js?v=1.3.0";
 
-const VERSION = "1.2.5";
+const VERSION = "1.3.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -147,6 +148,17 @@ let units = objPref("unitNames");
 // aren't tied to them. Talkgroup flags: tgKey → color (ts.tgFlags); a radio's is kept with its name.
 const FLAGS = { orange: "Orange", green: "Green", blue: "Blue", cyan: "Cyan", red: "Red", purple: "Purple", yellow: "Yellow", white: "White" };
 let tgFlags = objPref("tgFlags");
+const tgBacklights = objPref("tgBacklights");
+function tgBacklight(k) {
+  const color = tgBacklights[k];
+  return typeof color === "string" ? flagOf(color) : "";
+}
+function setTgBacklight(k, color) {
+  if (flagOf(color)) tgBacklights[k] = color;
+  else delete tgBacklights[k];
+  pref.set("tgBacklights", tgBacklights);
+  scheduleDraw();
+}
 const flagOf = (v) => (Object.hasOwn(FLAGS, v) ? v : "");
 const tgFlag = (sys, tg) => flagOf(tgFlags[tgKey(sys ?? "", tg)]);
 const unitFlag = (sys, uid) => flagOf(myUnit(sys, uid)?.flag);
@@ -543,6 +555,12 @@ function draw() {
   // Settings > Screen backlight off: the display stays unlit while calls play (day and Night mode).
   const lightUp = backlightOn();
   lcd.classList.toggle("lit", lightUp && !backlightOff);
+  // The display retains the last call after playback. Tint only the active call.
+  const signals = callSignals(r);
+  const tint = signalTint(signals) || (scanner.current ? tgBacklight(entryKey(scanner.current.entry)) : "");
+  drawSignalLine(signals);
+  if (tint) lcd.dataset.backlight = tint;
+  else delete lcd.dataset.backlight;
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
 
   $("linkLed").classList.toggle("up", rec.connected);
@@ -991,16 +1009,42 @@ function volGain(v = vol) {
 let volKeysOff = pref.get("volKeysOff", false);
 // Wrap whole words into the two available widths. Only the second row shares space with TGID.
 let descShown, descWidth;
+let signalNames = [];
+function drawSignalLine(signals) {
+  if (signals.length === signalNames.length && signals.every((s, i) => s.name === signalNames[i])) return;
+  signalNames = signals.map(s => s.name);
+  const line = $("signalLine");
+  line.hidden = !signals.length;
+  $("descNext").hidden = !!signals.length;
+  $("descRow").classList.toggle("single-line", !!signals.length);
+  line.title = signalNames.join(", ");
+  fitSignalNames();
+}
+function fitSignalNames() {
+  const names = $("signalNames");
+  let count = Math.min(signalNames.length, 2);
+  while (true) {
+    setText("signalNames", signalNames.slice(0, count).join(", "));
+    setText("signalMore", signalNames.length > count ? "+" + (signalNames.length - count) : "");
+    if (count < 2 || names.scrollWidth <= names.clientWidth) break;
+    count--;
+  }
+}
 const descMeasure = document.createElement("canvas").getContext("2d");
 function drawDesc(text) {
   const first = $("tgdesc"), second = $("descNext");
-  const widths = [first.clientWidth, second.clientWidth];
+  const widths = [first.clientWidth, second.hidden ? -1 : second.clientWidth];
   const key = widths.join(",");
   if (text === descShown && key === descWidth) return;
   descShown = text;
   descWidth = key;
   if (!text || !widths[0] || !widths[1]) {
     first.textContent = second.textContent = "";
+    return;
+  }
+  if (second.hidden) {
+    first.textContent = text;
+    second.textContent = "";
     return;
   }
   const style = getComputedStyle(first);
@@ -1030,6 +1074,7 @@ if ("ResizeObserver" in window) {
   const resizeDesc = new ResizeObserver(() => drawDesc(descShown ?? ""));
   resizeDesc.observe($("tgdesc"));
   resizeDesc.observe($("descNext"));
+  new ResizeObserver(fitSignalNames).observe($("signalLine"));
 }
 if ("ResizeObserver" in window) new ResizeObserver(() => fitFreqLabel()).observe($("freqLabel").closest(".lcd-row")); // FREQ or F (1.2.1)
 document.body.classList.toggle("vol-keys-off", volKeysOff);
@@ -1819,7 +1864,9 @@ function drawTalkgroups() {
         lastTag = t.tag;
       }
       const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
-      html += `<button class="tg-btn" data-tg="${esc(t.key)}"><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span></button>`;
+      const tint = tgBacklight(t.key);
+      const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
+      html += `<button class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span></button>`;
     }
     html += `</div></div>`;
   }
@@ -1995,6 +2042,7 @@ function updatePosition(t, total) {
 }
 
 // ---------- menu (settings.js) ----------
+initSignals();
 initMenu();
 // ---------- toast ----------
 function toast(msg) {
@@ -2319,8 +2367,8 @@ export {
   FLAGS, hm, hms, isPatched, KEY_STYLES, keysLocked, keyStyleOf, learnPatches, learnUnits, mmdd,
   myTgName, myUnit, openPanel, playTone, pref, rangeFill, rec, saveUnitDir, scanner, scheduleDraw,
   SCROLL_FAST_MS, SCROLL_NEXT_MS, setAlertsOn, setAwake, setBacklightOff, setBeeps, setNight,
-  setTgAlert, setTgFlag, setTgName, setUnit, setUnitDirDirty, setVol, setVolKeysOff, speed,
-  startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tapGlow, tgDesc, tgFlag, tgFlags,
+  tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, setUnitDirDirty, setVol, setVolKeysOff, speed,
+  startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, SYSTYPE, tapGlow, tgDesc, tgFlag, tgFlags,
   tgGroup, tgInfo, tgName, tgTag, toast, TONES, unitDir, unitDirDirty, unitFlag, unitKey,
   unitLabel, units, updateWakeLock, VERSION, vol, volKeysOff, ymd
 };

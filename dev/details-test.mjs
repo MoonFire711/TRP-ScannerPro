@@ -13,6 +13,16 @@ const ok = (name, cond, info = "") => { console.log(cond ? "PASS" : "FAIL", name
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 const p = await ctx.newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+await p.routeWebSocket(/.*/, socket => {
+  const server = socket.connectToServer();
+  server.onMessage(raw => {
+    if (typeof raw !== "string") return socket.send(raw);
+    const msg = JSON.parse(raw);
+    if (msg.type === "config") msg.config.sources = [{id: 12, name: "North antenna"}];
+    if (msg.type === "concluded") msg.entry.record.copies = [{source_id: 12}];
+    socket.send(JSON.stringify(msg));
+  });
+});
 await p.goto(URL);
 await p.evaluate(() => {
   localStorage.clear();
@@ -43,6 +53,7 @@ const heads = await p.$$eval("#sheetBody .dt-head", (x) => x.map((h) => h.textCo
 ok("sections in order: Call, Talkgroup, Units, System, Recording Quality", heads === "CALL,TALKGROUP,UNITS,SYSTEM,RECORDING QUALITY", heads);
 const labels = await p.$$eval("#sheetBody .dt-row > span", (x) => x.map((s) => s.textContent));
 for (const l of ["Date", "Start", "End", "Length", "Frequency", "Emergency", "Encrypted", "Number", "Alpha tag", "Tag", "Group", "Name", "Short name", "Site", "Type"]) ok(`shows ${l}`, labels.includes(l), labels.join("|"));
+ok("recording source in call details", /Radio sourceNorth antennaReceiver ID12/.test(await p.textContent("#sheetBody")));
 ok("number with hex", /\(hex [0-9A-F]+\)/.test(await p.textContent("#sheetBody")));
 const units = await p.$$eval("#sheetBody .dt-unit", (x) => x.map((u) => u.textContent.replace(/\s+/g, " ").trim()));
 ok("units: each radio with its key-up times", units.length >= 1 && units.every((u) => /\d:\d\d/.test(u)), JSON.stringify(units));

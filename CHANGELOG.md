@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0]
+
+- Tap a talkgroup name or hold it in **SELECT TG** to choose a backlight color. The editor shows the description and uses more space on taller phones. A matching outline marks the talkgroup in the list.
+- See signal names beside the TGID. Hold the display or a history row for the full list in **Call Details**, including times and frequencies when available.
+- Under **Settings → Signals**, give signals their own colors. The first assigned signal color takes priority. Choose a steady color or four pulses per second for three seconds before returning to the talkgroup or normal backlight.
+- Find newly configured signals in older calls using saved tone patterns. Optional diagnostics explain missing data, talkgroup filters and frequency differences. The recordings stay unchanged.
+- **Recording Quality** now identifies the radio source when available. Dotted lines mark the queue, meter, talkgroup and unit shortcuts.
+- Settings backups include talkgroup colors, signal colors, flicker and diagnostics.
+
 ## [1.2.5]
 
 - The percentage beside the signal bars now matches the display text in every

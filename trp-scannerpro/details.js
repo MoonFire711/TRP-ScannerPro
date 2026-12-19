@@ -7,10 +7,11 @@ import {
   $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.2.5-4";
-import { tgKey } from "./engine.js?v=1.2.5-4";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.5-4";
-import { searchFor } from "./search.js?v=1.2.5-4";
+} from "./app.js?v=1.3.0";
+import { signalDetails } from "./signals.js?v=1.3.0";
+import { tgKey } from "./engine.js?v=1.3.0";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.3.0";
+import { searchFor } from "./search.js?v=1.3.0";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 let audio = null; // { path, file } once fetched
@@ -61,6 +62,14 @@ function drawQuality(r) {
   btn.setAttribute("aria-label", `Recording quality, SNR ${bars ? snr.toFixed(1) + " dB" : "unavailable"}, clean voice ${clean == null ? "unavailable" : label}`);
 }
 
+// Call copies store the receiver ID, not its position in the source list.
+function radioSource(id) {
+  if (!Number.isInteger(id)) return "Unknown";
+  const configured = rec.config?.sources?.find(s => s.id === id);
+  const active = rec.sources?.find(s => s.id === id);
+  return configured?.name?.trim() || active?.label?.trim() || "Unknown";
+}
+
 function qualityHtml(r) {
   const { copy, snr, clean, grade } = quality(r);
   const measure = (n, unit) => Number.isFinite(n) ? n.toFixed(1) + " " + unit : "";
@@ -82,6 +91,7 @@ function qualityHtml(r) {
   ].join("");
   return (rows || '<p class="dt-dim">No reception measurements for this recording.</p>')
     + row("Recording site", esc(r.site || copy?.site || ""))
+    + row("Radio source", esc(radioSource(copy?.source_id)))
     + row("Receiver ID", Number.isInteger(copy?.source_id) ? copy.source_id : "");
 }
 
@@ -150,6 +160,7 @@ function detailsHtml(e) {
     ${row("Type", esc(type))}
     <h4 class="dt-head">RECORDING QUALITY</h4>
     ${qualityHtml(r)}
+    ${signalDetails(r)}
     <div class="row-btns">
       <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
       <button type="button" class="small-key" data-download>DOWNLOAD</button>

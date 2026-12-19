@@ -12,8 +12,11 @@ try {
     server.onMessage(raw => {
       if (typeof raw !== "string") return socket.send(raw);
       const msg = JSON.parse(raw);
+      if (msg.type === "config") {
+        msg.config.sources = [{id: 8, name: "Other site"}, {id: 0, name: "Roof <East> & West"}];
+      }
       if (msg.type === "callsResult" && msg.entries[2]) {
-        Object.assign(msg.entries[2].record, {snr: 17.2, clean_voice_pct: 96.5});
+        Object.assign(msg.entries[2].record, {snr: 17.2, clean_voice_pct: 96.5, copies: [{source_id: 8}]});
       }
       socket.send(JSON.stringify(msg));
     });
@@ -90,7 +93,7 @@ try {
   const body = p.locator("#sheetBody");
   await body.waitFor();
   await show({snr:0,clean_voice_pct:0});
-  for (const s of ["Excellent","99.6%","-42.3 dBFS","-65.8 dBFS","23.5 dB","-12.0 Hz","750","Bad frames3","Corrected bit errors42","Receiver ID0"])
+  for (const s of ["Excellent","99.6%","-42.3 dBFS","-65.8 dBFS","23.5 dB","-12.0 Hz","750","Bad frames3","Corrected bit errors42","Receiver ID0","Radio sourceRoof <East> & West"])
     assert.ok((await body.textContent()).includes(s), s);
   await close();
   assert.equal(await btn.locator(".filled").count(), 1);
@@ -99,13 +102,23 @@ try {
   assert.equal(await btn.locator(".filled").count(), 3);
   assert.equal(await p.textContent("#qualityPct"), "—");
   await btn.tap();
-  assert.doesNotMatch(await body.textContent(), /Voice frames|Clean voice/);
+  assert.doesNotMatch(await body.textContent(), /Voice frames|Clean voice|Receiver ID/);
+  assert.match(await body.textContent(), /Radio sourceUnknown/);
   await close();
+  await p.evaluate(async () => {
+    const { rec } = await import(document.querySelector('script[src*="app.js"]').src);
+    rec.sources = [{id: 3, label: "SDR South"}, {id: 0, label: "USB 1"}];
+  });
   await show({clean_voice_pct: 95, copies: [{snr: 15, source_id: 3, frames: 100, bad_frames: 5, error_count: 12}]});
   assert.equal(await btn.locator(".filled").count(), 3);
   await btn.tap();
   assert.match(await body.textContent(), /Receiver ID3/);
+  assert.match(await body.textContent(), /Radio sourceSDR South/);
   assert.match(await body.textContent(), /Bad frames5/);
+  await close();
+  await show({copies: [{site_id: 2, source_id: 42}]});
+  await btn.tap();
+  assert.match(await body.textContent(), /Radio sourceUnknownReceiver ID42/);
   await close();
   await show({site: "", site_id: null, snr: 6, clean_voice_pct: 98});
   assert.equal(await btn.locator(".filled").count(), 2);
@@ -128,6 +141,7 @@ try {
   await body.waitFor();
   assert.match(await body.textContent(), /Signal-to-noise17.2 dB/);
   assert.match(await body.textContent(), /Clean voice96.5%/);
+  assert.match(await body.textContent(), /Radio sourceOther site/);
   console.log("PASS stored Search result playback and tower details");
   assert.deepEqual(errors, []);
   console.log("PASS quality meter, layouts, selected site, call snapshot, zeros, analog, missing data and intervals");

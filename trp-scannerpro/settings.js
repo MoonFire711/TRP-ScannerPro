@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and BUTTON LAYOUT.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.2.5-4";
+import { drawResults, search } from "./search.js?v=1.3.0";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.2.5-4";
-import { closeSheet, openSheet } from "./lists.js?v=1.2.5-4";
+} from "./layout.js?v=1.3.0";
+import { closeSheet, openSheet } from "./lists.js?v=1.3.0";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, setVolKeysOff, speed, toast, updateWakeLock, VERSION, vol, volKeysOff
-} from "./app.js?v=1.2.5-4";
+} from "./app.js?v=1.3.0";
 
 // Set when app.js calls the init function below.
 let keysNav, DEFAULT_ORDER;
@@ -49,10 +49,11 @@ function drawMenu() {
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
+  signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
   maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
-  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", autoplay: "boolean",
+  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",
 };
 const typeOk = (v, t) => {
   if (t.endsWith("?") && v === null) return true;
@@ -223,7 +224,7 @@ function dragMove(cx, cy) {
 // but the touch carries on. A mouse or pen uses pointer events.
 const inBar = (ev) => !!ev.target.closest?.("#layoutBar");
 
-const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel"];
+const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 function initMenu() {
@@ -347,6 +348,8 @@ function initBackup() {
       take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
       take.tgNames ? `${Object.keys(take.tgNames).length} talkgroup names` : "",
       take.tgFlags ? `${Object.keys(take.tgFlags).length} talkgroup flags` : "",
+      take.signalBacklights ? `${Object.keys(take.signalBacklights).length} signal backlights` : "",
+      take.tgBacklights ? `${Object.keys(take.tgBacklights).length} talkgroup backlights` : "",
       take.disabled || take.only ? "Select TG choices" : "",
     ].filter(Boolean).join(", ");
     if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\nReplace my settings? The app will restart.`)) return;
@@ -445,7 +448,7 @@ function initButtonLayout() {
     if (layoutEditing) endLayout(false); // back cancels Button Layout
     for (const id of panels) $(id).hidden = true;
     // Back from the User's Guide returns to the Menu it was opened from.
-    if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols || history.state.units)) {
+    if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols || history.state.units || history.state.signals)) {
       history.replaceState({ panel: "menuPanel" }, "");
       $("menuPanel").hidden = false;
       drawMenu();

@@ -4,19 +4,30 @@ import { chromium } from "playwright";
 // patched calls to find (1.2.0). Pass the folder to write to:
 //   EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
-// main.png, glowing-keys.png, night-mode.png (since 1.2.2 with flags on two talkgroups and a radio),
-// select.png (a scan list loaded, alert tones and flags set and a talkgroup renamed),
-// unit-name.png (unit name tapped: naming the radio talking, with a tone and a flag) and desktop.png (1440x900 with a
-// mouse: the desktop layout with Search on the right; it replaced search.png in 1.1.0; since 1.2.0
-// Search has Metro PD Dispatch ticked and plays one of its patched calls).
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const p = await ctx.newPage();
+await p.routeWebSocket(/.*/, socket => {
+  const server = socket.connectToServer();
+  server.onMessage(raw => {
+    if (typeof raw !== "string") return socket.send(raw);
+    const msg = JSON.parse(raw);
+    if (msg.type === "config") msg.config.systems[0].signals = [
+      {id:"s7",name:"Station 7",pattern:"two_tone",tonesHz:[788.5,879]},
+      {id:"s12",name:"Station 12",pattern:"two_tone",tonesHz:[600,800]},
+      {id:"ems",name:"Medic 4",pattern:"long",tonesHz:[700]}
+    ];
+    socket.send(JSON.stringify(msg));
+  });
+});
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(600);
 // 1.2.2: flags on Metro PD Dispatch (red) and County EMS (green), and on Unit 12 (blue) in Metro,
 // so the display, the history and Select TG show them.
 await p.evaluate(() => {
+  localStorage.setItem("ts.signalBacklights", JSON.stringify({
+    '["metro","s7"]':"green", '["metro","s12"]':"cyan", '["metro","ems"]':"orange"
+  }));
   localStorage.setItem("ts.tgFlags", JSON.stringify({ "metro:1001": "red", "county:501": "green", "metro:2001": "orange" }));
   localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } }));
 });
@@ -34,14 +45,25 @@ const atOne = async () => {
 const shot = async (name) => { await p.waitForTimeout(3500); /* let color changes finish */ await atOne(); await p.screenshot({ path: `${out}/${name}` }); console.log("wrote", name); };
 const style = async (v) => { await p.evaluate((v) => { localStorage.setItem("ts.keyStyle", JSON.stringify(v)); for (const c of [...document.body.classList]) if (c.startsWith("keys-")) document.body.classList.remove(c); document.body.classList.add(`keys-${v}`); }, v); };
 const night = async (on) => { await p.evaluate((on) => { localStorage.setItem("ts.night", JSON.stringify(on)); document.body.classList.toggle("night", on); }, on); };
-// main.png in the default key style (Backlight off); glowing-keys.png and Night mode in glowing orange.
-await style("unlit"); await night(false);
-await shot("main.png");
-await style("orange"); await shot("glowing-keys.png");
-await night(true); await shot("night-mode.png"); await night(false);
+await style("orange"); await night(true); await shot("night-mode.png"); await night(false);
 await style("unlit");
+await p.evaluate(async () => {
+  const {scanner, rec} = await import(document.querySelector('script[src*="app.js"]').src);
+  const e = rec.history.find(e => e.record.short_name === "metro" && e.record.talkgroup === 2001);
+  const record = {...e.record, tone_patterns:[{pattern:"two_tone",tones:[781.25,875],origin:"frame",pos:0}]};
+  scanner.playSearchFrom([{...e, record}],0,{autoplay:false});
+});
+await p.waitForSelector('#lcd[data-backlight="green"]');
+await p.waitForTimeout(1250);
+await p.screenshot({path:out+"/main.png"});
+await p.tap("#menuBtn");
+await p.tap("#signalsBtn");
+await p.check("#signalFlash");
+await p.waitForTimeout(450);
+await p.screenshot({path:out+"/signals.png"});
 // Select Talkgroups with a scan list loaded and two talkgroups with alert tones.
 await p.evaluate(() => {
+  localStorage.setItem("ts.tgBacklights", JSON.stringify({"metro:2001":"cyan","county:501":"orange"}));
   localStorage.setItem("ts.alertTgs", JSON.stringify({ "metro:2001": "chirp", "county:501": "double" }));
   localStorage.setItem("ts.tgNames", JSON.stringify({ "metro:2002": "Fireground" })); // 1.2.0: a talkgroup of yours
   localStorage.setItem("ts.scanLists", JSON.stringify([{ name: "Fire & EMS", on: ["metro:2001", "metro:2002", "county:501"] }]));
@@ -54,15 +76,15 @@ await p.tap('[data-act="select"]'); await p.waitForTimeout(800);
 await p.evaluate(() => document.querySelector('.tg-btn[data-tg="metro:2001"]')?.closest(".sys-block")?.scrollIntoView({ block: "start" }));
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/select.png` }); console.log("wrote select.png");
-await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(400);
-// Tap the unit name while a call plays: the unit name box, filled in.
-await p.tap('[data-act="live"]');
-for (let i = 0; i < 80 && (await p.textContent("#uid")) !== "1234567"; i++) await p.waitForTimeout(250);
-await p.tap('[data-act="pause"]'); await p.waitForTimeout(400);
-await p.tap("#unitname");
-await p.fill("#unitNameBox", "Engine 7"); await p.click('#sheet [data-tone="chirp"]'); await p.click('#sheet [data-flag="blue"]'); await p.evaluate(() => document.activeElement?.blur());
-await p.waitForTimeout(400);
-await p.screenshot({ path: `${out}/unit-name.png` }); console.log("wrote unit-name.png");
+const fire = p.locator('.tg-btn[data-tg="metro:2001"]');
+await fire.scrollIntoViewIfNeeded();
+const bounds = await fire.boundingBox();
+await p.mouse.move(bounds.x + 10, bounds.y + 10);
+await p.mouse.down();
+await p.waitForSelector(".sheet-tg");
+await p.mouse.up();
+await p.waitForTimeout(450);
+await p.screenshot({path:out+"/talkgroup.png"});
 await ctx.close();
 // The desktop layout: the scanner on the left, Search (Metro PD Dispatch ticked, with its patched
 // calls: Include patched calls is ticked at first) on the right, a patched call playing.

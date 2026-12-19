@@ -1,8 +1,8 @@
 {
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
-  "version": "1.2.5",
-  "description": "A handheld-scanner style player for phones, with a side-by-side layout on computers: live feed, queue, hold, avoid, replay, talkgroup selection with scan lists, alert tones, colored flags and your own talkgroup names, and search by talkgroup (patched calls included), radio name and more.",
+  "version": "1.3.0",
+  "description": "Listen to live and recorded calls on a phone or computer. Build scan lists, search by talkgroup or radio, check recording quality and recognize calls by signal names, custom backlights, flags and alert tones.",
   "api": 1,
   "access": "listen",
   "license": "MIT",
@@ -11,27 +11,27 @@
   "screenshots": [
     {
       "path": "screenshots/main.png",
-      "caption": "Main screen with the Backlight off keys (the default), playing a queued call"
+      "caption": "Station 7 on Metro Fire Dispatch with a custom signal backlight"
     },
     {
       "path": "screenshots/select.png",
-      "caption": "Select Talkgroups with a scan list loaded, alert tones and flags set, and a talkgroup renamed"
+      "caption": "Select Talkgroups with the Fire & EMS scan list and colored backlight outlines"
+    },
+    {
+      "path": "screenshots/talkgroup.png",
+      "caption": "Talkgroup description, name, alert tone, flag and backlight choices"
+    },
+    {
+      "path": "screenshots/signals.png",
+      "caption": "Signal colors, optional three-second flicker and diagnostics"
     },
     {
       "path": "screenshots/night-mode.png",
-      "caption": "Night mode: the red-amber backlight (hold HOLD TG)"
-    },
-    {
-      "path": "screenshots/glowing-keys.png",
-      "caption": "Glowing orange keys, one of seven key colors"
-    },
-    {
-      "path": "screenshots/unit-name.png",
-      "caption": "Tap the unit name to edit its name, alert tone and colored flag"
+      "caption": "Night mode with glowing orange keys"
     },
     {
       "path": "screenshots/desktop.png",
-      "caption": "On a computer: the scanner on the left, Search on the right finding a talkgroup's patched calls"
+      "caption": "Desktop Search playing a patched call for Metro PD Dispatch"
     }
   ]
 }

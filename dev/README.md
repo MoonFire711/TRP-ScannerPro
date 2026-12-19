@@ -23,8 +23,8 @@ Not needed on the server. These let you try the app without a real recorder.
   node dev/search-test.mjs
   ```
   Set `CHROME=/path/to/chrome` to use an installed Chrome, or `URL=` to point at another address.
-- `screenshots.mjs` (run the mock with `PATCHES=1` too since 1.2.0, for desktop.png's patched calls): retakes `main.png`, `glowing-keys.png`, `night-mode.png`, `search.png`, `select.png` and `unit-name.png`
-  against the mock (run it with `EVERY=1000` so a queue builds):
+- `screenshots.mjs` (run the mock with `PATCHES=1` too since 1.2.0, for desktop.png's patched calls): retakes `main.png`, `signals.png`, `night-mode.png`, `desktop.png`, `select.png` and `talkgroup.png`
+  against the mock (run it with `EVERY=1000 CYCLE=1` so a queue builds):
   `node dev/screenshots.mjs ./trp-scannerpro/screenshots`.
 - `make_icons.py`: draws the app icons (needs Python with Pillow).
 - `queue-cap-engine-test.mjs`: the queue cap in the playback engine alone, no browser or mock:
@@ -67,3 +67,9 @@ relative dates, multiple filters, persistence, backup and restore.
 Use `CYCLE=1` for the search refresh test so the mock sends Metro calls.
 Run `node dev/queue-layout-test.mjs` with the mock to check the full history, queue
 and saved-search controls at four phone sizes in portrait and landscape.
+
+### Signal and backlight checks for 1.3.0
+
+Run `node --test dev/signal-matches-test.mjs` for saved patterns, tolerances and diagnostics.
+With the mock running at `EVERY=9999999`, run `dev/signals-test.mjs`, `dev/tg-backlight-test.mjs`
+and `dev/quality-test.mjs` with Node for playback, settings, backup and receiver names.

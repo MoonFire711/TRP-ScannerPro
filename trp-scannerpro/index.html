@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.2.5-4">
+<link rel="stylesheet" href="style.css?v=1.3.0">
 </head>
 <body>
 <div id="app">
@@ -47,10 +47,16 @@
         <span id="tag" class="tag">TAG</span>
         <span class="lcd-status"><span id="link" class="lcd-link"></span><span id="spd" class="spd"></span></span>
       </div>
-      <div class="lcd-row lcd-named"><span id="tgflag" class="lcd-flag tgflag" hidden></span><button type="button" id="tgname" class="tgname" title="Edit talkgroup name, alert tone and flag" disabled>TALKGROUP</button></div>
+      <div class="lcd-row lcd-named"><span id="tgflag" class="lcd-flag tgflag" hidden></span><button type="button" id="tgname" class="tgname" title="Edit talkgroup name, alert tone, flag and backlight" disabled>TALKGROUP</button></div>
       <div id="descRow" class="lcd-row lcd-desc"><span id="tgdesc" class="tgdesc"></span></div>
       <div class="lcd-row lcd-ids">
         <span id="descNext" class="tgdesc"></span>
+        <span id="signalLine" hidden>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M2 12h12l-2-3V6a4 4 0 0 0-8 0v3zM8 1v1M6.5 14a2 2 0 0 0 3 0"/>
+          </svg>
+          <span id="signalNames"></span><span id="signalMore"></span>
+        </span>
         <span class="display-id">TGID <b id="tgid">0</b></span>
       </div>
       <div class="lcd-row lcd-named lcd-unit-id">
@@ -115,7 +121,7 @@
     <button id="tgAllOff" class="small-key">ALL OFF</button>
     <button id="tgLists" class="small-key">LISTS</button>
   </div>
-  <p class="panel-note">Only changes what this phone plays. Recording is not affected. Hold a talkgroup to name it, give it an alert tone or flag it.</p>
+  <p class="panel-note">Only changes what this phone plays. Recording is not affected. Hold a talkgroup to set its name, alert tone, flag or backlight.</p>
   <div id="tgList" class="panel-body"></div>
 </div>
 
@@ -224,6 +230,21 @@
 </div>
 
 <!-- Menu -->
+<div id="signalsPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>Signals</h2>
+    <button class="icon-btn close" data-close="signalsPanel" aria-label="Close">✕</button>
+  </div>
+  <div class="panel-body">
+    <label class="signal-option"><input type="checkbox" id="signalFlash"> Flicker signal color for 3 seconds</label>
+    <p class="panel-note">At the start of a call, the signal color pulses four times per second, then fades to the talkgroup color or the normal backlight. Leave unchecked for a steady signal color throughout the call.</p>
+    <p class="panel-note">The first signal heard with a color wins. Default leaves the backlight unchanged.</p>
+    <label class="signal-option"><input type="checkbox" id="signalDiagnostics"> Show signal diagnostics</label>
+    <p class="panel-note">Show how saved tone patterns compare with current signals at the bottom of Call Details.</p>
+    <div id="signalList"></div>
+  </div>
+</div>
+
 <div id="menuPanel" class="overlay panel" hidden>
   <div class="panel-head">
     <h2>Settings</h2>
@@ -252,6 +273,7 @@
     <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
     <div class="settings-buttons">
       <button id="unitsBtn" class="small-key guide-btn">UNIT NAMES/FLAGS</button>
+      <button id="signalsBtn" class="small-key guide-btn">SIGNALS</button>
       <button id="historyColsBtn" class="small-key guide-btn">HISTORY COLUMNS</button>
       <button id="layoutBtn" class="small-key guide-btn">BUTTON LAYOUT</button>
     </div>
@@ -291,7 +313,7 @@
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -309,7 +331,9 @@
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
       <li><b>CLEAR QUEUE</b> drops waiting calls and leaves the current recording alone.</li>
       <li><b>JUMP TO LIVE</b> stops playback, clears the queue and turns on Live Feed for the next call. None of these actions deletes recordings from the recorder.</li>
-      <li><b>Tap the talkgroup name</b> to edit its name, alert tone and flag. Holding a talkgroup in SELECT TG opens the same editor.</li>
+      <li>Dotted lines mark four shortcuts. Tap <b>Q</b> for the queue, the meter for Recording Quality, the talkgroup name for its settings or the unit name to edit the radio.</li>
+      <li>Under <b>Radio source</b>, look for the receiver that recorded the call. ScannerPro uses the current name or label for the saved receiver ID. <b>Unknown</b> means the ID or name is unavailable. <b>Bad frames</b> counts damaged voice frames. It cannot tell you how much speech was missing.</li>
+      <li><b>Tap the talkgroup name</b> to edit its name, alert tone, flag and backlight. Holding a talkgroup in SELECT TG opens the same editor.</li>
       <li>Under the talkgroup name, a smaller line shows the talkgroup's <b>description</b> from the recorder's talkgroups file (empty when it has none). The description wraps at word boundaries. If it needs more than two lines, the second line ends with ... before TGID. Hold the display to read the full description under Talkgroup in Call Details.</li>
       <li><b>Tap the bold unit name</b> to edit that radio’s name, alert tone and flag. An unnamed radio shows as <b>Unit</b> followed by its ID. You can also manage radios in Settings &gt; UNIT NAMES/FLAGS.</li>
       <li><b>Hold the display</b> for about half a second to open <b>Call Details</b> for the recording on screen. You can hold either name, too. Holding a history row opens the same details for that recording. A quick tap on the tower opens just Recording Quality.</li>
@@ -324,7 +348,7 @@
     <ul>
       <li>The list under the display keeps the last 100 calls you heard, newest at the top. Slide it to scroll.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
-      <li><b>Hold</b> a line (about half a second) to see everything about that recording in a box. <b>Call:</b> date, start and end time, length, frequency, emergency and encrypted. <b>Talkgroup:</b> its number (with hex), alpha tag, description, tag and group, the talkgroups patched with it, and your name, alert tone and flag when you've set them. <b>Units:</b> each radio that talked, by ID, with the recorder's name, your name and flag, and when it keyed up in the call (0:00, 0:07). <b>System:</b> name, short name, site and type. <b>Recording quality:</b> Available readings include voice quality, clean voice percentage, signal strength, noise floor, SNR, frequency error, voice frames, bad frames, corrected bit errors, site and receiver ID. Tap a radio to search its calls, or <b>SEARCH THIS TALKGROUP</b> for the talkgroup's. <b>DOWNLOAD</b> saves the audio; if the recorder has already deleted that call's audio, it says so. <b>CLOSE</b>, back or a tap outside the box closes it.</li>
+      <li><b>Hold</b> a line (about half a second) to see everything about that recording in a box. <b>Call:</b> date, start and end time, length, frequency, emergency and encrypted. <b>Talkgroup:</b> its number (with hex), alpha tag, description, tag and group, the talkgroups patched with it, and your name, alert tone and flag when you've set them. <b>Units:</b> each radio that talked, by ID, with the recorder's name, your name and flag, and when it keyed up in the call (0:00, 0:07). <b>System:</b> name, short name, site and type. <b>Recording quality:</b> Available readings include voice quality, clean voice percentage, signal strength, noise floor, SNR, frequency error, voice frames, bad frames, corrected bit errors, site, radio source and receiver ID. Tap a radio to search its calls, or <b>SEARCH THIS TALKGROUP</b> for the talkgroup's. <b>DOWNLOAD</b> saves the audio; if the recorder has already deleted that call's audio, it says so. <b>CLOSE</b>, back or a tap outside the box closes it.</li>
       <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
       <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, calls queue only while paused. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
@@ -369,9 +393,19 @@
       <li>Groups reference categories listed in your talkgroups.csv file in Trunk Recorder Pro.  If you don't use that column, you won't see groups.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
       <li>Tap a talkgroup to turn it on or off. Only talkgroups the recorder records are listed.  If you don't see it, check your talkgroups.csv file in Trunk Recorder Pro for a priority column with a -1 set for the talkgroup.</li>
-      <li><b>Hold a talkgroup</b> (about half a second) to give it <b>your own name</b>, an <b>alert tone</b> or a <b>flag</b>. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows <b>renamed</b> after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the <b>flag</b>: Off or a color; it shows before the talkgroup's name in the history, Search and on the display. <b>CLEAR</b> removes the name, tone and flag. <b>CANCEL</b>, Back or a tap outside leaves them unchanged. <b>SAVE</b> keeps your choices.</li>
+      <li>To change a talkgroup’s color, tap its name on the display or hold it in <b>SELECT TG</b>. Check the description under the name, choose one of eight <b>BACKLIGHT</b> colors and tap <b>SAVE</b>. A matching outline around the on/off button marks that choice in Select Talkgroups. Choose <b>Default</b> and save to remove just the color. The flag and alert tone are independent.</li>
+      <li><b>Hold a talkgroup</b> (about half a second) to give it <b>your own name</b>, an <b>alert tone</b> or a <b>flag</b>. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows <b>renamed</b> after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the <b>alert tone</b>: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the <b>flag</b>: Off or a color; it shows before the talkgroup's name in the history, Search and on the display. <b>CLEAR</b> removes the name, tone, flag and backlight color. <b>CANCEL</b>, Back or a tap outside leaves them unchanged. <b>SAVE</b> keeps your choices.</li>
     </ul>
 
+    <h3 id="g-signals">Signals and backlights</h3>
+    <ul>
+      <li>A bell beside the TGID shows up to two signal names. <b>+2</b> means two more are listed. Hold the display or a history row and scroll to <b>Signals</b> at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.</li>
+      <li>Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open <b>Settings → SIGNALS</b> below <b>UNIT NAMES/FLAGS</b>. Pick a color beside a signal to save it on this device. Choose <b>Default</b> to remove that override.</li>
+      <li>The first signal with an assigned color takes priority over the talkgroup color. Without either color, the usual day or Night mode backlight applies. <b>Screen backlight off</b> overrides both.</li>
+      <li>For a brief alert, check <b>Flicker signal color for 3 seconds</b>. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.</li>
+      <li>Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.</li>
+      <li>Missing a signal? Turn on <b>Show signal diagnostics</b> in <b>Settings → SIGNALS</b>, then reopen Call Details and scroll to the bottom. Look for missing patterns, a talkgroup filter or a different pattern type. For a frequency miss, compare the saved and expected tones with the allowed difference. Diagnostics are off by default.</li>
+    </ul>
     <h3 id="g-search">Search</h3>
     <p><b>Search controls</b></p>
     <ul>
@@ -424,15 +458,16 @@
       <li><b>Alert Tones off</b>: unticked at first. Tick it to silence every alert tone without losing which talkgroups and units have one.</li>
       <li><b>Fullscreen</b> on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.</li>
       <li><b>UNIT NAMES/FLAGS</b>: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. <b>ADD</b> names or flags a unit by its ID, even one that isn't on the display.</li>
+      <li><b>SIGNALS</b> sets signal colors, flicker and diagnostics. See Signals and backlights above.</li>
       <li><b>HISTORY COLUMNS</b> picks up to 5 fields (any number on a computer) for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use <b>▲▼</b> to set the order. <b>DEFAULTS</b> puts back time, name, unit names and length (on a computer: time, name, system, tag, TG, unit names and length). ✕ or back returns to Settings.</li>
       <li><b>BUTTON LAYOUT</b> lets you hold and drag a key. Hover over another key for half a second or release on it to swap them. DEFAULT restores the original order. SAVE keeps the layout on this device. CANCEL discards your edits.</li>
       <li><b>Maximum queue age</b> defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.</li>
       <li><b>Sleep timer</b> runs once for 1 to 1,440 minutes. Tap START, RESTART or CANCEL. When time runs out, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser blocks closing, a dark page replaces the scanner. A suspended browser may finish shutdown when it wakes. Reloading the scanner cancels the timer.</li>
       <li><b>BLOTTER URL</b> stores the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows <b>Blotter</b> and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.</li>
       <li><b>USER'S GUIDE</b> opens this guide. Tap a section in the contents to jump to it.</li>
-      <li><b>BACKUP SETTINGS</b> saves your settings, Select TG choices, scan lists, alert tones, unit names, talkgroup names, flags, button layout, columns, maximum queue age, saved searches and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file).</li>
+      <li><b>BACKUP SETTINGS</b> saves your settings, Select TG choices, scan lists, alert tones, unit names, talkgroup names, flags, talkgroup and signal colors, flicker and diagnostic settings, button layout, columns, maximum queue age, saved searches and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file).</li>
       <li><b>RESTORE SETTINGS</b> loads a backup on this device or another one. Review the contents and confirm to restart the app with those settings. Nothing is sent anywhere.</li>
-      <li><b>RESET APP</b> puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, talkgroup name, flag, saved radio name, the BLOTTER URL, the button layout, the columns, saved searches, maximum queue age and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.</li>
+      <li><b>RESET APP</b> puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, talkgroup name, flag, backlight color, signal preference, saved radio name, the BLOTTER URL, the button layout, the columns, saved searches, maximum queue age and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.</li>
       <li><b>REPORT AN ISSUE</b> opens ScannerPro’s GitHub Issues page.</li>
       <li>The information at the bottom shows the app and recorder versions, connection, access level, call store status and number of avoided talkgroups.</li>
     </ul>
@@ -489,6 +524,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.2.5-4"></script>
+<script type="module" src="app.js?v=1.3.0"></script>
 </body>
 </html>
