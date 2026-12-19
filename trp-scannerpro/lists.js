@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.2.4-6";
+import { entryKey } from "./engine.js?v=1.2.5-2";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.2.4-6";
+} from "./app.js?v=1.2.5-2";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;

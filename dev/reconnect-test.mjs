@@ -20,13 +20,14 @@ try {
     };
     scanner.toggleLiveFeed();
     scanner.togglePause();
-    scanner.overflowFrom = rec.history[0].record.start_time_ms;
+    const stored = (await query({limit: 10})).entries.find(e => !rec.history.some(x => x.path === e.path));
+    scanner._defer(stored);
     scanner._refill();
   });
   await page.waitForFunction(() => window.queries >= 2, null, { timeout: 10000 });
   await page.waitForFunction(async () => {
     const { scanner } = await import(document.querySelector('script[src*="app.js"]').src);
-    return scanner.queue.length > 0 && scanner.overflowFrom === null;
+    return scanner.queue.length > 0 && scanner._overflow.size === 0;
   });
   await page.waitForTimeout(1200);
   assert.equal(await page.evaluate(() => window.queries), 2);

@@ -56,7 +56,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   line to see everything about the recording: the call, the talkgroup, the radios that talked (with
   when each keyed up) and the system, with a tap on a radio or SEARCH THIS TALKGROUP to search, and
   DOWNLOAD for the audio.
-- Keys in default order: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, VOL +, ROTATE, SEARCH and VOL −. The status lights use red, green and amber.
+- Keys in default order: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, VOL +, ROTATE, SEARCH and VOL −. The status lights use red, green and yellow.
 - **Lock Keys** (hold PAUSE): every key does nothing but give a low error beep, and the display
   shows KEYS LOCKED, until PAUSE is held again.
 - **Scan lists**: save the talkgroups that are on under a name and switch between lists from
@@ -196,13 +196,14 @@ Choose **SAVE** to apply a name, alert tone or flag. **CANCEL** leaves everythin
 
 ### The queue
 
-The queue (Q on the display) holds up to 100 calls. When it's full, Q shows **Q:100+** and newer
-calls wait on the recorder instead. As the queue plays down, it's topped up from the calls TRP
-stored since it filled, oldest first. Talkgroup choices, holds and avoids apply to those calls too.
-While calls that waited in the queue are playing, the display shows a **QUEUE** flag and Q: blinks. Without TRP's call store
-turned on, only the recent calls the recorder sends the app can be pulled in.
+**Q** shows the total number of calls waiting on the scanner and in Search. For example,
+**Q:157** means 157 calls are waiting. The scanner keeps full details for up to 100 waiting calls
+and remembers the rest by recording path, so overlapping calls keep their place. It looks in
+recent history first and requests missing details from the recorder in batches. Without call
+storage, older recordings may be unavailable. The **QUEUE** flag and blinking Q show the queue
+playing down. Playback stays at your chosen speed.
 
-- The time to the left of **Q** is the age of the oldest waiting recording, measured from when it finished. Tap **Q** on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. With **+**, only the loaded calls are included in the estimates.
+- The time to the left of **Q** is the age of the oldest waiting recording, measured from when it finished. Tap **Q** on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. Totals include calls beyond the first 100. The scanner skips recordings that are no longer available and displays a notice.
 - **CATCH UP** ends replay or Search playback and resumes the queue at your selected speed.
 - **SKIP TO LAST 30 SEC** keeps the most recent 30 seconds of calls.
 - **CLEAR QUEUE** drops waiting calls and leaves the current recording alone.
@@ -225,12 +226,10 @@ While it runs:
 - With LIVE FEED off, double-tapping a history line plays only that call, LIVE FEED stays off, and
   the list stays where you scrolled it.
   Going back with REPLAY LAST still starts a run, but leaves LIVE FEED as it is (1.2.0).
-- With LIVE FEED on, new recordings join the queue meanwhile, and its light shows amber until queued
-  or live calls are playing again. With it off, nothing queues and playback stops after the newest call.
-- LIVE FEED ends the run and goes straight to the queue, then live. LIVE FEED stays on (its light
-  turns green), the queue is kept, and a PAUSE is ended too. Press it again to turn it off, which
+- With LIVE FEED on, new recordings join the queue. The light stays solid yellow until the last queued call finishes.
+- LIVE FEED ends the run and goes straight to the queue, then live. LIVE FEED turns on and PAUSE ends. Press it again to turn it off, which
   empties the queue as usual.
-- PAUSE stops where you are; new calls keep queuing. Press again to carry on.
+- PAUSE stops where you are. Calls queue even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on.
 - AVOID skips the call playing and leaves out that talkgroup's other calls in the run. Calls from
   talkgroups turned off, or outside HOLD SYS / HOLD TG, are left out too.
 - REPLAY LAST restarts the call playing, or steps further back with quick taps or a hold.
@@ -251,10 +250,10 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 
 | Key | What it does |
 |---|---|
-| LIVE FEED (light) | Green: new recordings are queued and played in order. Amber: LIVE FEED is on but new recordings are waiting, either because PAUSE is on (they stack up in the queue) because calls from the history are replaying, or because Search results are still playing after you closed Search. It turns green again once PAUSE is released or live and queued calls are playing again. Red: nothing new is queued unless PAUSE is on. Turned back on, calls stacked during PAUSE play first. During a replay from the history, a press goes straight to the queue, then live, instead of turning LIVE FEED off (it also ends a PAUSE); press again to turn it off. **Hold** LIVE FEED to open your **blotter** page in a new tab, once a BLOTTER URL is set in ⚙ Settings (the key then shows **Blotter**; with no address, a hold works like a tap). |
+| LIVE FEED (light) | Blinking yellow means a Search result is playing, even with Live Feed off. Solid yellow means Live Feed is on and playing queued calls, paused, replaying history or loading the queue. Green means caught up. Red means off. Tap to turn Live Feed on or off. Turning it off clears the queue. During Search playback or history replay, tap once to end playback, turn on Live Feed and play the oldest waiting call. New calls join the back of the queue. Tap again to turn Live Feed off. **Hold** LIVE FEED to open your **blotter** page in a new tab, once a BLOTTER URL is set in ⚙ Settings (the key then shows **Blotter**; with no address, a hold works like a tap). |
 | HOLD SYS (light) | Keep only calls on the displayed system. Tap again to release. Hold to toggle Screen backlight off. |
 | HOLD TG (light) | Keep only calls on the displayed talkgroup. Tap again to release. Hold to toggle Night mode. |
-| PAUSE (light) | Stops mid-call while the queue keeps filling. Press again to carry on where it stopped. **Hold** (about half a second) to **lock the keys**, so a pocket or a stray finger can't change anything: all 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep. The display shows **KEYS LOCKED** and PAUSE reads **Unlock Keys**. Hold PAUSE again to unlock. Settings, the history (double-tap) and the phone's own media controls still work. The lock is kept if the app is closed and opened again. |
+| PAUSE (light) | Green means paused. Red means PAUSE is off, even when nothing is playing. Pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged. **Hold** (about half a second) to **lock the keys**, so a pocket or a stray finger can't change anything: all 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep. The display shows **KEYS LOCKED** and PAUSE reads **Unlock Keys**. Hold PAUSE again to unlock. Settings, the history (double-tap) and the phone's own media controls still work. The lock is kept if the app is closed and opened again. |
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
 | SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen; this also leaves a loaded scan list. Avoids are left as they are. In the screen, **hold** a talkgroup to name it, give it an alert tone or flag it, and **LISTS** saves and loads scan lists. |
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
@@ -294,7 +293,7 @@ talkgroup with both a tag and a group is changed by either key.
 - **⚙ COLUMNS** sets the scroll speed (Slow, Normal or Fast), then the fields for the still line and the scrolling line. Choose up to five still fields on a phone and any number on a computer. The scrolling line takes any number, including Unit names. Tick fields and use ▲▼ to order them. DEFAULTS resets a line. Close with ✕ or Back. Your choices stay on this device.
 - **AUTOPLAY** plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.
 - **⟳** refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.
-- **Live Feed On** (green) or **Live Feed Off** (red) shows the listening state. Tap **Q** beside it to manage the queue.
+- **Live Feed On** (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or **Live Feed Off** (red) shows the listening state. Tap **Q** beside it to manage the queue.
 
 #### Filters
 
@@ -343,13 +342,15 @@ talkgroup with both a tag and a group is changed by either key.
 
 - Each line shows the date, time (hh:mm), name, system and length. The playing line scrolls with
   the date, full time (hh:mm:ss), length, name, TG number and system.
-- Tap **▶** or **double-tap** a line to play it. Search never changes LIVE FEED: when it's on, new calls queue while results play, and the queue and live follow them; when it's off, playback simply stops. Encrypted calls that weren't decrypted can't be played. Tap **■** to stop. With LIVE FEED on, that also turns **PAUSE** on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first: date, full time, length, name, TG number and system).
+- Tap **▶** or **double-tap** a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Encrypted calls that weren't decrypted can't be played.
+- The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows **Live Feed Off** in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.
+- Tap **■** to stop. With LIVE FEED on, that also turns **PAUSE** on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first: date, full time, length, name, TG number and system).
 - **Hold a result line** (about half a second) to filter by its talkgroup: the filters open, the
   line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in
   that system. Picking a different system clears the other system's talkgroups. Sliding the list
   isn't a hold.
 - **LOAD MORE** adds the next page of results.
-- If the Search screen is exited while results are playing, they carry on (then the queue and live, when LIVE FEED is on). Hold **SKIP NEXT** to jump 5 results ahead (or to the last one).
+- Closing or reopening Search leaves playback and PAUSE unchanged. Only results that start playing leave the live queue, including those played by AUTOPLAY. When Search finishes, the oldest waiting call plays first, including any interrupted live call. To return early, close Search and tap LIVE FEED. With Live Feed on, the light stays solid yellow through the last queued call, then turns green. New calls join the queue in order. Playback speed stays at your setting. Hold **SKIP NEXT** to jump 5 results ahead (or to the last one).
 
 ### Settings
 

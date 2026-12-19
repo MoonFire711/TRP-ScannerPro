@@ -1,36 +1,136 @@
-// The queue cap, without a browser: node dev/queue-cap-engine-test.mjs
-// Fills past 100 while paused, checks the missed calls are pulled in oldest first as it empties,
-// that a call arriving during a fetch isn't lost, and that it catches up and queues normally again.
+import { test } from "node:test";
+import assert from "node:assert/strict";
 import { Scanner, QUEUE_MAX } from "../trp-scannerpro/engine.js";
-const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
-const player = new EventTarget(); Object.assign(player, { play() {}, stop() { return 0; }, resume() {}, position: 0, duration: 0, playing: false, unlocked: true });
-const mem = new Map(); const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
-const all = []; // the recorder's call store
-let n = 0;
-const call = () => { n++; const e = { path: `c${n}`, record: { short_name: "s", talkgroup: 1, start_time_ms: 1e12 + n * 1000, start_time: 0 } }; all.push(e); return e; };
-let fetches = 0, late = null;
-const s = new Scanner({ player, urlFor: () => "", store, fetchSince: async (from) => {
-  fetches++;
-  const got = all.filter((e) => e.record.start_time_ms >= from);
-  if (late === "now") { late = call(); s.offer(late); } // arrives while the fetch is under way
-  await new Promise((r) => setTimeout(r, 5));
-  return got;
+
+function make(fetchBatch) {
+  const player = Object.assign(new EventTarget(), { play() {}, stop() { return 0; } });
+  const s = new Scanner({ player, store: null, urlFor: e => e.path, fetchBatch });
+  s.toggleLiveFeed();
+  s.togglePause();
+  return s;
+}
+const base = 1700000000000;
+const call = (id, start = id, end = id + 1) => ({ path: String(id), record: {
+  short_name: "s", talkgroup: 1, start_time_ms: base + start * 1000,
+  stop_time_ms: base + end * 1000, call_length: end - start, srcList: [{ src: id }]
 } });
-s.toggleLiveFeed(); s.togglePause();
-for (let i = 0; i < 130; i++) s.offer(call());
-ok("capped at 100", s.queue.length === QUEUE_MAX, s.queue.length);
-ok("overflow remembered from call 101", s.overflowFrom === 1e12 + 101 * 1000);
-for (let i = 0; i < 10; i++) s.skip();
-await new Promise((r) => setTimeout(r, 50));
-ok("topped up to 100", s.queue.length === QUEUE_MAX, s.queue.length);
-ok("in time order with nothing skipped", s.queue.every((e, i) => e.path === `c${11 + i}`), `${s.queue[0].path}..${s.queue.at(-1).path}`);
-ok("still catching up from call 111", s.overflowFrom === 1e12 + 111 * 1000);
-late = "now";
-for (let i = 0; i < 40; i++) s.skip();
-await new Promise((r) => setTimeout(r, 80));
-ok("caught up", s.overflowFrom === null, String(s.overflowFrom));
-ok("a call arriving during the fetch is queued", s.queue.at(-1).path === late.path, s.queue.at(-1).path);
-ok("all of them, in order", s.queue.every((e, i) => e.path === `c${51 + i}`), `${s.queue.length}: ${s.queue[0].path}..${s.queue.at(-1).path}`);
-const next = call(); s.offer(next);
-ok("then calls queue straight away", s.queue.at(-1) === next, s.queue.length);
-ok("fetched only when there was room", fetches <= 6, fetches);
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const fill = s => { for (let i = 1; i <= QUEUE_MAX; i++) s.offer(call(i)); };
+
+test("out-of-order starts, equal timestamps and arrivals during refill play once in arrival order", async () => {
+  const overflow = [call(101,105,108),call(102,101,115),call(103,101,116),call(104,116,117)];
+  let requests = 0;
+  const s = make(async batch => {
+    requests++;
+    if (requests === 1) s.offer(overflow[3]);
+    return [call(99), ...overflow.toReversed(), call(999), overflow[0]];
+  });
+  fill(s);
+  assert.equal(s.waitingCount,100);
+  for (const e of overflow.slice(0,3)) s.offer(e);
+  s.offer(overflow[0]);
+  assert.equal(s.waitingCount,103);
+  assert.equal(s.queue.length,100);
+  assert.equal(s._overflow.get("102").record.srcList,undefined);
+  for (let i = 0; i < 24; i++) s.skip();
+  assert.equal(requests,0);
+  s.skip();
+  await flush();
+  assert.equal(s.waitingCount,79);
+  assert.deepEqual([...s.waitingEntries()].slice(-4).map(e => e.path),["101","102","103","104"]);
+  s.togglePause();
+  for (let i = 26; i <= 104; i++) {
+    assert.equal(s.current.entry.path,String(i));
+    assert.equal(s.current.entry.record.srcList[0].src,i);
+    s.skip();
+    await flush();
+  }
+  assert.equal(s.waitingCount,0);
+  assert.equal(s.current,null);
+  assert.equal(requests,2);
+  s.offer(call(105));
+  assert.equal(s.current.entry.path,"105");
+});
+
+test("10,150 calls drain in 402 bounded batches without duplicates or repeated backlog downloads", async () => {
+  let requests = 0, returned = 0, largest = 0;
+  const s = make(async batch => {
+    requests++;
+    largest = Math.max(largest,batch.length);
+    returned += batch.length;
+    return batch.map(e => call(Number(e.path))).reverse();
+  });
+  for (let i=1; i<=10150; i++) s.offer(call(i));
+  s.offer(call(101));
+  assert.equal(s.waitingCount,10150);
+  assert.equal(s.queue.length,100);
+  assert.equal(requests,0);
+  s.togglePause();
+  for (let i=1; i<=10150; i++) {
+    assert.equal(s.current.entry.path,String(i));
+    assert.ok(s.queue.length <= QUEUE_MAX);
+    assert.equal(s.waitingCount,10150-i);
+    s.skip();
+    if (i%25===0) await flush();
+  }
+  assert.deepEqual({requests,returned,largest},{requests:402,returned:10050,largest:25});
+});
+
+test("age limits, disabled talkgroups and expired recordings update both parts of the queue", async () => {
+  const s = make(async batch => batch.filter(e=>e.path!=="125"));
+  const warnings = [];
+  s.onError = message => warnings.push(message);
+  fill(s);
+  for (let i=101;i<=125;i++) {
+    const e = call(i);
+    e.record.talkgroup = i%2 ? 2 : 3;
+    s.offer(e);
+  }
+  s.setEnabled(["s:3"],false);
+  assert.equal(s.waitingCount,113);
+  s.maxAge = 30;
+  const now = Date.now;
+  try {
+    Date.now = () => base + 142000;
+    s.pruneQueue();
+    assert.equal(s.oldestWaiting,base + 112000);
+    assert.equal(s.waitingCount,8);
+    await flush();
+    assert.equal(s.waitingCount,7);
+    assert.equal(warnings.length,1);
+  } finally { Date.now = now; }
+});
+
+test("Search excludes its results and returns interrupted live playback without exceeding 100", async () => {
+  const s = make(async batch => batch);
+  fill(s);
+  s.togglePause();
+  for (let i=101;i<=135;i++) s.offer(call(i));
+  s.playSearchFrom([call(120)],0);
+  assert.equal(s.queue.length,100);
+  assert.equal(s.waitingCount,134);
+  assert.deepEqual([...s.waitingEntries()].map(e=>e.path),
+    Array.from({length:135},(_,i)=>String(i+1)).filter(path=>path!=="120"));
+  s.stopListening();
+  assert.equal(s.waitingCount,0);
+});
+
+test("a pause-only backlog beyond 100 resumes in order and keeps accepting calls", async () => {
+  const s = make(async batch => batch);
+  s.stopListening();
+  s.togglePause();
+  for (let i = 1; i <= 132; i++) s.offer(call(i));
+  assert.equal(s.liveFeed, false);
+  assert.equal(s.waitingCount, 132);
+  s.togglePause();
+  assert.equal(s.liveFeed, true);
+  s.offer(call(133));
+  for (let i = 1; i <= 133; i++) {
+    assert.equal(s.current.entry.path, String(i));
+    assert.equal(s.liveWaiting, true);
+    s.player.dispatchEvent(new Event("ended"));
+    await flush();
+  }
+  assert.equal(s.waitingCount, 0);
+  assert.equal(s.liveWaiting, false);
+});

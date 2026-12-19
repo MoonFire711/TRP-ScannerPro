@@ -5,26 +5,26 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.2.4-6";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.4-6";
-import { StreamPlayer } from "./player.js?v=1.2.4-6";
+import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.2.5-2";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.2.5-2";
+import { StreamPlayer } from "./player.js?v=1.2.5-2";
 import {
-  callsSince, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.2.4-6";
+  queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
+} from "./search.js?v=1.2.5-2";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.2.4-6";
+} from "./layout.js?v=1.2.5-2";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.2.4-6";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.2.4-6";
-import { initCodes, openCodes } from "./codes.js?v=1.2.4-6";
+} from "./lists.js?v=1.2.5-2";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.2.5-2";
+import { initCodes, openCodes } from "./codes.js?v=1.2.5-2";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.2.4-6";
+} from "./settings.js?v=1.2.5-2";
 
-const VERSION = "1.2.4";
+const VERSION = "1.2.5";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -260,7 +260,7 @@ const scanner = new Scanner({
     if (document.visibilityState === "hidden") checkIdle();
   },
   onError: (m) => toast(m),
-  fetchSince: callsSince,
+  fetchBatch: queuedCalls,
   leadFor: (e) => {
     const t = alertToneFor(e);
     return t ? toneBuffer(t) : null;
@@ -486,7 +486,7 @@ function backlightOn() {
     return true;
   }
   const ms = Number(backlightTimeout) * 1000;
-  if (wasPlaying && !playing && !scanner.queue.length && ms > 0) {
+  if (wasPlaying && !playing && !scanner.waitingCount && ms > 0) {
     afterglowUntil = Date.now() + ms;
     clearTimeout(afterglowTimer);
     afterglowTimer = setTimeout(() => {
@@ -553,17 +553,18 @@ function draw() {
   }
   setText("link", !rec.connected ? "NO LINK" : rec.phase.phase !== "running" ? "REC IDLE" : "");
   // "+": the queue was full and more calls are waiting to be pulled in as it empties.
-  const q = `Q:${scanner.queue.length}${scanner.overflowFrom != null ? "+" : ""}`;
+  const q = `Q:${scanner.waitingCount}`;
   setText("queue", q);
   showQueueAge();
   setText("searchQueue", q);
   // Q: blinks while queued calls are playing down; steady when it's empty or nothing plays from it.
-  const draining = !!scanner.current?.queued && !scanner.paused && scanner.queue.length > 0;
+  const draining = !!scanner.current?.queued && !scanner.paused && scanner.waitingCount > 0;
   $("queue").classList.toggle("draining", draining);
   $("searchQueue").classList.toggle("draining", draining);
-  // Search's LIVE FEED label (1.2.0), left of Q: green "Live Feed On", red "Live Feed Off".
+  // Match the Search label to the live key, even while the panel is hidden.
   setText("searchLive", scanner.liveFeed ? "Live Feed On" : "Live Feed Off");
   $("searchLive").classList.toggle("on", scanner.liveFeed);
+  $("searchLive").classList.toggle("waiting", scanner.liveWaiting);
 
   if (r) {
     setText("system", systemLabel(r.short_name));
@@ -768,15 +769,13 @@ function glide(wrap, to, ms) {
 }
 
 // on: true (green), false (red) or "some" (amber, as in Select Talkgroups).
-function led(act, on) {
+function led(act, on, blink = false) {
   const el = document.querySelector(`[data-act="${act}"] .led`);
-  if (el) el.className = `led ${on === "some" ? "some" : on ? "on" : "off"}`;
+  if (el) el.className = blink ? "led some searching" : `led ${on === "some" ? "some" : on ? "on" : "off"}`;
 }
 function drawKeys() {
-  // LIVE FEED goes amber while PAUSE holds playback and new calls stack in the queue, while
-  // calls from the history replay, and while search results play on with Search closed; green again once live or queued calls play.
-  const waiting = scanner.paused || scanner.current?.from === "replay" || (scanner.current?.from === "search" && $("searchPanel").hidden);
-  led("live", scanner.liveFeed && waiting ? "some" : scanner.liveFeed);
+  led("live", scanner.liveWaiting ? "some" : scanner.liveFeed,
+    scanner.current?.from === "search" && !scanner.paused);
   led("holdSys", !!scanner.holdSys);
   led("holdTg", !!scanner.holdTg);
   led("pause", scanner.paused);

@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.5]
+
+- Q and the queue summary include all known waiting calls, even above 100.
+  Overlapping calls keep their place. Refills reuse recent recordings before
+  requesting missing details in batches.
+- Closing or reopening Search keeps your place, even when paused. Only
+  results that start playing leave the live queue.
+- The LIVE FEED key blinks yellow during Search playback, even when Search
+  shows Live Feed Off in red. Pause a result and the blinking stops. The
+  light stays yellow with Live Feed on or red with it off.
+- Finish Search or tap LIVE FEED during playback to return to waiting calls,
+  oldest first, at your selected speed. With Live Feed on, the light stays
+  yellow through the last queued call, then turns green.
+- PAUSE collects calls even with Live Feed off. Resuming turns Live Feed on
+  if calls are waiting. With an empty queue, its setting stays the same.
+
 ## [1.2.4]
 
 - The talkgroup description wraps onto a second line and ends with ... when needed.

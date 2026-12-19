@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { Scanner, SEEN_MAX } from "../trp-scannerpro/engine.js";
 
 const call = (id) => ({ path: String(id), record: { start_time_ms: id, short_name: "s", talkgroup: 1 } });
-function scanner(fetchSince) {
+function scanner(fetchBatch) {
   const player = Object.assign(new EventTarget(), { play() {}, stop() { return 0; } });
-  return new Scanner({ player, store: null, urlFor: (e) => e.path, fetchSince });
+  return new Scanner({ player, store: null, urlFor: (e) => e.path, fetchBatch });
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -54,7 +54,7 @@ test("empty queue backs off, reconnect resumes, live off cancels retries", async
     return [call(1)];
   });
   s.toggleLiveFeed();
-  s.overflowFrom = 1;
+  s._defer(call(1));
   s._kick();
   await flush();
   for (const seconds of [1, 2, 4, 8, 16, 30, 30]) {
@@ -73,12 +73,12 @@ test("empty queue backs off, reconnect resumes, live off cancels retries", async
   assert.equal(s.current.entry.path, "1");
   assert.equal(s._retryMs, 1000);
   offline = true;
-  s.overflowFrom = 2;
+  s._defer(call(2));
   s.skip();
   await flush();
   s.toggleLiveFeed();
   const n = attempts;
   t.mock.timers.tick(60000);
   assert.equal(attempts, n);
-  assert.equal(s.overflowFrom, null);
+  assert.equal(s.waitingCount, 0);
 });

@@ -1,49 +1,41 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { completedMs, entryKey } from "./engine.js?v=1.2.4-6";
-import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.2.4-6";
-import { openSheet, closeSheet } from "./lists.js?v=1.2.4-6";
-
-function waiting() {
-  let oldest = Infinity, seconds = 0;
-  for (const e of scanner.queue) {
-    oldest = Math.min(oldest, completedMs(e));
-    seconds += Number(e.record.call_length) || 0;
-  }
-  return { oldest, seconds, more: scanner.overflowFrom != null };
-}
+import { entryKey } from "./engine.js?v=1.2.5-2";
+import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.2.5-2";
+import { openSheet, closeSheet } from "./lists.js?v=1.2.5-2";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
 }
 
 export function showQueueAge() {
-  const { oldest, seconds, more } = waiting();
+  const oldest = scanner.oldestWaiting;
   const age = Number.isFinite(oldest) ? dur((Date.now() - oldest) / 1000) : "";
   setText("queueAge", age);
-  const label = "Playback queue, " + scanner.queue.length + (more ? " or more" : "") +
+  const label = "Playback queue, " + scanner.waitingCount +
     (age ? ", oldest waiting " + age : "");
   if ($("queueBtn").getAttribute("aria-label") !== label) $("queueBtn").setAttribute("aria-label", label);
   if (!$("queueTotals")) return;
   const groups = new Map();
-  for (const e of scanner.queue) {
+  let seconds = 0;
+  for (const e of scanner.waitingEntries()) {
+    seconds += Number(e.record.call_length) || 0;
     const key = entryKey(e);
     const item = groups.get(key) ?? { name: tgName(e.record), system: e.record.short_name, count: 0 };
     item.count++;
     groups.set(key, item);
   }
   const row = (title, value) => `<div class="dt-row"><span>${esc(title)}</span><b>${esc(String(value))}</b></div>`;
-  const html = row("Waiting recordings", scanner.queue.length + (more ? "+" : "")) +
-    row("Estimated playback", dur(Math.ceil(seconds / speed)) + (more ? "+" : "")) +
+  const html = row("Waiting recordings", scanner.waitingCount) +
+    row("Estimated playback", dur(Math.ceil(seconds / speed))) +
     row("Oldest finished", age ? hms(new Date(oldest)) : "—") + row("Time behind", age || "—") +
-    (more ? '<p class="panel-note">More calls on the recorder. Times and groups cover loaded calls only.</p>' : "") +
     (groups.size ? '<div class="dt-head">WAITING BY TALKGROUP</div>' : "");
   const groupRows = [...groups.values()].sort((a,b) => b.count - a.count).map(g => row(g.name + " · " + systemLabel(g.system), g.count)).join("");
   const list = $("queueGroups");
   if (list.innerHTML !== groupRows) list.innerHTML = groupRows;
   const totals = $("queueTotals");
   if (totals.innerHTML !== html) totals.innerHTML = html;
-  $("catchQueue").disabled = $("clearQueue").disabled = !scanner.queue.length && !more;
+  $("catchQueue").disabled = $("clearQueue").disabled = !scanner.waitingCount;
 }
 
 function openQueue(event) {

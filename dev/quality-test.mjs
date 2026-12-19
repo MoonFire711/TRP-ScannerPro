@@ -48,7 +48,7 @@ try {
       const tower = rect("#qualityBtn svg").left;
       for (const [time, age, q, pct] of [
         ["00:00:00", "", "Q:0", "—"], ["11:11:11", "0:01", "Q:9", "5%"],
-        ["23:59:59", "123:45", "Q:100+", "100%"], ["12:34:56", "12:34", "Q:42", "99.6%"]
+        ["23:59:59", "123:45", "Q:1234", "100%"], ["12:34:56", "12:34", "Q:42", "99.6%"]
       ]) {
         for (const [id, value] of Object.entries({clock: time, queueAge: age, queue: q, qualityPct: pct}))
           document.getElementById(id).textContent = value;

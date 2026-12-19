@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.2.4-6">
+<link rel="stylesheet" href="style.css?v=1.2.5-2">
 </head>
 <body>
 <div id="app">
@@ -302,9 +302,9 @@
 
     <h3 id="g-display">Display</h3>
     <ul>
-      <li>From the top: the clock, recording quality and Q: (calls waiting in the queue, up to 100; <b>Q:100+</b> means more are waiting and will be pulled in, oldest first, as the queue plays down; Q: blinks while queued calls are playing down), the system, the tag with any speed or connection message on the right, the talkgroup name and description, TGID on the right, the unit name on the left with a larger UID below TGID, the frequency (labeled <b>FREQ</b>, or <b>F</b> where the line is too narrow), the talk time, and when the call was recorded.</li>
+      <li>From the top: the clock, recording quality and Q: (all calls waiting, even above 100. Q blinks as queued calls play), the system, the tag with any speed or connection message on the right, the talkgroup name and description, TGID on the right, the unit name on the left with a larger UID below TGID, the frequency (labeled <b>FREQ</b>, or <b>F</b> where the line is too narrow), the talk time, and when the call was recorded.</li>
       <li>Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.</li>
-      <li>The time to the left of <b>Q</b> is the age of the oldest waiting recording, measured from when it finished. Tap <b>Q</b> on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. With <b>+</b>, only the loaded calls are included in the estimates.</li>
+      <li>The time to the left of <b>Q</b> is the age of the oldest waiting recording, measured from when it finished. Tap <b>Q</b> on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. Totals include calls beyond the first 100. The scanner skips recordings that are no longer available and displays a notice.</li>
       <li><b>CATCH UP</b> ends replay or Search playback and resumes the queue at your selected speed.</li>
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
       <li><b>CLEAR QUEUE</b> drops waiting calls and leaves the current recording alone.</li>
@@ -326,16 +326,16 @@
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
       <li><b>Hold</b> a line (about half a second) to see everything about that recording in a box. <b>Call:</b> date, start and end time, length, frequency, emergency and encrypted. <b>Talkgroup:</b> its number (with hex), alpha tag, description, tag and group, the talkgroups patched with it, and your name, alert tone and flag when you've set them. <b>Units:</b> each radio that talked, by ID, with the recorder's name, your name and flag, and when it keyed up in the call (0:00, 0:07). <b>System:</b> name, short name, site and type. <b>Recording quality:</b> Available readings include voice quality, clean voice percentage, signal strength, noise floor, SNR, frequency error, voice frames, bad frames, corrected bit errors, site and receiver ID. Tap a radio to search its calls, or <b>SEARCH THIS TALKGROUP</b> for the talkgroup's. <b>DOWNLOAD</b> saves the audio; if the recorder has already deleted that call's audio, it says so. <b>CLOSE</b>, back or a tap outside the box closes it.</li>
       <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
-      <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, nothing queues and playback stops after the newest call. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
+      <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, calls queue only while paused. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
 
     <h3 id="g-keys">Keys</h3>
     <p>The keys are listed from left to right, one row at a time, in the default layout. Use <b>Settings → BUTTON LAYOUT</b> to rearrange them.</p>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn the live feed on or off. On, new calls are queued and played in order. Off, nothing new is queued and the queue is emptied.  This stops the call playing (Search results keep playing). During a replay from the history, a tap instead leaves the history and plays the queue, then live (it also ends a PAUSE); LIVE FEED stays on and the queue is kept. Tap again to turn it off.<br><b>Hold:</b> open your blotter page (or any page you set) in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). On an iPhone or iPad, the hold shows an <b>OPEN BLOTTER</b> button for 5 seconds instead: tap it to open the page in Safari (iOS opens a page only from a tap). With no address set, holding LIVE FEED works like a tap.</dd>
+      <dt>LIVE FEED</dt><dd><b>Tap:</b> turn Live Feed on or off. Turning it off clears the queue. During Search playback or history replay, tap once to end playback, turn on Live Feed and play the oldest waiting call. New calls join the back of the queue. Tap again to turn Live Feed off.<br><b>Hold:</b> open your blotter page (or any page you set) in a new tab, once a <b>BLOTTER URL</b> is set in Settings (the key then shows <b>Blotter</b>). On an iPhone or iPad, the hold shows an <b>OPEN BLOTTER</b> button for 5 seconds instead: tap it to open the page in Safari (iOS opens a page only from a tap). With no address set, holding LIVE FEED works like a tap.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> turn the screen backlight off or on (the same as Screen backlight off in Settings): while it's off, the display stays unlit during calls, and the playing line in the history and Search takes the unlit display's color. The choice is remembered.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The key shows <b>Day / Night</b>, and <b>Night mode</b> in Settings does the same. The choice is remembered.</dd>
-      <dt>PAUSE</dt><dd><b>Tap:</b> stop mid-call while new calls keep stacking in the queue. Tap again to carry on where it stopped. PAUSE works with LIVE FEED off too: new calls still stack in the queue, and tapping PAUSE again plays them one by one.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
+      <dt>PAUSE</dt><dd><b>Tap:</b> pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
       <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.  Multiple talkgroups can be avoided at a time.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
       <dt>SELECT TG</dt><dd><b>Tap:</b> open Select Talkgroups screen to choose which talkgroups play. Choices are remembered.<br><b>Hold:</b> turn every talkgroup back on without opening the Select Talkgroup screen. This also leaves a loaded scan list.</dd>
       <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. LIVE FEED is left as it is: when it's off, playback stops after the newest call.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
@@ -352,9 +352,9 @@
     <table class="guide-lights">
       <tr><th>Light</th><th><i class="sw red"></i> Red</th><th><i class="sw green"></i> Green</th><th><i class="sw yellow"></i> Yellow</th></tr>
       <tr><td>Dot by ⚙</td><td>Not connected to the recorder</td><td>Connected</td><td></td></tr>
-      <tr><td>LIVE FEED</td><td>Off</td><td>On, and live or queued calls are playing</td><td>On, but new calls are waiting: PAUSE is on, the history is replaying, or Search results are still playing after Search was closed</td></tr>
+      <tr><td>LIVE FEED</td><td>Off</td><td>Caught up and ready for or playing live calls</td><td>Blinking during Search playback, even with Live Feed off. Solid with Live Feed on while playing queued calls, paused, replaying history or loading the queue</td></tr>
       <tr><td>HOLD SYS, HOLD TG</td><td>Not holding</td><td>Holding</td><td></td></tr>
-      <tr><td>PAUSE</td><td>Playing</td><td>Paused</td><td></td></tr>
+      <tr><td>PAUSE</td><td>Off, even when idle</td><td>Paused</td><td></td></tr>
       <tr><td>AVOID</td><td>The talkgroup on screen isn't avoided</td><td>It's avoided</td><td></td></tr>
       <tr><td>SELECT TG</td><td>Every talkgroup is on</td><td></td><td>Some talkgroups are turned off</td></tr>
     </table>
@@ -381,7 +381,7 @@
       <li><b>⚙ COLUMNS</b> sets the scroll speed (Slow, Normal or Fast), then the fields for the still line and the scrolling line. Choose up to five still fields on a phone and any number on a computer. The scrolling line takes any number, including Unit names. Tick fields and use ▲▼ to order them. DEFAULTS resets a line. Close with ✕ or Back. Your choices stay on this device.</li>
       <li><b>AUTOPLAY</b> plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.</li>
       <li><b>⟳</b> refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.</li>
-      <li><b>Live Feed On</b> (green) or <b>Live Feed Off</b> (red) shows the listening state. Tap <b>Q</b> beside it to manage the queue.</li>
+      <li><b>Live Feed On</b> (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or <b>Live Feed Off</b> (red) shows the listening state. Tap <b>Q</b> beside it to manage the queue.</li>
     </ul>
     <p><b>Filters</b></p>
     <ul>
@@ -402,10 +402,12 @@
     </ul>
     <p><b>Results</b></p>
     <ul>
-      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it. Search never changes LIVE FEED: when it's on, new calls queue while results play, and the queue and live follow them; when it's off, playback simply stops. Encrypted calls that weren't decrypted can't be played. Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. Starting another line turns PAUSE off again. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first: date, full time, length, name, TG number and system).</li>
+      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Encrypted calls that weren't decrypted can't be played.</li>
+      <li>The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows <b>Live Feed Off</b> in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.</li>
+      <li>Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first: date, full time, length, name, TG number and system).</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
       <li><b>LOAD MORE</b> adds the next page of results.</li>
-      <li>If the Search screen is exited while results are playing, they carry on (then the queue and live, when LIVE FEED is on). Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
+      <li>Closing or reopening Search leaves playback and PAUSE unchanged. Only results that start playing leave the live queue, including those played by AUTOPLAY. When Search finishes, the oldest waiting call plays first, including any interrupted live call. To return early, close Search and tap LIVE FEED. With Live Feed on, the light stays solid yellow through the last queued call, then turns green. New calls join the queue in order. Playback speed stays at your setting. Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
     </ul>
 
     <h3 id="g-settings">Settings</h3>
@@ -453,7 +455,7 @@
       <li>On Android, the back button or back swipe on the main screen closes the app and stops playback, even with LIVE FEED on. To keep ScannerPro playing in the background, use the Home button or switch to another app instead.</li>
       <li>While a call plays, the lock screen and anywhere else your phone shows what's playing list the <b>talkgroup</b> as the title, the <b>radio talking</b> as the artist (its name, yours or the recorder's; the talkgroup's tag when the radio has no name) and the <b>system</b> as the album. The artist changes as different radios talk.</li>
       <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST, while the app is playing or LIVE FEED is on.</li>
-      <li>The lock-screen <b>pause</b> button works as <b>PAUSE</b>: the call stops and new calls keep stacking in the queue, and the button turns to <b>play</b>; press it to carry on. A headset's play/pause button does the same, and unplugging earphones, a Bluetooth headset dropping off or another app starting to play also pause ScannerPro.</li>
+      <li>The lock-screen <b>pause</b> button works as <b>PAUSE</b>: the call pauses and new calls queue even with LIVE FEED off, and the button turns to <b>play</b>; press it to carry on. A headset's play/pause button does the same, and unplugging earphones, a Bluetooth headset dropping off or another app starting to play also pause ScannerPro.</li>
       <li>With the screen off or another app in front, ScannerPro keeps playing new calls as they come in while LIVE FEED is on.</li>
       <li>For playback to keep going with the screen off on Android, set your browser's battery use to <b>Unrestricted</b> (Settings → Apps → your browser → Battery) otherwise your app may close.  This can cause higher battery usage.</li>
       <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.  On iPhone, use the share option to save the app to your home screen.</li>
@@ -487,6 +489,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.2.4-6"></script>
+<script type="module" src="app.js?v=1.2.5-2"></script>
 </body>
 </html>

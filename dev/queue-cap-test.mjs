@@ -1,21 +1,41 @@
-import { chromium } from "playwright"; // npm install playwright
-// The queue holds 100 calls. Past that, Q shows "100+" and nothing is lost: as the queue empties it's
-// topped up from the recorder's stored calls, oldest first. Run the mock with calls coming fast:
-//   EVERY=120 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
-const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true })).newPage();
-const errs=[]; p.on("pageerror", e=>errs.push(e.message));
-const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
-const q = () => p.textContent("#queue");
-await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(800);
-await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
-await p.tap('[data-act="pause"]'); // stack calls up
-await p.waitForFunction(() => document.getElementById("queue").textContent === "Q:100+", null, { timeout: 60000 });
-ok("queue stops at 100 and shows +", (await q()) === "Q:100+");
-await p.waitForTimeout(3000);
-ok("still 100+ as more come in", (await q()) === "Q:100+", await q());
-for (let i = 0; i < 10; i++) { await p.tap('[data-act="skip"]'); await p.waitForTimeout(80); } // drops the next queued call while paused
-await p.waitForTimeout(1500);
-ok("topped back up from stored calls", (await q()) === "Q:100+", await q());
-ok("no page errors", !errs.length, errs.join("; "));
-await b.close();
+// Run the mock with EVERY=120. Exercise real concluded events while paused.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+try {
+  const p = await browser.newPage({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true });
+  const errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  await p.goto(process.env.URL ?? "http://localhost:8099/");
+  await p.waitForFunction(async () => {
+    window.app = await import(document.querySelector('script[src*="app.js"]').src);
+    return app.rec.connected;
+  });
+  await p.tap('[data-act="live"]');
+  await p.tap('[data-act="pause"]');
+  await p.waitForFunction(() => app.scanner.waitingCount >= 130);
+  const before = await p.evaluate(() => {
+    const { scanner, rec, draw } = app;
+    const query = rec.queryCalls.bind(rec);
+    window.queries = 0;
+    rec.queryCalls = q => { window.queries++; return query(q); };
+    draw();
+    return [scanner.waitingCount,scanner.queue.length,document.getElementById("queue").textContent,
+      document.getElementById("searchQueue").textContent];
+  });
+  assert.deepEqual(before.slice(1),[100,"Q:"+before[0],"Q:"+before[0]]);
+  await p.evaluate(() => { for(let i=0;i<26;i++) app.scanner.skip(); });
+  await p.waitForFunction(() => app.scanner.queue.length >= 99 && app.scanner._overflow.size > 0);
+  assert.equal(await p.evaluate(() => window.queries),0);
+  await p.tap("#queueBtn");
+  const totals = await p.evaluate(() => {
+    const {scanner,draw} = app;
+    draw();
+    return [scanner.waitingCount, document.querySelector("#queueTotals b").textContent,
+      [...document.querySelectorAll("#queueGroups b")].reduce((n,b)=>n+Number(b.textContent),0)];
+  });
+  assert.deepEqual(totals,[totals[0],String(totals[0]),totals[0]]);
+  await p.tap("#clearQueue");
+  assert.deepEqual(errors,[]);
+  console.log("PASS live arrivals, both counters, 100 full records, queue totals, recent-history refill without queries");
+} finally { await browser.close(); }

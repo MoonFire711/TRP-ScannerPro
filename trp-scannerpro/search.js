@@ -1,14 +1,14 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { openSheet, closeSheet } from "./lists.js?v=1.2.4-6";
+import { openSheet, closeSheet } from "./lists.js?v=1.2.5-2";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.2.4-6";
+} from "./app.js?v=1.2.5-2";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, STILL_MAX, HIST_MAX, COL_DEFAULTS, COL_MAX, cols;
@@ -137,7 +137,7 @@ function openSearch() {
   // Except while a run through the results is still playing (1.2.0): the list stays as it was, so
   // it shows what will play; the first opening after the run ends (or ■) loads it afresh.
   lastMarked = null;
-  if (scanner.search && search && !fresh) drawResults();
+  if ((scanner.search || scanner.current?.from === "search") && search && !fresh) drawResults();
   else runSearch();
   fresh = false;
 }
@@ -452,20 +452,30 @@ function unitNameHit(f, r) {
   return (r.srcList ?? []).some((x) => ids.has(unitKey(r.short_name, x.src)) || f.unitIds.includes(x.src) || (x.tag && lists.some((words) => words.every((w) => x.tag.toLowerCase().includes(w)))));
 }
 
-// The recorder's stored calls that started at or after `from` (ms), for topping up the queue after
-// it was full. Without a call store, the recent calls the recorder sent are all there is.
-async function callsSince(from) {
-  if (!rec.capabilities.includes("calls")) return rec.history.filter((e) => startMs(e) >= from);
-  const out = [];
-  let cursor;
-  for (let page = 0; page < 20; page++) {
-    const res = await queryCalls({ from, limit: 500, ...(cursor ? { cursor } : {}) });
-    if (res.error) throw new Error(res.error);
-    out.push(...res.entries);
-    cursor = res.next;
-    if (!cursor) break;
+// Reuse the client's recent calls before asking TRP for a small time range.
+// A range may include other talkgroups and simultaneous calls. Only return
+// requested paths, and stop paging as soon as they have all been found.
+async function queuedCalls(batch, cancelled) {
+  const missing = new Map(batch.map(e => [e.path, startMs(e)]));
+  const found = [];
+  for (const e of rec.history) {
+    if (missing.delete(e.path)) found.push(e);
+    if (!missing.size) return found;
   }
-  return out;
+  if (!rec.connected) throw new Error("Recorder disconnected");
+  if (!rec.capabilities.includes("calls")) return found;
+  const from = Math.min(...missing.values());
+  const to = Math.max(...missing.values()) + 1; // exclusive, including identical start times
+  let cursor;
+  do {
+    if (cancelled()) return [];
+    const res = await queryCalls({ from, to, limit: 500, ...(cursor ? { cursor } : {}) });
+    if (res.error) throw new Error(res.error);
+    for (const e of res.entries) if (missing.delete(e.path)) found.push(e);
+    if (res.next && res.next === cursor) throw new Error("Repeated call-store cursor");
+    cursor = res.next;
+  } while (missing.size && cursor);
+  return found;
 }
 
 async function fetchMatches(f, cursor, want, maxPages) {
@@ -687,7 +697,13 @@ function markSearchPlaying() {
     if (on) startRowScroll(tr);
     else stopRowScroll(tr);
     const b = tr.querySelector("button.play-btn");
-    if (b) b.textContent = on ? "■" : "▶";
+    if (b) {
+      const symbol = on ? "■" : "▶";
+      if (b.textContent !== symbol) {
+        b.textContent = symbol;
+        b.setAttribute("aria-label", on ? "Stop" : "Play");
+      }
+    }
   }
   lastMarked = now;
   if (now) searchStarted = false;
@@ -1190,6 +1206,6 @@ function initSearch() {
 }
 
 export {
-  callsSince, cellHtml, COL, cols, drawResults, fillSites, form, initSearch, markSearchPlaying,
+  queuedCalls, cellHtml, COL, cols, drawResults, fillSites, form, initSearch, markSearchPlaying,
   openSearch, search, searchFor, startMs
 };

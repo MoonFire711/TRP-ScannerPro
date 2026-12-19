@@ -68,13 +68,16 @@ await openCols(); await p.click(row("strip","unitNames") + " input"); await clos
 await p.tap('#results tr[data-i="6"] button.play-btn'); await p.waitForTimeout(1200); // an older line, so the run lasts
 const strip3 = await p.$eval('#results tr.now .strip-run span', s => s.textContent);
 ok("strip has unit names", /Unit 12/.test(strip3), strip3);
-ok("LIVE FEED stays off while search plays (1.2.0)", (await p.$eval('[data-act="live"] .led', l => l.className)) === "led off" && (await p.textContent("#searchLive")) === "Live Feed Off");
-// LIVE FEED on (Search closed to reach the key): the label turns green, the run plays on, and reopening
+ok("LIVE FEED stays off while search plays (1.2.0)", (await p.$eval('[data-act="live"] .led', l => l.className)) === "led some searching" && (await p.textContent("#searchLive")) === "Live Feed Off");
+// LIVE FEED on (Search closed to reach the key): the run ends. Start another result and check that reopening
 // Search keeps the list that's playing.
 await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
-await p.click('[data-act="search"]'); await p.waitForTimeout(800);
-ok("LIVE FEED on: label green, run still playing", (await p.textContent("#searchLive")) === "Live Feed On" && !!(await p.$("#results tr.now")));
+ok("LIVE FEED ends Search", !/SEARCH/.test(await p.textContent("#flags")));
+await p.click('[data-act="search"]');
+await p.tap('#results tr[data-i="6"] button.play-btn');
+await p.waitForSelector("#results tr.now");
+ok("LIVE FEED on: new Search run playing", (await p.textContent("#searchLive")) === "Live Feed On" && !!(await p.$("#results tr.now")));
 // Wait for a queued call, without aiming the tap at a fixed track transition.
 await p.waitForFunction(() => parseInt(document.getElementById("searchQueue").textContent.slice(2)) > 0);
 const q0 = Number((await p.textContent("#searchQueue")).slice(2));

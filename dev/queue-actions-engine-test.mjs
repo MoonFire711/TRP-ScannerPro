@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Scanner } from "../trp-scannerpro/engine.js";
 
-function make(fetchSince) {
+function make(fetchBatch) {
   const player = Object.assign(new EventTarget(), { rate: 1.25, play() {}, stop() { return 1; } });
-  const s = new Scanner({ player, urlFor: (e) => e.path, store: null, fetchSince });
+  const s = new Scanner({ player, urlFor: (e) => e.path, store: null, fetchBatch });
   s.toggleLiveFeed();
   s.togglePause();
   return s;
@@ -55,19 +55,20 @@ test("last 30 seconds, clear, jump to live and sleep have different effects", ()
 test("stale overflow requests cannot repopulate a cleared queue", async () => {
   let finish;
   const s = make(() => new Promise(resolve => { finish = resolve; }));
-  s.overflowFrom = 1;
+  s._defer(call(1, 1));
   const refill = s._refill();
   s.clearQueue();
   finish([call(1, 1)]);
   await refill;
   assert.equal(s.queue.length, 0);
-  assert.equal(s.overflowFrom, null);
+  assert.equal(s.waitingCount, 0);
 });
 
 test("skip filters a refill already in flight and resumes recent calls only", async () => {
   let finish;
   const s = make(() => new Promise(resolve => { finish = resolve; }));
-  s.overflowFrom = 1;
+  s._defer(call(1, 60));
+  s._defer(call(2, 5));
   const refill = s._refill();
   s.catchUpQueue(true);
   finish([call(1, 60), call(2, 5)]);

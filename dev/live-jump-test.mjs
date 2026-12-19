@@ -15,7 +15,7 @@ let s = await st();
 ok("history run: REPLAY, light amber, queue building", /REPLAY/.test(s.flags) && s.live === "led some" && Number(s.q.slice(2)) >= 2, JSON.stringify(s));
 await p.tap('[data-act="live"]'); await p.waitForTimeout(500);
 s = await st();
-ok("LIVE FEED jumps to the queue: stays on, light green", s.live === "led on" && /LIVE/.test(s.flags), JSON.stringify(s));
+ok("LIVE FEED jumps to the queue: stays on, light yellow", s.live === "led some" && /LIVE/.test(s.flags), JSON.stringify(s));
 ok("QUEUE flag instead of REPLAY", /QUEUE/.test(s.flags) && !/REPLAY/.test(s.flags), s.flags);
 ok("Q: blinks while the queue plays down", s.blink, s.q);
 await p.tap('[data-act="pause"]'); await p.waitForTimeout(300);
@@ -33,6 +33,6 @@ ok("paused replay: PAUSED and REPLAY", /PAUSED/.test(s.flags) && /REPLAY/.test(s
 await p.tap('[data-act="live"]'); await p.waitForTimeout(600);
 s = await st();
 const pause = await p.$eval('[data-act="pause"] .led', l => l.className);
-ok("LIVE FEED: PAUSE off, queue plays, light green", pause === "led off" && !/PAUSED|REPLAY/.test(s.flags) && /QUEUE/.test(s.flags) && s.live === "led on", JSON.stringify(s) + " pause " + pause);
+ok("LIVE FEED: PAUSE off, queue plays, light yellow", pause === "led off" && !/PAUSED|REPLAY/.test(s.flags) && /QUEUE/.test(s.flags) && s.live === "led some", JSON.stringify(s) + " pause " + pause);
 ok("no page errors", !errs.length, errs.join("; "));
 await b.close();
