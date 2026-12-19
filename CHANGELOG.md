@@ -2,6 +2,8 @@
 
 ## [1.2.5]
 
+- The percentage beside the signal bars now matches the display text in every
+  screen mode. Tap the meter to see the voice quality rating.
 - Q and the queue summary include all known waiting calls, even above 100.
   Overlapping calls keep their place. Refills reuse recent recordings before
   requesting missing details in batches.

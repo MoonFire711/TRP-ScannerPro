@@ -7,10 +7,10 @@ import {
   $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.2.5-2";
-import { tgKey } from "./engine.js?v=1.2.5-2";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.5-2";
-import { searchFor } from "./search.js?v=1.2.5-2";
+} from "./app.js?v=1.2.5-4";
+import { tgKey } from "./engine.js?v=1.2.5-4";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.2.5-4";
+import { searchFor } from "./search.js?v=1.2.5-4";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 let audio = null; // { path, file } once fetched
@@ -53,12 +53,11 @@ function drawQuality(r) {
   const btn = $("qualityBtn");
   btn.hidden = !r;
   if (!r) return;
-  const { snr, clean, grade } = quality(r);
+  const { snr, clean } = quality(r);
   const bars = Number.isFinite(snr) ? 1 + Number(snr >= 5) + Number(snr >= 10) + Number(snr >= 20) : 0;
   btn.querySelectorAll("i").forEach((bar, i) => bar.classList.toggle("filled", i < bars));
   const label = clean == null ? "—" : clean.toFixed(1).replace(/\.0$/, "") + "%";
   $("qualityPct").textContent = label;
-  $("qualityPct").dataset.grade = grade;
   btn.setAttribute("aria-label", `Recording quality, SNR ${bars ? snr.toFixed(1) + " dB" : "unavailable"}, clean voice ${clean == null ? "unavailable" : label}`);
 }
 

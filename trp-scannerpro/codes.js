@@ -2,8 +2,8 @@
 // optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
 // as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { $, openPanel } from "./app.js?v=1.2.5-2";
-import { panels } from "./settings.js?v=1.2.5-2";
+import { $, openPanel } from "./app.js?v=1.2.5-4";
+import { panels } from "./settings.js?v=1.2.5-4";
 
 const FILE = "radio-codes.txt";
 const MAX = 262144; // characters read at most

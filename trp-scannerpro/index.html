@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.2.5-2">
+<link rel="stylesheet" href="style.css?v=1.2.5-4">
 </head>
 <body>
 <div id="app">
@@ -303,7 +303,7 @@
     <h3 id="g-display">Display</h3>
     <ul>
       <li>From the top: the clock, recording quality and Q: (all calls waiting, even above 100. Q blinks as queued calls play), the system, the tag with any speed or connection message on the right, the talkgroup name and description, TGID on the right, the unit name on the left with a larger UID below TGID, the frequency (labeled <b>FREQ</b>, or <b>F</b> where the line is too narrow), the talk time, and when the call was recorded.</li>
-      <li>Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.</li>
+      <li>Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. It matches the clock color in every display mode. Tap it to see the voice quality rating. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.</li>
       <li>The time to the left of <b>Q</b> is the age of the oldest waiting recording, measured from when it finished. Tap <b>Q</b> on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. Totals include calls beyond the first 100. The scanner skips recordings that are no longer available and displays a notice.</li>
       <li><b>CATCH UP</b> ends replay or Search playback and resumes the queue at your selected speed.</li>
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
@@ -489,6 +489,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.2.5-2"></script>
+<script type="module" src="app.js?v=1.2.5-4"></script>
 </body>
 </html>

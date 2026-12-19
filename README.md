@@ -174,7 +174,7 @@ stay off when the app opens again: SELECT TG's light shows yellow while any are 
 
 ### Recording quality
 
-Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.
+Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. It matches the clock color in every display mode. Tap it to see the voice quality rating. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.
 
 Hold a history line to find the same measurements under **Recording quality**, just below **System** in Call Details.
 Available readings include voice quality, clean voice percentage, signal strength, noise floor, SNR, frequency error, voice frames, bad frames, corrected bit errors, site and receiver ID.

@@ -35,6 +35,27 @@ try {
   const record = { talkgroup_group_tag: "Long tag ".repeat(20), clean_voice_pct: 99.6, signal: -42.3, noise: -65.8, freq_error: -12,
     copies: [{ site_id: 1, snr: 3, source_id: 8 }, { site_id: 2, snr: 23.5, source_id: 0,
       frames: 750, bad_frames: 3, error_count: 42 }] };
+  for (const pct of [100, 96, 92, 85, 75, null]) {
+    await show({snr: 22, clean_voice_pct: pct});
+    const mismatches = await p.evaluate(() => {
+      const lcd = document.querySelector(".lcd");
+      const saved = [document.body.className, lcd.className];
+      const failures = [];
+      const color = selector => getComputedStyle(document.querySelector(selector)).color;
+      for (const mode of ["", "retro retro-green", "retro retro-amber"]) {
+        for (const night of [false, true]) for (const lit of [false, true]) {
+          document.body.className = saved[0] + " " + mode;
+          document.body.classList.toggle("night", night);
+          lcd.classList.toggle("lit", lit);
+          if (color("#qualityPct") !== color("#clock") || color("#qualityPct") !== color("#qualityBtn i.filled"))
+            failures.push({mode, night, lit});
+        }
+      }
+      [document.body.className, lcd.className] = saved;
+      return failures;
+    });
+    assert.deepEqual(mismatches, [], "meter color at " + pct);
+  }
   await show(record);
   assert.equal(await btn.locator(".filled").count(), 4);
   assert.equal(await p.textContent("#qualityPct"), "99.6%");

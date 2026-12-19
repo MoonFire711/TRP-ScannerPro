@@ -88,10 +88,6 @@ button { font: inherit; color: inherit; }
 #qualityBtn i:nth-of-type(4) { height: 16px; }
 #qualityBtn i.filled { opacity: 1; }
 #qualityPct { width: 5ch; font-variant-numeric: tabular-nums; text-align: right; margin-left: 3px; }
-body:not(.night) .lcd.lit #qualityPct:not([data-grade=""]) { color: #064927; }
-body:not(.night) .lcd.lit #qualityPct[data-grade="Fair"] { color: #614900; }
-body:not(.night) .lcd.lit #qualityPct[data-grade="Poor"] { color: #803500; }
-body:not(.night) .lcd.lit #qualityPct[data-grade="Very poor"] { color: #8a1020; }
 .tag { font-size: 14px; text-transform: uppercase; opacity: .9; }
 .lcd-named > button {
   appearance: none; background: transparent; border: 0; padding: 0; margin: 0;

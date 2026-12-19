@@ -1,8 +1,8 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { entryKey } from "./engine.js?v=1.2.5-2";
-import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.2.5-2";
-import { openSheet, closeSheet } from "./lists.js?v=1.2.5-2";
+import { entryKey } from "./engine.js?v=1.2.5-4";
+import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.2.5-4";
+import { openSheet, closeSheet } from "./lists.js?v=1.2.5-4";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
