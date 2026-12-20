@@ -4,9 +4,9 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-In **v1.3.0**, recognize a dispatch by its signal name and backlight color. [Set up signals and backlights](#signals-and-backlights) or [choose a talkgroup color](#select-talkgroups).
+**New in v1.3.1** · Add signal names to [History](#history-columns) and [Search](#search). Colored outlines show each talkgroup’s and signal’s [backlight color](#signals-and-backlights).
 
-![Main screen](trp-scannerpro/screenshots/main.png)
+![Fire Dispatch and Station 7 with separate backlight outlines in History](trp-scannerpro/screenshots/main.png)
 
 Its layout and feature set take their lead from [Rdio Scanner](https://github.com/chuot/rdio-scanner)
 by Chrystian Huot: live feed, hold, avoid, replay, talkgroup selection and search. TRP ScannerPro
@@ -82,9 +82,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   patched are found when you search for it, though TRP files them under the patch's supergroup,
   and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
 - **Saved searches** store filters and recalculate relative time ranges when you run them.
-- A **Codes** screen (hold ROTATE and SEARCH together) that shows your own radio codes from a
-  `radio-codes.txt` file you put in the app's folder on the recorder. See
-  [The codes file](#the-codes-file).
+- **Codes** displays your [radio-codes.txt](#the-codes-file). Hold ROTATE + SEARCH by default.
 - **Playback speed** from 0.5x to 2.0x (⚙ Settings), with voices kept at their normal pitch.
 - Key styles: Backlight off (the default: keys with no color), or glowing orange, green, blue, cyan, red, purple or yellow,
   chosen in ⚙ Settings. Every key moves down while it's touched or held, like a real button.
@@ -93,10 +91,8 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 - **Unit names**: tap the bold unit name to edit it. Settings > UNIT NAMES/FLAGS lists them all.
 - **Queue management** shows waiting calls and their age. Set a maximum age or leave it unlimited.
-- **Sleep timer** stops playback and disconnects this device.
-- **Blotter** (⚙ Settings > BLOTTER URL, optional): hold LIVE FEED to open a web page of your choice,
-  such as your local sheriff's incident blotter. The address is kept in your browser only. On an
-  iPhone or iPad the hold shows an OPEN BLOTTER button to tap, as iOS opens a page only from a tap.
+- **Sleep timer** counts down in HH:MM:SS, then stops playback and disconnects.
+- **Blotter** opens a saved web address. Swap the Blotter and Codes shortcuts in Settings.
 - **Settings backup**: BACKUP SETTINGS / RESTORE SETTINGS in Settings, as a small .json file.
 - **Reset**: RESET APP in Settings puts everything back to a first install, after asking.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous and
@@ -254,18 +250,19 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 
 | Key | What it does |
 |---|---|
-| LIVE FEED (light) | Blinking yellow means a Search result is playing, even with Live Feed off. Solid yellow means Live Feed is on and playing queued calls, paused, replaying history or loading the queue. Green means caught up. Red means off. Tap to turn Live Feed on or off. Turning it off clears the queue. During Search playback or history replay, tap once to end playback, turn on Live Feed and play the oldest waiting call. New calls join the back of the queue. Tap again to turn Live Feed off. **Hold** LIVE FEED to open your **blotter** page in a new tab, once a BLOTTER URL is set in ⚙ Settings (the key then shows **Blotter**; with no address, a hold works like a tap). |
+| LIVE FEED (light) | Blinking yellow means a Search result is playing, even with Live Feed off. Solid yellow means Live Feed is on and playing queued calls, paused, replaying history or loading the queue. Green means caught up. Red means off. Tap to turn Live Feed on or off. Turning it off clears the queue. During Search playback or history replay, tap once to end playback, turn on Live Feed and play the oldest waiting call. New calls join the back of the queue. Tap again to turn Live Feed off. Hold to open the shortcut shown on the key. |
 | HOLD SYS (light) | Keep only calls on the displayed system. Tap again to release. Hold to toggle Screen backlight off. |
 | HOLD TG (light) | Keep only calls on the displayed talkgroup. Tap again to release. Hold to toggle Night mode. |
 | PAUSE (light) | Green means paused. Red means PAUSE is off, even when nothing is playing. Pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged. **Hold** (about half a second) to **lock the keys**, so a pocket or a stray finger can't change anything: all 12 keys still move when pressed but do nothing, tapped or held, and give a low error beep. The display shows **KEYS LOCKED** and PAUSE reads **Unlock Keys**. Hold PAUSE again to unlock. Settings, the history (double-tap) and the phone's own media controls still work. The lock is kept if the app is closed and opened again. |
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
-| SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen; this also leaves a loaded scan list. Avoids are left as they are. In the screen, **hold** a talkgroup to name it, give it an alert tone or flag it, and **LISTS** saves and loads scan lists. |
+| SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen; this also leaves a loaded scan list. Avoids are left as they are. In the screen, **hold** a talkgroup to name it, set an alert tone, flag or backlight, and **LISTS** saves and loads scan lists. |
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
 | SKIP NEXT | Ends the current call and plays the next one. **Hold** (about half a second): while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback carries on from there. With live or queued calls, a hold skips one call, like a tap. |
 | VOL + | **Tap** to raise the volume one step. **Hold** to keep raising it up to 15 (**Vol Max**). The app starts at 15. Key beeps follow the volume. |
 | ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then (with **AUTOPLAY** ticked) the newer results. LIVE FEED is left as it is: when it's on, the queue and live follow; when it's off, playback stops. The playing line scrolls so you can read all of it. |
 | VOL − | **Tap** to lower the volume one step. **Hold** to keep lowering it to 0. The steps sound evenly spaced. The bottom right of the display shows **Vol 1** through **Vol 14**, **Vol Max** at 15 or a blinking **MUTE** at 0. |
+| VOL + and VOL − | Hold both together for about half a second to disable or re-enable the volume buttons. |
 | ⚙ Settings | Open [Settings](#settings) using the gear at the top right. |
 
 ### Select Talkgroups
@@ -278,7 +275,8 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 - Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.
 - Tap a talkgroup to turn it on or off. Only talkgroups the recorder records are listed.  If you don't see it, check your talkgroups.csv file in Trunk Recorder Pro for a priority column with a -1 set for the talkgroup.
 - To change a talkgroup’s color, tap its name on the display or hold it in **SELECT TG**. Check the description under the name, choose one of eight **BACKLIGHT** colors and tap **SAVE**. A matching outline around the on/off button marks that choice in Select Talkgroups. Choose **Default** and save to remove just the color. The flag and alert tone are independent.
-- **Hold a talkgroup** (about half a second) to give it **your own name**, an **alert tone** or a **flag**. Type a name in NAME and it shows everywhere in the app (display, history, Search, Select TG and the filters) in place of the recorder's, which the box shows in gray; empty the box to go back to the recorder's name. A renamed talkgroup shows **renamed** after its number, as a 🔔 shows a tone and a colored flag shows a flag. Your names stay on this phone and are never sent to the recorder. For the **alert tone**: Chirp, Double chirp or Warble (you hear each as you pick it), or Off. The tone plays just before that talkgroup's calls, and the display shows ALERT. Only talkgroups you're listening to sound: one that's off, avoided or held away from stays silent. A bell marks the talkgroup. For the **flag**: Off or a color; it shows before the talkgroup's name in the history, Search and on the display. **CLEAR** removes the name, tone, flag and backlight color. **CANCEL**, Back or a tap outside leaves them unchanged. **SAVE** keeps your choices.
+- **Hold a talkgroup** to edit its local name, alert tone, flag and backlight. Leave the name blank to use the recorder’s name. Choose Chirp, Double chirp or Warble to preview an alert. A bell marks the tone, which plays before calls you hear.
+- Tap **SAVE** to keep your choices. **CLEAR** removes all four. **CANCEL**, Back or a tap outside discards unsaved changes.
 
 The light on a tag, group or system key shows its talkgroups: **green** all on, **yellow** some on,
 **red** all off. An avoided talkgroup counts as off. Pressing a tag or group key turns all of its
@@ -290,6 +288,7 @@ talkgroup with both a tag and a group is changed by either key.
 
 - A bell beside the TGID shows up to two signal names. **+2** means two more are listed. Hold the display or a history row and scroll to **Signals** at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.
 - Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open **Settings → SIGNALS** below **UNIT NAMES/FLAGS**. Pick a color beside a signal to save it on this device. Choose **Default** to remove that override.
+- In History and Search, a colored outline around a talkgroup or signal name matches its own **Backlight** setting. Each signal keeps its own outline, even when another color lights the display. Choose **Default** to remove an outline. Flags are independent.
 - The first signal with an assigned color takes priority over the talkgroup color. Without either color, the usual day or Night mode backlight applies. **Screen backlight off** overrides both.
 - For a brief alert, check **Flicker signal color for 3 seconds**. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.
 - Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.
@@ -304,14 +303,16 @@ talkgroup with both a tag and a group is changed by either key.
   the display until you close them.
 - **SAVED** lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.
 - **FILTER** opens or folds the filters. Search opens with them folded. The yellow number shows how many filters are set.
-- **⚙ COLUMNS** sets the scroll speed (Slow, Normal or Fast), then the fields for the still line and the scrolling line. Choose up to five still fields on a phone and any number on a computer. The scrolling line takes any number, including Unit names. Tick fields and use ▲▼ to order them. DEFAULTS resets a line. Close with ✕ or Back. Your choices stay on this device.
+- **⚙ COLUMNS** controls scroll speed and the fields on each Search line. On phones, choose up to five still fields. The scrolling line and desktop lists have no field limit. Use ▲▼ to reorder and **DEFAULTS** to reset a line.
+- To see signal names, tick **Signal** on the still line, scrolling line or both. It starts off. If five fields are already selected, untick one first. Calls without signals leave the field blank.
 - **AUTOPLAY** plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.
 - **⟳** refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.
 - **Live Feed On** (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or **Live Feed Off** (red) shows the listening state. Tap **Q** beside it to manage the queue.
 
 #### Filters
 
-- **From** and **To** set custom dates and times. To enter them, choose Custom / all dates under Time range.
+- Choose **Time range** below **From** and **To**. Presets fill both fields in gray using local time. **Today** starts at midnight. **Yesterday** runs from the previous midnight to today’s midnight. The other presets cover the last 15 minutes, 1, 6 or 24 hours, or 7 days.
+- Choose **Custom / all dates** to clear and edit **From** and **To**. Leave both blank for all dates. Saved presets recalculate when you run them.
 - **System** determines which talkgroups you can select. A single system is selected automatically.
 - **Site** shows only one site's calls. It lists the sites in TRP's settings plus any other site
   named on calls the app has loaded (an old site name, say); with All systems each is followed by
@@ -348,7 +349,6 @@ talkgroup with both a tag and a group is changed by either key.
   tags and groups also match the talkgroups in a patch. Unticked, only calls on the ticked
   talkgroups themselves show, as before 1.2.0; FILTER counts it as a filter then.
 - **Download mode** turns each ▶ into ⬇, which saves the call as a WAV file.
-- **Time range** under FILTER offers Today, Yesterday, Last 15 minutes, Last hour, Last 6 hours, Last 24 hours and Last 7 days. Today and Yesterday follow your device's local calendar. Choose Custom / all dates to use From and To.
 - **SAVE SEARCH** stores your filters under a name. Use the same name to replace a search. Settings backups include saved searches.
 - **RESET** clears the filters and keeps the system selected if there is only one.
 
@@ -370,37 +370,37 @@ talkgroup with both a tag and a group is changed by either key.
 
 - **Volume** adjusts the sound from 0 (mute) to 15 (full volume).
 - **PLAYBACK SPEED**, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the right end of the TAG line shows it, such as **SPD 1.5x**. The speed is remembered.
-- **Key style** starts at Backlight off, with unlit keys. You can also choose one of seven glowing colors.
+- **Key style** starts with unlit keys (**Backlight off**). Choose one of seven glowing colors or hold **ROTATE** to cycle through them.
 - **Backlight timeout** keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.
 - **Screen backlight off**: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding **HOLD SYS** turns it on or off too.
 - **Night mode**: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.
 - **Key Beeps off**: unticked at first, so keys beep; tick it to silence them.
-- **Disable Volume Buttons**: checked, VOL − and VOL + are grayed out and don't change the volume (the volume slider here still does). Off at first, and remembered.
+- **Disable Volume Buttons** dims both on-screen keys. Hold **VOL +** and **VOL −** together for about half a second to disable or re-enable them, even while dimmed. The slider still works. Your choice is saved.
 - **Keep the screen on** (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.
 - **Alert Tones off**: unticked at first. Tick it to silence every alert tone without losing which talkgroups and units have one.
 - **Fullscreen** on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.
 - **UNIT NAMES/FLAGS**: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. **ADD** names or flags a unit by its ID, even one that isn't on the display.
 - **SIGNALS** sets signal colors, flicker and diagnostics. See Signals and backlights above.
-- **HISTORY COLUMNS** picks up to 5 fields (any number on a computer) for the history list under the display, from the same list as Search's COLUMNS. Tick a field to add it and use **▲▼** to set the order. **DEFAULTS** puts back time, name, unit names and length (on a computer: time, name, system, tag, TG, unit names and length). ✕ or back returns to Settings. See [History columns](#history-columns) for the complete field list.
+- Open **HISTORY COLUMNS** to pick up to five fields on a phone or any number on a computer. Tick **Signal** to show signal names. Use ▲▼ to reorder fields and **DEFAULTS** to restore the original columns.
 - **BUTTON LAYOUT** lets you hold and drag a key. Hover over another key for half a second or release on it to swap them. DEFAULT restores the original order. SAVE keeps the layout on this device. CANCEL discards your edits.
 - **Maximum queue age** defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.
-- **Sleep timer** runs once for 1 to 1,440 minutes. Tap START, RESTART or CANCEL. When time runs out, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser blocks closing, a dark page replaces the scanner. A suspended browser may finish shutdown when it wakes. Reloading the scanner cancels the timer.
-- **BLOTTER URL** stores the address of a web page you want close at hand, such as your local sheriff's incident blotter. Once it's set, LIVE FEED shows **Blotter** and holding it opens the page in a new tab. It must start with https:// or http:// (https:// is added if you leave it off). It's kept in this browser only, never in the app's files. Empty the box to turn it off.
+- **Sleep timer** accepts 1 to 1,440 minutes. Tap **START** to see **HH:MM:SS** remaining (90 minutes starts at 01:30:00). Tap **RESTART** to start over or **CANCEL** to stop the timer. Reloading cancels it.
+- At zero, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser prevents closing, a dark page appears. A suspended browser finishes shutdown when it wakes.
+- Enter a web address under **BLOTTER URL** to open it by holding **LIVE FEED**. The app adds https:// if omitted. Clear the field to turn off the link. On iPhone or iPad, tap **OPEN BLOTTER** within five seconds.
+- Check **Swap Codes and Blotter shortcuts** below the URL to put **Codes** on **LIVE FEED**. Hold that key for Codes, even without a URL. Hold **ROTATE + SEARCH** together for the Blotter link. Uncheck to restore the original shortcuts. A tap on LIVE FEED still controls playback.
 - **USER'S GUIDE** opens the in-app guide. Tap a section in the contents to jump to it.
-- **BACKUP SETTINGS** saves your settings, Select TG choices, scan lists, alert tones, unit names, talkgroup names, flags, talkgroup and signal colors, flicker and diagnostic settings, button layout, columns, maximum queue age, saved searches and BLOTTER URL to a file named like ScannerPro-backup-2026-12-15_0930.json (a small text file).
+- **BACKUP SETTINGS** saves a JSON file with your preferences, including columns, shortcuts, colors, names, scan lists and saved searches. Keep a copy somewhere safe.
 - **RESTORE SETTINGS** loads a backup on this device or another one. Review the contents and confirm to restart the app with those settings. Nothing is sent anywhere.
-- **RESET APP** puts the app back the way it was when first installed: every setting, Select TG choice, avoid, scan list, alert tone, unit name, talkgroup name, flag, backlight color, signal preference, saved radio name, the BLOTTER URL, the button layout, the columns, saved searches, maximum queue age and the usage stats go back to their defaults on this phone. It asks first (RESET or CANCEL), then restarts. Save a backup first if you may want them back. The recordings on the recorder aren't touched.
+- **RESET APP** clears settings, saved searches, names, scan lists and usage stats on this device. Back up first. Confirm **RESET** to restart or tap **CANCEL**. Recordings stay on the recorder.
 - **REPORT AN ISSUE** opens [GitHub Issues](https://github.com/MoonFire711/TRP-ScannerPro/issues).
 - The information at the bottom shows the app and recorder versions, connection, access level, call store status and number of avoided talkgroups.
 
 ### History columns
 
-**⚙ Settings → HISTORY COLUMNS** picks the fields of the history list under the display: up to 5,
-from the same list as Search's COLUMNS (date, time, length, system, site, system type, talkgroup
-name, TG number, description, tag, group, frequency, unit IDs, unit names, Status (EMERG/ENC)). Tick a field
-to add it and use ▲▼ to set the order, left to right. **DEFAULTS** puts back time, name, unit names
-and length (on a computer: time, name, system, tag, TG, unit names and length). The choice is saved in this browser and is used wherever the history shows, including
-beside Search in landscape.
+In **Settings → HISTORY COLUMNS**, tick **Signal** to show signal names beside the talkgroup.
+History and both Search lines have separate selections. Signal starts off in all three.
+A phone shows up to five History fields. Untick one to make room if needed.
+Use ▲▼ to set the order. Your choices stay on this device.
 
 ### Background playback and phone controls
 
@@ -475,9 +475,9 @@ Other things to know:
 
 ## The codes file
 
-Holding **ROTATE** and **SEARCH** together (about half a second, either one first; touch screens
-only, and not while the keys are locked) opens the **Codes** screen. The app ships with no codes:
-it shows a plain text file named `radio-codes.txt` that you put in the app's folder in the
+Hold **ROTATE + SEARCH** together on a touchscreen, or hold **LIVE FEED** if it says Codes.
+Unlock the keys first. The app ships without a codes file.
+Create a plain text file named `radio-codes.txt` in the app's folder in the
 recorder's interfaces directory, next to `index.html`. With no file, the screen explains how to
 add one. One item per line, with a Tab between the two columns:
 
@@ -532,7 +532,7 @@ The [`dev`](dev) folder has a mock recorder and browser tests. See [dev/README.m
   interface API this app runs on.
 - [Rdio Scanner](https://github.com/chuot/rdio-scanner) by Chrystian Huot: the reference for the
   basic design and feature set.
-- Built with Claude Opus 5.5 (Anthropic).
+- Built with Claude Opus 5.5 (Anthropic) and GPT-6.3 Astra (OpenAI).
 
 TRP ScannerPro is an independent project. It isn't affiliated with or endorsed by the Trunk
 Recorder Pro or Rdio Scanner projects. Rdio Scanner is GPL-3.0 software. TRP ScannerPro contains

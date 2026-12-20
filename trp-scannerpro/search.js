@@ -1,14 +1,16 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { openSheet, closeSheet } from "./lists.js?v=1.3.0";
+import { tgKey } from "./engine.js?v=1.3.1";
+import { callSignals } from "./signals.js?v=1.3.1";
+import { openSheet, closeSheet } from "./lists.js?v=1.3.1";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
-  SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgDesc, tgFlag,
+  SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.3.0";
+} from "./app.js?v=1.3.1";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, STILL_MAX, HIST_MAX, COL_DEFAULTS, COL_MAX, cols;
@@ -170,7 +172,7 @@ function searchFor({ system, talkgroup = null, unit = "" }) {
 
 // Save the form values, not the resolved unit IDs, patch groups or timestamps.
 // Each run uses the current recorder data and the listener's local calendar.
-function timeBounds(period, now = new Date()) {
+function timeBounds(period, now) {
   if (period === "today" || period === "yesterday") {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     if (period === "today") return { from: +today };
@@ -184,7 +186,14 @@ function timeBounds(period, now = new Date()) {
 function syncDates() {
   const relative = !!form.period.value;
   form.from.disabled = form.to.disabled = relative;
-  if (relative) form.from.value = form.to.value = "";
+  if (!relative) return;
+  const now = new Date();
+  const bounds = timeBounds(form.period.value, now);
+  const local = d => ymd(d) + "T" + hm(d);
+  form.from.value = local(new Date(bounds.from));
+  // Open-ended searches show the time of this run. Keep the preset in saved filters.
+  form.to.value = local(bounds.to == null ? now : new Date(bounds.to));
+  return bounds;
 }
 
 function savedSearches() {
@@ -284,7 +293,7 @@ function readFilters() {
     // Site (1.2.1): [system, site]. The call store can't filter by site, so it's done here, as for
     // tags (with no system picked, the site's system is asked for).
     site: f.site ? JSON.parse(f.site) : null,
-    ...(f.period ? timeBounds(f.period) : { from: ms(f.from), to: ms(f.to) }),
+    ...(f.period ? syncDates() : { from: ms(f.from), to: ms(f.to) }),
     tags: fd.getAll("tag"),
     groups: fd.getAll("group"),
     minLen: f.minLen ? Number(f.minLen) : 0,
@@ -728,7 +737,7 @@ function startRowScroll(tr) {
   const run = document.createElement("span");
   run.className = "strip-run";
   const a = document.createElement("span");
-  a.innerHTML = html; // built by drawResults from escaped fields and the app's own flag tags
+  a.innerHTML = html; // built by drawResults from escaped fields and the app's own flag and signal markup
   const b = a.cloneNode(true); // second copy follows the first so the loop has no gap
   run.append(a, b);
   box.append(run);
@@ -848,6 +857,18 @@ function unitNamesHtml(r) {
   return out.join(", ");
 }
 const mhz = (f) => (f / 1e6).toFixed(5).replace(/0$/, "");
+function outlinedName(name, color) {
+  return color && name
+    ? `<span class="outlined-name" data-backlight="${color}">${esc(name)}</span>`
+    : esc(name);
+}
+function signalNamesHtml(record) {
+  return callSignals(record).map(({ name, color }) => outlinedName(name, color)).join(", ");
+}
+function talkgroupNameHtml(r) {
+  const color = tgBacklight(tgKey(r.short_name ?? "", r.talkgroup));
+  return flagHtml(tgFlag(r.short_name, r.talkgroup)) + outlinedName(tgName(r), color);
+}
 const COLUMNS = [
   { id: "date", label: "Date (mm/dd)", head: "Date", get: (r, d) => mmdd(d) },
   { id: "time", label: "Time (hh:mm)", head: "Time", get: (r, d) => hm(d) },
@@ -856,7 +877,7 @@ const COLUMNS = [
   { id: "system", label: "System", head: "System", get: (r) => r.short_name },
   { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
   { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
-  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r), html: (r) => flagHtml(tgFlag(r.short_name, r.talkgroup)) + esc(tgName(r)) },
+  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r), html: talkgroupNameHtml },
   { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
   { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
@@ -864,6 +885,7 @@ const COLUMNS = [
   { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
   { id: "unitNames", label: "Unit names", head: "Unit names", get: (r) => unitNames(r).join(", "), html: unitNamesHtml },
   { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
+  { id: "signal", label: "Signal", head: "Signal", html: signalNamesHtml },
   { id: "flags", label: "Status (EMERG / ENC)", head: "Status", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
 ];
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
@@ -955,7 +977,10 @@ function colsClick(ev) {
 // What ran as app.js loaded, in order.
 function initSearch() {
   form = $("searchForm");
-  form.period.addEventListener("change", syncDates);
+  form.period.addEventListener("change", () => {
+    if (!form.period.value) form.from.value = form.to.value = "";
+    syncDates();
+  });
   $("savedBtn").onclick = $("saveFilters").onclick = () => { beep(); showSaved(); };
   {
     const box = $("tgPick");
@@ -1179,6 +1204,11 @@ function initSearch() {
   COL_MAX = { still: STILL_MAX, history: HIST_MAX, strip: Infinity };
   cols = { still: savedCols("still"), strip: savedCols("strip"), history: savedCols("history") };
   // COLUMNS opens on top of Search; ✕ or back returns to Search.
+  function refreshSignalResults() {
+    if (search && (cols.still.includes("signal") || cols.strip.includes("signal"))) drawResults();
+  }
+  rec.on("config", refreshSignalResults);
+  $("signalList").addEventListener("change", refreshSignalResults);
   $("columnsBtn").onclick = () => {
     beep();
     history.replaceState({ panel: "searchPanel", columns: true }, "");

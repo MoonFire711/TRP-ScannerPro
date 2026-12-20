@@ -25,8 +25,8 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   ok("history on the right, wide and full height", g.hist.w >= 600 && g.hist.t <= g.lcd.t + 1 && g.hist.b >= g.keys.b - 1, JSON.stringify(g.hist));
   ok("more history columns at first (7)", g.heads === 7, g.heads);
   await p.click("#menuBtn"); await p.waitForTimeout(300); await p.click("#historyColsBtn"); await p.waitForTimeout(300);
-  ok("HISTORY COLUMNS: every field can be picked here (no limit)", /^7 of 16$/.test(await p.textContent("#historyCount")), await p.textContent("#historyCount"));
-  ok("Search's COLUMNS: no limit here either", /^8 of 16$/.test(await p.textContent("#stillCount")), await p.textContent("#stillCount"));
+  ok("HISTORY COLUMNS: every field can be picked here (no limit)", /^7 of 17$/.test(await p.textContent("#historyCount")), await p.textContent("#historyCount"));
+  ok("Search's COLUMNS: no limit here either", /^8 of 17$/.test(await p.textContent("#stillCount")), await p.textContent("#stillCount"));
   const set = await p.evaluate(() => { const r = document.getElementById("historyColsPanel").getBoundingClientRect(); return { l: Math.round(r.left), w: Math.round(r.width) }; });
   ok("Settings screens open in the history's place on the right", await inPanel(p, "historyColsPanel"), JSON.stringify(set));
   await p.keyboard.press("Escape").catch(() => {}); await p.goBack(); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(300);
@@ -146,7 +146,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   await p.click("#menuBtn"); await p.waitForTimeout(300); await p.click("#historyColsBtn"); await p.waitForTimeout(300);
   while (await p.locator('#historyCols .col-row:not(.on) input').count()) { await p.locator('#historyCols .col-row:not(.on) input').first().click(); await p.waitForTimeout(100); } // every field
   const st = await p.evaluate(() => ({ count: document.getElementById("historyCount").textContent, desk: JSON.parse(localStorage.getItem("ts.cols.desk.history")), phone: JSON.parse(localStorage.getItem("ts.cols.history")), full: [...document.querySelectorAll("#historyCols .col-row:not(.on) input")].every((i) => i.disabled) }));
-  ok("desktop: all 16 fields picked, saved as the desktop's own; the phone's list untouched", st.count === "16 of 16" && st.desk?.length === 16 && JSON.stringify(st.phone) === '["time","name","len"]' && st.full, JSON.stringify(st));
+  ok("desktop: all 17 fields picked, saved as the desktop's own; the phone's list untouched", st.count === "17 of 17" && st.desk?.length === 17 && st.desk.includes("signal") && JSON.stringify(st.phone) === '["time","name","len"]' && st.full, JSON.stringify(st));
   const saved = await p.evaluate(() => ({ h: localStorage.getItem("ts.cols.desk.history"), p: localStorage.getItem("ts.cols.history") }));
   await ctxD.close();
   const ctxP = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });

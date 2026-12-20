@@ -45,5 +45,31 @@ ok("checkbox shows checked", await p.isChecked("#volKeysOffOpt"));
 await p.uncheck("#volKeysOffOpt"); await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="volUp"]'); await p.waitForTimeout(300);
 ok("unchecked: VOL + works again, keys normal", (await vol()) === 7 && (await look("volUp")).o === "1");
+const cdp = await p.context().newCDPSession(p);
+async function holdBoth(first, ms) {
+  const points = [];
+  for (const act of [first, first === "volUp" ? "volDown" : "volUp"]) {
+    const box = await p.locator('[data-act="' + act + '"]').boundingBox();
+    points.push({id:points.length, x:box.x + box.width/2, y:box.y + box.height/2});
+    await cdp.send("Input.dispatchTouchEvent", {type:"touchStart", touchPoints:points});
+    if (points.length === 1) await p.waitForTimeout(100);
+  }
+  await p.waitForTimeout(ms);
+  await cdp.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]});
+  await p.waitForTimeout(200);
+}
+await holdBoth("volDown", 200);
+ok("brief two-key press leaves volume buttons enabled", !(await p.isChecked("#volKeysOffOpt")) && await vol() === 7);
+await holdBoth("volUp", 1400);
+ok("both held disable once without changing volume", await p.isChecked("#volKeysOffOpt") && await vol() === 7 && (await look("volDown")).o !== "1");
+await p.reload();
+await p.waitForTimeout(800);
+ok("shortcut persists after reload", (await look("volUp")).o !== "1");
+await holdBoth("volDown", 850);
+ok("disabled buttons can re-enable themselves", !(await p.isChecked("#volKeysOffOpt")) && await vol() === 7 && (await look("volUp")).o === "1");
+await p.tap('[data-act="volDown"]');
+ok("first tap after enabling works", await vol() === 6);
+await hold("volUp", 700);
+ok("single key still repeats", await vol() > 7);
 ok("no page errors", !errs.length, errs.join("; "));
 await b.close();

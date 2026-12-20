@@ -13,6 +13,15 @@ try {
   const search = '[data-act="search"]';
   await p.tap(search);
   await p.tap("#filterToggle");
+  const dateColors = () => p.locator('#searchForm input[type="datetime-local"]').evaluateAll(
+    inputs => inputs.map(input => getComputedStyle(input).color));
+  const customColors = await dateColors();
+  assert.ok(await p.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const range = rect(".period-label");
+    return ["from","to"].every(name => rect('[name="'+name+'"]').bottom <= range.top)
+      && ["[name=system]","[name=site]","#tgPick"].every(sel => rect(sel).top >= range.bottom);
+  }));
   await p.selectOption('[name="system"]', "metro");
   await p.tap("#tgPick summary");
   await p.check('#tgPick input[value="1001"]');
@@ -22,13 +31,20 @@ try {
   await p.fill('[name="unit"]', "1234567");
   await p.check('[name="emergency"]');
   await p.uncheck('[name="patched"]');
+  const dates = () => p.evaluate(() => {
+    const form = document.querySelector('[name="period"]').form;
+    return [form.from.value, form.to.value];
+  });
   assert.ok(await p.isDisabled('[name="from"]'));
+  assert.deepEqual(await dateColors(), Array(2).fill("rgb(150, 157, 166)"));
+  assert.ok((await dates()).every(Boolean));
   await p.tap("#saveFilters");
   await p.fill("#presetName", "Dispatch & emergencies");
   await p.tap("#savePreset");
   await p.waitForTimeout(300);
   await p.tap("#searchReset");
   assert.ok(await p.isEnabled('[name="from"]'));
+  assert.deepEqual(await dates(), ["",""]);
   await p.reload();
   await p.waitForFunction(async () => (await import(document.querySelector('script[src*="app.js"]').src)).rec.connected);
   await p.tap(search);
@@ -36,6 +52,7 @@ try {
   await p.tap("[data-load]");
   await p.waitForTimeout(600);
   assert.equal(await p.inputValue('[name="period"]'), "60");
+  assert.ok((await dates()).every(Boolean));
   assert.equal(await p.inputValue('[name="unit"]'), "1234567");
   assert.equal(await p.locator("#tgPick input:checked").count(), 2);
   assert.ok(await p.isChecked('[name="emergency"]'));
@@ -52,12 +69,23 @@ try {
     await p.waitForFunction(() => !!window.lastQuery);
     assert.ok(await p.evaluate(range => {
       const q = window.lastQuery;
+      const form = document.querySelector('[name="period"]').form;
+      const start = new Date(form.from.value).getTime();
+      const end = new Date(form.to.value).getTime();
+      if (!form.from.disabled || !form.to.disabled || start !== Math.floor(q.from / 60000)*60000) return false;
+      if (range === "yesterday" ? end !== q.to : Math.abs(Date.now()-end) > 63000) return false;
       const midnight = new Date().setHours(0,0,0,0);
       if (range === "today") return q.from === midnight;
       if (range === "yesterday") return q.to === midnight && q.from === new Date(midnight).setDate(new Date(midnight).getDate()-1);
       return Math.abs(Date.now() - q.from - Number(range)*60000) < 3000;
     }, range), range);
   }
+  await p.selectOption('[name="period"]', "");
+  assert.deepEqual(await dates(), ["",""]);
+  assert.deepEqual(await dateColors(), customColors);
+  await p.fill('[name="from"]', "2026-01-01T10:15");
+  await p.fill('[name="to"]', "2026-01-01T12:30");
+  assert.deepEqual(await dates(), ["2026-01-01T10:15","2026-01-01T12:30"]);
   console.log("PASS saved filters survive reload, reset, multiple talkgroups and all seven relative dates");
   await p.click('[data-close="searchPanel"]');
   await p.waitForTimeout(300);

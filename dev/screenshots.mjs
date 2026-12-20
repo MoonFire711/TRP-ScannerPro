@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 // Retakes the store screenshots in trp-scannerpro/screenshots/ (412x915 at 2x, like a phone) against
 // the mock recorder started with EVERY=1000, so a queue builds up, and PATCHES=1, so there are
 // patched calls to find (1.2.0). Pass the folder to write to:
-//   EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
+//   CYCLE=1 EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -18,6 +18,7 @@ await p.routeWebSocket(/.*/, socket => {
       {id:"s12",name:"Station 12",pattern:"two_tone",tonesHz:[600,800]},
       {id:"ems",name:"Medic 4",pattern:"long",tonesHz:[700]}
     ];
+    if (msg.type === "concluded" && msg.entry.record.talkgroup === 2001) msg.entry.record.signals = ["s7"];
     socket.send(JSON.stringify(msg));
   });
 });
@@ -25,6 +26,9 @@ await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeou
 // 1.2.2: flags on Metro PD Dispatch (red) and County EMS (green), and on Unit 12 (blue) in Metro,
 // so the display, the history and Select TG show them.
 await p.evaluate(() => {
+  localStorage.setItem("ts.cols.history", JSON.stringify(["time","name","signal","len"]));
+  localStorage.setItem("ts.tgBacklights", JSON.stringify({"metro:2001":"cyan","metro:1001":"yellow"}));
+  localStorage.setItem("ts.tgNames", JSON.stringify({"metro:2001":"Fire Dispatch","metro:1001":"PD Dispatch"}));
   localStorage.setItem("ts.signalBacklights", JSON.stringify({
     '["metro","s7"]':"green", '["metro","s12"]':"cyan", '["metro","ems"]':"orange"
   }));
@@ -37,8 +41,8 @@ await p.tap('[data-act="live"]');
 await p.waitForTimeout(Number(process.env.WAIT ?? 30000)); // let the queue fill
 // Shoot when the playing call shows 0:01 of 0:03.
 const atOne = async () => {
-  for (let i = 0; i < 200; i++) {
-    if (/0:01\s*\/\s*0:03/.test(await p.evaluate(() => document.querySelector(".face")?.textContent ?? ""))) return;
+  for (let i = 0; i < 350; i++) {
+    if (!(await p.getAttribute("#lcd","data-backlight")) && /0:01\s*\/\s*0:03/.test(await p.evaluate(() => document.querySelector(".face")?.textContent ?? ""))) return;
     await p.waitForTimeout(50);
   }
 };
@@ -55,6 +59,8 @@ await p.evaluate(async () => {
 });
 await p.waitForSelector('#lcd[data-backlight="green"]');
 await p.waitForTimeout(1250);
+await p.waitForSelector('#history .c-name [data-backlight="cyan"]');
+await p.waitForSelector('#history .c-signal [data-backlight="green"]');
 await p.screenshot({path:out+"/main.png"});
 await p.tap("#menuBtn");
 await p.tap("#signalsBtn");
@@ -90,7 +96,7 @@ await ctx.close();
 // calls: Include patched calls is ticked at first) on the right, a patched call playing.
 const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await d.goto(process.env.URL ?? "http://localhost:8099/"); await d.waitForTimeout(600);
-await d.evaluate(() => { localStorage.setItem("ts.tgFlags", JSON.stringify({ "metro:1001": "red" })); localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } })); }); // 1.2.2: flags in Search
+await d.evaluate(() => { localStorage.setItem("ts.tgBacklights", JSON.stringify({"metro:1001":"yellow"})); localStorage.setItem("ts.tgFlags", JSON.stringify({ "metro:1001": "red" })); localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } })); }); // 1.2.2: flags in Search
 await d.reload(); await d.waitForTimeout(1200);
 await d.click(".face .lcd"); await d.waitForTimeout(300);
 await d.click('[data-act="live"]'); await d.waitForTimeout(Number(process.env.WAIT ?? 30000) / 2);

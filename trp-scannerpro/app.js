@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.3.0";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.0";
-import { StreamPlayer } from "./player.js?v=1.3.0";
+import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.3.1";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.1";
+import { StreamPlayer } from "./player.js?v=1.3.1";
 import {
   queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.3.0";
+} from "./search.js?v=1.3.1";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.3.0";
+} from "./layout.js?v=1.3.1";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.3.0";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.0";
-import { callSignals, initSignals, signalTint } from "./signals.js?v=1.3.0";
-import { initCodes, openCodes } from "./codes.js?v=1.3.0";
+} from "./lists.js?v=1.3.1";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.1";
+import { callSignals, initSignals, signalTint } from "./signals.js?v=1.3.1";
+import { initCodes, openCodes } from "./codes.js?v=1.3.1";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.3.0";
+} from "./settings.js?v=1.3.1";
 
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -156,6 +156,7 @@ function tgBacklight(k) {
 function setTgBacklight(k, color) {
   if (flagOf(color)) tgBacklights[k] = color;
   else delete tgBacklights[k];
+  historyRevision++;
   pref.set("tgBacklights", tgBacklights);
   scheduleDraw();
 }
@@ -682,7 +683,7 @@ function drawFlags() {
 let historyView, historyEntries, historyRows;
 function drawHistory() {
   const inputs = [cols.history.join(","), historyRevision, rec.talkgroupRows,
-    rec.talkgroupEdits, rec.unitNameRows];
+    rec.talkgroupEdits, rec.unitNameRows, cols.history.includes("signal") && rec.config];
   if (!historyView || inputs.some((value, i) => value !== historyView[i])) {
     historyView = inputs;
     historyRows = new WeakMap();
@@ -1134,7 +1135,7 @@ $("speedSlider").value = speed;
   sl.addEventListener("input", (e) => setSpeed(Number(e.target.value)));
 }
 
-// ---------- blotter (Settings > BLOTTER URL; LIVE FEED held opens it) ----------
+// ---------- blotter (Settings > BLOTTER URL and long-press shortcuts) ----------
 // The address is kept in this browser only (localStorage), never in the app's files, so each
 // listener can set their own. Only http:// and https:// addresses are taken. It opens in a new tab
 // with no link back to the app and no referrer (the recorder's address isn't sent to the site).
@@ -1153,13 +1154,22 @@ function blotterUrlOf(v) {
 }
 let blotterUrl = blotterUrlOf(pref.get("blotterUrl", ""));
 let blotterPending = false; // LIVE FEED was held: open the blotter when it's let go
+let swapCodesBlotter = pref.get("swapCodesBlotter", false) === true;
+$("swapCodesBlotter").checked = swapCodesBlotter;
+$("swapCodesBlotter").onchange = e => {
+  swapCodesBlotter = e.target.checked;
+  pref.set("swapCodesBlotter", swapCodesBlotter);
+  drawBlotter();
+  drawBlotterField($("blotterUrl").classList.contains("bad"));
+};
 function drawBlotter() {
-  $("blotterHint").hidden = !blotterUrl;
+  $("blotterHint").textContent = swapCodesBlotter ? "Codes" : "Blotter";
+  $("blotterHint").hidden = !swapCodesBlotter && !blotterUrl;
 }
 drawBlotter();
 function openBlotter() {
   const url = blotterUrlOf(pref.get("blotterUrl", "")); // checked again as it opens
-  if (!url) return;
+  if (!url) return toast("Set a Blotter URL in Settings first");
   if (IS_IOS) {
     // iPhone and iPad (1.2.0): iOS opens a new page only from a real tap on a link, never from the
     // end of a long press, so the hold shows OPEN BLOTTER (a link to the address) for 5 seconds and
@@ -1183,7 +1193,9 @@ const BLOTTER_NOTE = $("blotterNote").textContent;
 function drawBlotterField(bad = false) {
   $("blotterUrl").classList.toggle("bad", bad);
   $("blotterNote").classList.toggle("bad", bad);
-  $("blotterNote").textContent = bad ? "That isn't a web address. Use one that starts with https:// or http://." : BLOTTER_NOTE;
+  $("blotterNote").textContent = bad ? "That isn't a web address. Use one that starts with https:// or http://."
+    : swapCodesBlotter ? "Hold ROTATE + SEARCH to open this page. Hold LIVE FEED for Codes. Leave the address empty to turn off the link."
+    : BLOTTER_NOTE;
 }
 {
   const inp = $("blotterUrl");
@@ -1200,7 +1212,7 @@ function drawBlotterField(bad = false) {
     inp.value = url;
     drawBlotterField(false);
     drawBlotter();
-    toast(url ? "Blotter set: hold LIVE FEED to open it" : "Blotter turned off");
+    toast(url ? `Blotter set: hold ${swapCodesBlotter ? "ROTATE + SEARCH" : "LIVE FEED"} to open it` : "Blotter turned off");
   });
   inp.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") inp.blur(); // saves through "change"
@@ -1279,9 +1291,12 @@ const holdActions = {
     toast(keysLocked ? "Keys locked: hold PAUSE to unlock" : "Keys unlocked");
     return true;
   },
-  // LIVE FEED held (only with a BLOTTER URL set): the blotter opens when the key is let go, since
-  // browsers open a new tab only right after a touch or click. A tap still turns the live feed on/off.
+  // Open the link on release so the browser has a user gesture for the new tab.
   live() {
+    if (swapCodesBlotter) {
+      openCodes();
+      return true;
+    }
     if (!blotterUrl) return false;
     blotterPending = true;
     return true;
@@ -1373,7 +1388,7 @@ function longPress() {
 let holdStartedAt = 0;
 function holdStart(ev) {
   const k = ev.currentTarget;
-  if (k.dataset.act === "live" && !blotterUrl) return; // no blotter: LIVE FEED has no hold
+  if (k.dataset.act === "live" && !swapCodesBlotter && !blotterUrl) return;
   if (lockedOut(k)) return; // Lock Keys: no long presses but PAUSE's
   if (k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
   holdStartedAt = performance.now();
@@ -1400,7 +1415,7 @@ for (const act of Object.keys(holdActions)) {
   k.addEventListener("pointercancel", () => clearTimeout(holdTimer) /* Firefox: contextmenu follows */);
   k.addEventListener("touchend", holdEnd);
   k.addEventListener("contextmenu", (ev) => {
-    if (act === "live" && !blotterUrl) return; // no blotter: as before 1.0.0
+    if (act === "live" && !swapCodesBlotter && !blotterUrl) return;
     ev.preventDefault(); // no long-press menu
     if (pairHeld && (act === "holdTg" || act === "orient")) return; // held together (below)
     if (lockedOut(k)) return; // Lock Keys
@@ -1412,13 +1427,16 @@ for (const act of Object.keys(holdActions)) {
 // Touch is followed by touch events (Firefox cancels the pointer at its long-press point), a mouse
 // or pen by pointer events.
 let pairHeld = false;
-function pairHold(pair, fire) {
+function pairHold(pair, fire, onBothDown) {
+  let onRelease; // A new tab needs a user gesture, so defer it until the first key lifts.
   const down = new Set();
   let timer = null;
   let swallow = new Set(); // their releases after the pair fired aren't taps
   const press = (act) => {
+    swallow.delete(act); // A multi-touch release may never issue a click. Keep the next tap.
     down.add(act);
     if (!pair.every((a) => down.has(a))) return;
+    onBothDown?.();
     pairHeld = true;
     clearTimeout(holdTimer); // neither key's own hold
     holdKey = null;
@@ -1428,32 +1446,38 @@ function pairHold(pair, fire) {
       if (!pair.every((a) => down.has(a)) || keysLocked || layoutEditing) return;
       swallow = new Set(pair);
       swallowKey = null;
-      fire();
+      onRelease = fire();
       beep(true);
       setTimeout(() => beep(true), 90);
       navigator.vibrate?.(40);
       scheduleDraw();
     }, 600);
   };
-  const release = (act) => {
-    down.delete(act);
+  const release = (act, ev) => {
+    if (!down.delete(act)) return;
+    const pending = onRelease;
+    onRelease = null;
+    if (pending && !ev.type.endsWith("cancel") && !keysLocked && !layoutEditing) pending();
     pairHeld = false;
     clearTimeout(timer);
   };
   for (const act of pair) {
     const k = document.querySelector(`[data-act="${act}"]`);
     k.addEventListener("touchstart", () => press(act), { passive: true });
-    for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, () => release(act));
+    for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, ev => release(act, ev));
     k.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && press(act));
-    for (const e of ["pointerup", "pointercancel"]) k.addEventListener(e, (ev) => ev.pointerType !== "touch" && release(act));
+    for (const e of ["pointerup", "pointercancel"]) k.addEventListener(e, (ev) => ev.pointerType !== "touch" && release(act, ev));
     k.addEventListener("click", (ev) => {
       if (!swallow.delete(act)) return;
       ev.stopImmediatePropagation();
     }, true);
   }
 }
-pairHold(["holdTg", "orient"], () => nextRetro());
-pairHold(["search", "orient"], () => openCodes());
+pairHold(["holdTg", "orient"], () => { nextRetro(); });
+pairHold(["search", "orient"], () => {
+  if (swapCodesBlotter) return openBlotter;
+  openCodes();
+});
 
 // VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
 // or it reaches 0 or 15. A tap is still one step (the click below).
@@ -1495,6 +1519,12 @@ for (const act of ["volDown", "volUp"]) {
   for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, volHoldEnd);
   k.addEventListener("contextmenu", (ev) => ev.preventDefault()); // no long-press menu
 }
+
+// Register after the individual holds so the second press cancels either repeat timer.
+pairHold(["volDown", "volUp"], () => {
+  setVolKeysOff(!volKeysOff);
+  toast(volKeysOff ? "Volume buttons disabled" : "Volume buttons enabled");
+}, volHoldEnd);
 
 // The pressed look of every key follows the finger (or mouse button), not the browser's :active:
 // phones drop :active during a long press (so a held key looked let go) and can leave it on
@@ -2043,6 +2073,9 @@ function updatePosition(t, total) {
 
 // ---------- menu (settings.js) ----------
 initSignals();
+$("signalList").addEventListener("change", () => {
+  if (cols.history.includes("signal")) historyRevision++;
+});
 initMenu();
 // ---------- toast ----------
 function toast(msg) {
@@ -2353,7 +2386,10 @@ function setBeeps(v) {
   return (beeps = v);
 }
 function setVolKeysOff(v) {
-  return (volKeysOff = v);
+  volKeysOff = v;
+  pref.set("volKeysOff", v);
+  document.body.classList.toggle("vol-keys-off", v);
+  $("volKeysOffOpt").checked = v;
 }
 function setAwake(v) {
   return (awake = v);

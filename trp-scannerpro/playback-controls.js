@@ -1,8 +1,8 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { entryKey } from "./engine.js?v=1.3.0";
-import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.3.0";
-import { openSheet, closeSheet } from "./lists.js?v=1.3.0";
+import { entryKey } from "./engine.js?v=1.3.1";
+import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.3.1";
+import { openSheet, closeSheet } from "./lists.js?v=1.3.1";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -96,13 +96,18 @@ export function initPlaybackControls(expire) {
   // Wall time includes time spent suspended by a mobile browser.
   let deadline = 0, timer;
   function tick() {
-    if (deadline && Date.now() >= deadline) {
+    const remaining = deadline - Date.now();
+    if (deadline && remaining <= 0) {
       deadline = 0;
       clearTimeout(timer);
       expire();
       return;
     }
-    if (deadline) setText("sleepLeft", dur(Math.ceil((deadline - Date.now()) / 1000)) + " left");
+    if (deadline) {
+      const seconds = Math.ceil(remaining / 1000);
+      const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+      setText("sleepLeft", parts.map(n => String(n).padStart(2, "0")).join(":") + " left");
+    }
     scanner.pruneQueue();
     if (!document.hidden) showQueueAge();
   }

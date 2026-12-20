@@ -47,8 +47,12 @@ try {
   await p.selectOption("#maxAge", "60");
   assert.equal(await p.evaluate(() => localStorage.getItem("ts.maxAge")), "60");
   console.log("PASS queue sheet, skip, clear, jump and max age");
-  await p.fill("#sleepMinutes","1");
-  await p.tap("#sleepStart");
+  for (const [minutes, display] of [["1440","24:00:00"], ["90","01:30:00"], ["1","00:01:00"]]) {
+    await p.fill("#sleepMinutes", minutes);
+    await p.tap("#sleepStart");
+    assert.equal(await p.textContent("#sleepLeft"), display + " left");
+  }
+  await p.waitForFunction(() => document.querySelector("#sleepLeft").textContent === "00:00:59 left");
   await p.tap("#sleepCancel");
   assert.equal(await p.textContent("#sleepLeft"), "Off");
   await p.tap("#sleepStart");

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.1]
+
+- Add **Signal** to History or either Search line. It starts off. Talkgroup and signal names each show an outline in their own assigned backlight color.
+- Choose **Time range** below From and To. Presets show both local dates and times in gray. Choose **Custom / all dates** to edit them.
+- Hold **VOL +** and **VOL −** together to disable or re-enable the on-screen volume keys.
+- In Settings, turn on **Swap Codes and Blotter shortcuts** to hold **LIVE FEED** for Codes and **ROTATE + SEARCH** for Blotter.
+- The sleep timer shows **HH:MM:SS** remaining. Enter the duration in minutes as before.
+- Keys start unlit while the saved style loads, eliminating the orange flash.
+
 ## [1.3.0]
 
 - Tap a talkgroup name or hold it in **SELECT TG** to choose a backlight color. The editor shows the description and uses more space on taller phones. A matching outline marks the talkgroup in the list.

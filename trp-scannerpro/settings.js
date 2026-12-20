@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and BUTTON LAYOUT.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.3.0";
+import { drawResults, search } from "./search.js?v=1.3.1";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.3.0";
-import { closeSheet, openSheet } from "./lists.js?v=1.3.0";
+} from "./layout.js?v=1.3.1";
+import { closeSheet, openSheet } from "./lists.js?v=1.3.1";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, setVolKeysOff, speed, toast, updateWakeLock, VERSION, vol, volKeysOff
-} from "./app.js?v=1.3.0";
+} from "./app.js?v=1.3.1";
 
 // Set when app.js calls the init function below.
 let keysNav, DEFAULT_ORDER;
@@ -49,7 +49,7 @@ function drawMenu() {
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean", volKeysOff: "boolean",
-  signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
+  swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
   maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
@@ -241,8 +241,6 @@ function initMenu() {
   $("beepsOpt").addEventListener("change", (e) => (setBeeps(!e.target.checked), pref.set("beeps", beeps)));
   $("volKeysOffOpt").addEventListener("change", (e) => {
     setVolKeysOff(e.target.checked);
-    pref.set("volKeysOff", volKeysOff);
-    document.body.classList.toggle("vol-keys-off", volKeysOff);
   });
   $("awakeOpt").addEventListener("change", (e) => (setAwake(e.target.checked), pref.set("awake", awake), updateWakeLock()));
   $("backlightOffOpt").checked = backlightOff;
