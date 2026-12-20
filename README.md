@@ -4,7 +4,7 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.3.1** · Add signal names to [History](#history-columns) and [Search](#search). Colored outlines show each talkgroup’s and signal’s [backlight color](#signals-and-backlights).
+**New in v1.3.2** · [Disable Custom Backlights](#signals-and-backlights) keeps the normal day or Night mode display while preserving your saved colors and list outlines.
 
 ![Fire Dispatch and Station 7 with separate backlight outlines in History](trp-scannerpro/screenshots/main.png)
 
@@ -289,7 +289,8 @@ talkgroup with both a tag and a group is changed by either key.
 - A bell beside the TGID shows up to two signal names. **+2** means two more are listed. Hold the display or a history row and scroll to **Signals** at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.
 - Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open **Settings → SIGNALS** below **UNIT NAMES/FLAGS**. Pick a color beside a signal to save it on this device. Choose **Default** to remove that override.
 - In History and Search, a colored outline around a talkgroup or signal name matches its own **Backlight** setting. Each signal keeps its own outline, even when another color lights the display. Choose **Default** to remove an outline. Flags are independent.
-- The first signal with an assigned color takes priority over the talkgroup color. Without either color, the usual day or Night mode backlight applies. **Screen backlight off** overrides both.
+- **Backlight priority** starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. **Screen backlight off** overrides all three.
+- To skip custom colors and signal flicker, check **Settings → Disable Custom Backlights** just below **Screen backlight off**. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.
 - For a brief alert, check **Flicker signal color for 3 seconds**. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.
 - Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.
 - Missing a signal? Turn on **Show signal diagnostics** in **Settings → SIGNALS**, then reopen Call Details and scroll to the bottom. Look for missing patterns, a talkgroup filter or a different pattern type. For a frequency miss, compare the saved and expected tones with the allowed difference. Diagnostics are off by default.
@@ -372,7 +373,8 @@ talkgroup with both a tag and a group is changed by either key.
 - **PLAYBACK SPEED**, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the right end of the TAG line shows it, such as **SPD 1.5x**. The speed is remembered.
 - **Key style** starts with unlit keys (**Backlight off**). Choose one of seven glowing colors or hold **ROTATE** to cycle through them.
 - **Backlight timeout** keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.
-- **Screen backlight off**: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding **HOLD SYS** turns it on or off too.
+- **Screen backlight off** keeps the display unlit during calls. The playing row in History and Search takes the unlit display color. Hold **HOLD SYS** to toggle this setting.
+- **Disable Custom Backlights** is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.
 - **Night mode**: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.
 - **Key Beeps off**: unticked at first, so keys beep; tick it to silence them.
 - **Disable Volume Buttons** dims both on-screen keys. Hold **VOL +** and **VOL −** together for about half a second to disable or re-enable them, even while dimmed. The slider still works. Your choice is saved.

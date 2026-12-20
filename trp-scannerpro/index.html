@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.3.1">
+<link rel="stylesheet" href="style.css?v=1.3.2-1">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -261,6 +261,7 @@
     <label>Key style <select id="keyStyleOpt"><option value="orange">Glowing orange</option><option value="green">Glowing green</option><option value="blue">Glowing blue</option><option value="cyan">Glowing cyan</option><option value="red">Glowing red</option><option value="purple">Glowing purple</option><option value="yellow">Glowing yellow</option><option value="unlit">Backlight off</option></select></label>
     <label>Backlight timeout <select id="backlightTimeoutOpt"><option value="0">0 seconds</option><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="always">Always on</option></select></label>
     <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
+    <label class="check"><input id="disableCustomBacklights" type="checkbox"> Disable Custom Backlights</label>
     <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
     <label class="check"><input id="beepsOpt" type="checkbox"> Key Beeps off</label>
     <label class="check"><input id="volKeysOffOpt" type="checkbox"> Disable Volume Buttons</label>
@@ -407,7 +408,8 @@
       <li>A bell beside the TGID shows up to two signal names. <b>+2</b> means two more are listed. Hold the display or a history row and scroll to <b>Signals</b> at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.</li>
       <li>Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open <b>Settings → SIGNALS</b> below <b>UNIT NAMES/FLAGS</b>. Pick a color beside a signal to save it on this device. Choose <b>Default</b> to remove that override.</li>
       <li>In History and Search, a colored outline around a talkgroup or signal name matches its own <b>Backlight</b> setting. Each signal keeps its own outline, even when another color lights the display. Choose <b>Default</b> to remove an outline. Flags are independent.</li>
-      <li><b>Backlight priority</b> starts with the first signal that has a color, then the talkgroup color, then the usual day or Night mode backlight. <b>Screen backlight off</b> overrides all three.</li>
+      <li><b>Backlight priority</b> starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. <b>Screen backlight off</b> overrides all three.</li>
+      <li>To skip custom colors and signal flicker, check <b>Settings → Disable Custom Backlights</b> just below <b>Screen backlight off</b>. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.</li>
       <li>For a brief alert, check <b>Flicker signal color for 3 seconds</b>. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.</li>
       <li>Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.</li>
       <li>Missing a signal? Turn on <b>Show signal diagnostics</b> in <b>Settings → SIGNALS</b>, then reopen Call Details and scroll to the bottom. Look for missing patterns, a talkgroup filter or a different pattern type. For a frequency miss, compare the saved and expected tones with the allowed difference. Diagnostics are off by default.</li>
@@ -457,7 +459,8 @@
       <li><b>PLAYBACK SPEED</b>, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the right end of the TAG line shows it, such as <b>SPD 1.5x</b>. The speed is remembered.</li>
       <li><b>Key style</b> starts with unlit keys (<b>Backlight off</b>). Choose one of seven glowing colors or hold <b>ROTATE</b> to cycle through them.</li>
       <li><b>Backlight timeout</b> keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.</li>
-      <li><b>Screen backlight off</b>: the display doesn't light up when a call plays, in day or Night mode, and the playing line in the history and Search takes the unlit display's color. Off at first, and remembered. Holding <b>HOLD SYS</b> turns it on or off too.</li>
+      <li><b>Screen backlight off</b> keeps the display unlit during calls. The playing row in History and Search takes the unlit display color. Hold <b>HOLD SYS</b> to toggle this setting.</li>
+      <li><b>Disable Custom Backlights</b> is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.</li>
       <li><b>Night mode</b>: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
       <li><b>Key Beeps off</b>: unticked at first, so keys beep; tick it to silence them.</li>
       <li><b>Disable Volume Buttons</b> dims both on-screen keys. Hold <b>VOL +</b> and <b>VOL −</b> together for about half a second to disable or re-enable them, even while dimmed. The slider still works. Your choice is saved.</li>
@@ -533,6 +536,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.3.1"></script>
+<script type="module" src="app.js?v=1.3.2-1"></script>
 </body>
 </html>

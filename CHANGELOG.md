@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2]
+
+- In Settings, check **Disable Custom Backlights** below **Screen backlight off** to use the normal day or Night mode backlight without talkgroup colors, signal colors or flicker.
+- Your colors stay saved. History, Search and Select Talkgroups keep their colored outlines. Uncheck the option to restore custom lighting.
+- The option starts unchecked and is included in settings backups.
+
 ## [1.3.1]
 
 - Add **Signal** to History or either Search line. It starts off. Talkgroup and signal names each show an outline in their own assigned backlight color.

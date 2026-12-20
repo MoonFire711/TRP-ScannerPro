@@ -1,7 +1,7 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.3.1";
+import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.3.2-1";
 import { escapeHtml as esc } from "/api/client.js";
-import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.3.1";
+import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.3.2-1";
 
 let colors, flashOnly;
 const key = (sys, id) => JSON.stringify([sys, id]);
@@ -57,7 +57,7 @@ function playbackStarted() {
   started = current;
   clearTimeout(timer);
   flashing = null;
-  if (!flashOnly || !callSignals(current.entry.record).some(s => s.color)) return;
+  if ($("disableCustomBacklights").checked || !flashOnly || !callSignals(current.entry.record).some(s => s.color)) return;
   const begin = () => {
     if (scanner.current !== current || scanner.paused || !flashOnly) return;
     flashing = current;
@@ -74,12 +74,13 @@ function playbackStarted() {
   else begin();
 }
 
-export function signalTint(signals) {
+export function playbackTint(signals, talkgroupColor) {
+  if ($("disableCustomBacklights").checked) return "";
   const current = scanner.current;
   const flash = !!current && current === flashing && flashOnly;
   const color = current && (!flashOnly || flash) ? signals.find(s => s.color)?.color : "";
   $("lcd").classList.toggle("signal-flash", flash && !!color);
-  return color || "";
+  return color || talkgroupColor;
 }
 
 function drawSettings() {
@@ -121,6 +122,17 @@ function drawSettings() {
 export function initSignals() {
   const saved = pref.get("signalBacklights", {});
   colors = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  const disable = $("disableCustomBacklights");
+  disable.checked = pref.get("disableCustomBacklights", false) === true;
+  disable.onchange = () => {
+    pref.set("disableCustomBacklights", disable.checked);
+    if (disable.checked) {
+      clearTimeout(timer);
+      flashing = null;
+      $("lcd").classList.remove("signal-flash");
+    }
+    scheduleDraw();
+  };
   flashOnly = pref.get("signalFlash", false) === true;
   scanner.player.addEventListener("playing", playbackStarted);
   $("signalDiagnostics").checked = pref.get("signalDiagnostics", false) === true;

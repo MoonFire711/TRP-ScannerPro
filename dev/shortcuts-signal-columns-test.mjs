@@ -116,6 +116,10 @@ try {
   await p.evaluate(() => { app.setTgBacklight("metro:2001",""); app.draw(); });
   assert.deepEqual(await outlines("#history"), [fire, medic]);
   await p.evaluate(() => app.setTgBacklight("metro:2001","green"));
+  await p.tap("#menuBtn");
+  await p.check("#disableCustomBacklights");
+  await close("menuPanel");
+  assert.deepEqual(await outlines("#history"), [group, fire, medic]);
   await p.tap('[data-act="search"]');
   await p.waitForSelector("#results tr[data-i]");
   await p.tap("#columnsBtn");
@@ -129,6 +133,7 @@ try {
   await p.tap("#results tr:first-child button.play-btn");
   await p.waitForSelector("#results .strip-run .outlined-name");
   assert.deepEqual(await outlines("#results .strip-run > span:first-child"), [group, fire, medic]);
+  assert.equal(await p.getAttribute("#lcd","data-backlight"), null);
   assert.deepEqual(errors,[]);
   console.log("PASS unlit startup, saved key style, swapped holds and optional Signal columns");
 } finally { await browser.close(); }

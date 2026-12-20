@@ -67,6 +67,19 @@ try {
   const play = (ids,sys="metro",tg=2001) => p.evaluate(args => window.play(...args), [ids,sys,tg]);
   const tint = () => p.getAttribute("#lcd","data-backlight");
   await play([]);
+  await p.tap("#menuBtn");
+  await p.check("#disableCustomBacklights");
+  await p.check("#nightOpt");
+  await close("menuPanel");
+  await play(["a"]);
+  assert.equal(await tint(),null);
+  assert.ok(await p.isVisible("body.night #lcd.lit"));
+  await p.tap("#menuBtn");
+  await p.uncheck("#disableCustomBacklights");
+  await p.uncheck("#nightOpt");
+  await close("menuPanel");
+  await p.waitForSelector('#lcd[data-backlight="red"]');
+  await play([]);
   const height = await p.locator("#lcd").evaluate(el => el.offsetHeight);
   assert.ok(await p.textContent("#descNext"));
   await play(["a","b","c","a"]);
@@ -133,13 +146,28 @@ try {
   await p.check("#signalFlash");
   await p.goBack();
   await p.waitForSelector("#menuPanel");
+  const disable = "#disableCustomBacklights";
+  assert.equal(await p.isChecked(disable), false);
+  assert.ok(await p.evaluate(() => document.querySelector("#backlightOffOpt").parentElement.nextElementSibling
+    .querySelector("input").id === "disableCustomBacklights"));
+  await p.check(disable);
+  await p.waitForSelector("#lcd:not([data-backlight])");
   const [download] = await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
   const file = await download.path();
   const settings = JSON.parse(fs.readFileSync(file)).settings;
+  assert.equal(settings.disableCustomBacklights,true);
   assert.equal(settings.signalFlash,true);
   assert.equal(settings.signalDiagnostics,true);
   assert.equal(Object.keys(settings.signalBacklights).length,3);
   await close("menuPanel");
+  await oldCall();
+  assert.equal(await tint(),null);
+  assert.equal(await p.textContent("#signalNames"),"Station 7");
+  assert.equal(await p.locator("#lcd.signal-flash").count(),0);
+  await p.tap("#menuBtn");
+  await p.uncheck(disable);
+  await close("menuPanel");
+  await p.waitForSelector('#lcd[data-backlight="green"]');
   await oldCall();
   assert.equal(await tint(),"red");
   const pulse = await p.locator("#lcd").evaluate(el => {
@@ -163,6 +191,11 @@ try {
   assert.equal(await tint(),"red");
   await p.waitForSelector("#lcd:not([data-backlight])");
   await play(["b"]);
+  await p.tap("#menuBtn");
+  await p.check(disable);
+  await p.waitForSelector("#lcd:not([data-backlight]):not(.signal-flash)");
+  await p.uncheck(disable);
+  await close("menuPanel");
   await play([]);
   assert.equal(await tint(),"green");
   assert.ok(await p.isHidden("#signalLine"));
@@ -190,6 +223,11 @@ try {
   assert.equal(await p.isChecked("#signalDiagnostics"),true);
   assert.equal(await pickers.first().inputValue(),"red");
   await close("signalsPanel");
+  await close("menuPanel");
+
+  await p.tap("#menuBtn");
+  assert.equal(await p.isChecked(disable),true);
+  await p.uncheck(disable);
   await close("menuPanel");
 
   // After restore the real player is back. Check the flash on a mock recording.

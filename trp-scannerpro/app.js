@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.3.1";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.1";
-import { StreamPlayer } from "./player.js?v=1.3.1";
+import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.3.2-1";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.2-1";
+import { StreamPlayer } from "./player.js?v=1.3.2-1";
 import {
   queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.3.1";
+} from "./search.js?v=1.3.2-1";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.3.1";
+} from "./layout.js?v=1.3.2-1";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.3.1";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.1";
-import { callSignals, initSignals, signalTint } from "./signals.js?v=1.3.1";
-import { initCodes, openCodes } from "./codes.js?v=1.3.1";
+} from "./lists.js?v=1.3.2-1";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.2-1";
+import { callSignals, initSignals, playbackTint } from "./signals.js?v=1.3.2-1";
+import { initCodes, openCodes } from "./codes.js?v=1.3.2-1";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.3.1";
+} from "./settings.js?v=1.3.2-1";
 
-const VERSION = "1.3.1";
+const VERSION = "1.3.2";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -558,7 +558,7 @@ function draw() {
   lcd.classList.toggle("lit", lightUp && !backlightOff);
   // The display retains the last call after playback. Tint only the active call.
   const signals = callSignals(r);
-  const tint = signalTint(signals) || (scanner.current ? tgBacklight(entryKey(scanner.current.entry)) : "");
+  const tint = playbackTint(signals, scanner.current ? tgBacklight(entryKey(scanner.current.entry)) : "");
   drawSignalLine(signals);
   if (tint) lcd.dataset.backlight = tint;
   else delete lcd.dataset.backlight;
