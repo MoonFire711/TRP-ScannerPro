@@ -7,11 +7,11 @@ import {
   $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.3.2-1";
-import { signalDetails } from "./signals.js?v=1.3.2-1";
-import { tgKey } from "./engine.js?v=1.3.2-1";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.3.2-1";
-import { searchFor } from "./search.js?v=1.3.2-1";
+} from "./app.js?v=1.3.3-11";
+import { signalDetails } from "./signals.js?v=1.3.3-11";
+import { tgKey } from "./engine.js?v=1.3.3-11";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.3.3-11";
+import { searchFor } from "./search.js?v=1.3.3-11";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 let audio = null; // { path, file } once fetched
@@ -132,7 +132,8 @@ function detailsHtml(e) {
   }).join("");
   const site = r.site || "";
   const type = r.system_type ? SYSTYPE[r.system_type] ?? String(r.system_type).toUpperCase() : "";
-  return `<p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
+  return `<p class="dt-talkgroup">${esc(tgName(r))}</p>
+    <p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
     <h4 class="dt-head">CALL</h4>
     ${row("Date", esc(day))}
     ${row("Start", esc(hms(start)))}
@@ -214,7 +215,7 @@ function thenSearch(what) {
 function openDetails(e) {
   if (!e?.record) return;
   audio = null;
-  openSheet(tgName(e.record), detailsHtml(e), (ev) => {
+  openSheet("Call Details", detailsHtml(e), (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
     const r = e.record;

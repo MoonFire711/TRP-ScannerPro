@@ -1,19 +1,19 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { tgKey } from "./engine.js?v=1.3.2-1";
-import { callSignals } from "./signals.js?v=1.3.2-1";
-import { openSheet, closeSheet } from "./lists.js?v=1.3.2-1";
+import { tgKey } from "./engine.js?v=1.3.3-11";
+import { callSignals } from "./signals.js?v=1.3.3-11";
+import { openSheet, closeSheet } from "./lists.js?v=1.3.3-11";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
-  isPatched, learnPatches, learnUnits, mmdd, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
+  isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.3.2-1";
+} from "./app.js?v=1.3.3-11";
 
 // Set in initSearch().
-let form, scrollSpeed, autoplay, DESK_COLS, STILL_MAX, HIST_MAX, COL_DEFAULTS, COL_MAX, cols;
+let form, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
 
 // ---------- Search ----------
 const PAGE = 50;
@@ -760,6 +760,20 @@ function stopRowScroll(tr) {
   tr._scrollAnim = null;
 }
 const startMs = (e) => e.record.start_time_ms ?? e.record.start_time * 1000;
+// Keep the originating results available if the filters change during playback.
+const playbackResults = new WeakMap();
+export function returnToSearch() {
+  const saved = playbackResults.get(scanner.search ?? scanner.current);
+  if (saved && search !== saved.results) {
+    clearTimeout(searchTimer);
+    restoreFields(saved.fields);
+    search = saved.results;
+    $("searchStatus").textContent = saved.status;
+    $("searchMore").disabled = false;
+  }
+  openPanel("searchPanel");
+}
+
 function playSearchRow(i) {
   const e = search.rows[i];
   if (!e) return;
@@ -775,6 +789,8 @@ function playSearchRow(i) {
   const start = list.indexOf(e);
   searchStarted = true;
   scanner.playSearchFrom(list, start, { autoplay });
+  const saved = {results:search, fields:[...new FormData(form)], status:$("searchStatus").textContent};
+  playbackResults.set(scanner.search ?? scanner.current, saved);
   beep();
   markSearchPlaying();
 }
@@ -872,22 +888,24 @@ function talkgroupNameHtml(r) {
 const COLUMNS = [
   { id: "date", label: "Date (mm/dd)", head: "Date", get: (r, d) => mmdd(d) },
   { id: "time", label: "Time (hh:mm)", head: "Time", get: (r, d) => hm(d) },
-  { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
-  { id: "len", label: "Length", head: "Dur", get: (r) => dur(r.call_length) },
+  { id: "name", label: "Talkgroup name (alpha tag)", head: "TG Name", get: (r) => tgName(r), html: talkgroupNameHtml },
   { id: "system", label: "System", head: "System", get: (r) => r.short_name },
+  { id: "len", label: "Length", head: "Dur", get: (r) => dur(r.call_length) },
+  { id: "unitNames", label: "Unit Names", head: "Unit names", get: (r) => unitNames(r).join(", "), html: unitNamesHtml },
+  { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
   { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
   { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
-  { id: "name", label: "Talkgroup name (alpha tag)", head: "Name", get: (r) => tgName(r), html: talkgroupNameHtml },
   { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
   { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
   { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
-  { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
-  { id: "unitNames", label: "Unit names", head: "Unit names", get: (r) => unitNames(r).join(", "), html: unitNamesHtml },
-  { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
   { id: "signal", label: "Signal", head: "Signal", html: signalNamesHtml },
-  { id: "flags", label: "Status (EMERG / ENC)", head: "Status", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
+  { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
+  { id: "flags", label: "Status", head: "Status", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
+  { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
 ];
+const columnIds = COLUMNS.map(c => c.id);
+const COL_DEFAULTS = { still: columnIds.slice(0, 5), strip: columnIds.slice(0, 6), history: columnIds.slice(0, 5) };
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
 // A cell's HTML: html() where a field has one (flags), else its text, escaped.
 const cellHtml = (c, r, d) => (c.html ? c.html(r, d) : esc(String(c.get(r, d) ?? "")));
@@ -910,7 +928,7 @@ function saveCols(list) {
 function drawColumns(lists = ["still", "strip"]) {
   for (const list of lists) {
     const on = cols[list];
-    const order = [...on, ...COLUMNS.map((c) => c.id).filter((id) => !on.includes(id))];
+    const order = [...on, ...columnIds.filter((id) => !on.includes(id))];
     $(`${list}Cols`).innerHTML = order
       .map((id) => {
         const i = on.indexOf(id);
@@ -924,7 +942,7 @@ function drawColumns(lists = ["still", "strip"]) {
       })
       .join("");
   }
-  $("stillCount").textContent = `${cols.still.length} of ${STILL_MAX}`;
+  $("stillCount").textContent = `${cols.still.length} of ${COL_MAX.still}`;
   $("historyCount").textContent = `${cols.history.length} of ${COL_MAX.history}`;
   for (const k of document.querySelectorAll("[data-speed]")) {
     const sel = k.dataset.speed === scrollSpeed;
@@ -1181,27 +1199,10 @@ function initSearch() {
     lastMarked = null;
     searchSoon(0);
   };
-  // A computer (a window 1000px or wider, with a mouse) has room for more: any number of fields in
-  // the history and in Search, and more
-  // shown at first. Taken when the app opens; phones and tablets keep 5 and the defaults below.
+  // Keep separate saved layouts on desktop, with the same initial order on every device.
   DESK_COLS = DESKTOP_MQ.matches;
-  // On a computer there's no limit: every field can be picked, for the history and Search's still line.
-  STILL_MAX = DESK_COLS ? COLUMNS.length : 5; // Search's still line
-  HIST_MAX = DESK_COLS ? COLUMNS.length : 5; // the history list
-  // The defaults are the lines as they were before COLUMNS.
-  COL_DEFAULTS = DESK_COLS
-    ? {
-        still: ["date", "time", "len", "system", "tag", "name", "tg", "unitNames"],
-        strip: ["date", "timeSec", "len", "name", "tg", "system"], // shared with phones; new order in 1.2.2
-        history: ["time", "name", "system", "tag", "tg", "unitNames", "len"],
-      }
-    : {
-        // 1.2.2: new still and strip orders. Anyone on the defaults (nothing saved) gets these.
-        still: ["date", "time", "name", "system", "len"],
-        strip: ["date", "timeSec", "len", "name", "tg", "system"],
-        history: ["time", "name", "unitNames", "len"], // the history list on the main screen (Settings > HISTORY COLUMNS); Name second since 1.1.0; Unit names in place of System and TG since 1.2.2
-      };
-  COL_MAX = { still: STILL_MAX, history: HIST_MAX, strip: Infinity };
+  const limit = DESK_COLS ? COLUMNS.length : 5;
+  COL_MAX = { still: limit, history: limit, strip: Infinity };
   cols = { still: savedCols("still"), strip: savedCols("strip"), history: savedCols("history") };
   // COLUMNS opens on top of Search; ✕ or back returns to Search.
   function refreshSignalResults() {

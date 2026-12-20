@@ -296,7 +296,7 @@ export class Scanner {
       else this._kick();
     } else {
       this.paused = true;
-      if (this.current) this.current.resumeAt = this.player.stop();
+      if (this.current) this.current.resumeAt = this.player.stop({ keepAudio: true });
     }
     this.onChange();
     return true;

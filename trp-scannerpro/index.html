@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.3.2-1">
+<link rel="stylesheet" href="style.css?v=1.3.3-11">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -41,6 +41,7 @@
       </div>
       <div class="lcd-row">
         <span id="system" class="system">SYSTEM</span>
+        <button id="searchProgress" type="button" class="queue-btn" title="Search playback" hidden><span id="searchTime"></span><span id="searchCount" class="queue"></span></button>
         <span id="systype" class="systype"></span>
       </div>
       <div class="lcd-row lcd-tag">
@@ -80,7 +81,7 @@
 
     <div class="history-wrap">
       <table class="history">
-        <thead id="historyHead"><tr><th class="c-time">Time</th><th class="c-name">Name</th><th class="c-system">System</th><th class="c-tg">TG</th><th class="c-len">Dur</th></tr></thead>
+        <thead id="historyHead"><tr><th class="c-date">Date</th><th class="c-time">Time</th><th class="c-name">TG Name</th><th class="c-system">System</th><th class="c-len">Dur</th></tr></thead>
         <tbody id="history"></tbody>
       </table>
     </div>
@@ -169,7 +170,7 @@
   </form>
   <div class="panel-body">
     <table class="results">
-      <thead id="resultsHead"><tr><th></th><th>Date</th><th>Time</th><th>Dur</th><th>System</th><th>Name</th></tr></thead>
+      <thead id="resultsHead"><tr><th></th><th>Date</th><th>Time</th><th>TG Name</th><th>System</th><th>Dur</th></tr></thead>
       <tbody id="results"></tbody>
     </table>
     <button id="searchMore" class="small-key more" hidden>LOAD MORE</button>
@@ -191,7 +192,7 @@
     </div>
     <p class="panel-note">How fast the playing line moves.</p>
     <div class="col-head"><h3>Still line <small id="stillCount"></small></h3><button type="button" class="small-key" data-col-defaults="still">DEFAULTS</button></div>
-    <p class="panel-note">Lines that aren't playing. Up to 5 fields. ▲▼ set the order, left to right.</p>
+    <p class="panel-note">Lines that aren't playing. Up to 5 fields on phones and tablets. ▲▼ set the order, left to right.</p>
     <ul id="stillCols" class="col-list" data-list="still"></ul>
     <div class="col-head"><h3>Scrolling line</h3><button type="button" class="small-key" data-col-defaults="strip">DEFAULTS</button></div>
     <p class="panel-note">The playing line, which scrolls. ▲▼ set which comes first.</p>
@@ -207,7 +208,7 @@
   </div>
   <div class="panel-body cols">
     <div class="col-head"><h3>History list <small id="historyCount"></small></h3><button type="button" class="small-key" data-col-defaults="history">DEFAULTS</button></div>
-    <p class="panel-note">The list of calls under the display. Up to 5 fields. ▲▼ set the order, left to right.</p>
+    <p class="panel-note">The list of calls under the display. Up to 5 fields on phones and tablets. ▲▼ set the order, left to right.</p>
     <ul id="historyCols" class="col-list" data-list="history"></ul>
   </div>
 </div>
@@ -309,13 +310,13 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide</h2>
+    <h2>User's Guide v1.3.3</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -332,8 +333,8 @@
       <li><b>CATCH UP</b> ends replay or Search playback and resumes the queue at your selected speed.</li>
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
       <li><b>CLEAR QUEUE</b> drops waiting calls and leaves the current recording alone.</li>
-      <li><b>JUMP TO LIVE</b> stops playback, clears the queue and turns on Live Feed for the next call. None of these actions deletes recordings from the recorder.</li>
-      <li>Dotted lines mark four shortcuts. Tap <b>Q</b> for the queue, the meter for Recording Quality, the talkgroup name for its settings or the unit name to edit the radio.</li>
+      <li>In the <b>Q</b> menu, <b>JUMP TO LIVE</b> asks you to confirm before stopping playback and clearing waiting calls. Live Feed then waits for the next call. Queue actions leave recordings on the recorder.</li>
+      <li>Dotted lines mark shortcuts. Tap <b>Q</b> for the live queue, <b>S</b> for Search playback, the meter for Recording Quality, or a talkgroup or unit name to edit it.</li>
       <li>Under <b>Radio source</b>, look for the receiver that recorded the call. ScannerPro uses the current name or label for the saved receiver ID. <b>Unknown</b> means the ID or name is unavailable. <b>Bad frames</b> counts damaged voice frames. It cannot tell you how much speech was missing.</li>
       <li><b>Tap the talkgroup name</b> to edit its name, alert tone, flag and backlight. Holding a talkgroup in SELECT TG opens the same editor.</li>
       <li>Under the talkgroup name, a smaller line shows the talkgroup's <b>description</b> from the recorder's talkgroups file (empty when it has none). The description wraps at word boundaries. If it needs more than two lines, the second line ends with ... before TGID. Hold the display to read the full description under Talkgroup in Call Details.</li>
@@ -348,7 +349,7 @@
 
     <h3 id="g-history">History</h3>
     <ul>
-      <li>The list under the display shows the last 100 calls you heard, newest first. To add signal names, open <b>Settings → HISTORY COLUMNS</b> and tick <b>Signal</b>.</li>
+      <li>History lists the last 100 calls you heard, newest first. To add <b>Signal</b>, open <b>Settings → HISTORY COLUMNS</b>. Untick another field first if all five slots are full.</li>
       <li>Colored outlines show each talkgroup’s or signal’s assigned backlight color.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
       <li>Hold a row to open <b>Call Details</b>. Check timing, frequency, patches, talkgroup settings, radio IDs and when each radio keyed up. Below the system details, look for recording quality, radio source and any signals.</li>
@@ -420,8 +421,9 @@
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li><b>SAVED</b> lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.</li>
       <li><b>FILTER</b> opens or folds the filters. Search opens with them folded. The yellow number shows how many filters are set.</li>
-      <li><b>⚙ COLUMNS</b> controls scroll speed and the fields on each Search line. On phones, choose up to five still fields. The scrolling line and desktop lists have no field limit. Use ▲▼ to reorder and <b>DEFAULTS</b> to reset a line.</li>
-      <li>To see signal names, tick <b>Signal</b> on the still line, scrolling line or both. It starts off. If five fields are already selected, untick one first. Calls without signals leave the field blank.</li>
+      <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.</li>
+      <li>History and the Search still line start with Date, Time (hh:mm), TG Name, System and Length (Dur). The scrolling line adds Unit Names. <b>DEFAULTS</b> resets just the selected list. Saved layouts carry over when you update.</li>
+      <li>To see signal names, tick <b>Signal</b> on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.</li>
       <li><b>AUTOPLAY</b> plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.</li>
       <li><b>⟳</b> refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.</li>
       <li><b>Live Feed On</b> (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or <b>Live Feed Off</b> (red) shows the listening state. Tap <b>Q</b> beside it to manage the queue.</li>
@@ -447,10 +449,20 @@
     <ul>
       <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Encrypted calls that weren't decrypted can't be played.</li>
       <li>The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows <b>Live Feed Off</b> in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.</li>
-      <li>Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first: date, full time, length, name, TG number and system).</li>
+      <li>Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
       <li><b>LOAD MORE</b> adds the next page of results.</li>
-      <li>Closing or reopening Search leaves playback and PAUSE unchanged. Only results that start playing leave the live queue, including those played by AUTOPLAY. When Search finishes, the oldest waiting call plays first, including any interrupted live call. To return early, close Search and tap LIVE FEED. With Live Feed on, the light stays solid yellow through the last queued call, then turns green. New calls join the queue in order. Playback speed stays at your setting. Hold <b>SKIP NEXT</b> to jump 5 results ahead (or to the last one).</li>
+      <li>Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold <b>SKIP NEXT</b> to jump ahead five results or to the last one. To return early, tap <b>S</b> or close Search and tap <b>LIVE FEED</b>.</li>
+    </ul>
+
+    <h3 id="g-playback">Search playback</h3>
+    <ul>
+      <li>Play a Search result, then tap <b>S</b> or its timer below <b>Q</b>. They replace the system type until Search playback ends. <b>S</b> blinks during playback and stays steady on pause.</li>
+      <li><b>S:3</b> means three playable results follow the current call. <b>S:0</b> means this is the last or only call. The timer estimates minutes and seconds left at your playback speed, including the rest of the current call. Only results loaded when you started playback count.</li>
+      <li><b>Search playback</b> shows your position in the list, the current and last recording times, playback speed, Autoplay status and the number of remaining calls by talkgroup.</li>
+      <li>Tap <b>PAUSE</b> or <b>RESUME</b> to control playback. <b>RETURN TO SEARCH</b> opens the original results at the current call. <b>CLOSE</b> dismisses the menu without changing playback.</li>
+      <li>With Live Feed on, new calls wait in <b>Q</b>. <b>JUMP TO QUEUE</b> ends Search and plays the oldest waiting call first. If the queue is empty, <b>JUMP TO LIVE</b> turns on Live Feed and waits for the next call. The button updates as calls arrive.</li>
+      <li>If you let Search finish with Live Feed on, queued calls play automatically. If the menu is still open when the queue starts, it switches to <b>Playback queue</b>. There, <b>JUMP TO LIVE</b> asks before clearing waiting calls.</li>
     </ul>
 
     <h3 id="g-settings">Settings</h3>
@@ -513,7 +525,7 @@
       <li>In a browser window 1000 pixels or wider, used with a mouse, the display and keys sit on the left and the history fills a wide panel on the right. The app fills the window's width (2400 pixels at most, centered on very wide screens) at its normal size. To make everything larger or smaller, text included, use the browser's zoom (Ctrl or ⌘ with + or −).</li>
       <li><b>Resize the display and keys:</b> drag the divider between them and the right-hand panel. They start at phone size and can't get smaller, or so large that the keys run off the screen. Double-click the divider for the automatic size again. With the divider selected (Tab), the arrow keys resize too. The size is saved, included in BACKUP SETTINGS, and cleared by RESET APP.</li>
       <li><b>SEARCH</b>, <b>SELECT TG</b>, Settings and its screens all open in that right-hand panel, so the display and keys stay in view and can be used. Close the screen to see the history again.</li>
-      <li>The history and Search lines show more fields at first; any number can be picked under HISTORY COLUMNS and Search's COLUMNS, kept apart from the phone's choices. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
+      <li>Desktop History and Search still lines have their own saved layouts. Pick up to 17 fields in each. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
       <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer (holding it still changes the key style).</li>
     </ul>
     <h3 id="g-iphone">iPhone and iPad</h3>
@@ -536,6 +548,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.3.2-1"></script>
+<script type="module" src="app.js?v=1.3.3-11"></script>
 </body>
 </html>

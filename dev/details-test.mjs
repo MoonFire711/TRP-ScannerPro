@@ -78,7 +78,8 @@ const mine = await p.evaluate(() => [...document.querySelectorAll("#history tr[d
 await hold(`#history tr[data-i="${mine}"]`);
 const txt = await p.textContent("#sheetBody");
 ok("your talkgroup name, alert tone and flag", /Your nameMy Dispatch/.test(txt) && /Alert toneChirp/.test(txt) && /FlagRed/.test(txt), txt.slice(0, 400));
-ok("title: the talkgroup's name", (await p.textContent("#sheetTitle")) === "My Dispatch");
+ok("Call Details above the talkgroup name", (await p.textContent("#sheetTitle")) === "Call Details" &&
+  (await p.textContent("#sheetBody > .dt-talkgroup:first-child")) === "My Dispatch");
 
 // a radio: Search for its calls
 const uid = await p.$eval("#sheetBody .dt-unit", (u) => u.dataset.unit);

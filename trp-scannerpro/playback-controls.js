@@ -1,11 +1,17 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { entryKey } from "./engine.js?v=1.3.2-1";
-import { $, beep, dur, hms, keysLocked, pref, scanner, speed, systemLabel, tgName, toast } from "./app.js?v=1.3.2-1";
-import { openSheet, closeSheet } from "./lists.js?v=1.3.2-1";
+import { returnToSearch } from "./search.js?v=1.3.3-11";
+import { entryKey } from "./engine.js?v=1.3.3-11";
+import { $, beep, dur, hms, keysLocked, pref, scanner, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.3.3-11";
+import { openSheet, closeSheet } from "./lists.js?v=1.3.3-11";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
+}
+
+const row = (title, value) => `<div class="dt-row"><span>${esc(title)}</span><b>${esc(String(value))}</b></div>`;
+function groupRows(groups) {
+  return [...groups.values()].sort((a,b) => b.count - a.count).map(g => row(g.name + " · " + systemLabel(g.system), g.count)).join("");
 }
 
 export function showQueueAge() {
@@ -25,14 +31,13 @@ export function showQueueAge() {
     item.count++;
     groups.set(key, item);
   }
-  const row = (title, value) => `<div class="dt-row"><span>${esc(title)}</span><b>${esc(String(value))}</b></div>`;
   const html = row("Waiting recordings", scanner.waitingCount) +
     row("Estimated playback", dur(Math.ceil(seconds / speed))) +
     row("Oldest finished", age ? hms(new Date(oldest)) : "—") + row("Time behind", age || "—") +
     (groups.size ? '<div class="dt-head">WAITING BY TALKGROUP</div>' : "");
-  const groupRows = [...groups.values()].sort((a,b) => b.count - a.count).map(g => row(g.name + " · " + systemLabel(g.system), g.count)).join("");
+  const groupHtml = groupRows(groups);
   const list = $("queueGroups");
-  if (list.innerHTML !== groupRows) list.innerHTML = groupRows;
+  if (list.innerHTML !== groupHtml) list.innerHTML = groupHtml;
   const totals = $("queueTotals");
   if (totals.innerHTML !== html) totals.innerHTML = html;
   $("catchQueue").disabled = $("clearQueue").disabled = !scanner.waitingCount;
@@ -42,6 +47,10 @@ function openQueue(event) {
   event.stopPropagation();
   if (keysLocked) return beep(false);
   beep();
+  showQueueSheet();
+}
+
+function showQueueSheet() {
   openSheet("Playback queue", `<div id="queueTotals"></div><div class="queue-groups" id="queueGroups"></div>
     <p class="panel-note">Catch Up exits replay or Search and resumes the queue at your selected speed. Clear Queue leaves the current call playing.</p>
     <div class="choices">
@@ -75,7 +84,128 @@ function openQueue(event) {
   showQueueAge();
 }
 
+// Search playback uses a fixed list, even if more results are loaded later.
+// Index playable calls once so updating the clock never scans the result list.
+let indexedRun, upcoming, secondsLeft, playable;
+function searchSummary() {
+  const current = scanner.current;
+  const run = scanner.search;
+  if (indexedRun !== run) {
+    indexedRun = run;
+    upcoming = secondsLeft = null;
+    if (run) {
+      upcoming = new Uint32Array(run.list.length + 1);
+      secondsLeft = new Float64Array(run.list.length + 1);
+      playable = [];
+      for (let i = run.list.length - 1; i >= 0; i--) {
+        const e = run.list[i], r = e.record;
+        const audible = !r.encrypted || r.decrypted;
+        if (audible) playable.push(e);
+        upcoming[i] = playable.length;
+        secondsLeft[i] = secondsLeft[i + 1] + (audible ? Number(r.call_length) || 0 : 0);
+      }
+    } else playable = null;
+  }
+  if (current?.from !== "search") return null;
+  const count = run ? upcoming[run.next] : 0;
+  const remaining = Math.max(0, (current.entry.record.call_length || 0) - scanner.position);
+  const time = dur(Math.ceil((remaining + (run ? secondsLeft[run.next] : 0)) / speed));
+  return { count, time };
+}
+
+function recordingTime(entry) {
+  const date = startOf(entry.record);
+  if (!Number.isFinite(+date)) return "—";
+  return (ymd(date) === ymd(new Date()) ? "" : mmdd(date) + " ") + hms(date);
+}
+
+let groupedFor;
+export function showSearchProgress() {
+  const info = searchSummary();
+  const button = $("searchProgress");
+  button.hidden = !info;
+  $("systype").hidden = !!info;
+  if (!info) {
+    groupedFor = null;
+    if ($("searchTotals")) {
+      // If Search finishes with its details open, follow playback into Q.
+      if (scanner.current?.queued) showQueueSheet();
+      else closeSheet();
+    }
+    return;
+  }
+  const { count, time } = info;
+  setText("searchTime", time);
+  setText("searchCount", "S:" + count);
+  const label = "Search playback, " + count + " waiting, " + time + " remaining";
+  if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+  if (!$("searchTotals")) return;
+  const current = scanner.current.entry;
+  const total = playable?.length ?? 1;
+  setText("searchPosition", (total - count) + " of " + total);
+  setText("searchRemaining", String(count));
+  setText("searchEstimate", time);
+  setText("searchSpeed", speed + "×");
+  setText("searchCurrentTime", recordingTime(current));
+  setText("searchLastTime", recordingTime(count ? playable[0] : current));
+  setText("searchAuto", scanner.search ? "On" : "Off");
+  setText("searchPause", scanner.paused ? "RESUME" : "PAUSE");
+  setText("searchJump", scanner.waitingCount ? "JUMP TO QUEUE" : "JUMP TO LIVE");
+  if (groupedFor === scanner.current) return;
+  groupedFor = scanner.current;
+  const groups = new Map();
+  for (let i = count - 1; i >= 0; i--) {
+    const e = playable[i], key = entryKey(e);
+    const group = groups.get(key) ?? { name: tgName(e.record), system: e.record.short_name, count: 0 };
+    group.count++;
+    groups.set(key, group);
+  }
+  $("searchGroups").innerHTML = groupRows(groups);
+  $("searchGroupHeading").hidden = !count;
+}
+
+function openSearchProgress(event) {
+  event.stopPropagation();
+  if (keysLocked) return beep(false);
+  if (scanner.current?.from !== "search") return;
+  beep();
+  groupedFor = null;
+  const fields = [
+    ["searchPosition", "Currently playing"], ["searchRemaining", "Recordings remaining"],
+    ["searchEstimate", "Estimated time left"], ["searchSpeed", "Playback speed"],
+    ["searchCurrentTime", "Current recording"], ["searchLastTime", "Last recording"],
+    ["searchAuto", "Autoplay"]
+  ];
+  openSheet("Search playback", `<div id="searchTotals">
+    ${fields.map(([id, name]) => `<div class="dt-row"><span>${name}</span><b id="${id}"></b></div>`).join("")}
+    <div id="searchGroupHeading" class="dt-head">REMAINING BY TALKGROUP</div>
+    <div id="searchGroups" class="queue-groups"></div>
+    </div>
+    <div class="choices">
+      <button id="searchPause" class="small-key"></button>
+      <button id="searchReturn" class="small-key">RETURN TO SEARCH</button>
+      <button id="searchJump" class="small-key"></button>
+      <button id="searchDismiss" class="small-key">CLOSE</button>
+    </div>`, ev => {
+    const id = ev.target.closest("button")?.id;
+    if (!id) return;
+    if (id === "searchDismiss" || scanner.current?.from !== "search") return closeSheet();
+    if (id === "searchPause") {
+      scanner.togglePause();
+      showSearchProgress();
+    } else if (id === "searchReturn") {
+      closeSheet(false, returnToSearch);
+    } else if (id === "searchJump") {
+      // Live Feed from Search always resumes waiting calls before new arrivals.
+      closeSheet();
+      scanner.toggleLiveFeed();
+    }
+  });
+  showSearchProgress();
+}
+
 export function initPlaybackControls(expire) {
+  $("searchProgress").onclick = openSearchProgress;
   $("queueBtn").onclick = $("searchQueue").onclick = openQueue;
   const limit = $("maxAge");
   const saved = pref.get("maxAge", 0);

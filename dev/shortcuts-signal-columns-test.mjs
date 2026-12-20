@@ -54,6 +54,7 @@ try {
   await p.tap("#historyColsBtn");
   const field = (list,id="signal") => "#"+list+'Cols [data-id="'+id+'"] input';
   assert.equal(await p.isChecked(field("history")),false);
+  await p.uncheck(field("history","system"));
   await p.check(field("history"));
   await close("historyColsPanel");
   await close("menuPanel");

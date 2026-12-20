@@ -49,7 +49,8 @@ try {
     await p.waitForTimeout(300);
   };
   await hold("#tgname", () => show(1002,987,""));
-  assert.equal(await p.textContent("#sheetTitle"),"City Dispatch");
+  assert.equal(await p.textContent("#sheetTitle"),"Call Details");
+  assert.equal(await p.textContent("#sheetBody > .dt-talkgroup:first-child"),"City Dispatch");
   assert.equal(await p.locator("#sheetBody .dt-head").count(),5);
   await finish("close-details");
   assert.equal(await p.textContent("#unitname"),"Unit 987");

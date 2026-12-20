@@ -1,7 +1,7 @@
 {
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Listen to live and recorded calls on a phone or computer. Build scan lists, search by talkgroup or radio, check recording quality and recognize calls by signal names, custom backlights, flags and alert tones.",
   "api": 1,
   "access": "listen",

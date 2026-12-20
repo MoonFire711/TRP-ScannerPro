@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.3.2-1";
+import { entryKey } from "./engine.js?v=1.3.3-11";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.3.2-1";
+} from "./app.js?v=1.3.3-11";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -37,7 +37,7 @@ function onHold(box, sel, fn, scroller = null) {
     // A new press ends suppression of the previous hold, including taps on Q or the tower.
     fired = false;
     swallow = false;
-    if (box.id === "lcd" && ev.target.closest?.("#qualityBtn, #queueBtn")) return;
+    if (box.id === "lcd" && ev.target.closest?.("#qualityBtn, #queueBtn, #searchProgress")) return;
     const t = ev.target.closest?.(sel);
     if (!t || !box.contains(t)) return;
     clearTimeout(timer);
@@ -103,15 +103,17 @@ function openSheet(title, html, onClick) {
   }
   $("sheet").hidden = false;
 }
-function closeSheet(fromBack = false) {
+let afterSheetClose;
+function closeSheet(fromBack = false, afterClose) {
   if ($("sheet").hidden) return;
   $("sheet").hidden = true;
   $("sheetBody").innerHTML = "";
   if (tgRenamed) afterTgRename();
   if (!fromBack && history.state?.sheet) {
+    afterSheetClose = afterClose;
     sheetPop = true;
     history.back();
-  }
+  } else afterClose?.();
 }
 
 const toneChoices = (cur) =>
@@ -383,6 +385,9 @@ function initLists(openDetails) {
     if (sheetPop) {
       sheetPop = false;
       ev.stopImmediatePropagation();
+      const done = afterSheetClose;
+      afterSheetClose = null;
+      done?.();
       return;
     }
     if ($("sheet").hidden) return;

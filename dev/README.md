@@ -82,3 +82,12 @@ Use the local mock with `EVERY=9999999`. Run each script with Node.
 - `dev/saved-searches-test.mjs` checks time presets, gray dates and custom filters.
 - `dev/listening-controls-test.mjs` covers the sleep countdown through 24 hours.
 - `dev/vol-keys-off-test.mjs` checks two-finger toggling, persistence and single-key volume control.
+
+### Checks for 1.3.3
+
+Start the local mock with `EVERY=9999999` so only the test supplies new calls.
+
+- `node dev/search-progress-test.mjs` checks the S counter, blinking, estimated playback time, pause, return to results and handoff to queued calls.
+- `node dev/audio-download-test.mjs` uses a second loopback server to verify that canceled transfers close, repeated pauses reuse audio and interrupted loads retry on resume.
+
+Run the column, History column and desktop checks with the usual mock settings to check defaults, limits and saved layouts.

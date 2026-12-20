@@ -43,6 +43,7 @@ export class StreamPlayer extends EventTarget {
     this._volume = 1;
     this._rate = 1; // playback speed
     this.speedNow = 1; // the speed the call playing now started at
+    this.audio = null; // only the current call, including a download paused before playback
     this.buf = null; // the call as decoded (1x)
     this.stretched = new Map(); // speed -> the call time-stretched to it
     this.asleep = false; // sleep(): the anchor paused and Web Audio suspended until wake()
@@ -210,6 +211,7 @@ export class StreamPlayer extends EventTarget {
       this.playing = false;
       this.lastPos = this.duration;
       this.src = null;
+      this._releaseAudio();
       this.dispatchEvent(new Event("ended"));
     };
     this.offset = Math.min(at, Math.max(0, this.duration - 0.05));
@@ -220,13 +222,37 @@ export class StreamPlayer extends EventTarget {
     this.playing = true;
   }
 
+  _releaseAudio() {
+    this.audio?.controller?.abort();
+    this.audio = null;
+    this.buf = null;
+    this.stretched.clear();
+  }
+
+  async _loadAudio(audio) {
+    const { signal } = audio.controller;
+    try {
+      const res = await fetch(audio.url, { cache: "no-store", signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.arrayBuffer();
+      if (signal.aborted) return;
+      return await this.ctx.decodeAudioData(data);
+    } catch (err) {
+      // A failed load during PAUSE must be retried on resume.
+      if (this.audio === audio) this.audio = null;
+      throw err;
+    } finally {
+      audio.controller = null;
+    }
+  }
+
   /**
    * Fetch, decode and play `url` from `at` seconds. Fires "ended" or "error". `lead`: an alert
    * tone (AudioBuffer) played first, at the same volume; the call starts as it ends.
    */
   async play(url, at = 0, lead = null) {
     if (this.asleep) this.wake(); // before any wait, so it's still inside the tap that asked
-    this.stop();
+    this.stop({ keepAudio: this.audio?.url === url });
     const token = ++this.token;
     this.lastPos = at;
     if (!this.ctx) {
@@ -234,15 +260,15 @@ export class StreamPlayer extends EventTarget {
       return;
     }
     try {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.arrayBuffer();
-      if (token !== this.token) return;
-      const buf = await this.ctx.decodeAudioData(data);
+      // PAUSE and resume share one download and decode, even on a slow connection.
+      if (!this.audio) {
+        this.audio = { url, controller: new AbortController() };
+        this.audio.ready = this._loadAudio(this.audio);
+      }
+      const buf = await this.audio.ready;
       if (token !== this.token) return;
       this.resume();
       this.buf = buf;
-      this.stretched.clear();
       this.duration = buf.duration;
       let delay = 0;
       if (lead) {
@@ -263,7 +289,7 @@ export class StreamPlayer extends EventTarget {
   }
 
   /** Stop the call playing; returns where it was. */
-  stop() {
+  stop({ keepAudio = false } = {}) {
     const pos = this.position;
     this.token++;
     if (this.leadSrc) {
@@ -285,6 +311,7 @@ export class StreamPlayer extends EventTarget {
     }
     this.playing = false;
     this.lastPos = pos;
+    if (!keepAudio) this._releaseAudio();
     return pos;
   }
 }

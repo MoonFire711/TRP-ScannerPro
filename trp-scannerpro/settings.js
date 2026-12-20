@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and BUTTON LAYOUT.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.3.2-1";
+import { drawResults, search } from "./search.js?v=1.3.3-11";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.3.2-1";
-import { closeSheet, openSheet } from "./lists.js?v=1.3.2-1";
+} from "./layout.js?v=1.3.3-11";
+import { closeSheet, openSheet } from "./lists.js?v=1.3.3-11";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, setVolKeysOff, speed, toast, updateWakeLock, VERSION, vol, volKeysOff
-} from "./app.js?v=1.3.2-1";
+} from "./app.js?v=1.3.3-11";
 
 // Set when app.js calls the init function below.
 let keysNav, DEFAULT_ORDER;

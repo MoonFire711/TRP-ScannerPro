@@ -24,7 +24,7 @@ await p.click("#resetAppBtn"); await p.waitForTimeout(300);
 await Promise.all([p.waitForEvent("load"), p.click("#sheetBody [data-reset]")]); await p.waitForTimeout(1200);
 const after = await p.evaluate(() => ({ ts: Object.keys(localStorage).filter((k) => k.startsWith("ts.")).sort(), other: localStorage.getItem("other.app"), body: document.body.className, menu: !document.getElementById("menuPanel").hidden, vol: document.getElementById("volSlider").value, heads: document.querySelectorAll("#historyHead th").length }));
 ok("RESET: every saved choice gone (only first-run defaults written again)", after.ts.every((k) => ["ts.keyStyle", "ts.vol", "ts.orient2", "ts.statsSince", "ts.stats", "ts.lastOpen"].includes(k) || /^ts\.stat/.test(k)), after.ts.join(","));
-ok("RESET: first-install look (Backlight off keys, day, full volume, 4 history columns since 1.2.2)", /keys-unlit/.test(after.body) && !/night/.test(after.body) && after.vol === "15" && after.heads === 4, JSON.stringify(after));
+ok("RESET: first-install look (Backlight off keys, day, full volume, 5 history columns)", /keys-unlit/.test(after.body) && !/night/.test(after.body) && after.vol === "15" && after.heads === 5, JSON.stringify(after));
 ok("RESET: opens on the main screen", !after.menu);
 ok("RESET: other storage on the same address left alone", after.other === "keep");
 ok("no page errors", !errs.length, errs.join("; "));

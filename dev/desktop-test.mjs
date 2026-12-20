@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 // 1.1.0 desktop layout: a window 1000px or wider with a mouse puts the scanner (display and keys) on
 // the left and the history (or Search) in a wide panel on the right, filling the window's width
-// (2400px at most, centered), at its normal size (the browser's zoom and the divider do the rest). More columns at first, and no limit on how many in the history and in Search. A narrow window, or a phone/tablet (touch, no hover),
+// (2400px at most, centered), at its normal size (the browser's zoom and the divider do the rest). No limit on how many in the history and in Search. A narrow window, or a phone/tablet (touch, no hover),
 // keeps the phone layout and its 5 columns.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ok = (name, cond, info = "") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
@@ -23,10 +23,10 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   ok("fills the window's width with 8px margins", Math.abs(g.app.l - 8) <= 1 && Math.abs(g.app.r - (g.vw - 8)) <= 1, JSON.stringify(g.app));
   ok("display and keys on the left, the history taking the rest of the width", g.keys.r <= g.hist.l && g.lcd.r <= g.hist.l && g.hist.r >= g.app.r - 16 * g.z, JSON.stringify({ lcd: g.lcd, keys: g.keys, hist: g.hist }));
   ok("history on the right, wide and full height", g.hist.w >= 600 && g.hist.t <= g.lcd.t + 1 && g.hist.b >= g.keys.b - 1, JSON.stringify(g.hist));
-  ok("more history columns at first (7)", g.heads === 7, g.heads);
+  ok("five history columns at first", g.heads === 5, g.heads);
   await p.click("#menuBtn"); await p.waitForTimeout(300); await p.click("#historyColsBtn"); await p.waitForTimeout(300);
-  ok("HISTORY COLUMNS: every field can be picked here (no limit)", /^7 of 17$/.test(await p.textContent("#historyCount")), await p.textContent("#historyCount"));
-  ok("Search's COLUMNS: no limit here either", /^8 of 17$/.test(await p.textContent("#stillCount")), await p.textContent("#stillCount"));
+  ok("HISTORY COLUMNS: every field can be picked here (no limit)", /^5 of 17$/.test(await p.textContent("#historyCount")), await p.textContent("#historyCount"));
+  ok("Search's COLUMNS: no limit here either", /^5 of 17$/.test(await p.textContent("#stillCount")), await p.textContent("#stillCount"));
   const set = await p.evaluate(() => { const r = document.getElementById("historyColsPanel").getBoundingClientRect(); return { l: Math.round(r.left), w: Math.round(r.width) }; });
   ok("Settings screens open in the history's place on the right", await inPanel(p, "historyColsPanel"), JSON.stringify(set));
   await p.keyboard.press("Escape").catch(() => {}); await p.goBack(); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(300);
@@ -142,7 +142,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   const ctxD = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctxD.newPage(); p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem("ts.cols.history", JSON.stringify(["time", "name", "len"])); }); await p.reload(); await p.waitForTimeout(1000);
-  ok("desktop ignores the phone's history columns (7 at first)", (await p.evaluate(() => document.querySelectorAll("#historyHead th").length)) === 7);
+  ok("desktop ignores the phone's history columns (5 at first)", (await p.evaluate(() => document.querySelectorAll("#historyHead th").length)) === 5);
   await p.click("#menuBtn"); await p.waitForTimeout(300); await p.click("#historyColsBtn"); await p.waitForTimeout(300);
   while (await p.locator('#historyCols .col-row:not(.on) input').count()) { await p.locator('#historyCols .col-row:not(.on) input').first().click(); await p.waitForTimeout(100); } // every field
   const st = await p.evaluate(() => ({ count: document.getElementById("historyCount").textContent, desk: JSON.parse(localStorage.getItem("ts.cols.desk.history")), phone: JSON.parse(localStorage.getItem("ts.cols.history")), full: [...document.querySelectorAll("#historyCols .col-row:not(.on) input")].every((i) => i.disabled) }));
@@ -162,7 +162,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   const p = await (await b.newContext({ viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true })).newPage(); p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(1200);
   const g = await geo(p);
-  ok("touch tablet 1280x800: no desktop layout, 4 default history columns", !g.desktop && g.heads === 4, JSON.stringify(g));
+  ok("touch tablet 1280x800: no desktop layout, 5 default history columns", !g.desktop && g.heads === 5, JSON.stringify(g));
   await p.close();
 }
 // a phone
@@ -170,7 +170,7 @@ const keysFree = (p) => p.evaluate(() => { const hit = (el) => { const b = el.ge
   const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage(); p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(1200);
   const g = await geo(p);
-  ok("phone: the phone layout as before", !g.desktop && !g.landscape && g.heads === 4 && g.keys.t >= g.hist.b - 1 && g.app.w === 412, JSON.stringify(g));
+  ok("phone: the phone layout as before", !g.desktop && !g.landscape && g.heads === 5 && g.keys.t >= g.hist.b - 1 && g.app.w === 412, JSON.stringify(g));
   await p.close();
 }
 ok("no page errors", !errs.length, errs.join("; "));

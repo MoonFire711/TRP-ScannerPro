@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge } from "./playback-controls.js?v=1.3.2-1";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.2-1";
-import { StreamPlayer } from "./player.js?v=1.3.2-1";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.3.3-11";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.3-11";
+import { StreamPlayer } from "./player.js?v=1.3.3-11";
 import {
   queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.3.2-1";
+} from "./search.js?v=1.3.3-11";
 import {
   applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.3.2-1";
+} from "./layout.js?v=1.3.3-11";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.3.2-1";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.2-1";
-import { callSignals, initSignals, playbackTint } from "./signals.js?v=1.3.2-1";
-import { initCodes, openCodes } from "./codes.js?v=1.3.2-1";
+} from "./lists.js?v=1.3.3-11";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.3-11";
+import { callSignals, initSignals, playbackTint } from "./signals.js?v=1.3.3-11";
+import { initCodes, openCodes } from "./codes.js?v=1.3.3-11";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.3.2-1";
+} from "./settings.js?v=1.3.3-11";
 
-const VERSION = "1.3.2";
+const VERSION = "1.3.3";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -563,6 +563,7 @@ function draw() {
   if (tint) lcd.dataset.backlight = tint;
   else delete lcd.dataset.backlight;
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
+  showCallMilestone();
 
   $("linkLed").classList.toggle("up", rec.connected);
   const askHide = !(scanner.blocked && (scanner.liveFeed || scanner.current));
@@ -580,6 +581,8 @@ function draw() {
   const draining = !!scanner.current?.queued && !scanner.paused && scanner.waitingCount > 0;
   $("queue").classList.toggle("draining", draining);
   $("searchQueue").classList.toggle("draining", draining);
+  // S also identifies single-result playback and the last call in a run.
+  $("searchCount").classList.toggle("draining", scanner.current?.from === "search" && !scanner.paused);
   // Match the Search label to the live key, even while the panel is hidden.
   setText("searchLive", scanner.liveFeed ? "Live Feed On" : "Live Feed Off");
   $("searchLive").classList.toggle("on", scanner.liveFeed);
@@ -618,6 +621,7 @@ function draw() {
 
 // Things that move while a call plays: clock, talk time, unit.
 function drawTick() {
+  showSearchProgress();
   setText("clock", hms(new Date()));
   const r = scanner.display?.record;
   if (!r) {
@@ -673,7 +677,6 @@ function drawFlags() {
   if (r?.emergency) f.push(["EMERGENCY", "alert"]);
   if (r?.encrypted) f.push(["ENC"]);
   if (r?.patched_talkgroups?.length) f.push(["PATCH"]);
-  if (stats.calls >= 1000 && stats.calls < 1100) f.push(["1000 CALLS"]);
   const html = f.map(([t, c]) => `<span class="flag ${c ?? ""}">${esc(t)}</span>`).join("");
   if ($("flags").innerHTML !== html) $("flags").innerHTML = html;
 }
@@ -824,6 +827,7 @@ function countStats() {
   if (c.from === "replay") return;
   const r = c.entry.record;
   stats.calls++;
+  if (stats.calls === 1000) stats.milestonePending = true;
   if (r.emergency) stats.emerg++;
   stats.longest = Math.max(stats.longest, r.call_length ?? 0);
   const k = tgKey(r.short_name, r.talkgroup);
@@ -847,6 +851,74 @@ setInterval(() => {
 setInterval(saveStats, 10000);
 addEventListener("pagehide", saveStats);
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveStats());
+
+// Include listeners who still had the old badge when they upgraded.
+function showCallMilestone() {
+  if (stats.milestoneShown || document.hidden) return;
+  if (!stats.milestonePending && !(stats.calls >= 1000 && stats.calls < 1100)) return;
+  stats.milestoneShown = true;
+  delete stats.milestonePending;
+  statsDirty = true;
+  saveStats();
+
+  const message = "Congratulations! You've listened to your first 1000 calls.";
+  const screen = document.createElement("div");
+  screen.id = "callMilestone";
+  // Sample a fresh LCD so a transition or flicker cannot freeze a half-lit color.
+  const lcd = $("lcd");
+  screen.className = lcd.classList.contains("lit") ? "lcd lit" : "lcd";
+  if (lcd.dataset.backlight) screen.dataset.backlight = lcd.dataset.backlight;
+  lcd.append(screen);
+  const look = getComputedStyle(screen);
+  const { backgroundColor, backgroundImage, color, textShadow, boxShadow } = look;
+  screen.className = "";
+  delete screen.dataset.backlight;
+  Object.assign(screen.style, { backgroundColor, backgroundImage, color, textShadow, boxShadow });
+  screen.setAttribute("role", "status");
+  const line = document.createElement("div");
+  screen.setAttribute("aria-label", message);
+  line.setAttribute("aria-hidden", "true");
+  const typed = document.createElement("span");
+  line.append(typed);
+  screen.append(line);
+
+  // Catch the whole tap, including presses that would otherwise start a key hold.
+  const close = document.createElement("button");
+  close.id = "dismissMilestone";
+  close.type = "button";
+  close.setAttribute("aria-label", "Dismiss congratulations");
+  let timer, fade;
+  function dismiss() {
+    clearTimeout(timer);
+    fade?.cancel();
+    screen.remove();
+    close.remove();
+  }
+  close.onclick = dismiss;
+  document.body.append(close);
+
+  // Reserve the untyped letters so centered words stay still as they appear.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = reduced ? message.length : 0;
+  function type() {
+    typed.textContent = message.slice(0, i);
+    line.dataset.rest = message.slice(i);
+    if (i === message.length) {
+      timer = setTimeout(() => {
+        if (reduced) return dismiss();
+        fade = screen.animate([{opacity: 1}, {opacity: 0}], {duration: 900, easing: "ease-in", fill: "forwards"});
+        fade.onfinish = dismiss;
+      }, 10000);
+      return;
+    }
+    const prev = message[i - 1];
+    const delay = !i ? 500 : prev === "!" ? 650 : 70 + Math.random() * 135 + (prev === " " ? Math.random() * 180 : 0);
+    i++;
+    timer = setTimeout(type, delay);
+  }
+  type();
+}
+document.addEventListener("visibilitychange", showCallMilestone);
 
 // ---------- Search held 3 s: retro boot screen, then the stats ----------
 // PAUSE goes on as it starts. A tap on SEARCH or back closes it, turning PAUSE off again

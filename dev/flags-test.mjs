@@ -108,10 +108,10 @@ ok("search still line: red flag before Metro PD Dispatch only", sr.some((r) => r
 const i1001 = await p.$$eval("#results tr[data-i]", (r) => r.findIndex((tr) => tr.cells[3]?.textContent === "Metro PD Dispatch"));
 await p.tap(`#results tr[data-i="${i1001}"] .play-btn`); await p.waitForTimeout(900);
 const strip = await p.$eval("#results tr.now .strip-run span", (s) => ({ text: s.textContent, flags: [...s.querySelectorAll(".tflag")].map((f) => f.className) }));
-ok("scrolling line: red flag, text as before", strip.flags.join() === "tflag f-red" && /  Metro PD Dispatch  1001  metro$/.test(strip.text), JSON.stringify(strip));
+ok("scrolling line: talkgroup and unit flags", strip.flags.join() === "tflag f-red,tflag f-blue,tflag f-yellow" && /  Metro PD Dispatch  metro  /.test(strip.text), JSON.stringify(strip));
 await shot("search");
 await p.click("#columnsBtn"); await p.waitForTimeout(200);
-ok("COLUMNS: Flags renamed Status", (await p.textContent('#stillCols .col-row[data-id="flags"] span')) === "Status (EMERG / ENC)");
+ok("COLUMNS: Flags renamed Status", (await p.textContent('#stillCols .col-row[data-id="flags"] span')) === "Status");
 await p.click('#stillCols .col-row[data-id="date"] input'); await p.click('#stillCols .col-row[data-id="flags"] input');
 await p.click('[data-close="columnsPanel"]'); await p.waitForTimeout(400);
 ok("Search heading: Status", (await p.$$eval("#resultsHead th", (t) => t.map((x) => x.textContent))).includes("Status"));

@@ -4,7 +4,7 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.3.2** · [Disable Custom Backlights](#signals-and-backlights) keeps the normal day or Night mode display while preserving your saved colors and list outlines.
+**New in v1.3.3** · Tap **S** below **Q** to [check Search playback](#search-playback), return to the current result or switch to waiting calls.
 
 ![Fire Dispatch and Station 7 with separate backlight outlines in History](trp-scannerpro/screenshots/main.png)
 
@@ -29,9 +29,8 @@ included. Drag the divider between the scanner and the right-hand
 panel to make the display and keys larger or smaller: never smaller than phone size, and never so
 large that the keys run off the screen. Double-click it for the automatic size; with it selected
 (Tab), the arrow keys work too. The size is saved, in the backup, and cleared by RESET APP. SEARCH, SELECT TG, Settings and its screens all open in that right-hand panel, so
-the display and keys stay in view and can be used. The history and Search lines show more fields
-at first (any number can be picked under HISTORY COLUMNS and COLUMNS, kept apart from the phone's
-choices). A narrower window goes back to the phone layout. Phones and tablets always keep the phone
+the display and keys stay in view and can be used. Desktop History and Search still lines each support all 17 fields
+and keep their selections separate from the phone layout. A narrower window goes back to the phone layout. Phones and tablets always keep the phone
 layout. ROTATE does nothing on a computer.
 
 ### iPhone and iPad
@@ -185,7 +184,7 @@ network packets lost. The meter works with one site and requires no additional s
 
 ### Display shortcuts
 
-- Dotted lines mark four shortcuts. Tap **Q** for the queue, the meter for Recording Quality, the talkgroup name for its settings or the unit name to edit the radio.
+- Dotted lines mark shortcuts. Tap **Q** for the live queue, **S** for Search playback, the meter for Recording Quality, or a talkgroup or unit name to edit it.
 - Under **Radio source**, look for the receiver that recorded the call. ScannerPro uses the current name or label for the saved receiver ID. **Unknown** means the ID or name is unavailable. **Bad frames** counts damaged voice frames. It cannot tell you how much speech was missing.
 - **Tap the talkgroup name** to edit its name, alert tone, flag and backlight. Holding a talkgroup in SELECT TG opens the same editor.
 - **Talkgroup descriptions** wrap at word boundaries. If the text exceeds two lines, the second line ends with ... before TGID. Hold the display to read the full description under **Talkgroup** in Call Details.
@@ -207,7 +206,7 @@ playing down. Playback stays at your chosen speed.
 - **CATCH UP** ends replay or Search playback and resumes the queue at your selected speed.
 - **SKIP TO LAST 30 SEC** keeps the most recent 30 seconds of calls.
 - **CLEAR QUEUE** drops waiting calls and leaves the current recording alone.
-- **JUMP TO LIVE** stops playback, clears the queue and turns on Live Feed for the next call. None of these actions deletes recordings from the recorder.
+- In the **Q** menu, **JUMP TO LIVE** asks you to confirm before stopping playback and clearing waiting calls. Live Feed then waits for the next call. Queue actions leave recordings on the recorder.
 
 If the recorder stops answering, the scanner waits between retries, up to 30 seconds.
 It tries again when the connection returns. Calls already in the queue can still play if their audio is accessible.
@@ -304,8 +303,8 @@ talkgroup with both a tag and a group is changed by either key.
   the display until you close them.
 - **SAVED** lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.
 - **FILTER** opens or folds the filters. Search opens with them folded. The yellow number shows how many filters are set.
-- **⚙ COLUMNS** controls scroll speed and the fields on each Search line. On phones, choose up to five still fields. The scrolling line and desktop lists have no field limit. Use ▲▼ to reorder and **DEFAULTS** to reset a line.
-- To see signal names, tick **Signal** on the still line, scrolling line or both. It starts off. If five fields are already selected, untick one first. Calls without signals leave the field blank.
+- **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.
+- To see signal names, tick **Signal** on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.
 - **AUTOPLAY** plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.
 - **⟳** refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.
 - **Live Feed On** (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or **Live Feed Off** (red) shows the listening state. Tap **Q** beside it to manage the queue.
@@ -355,17 +354,27 @@ talkgroup with both a tag and a group is changed by either key.
 
 #### Results
 
-- Each line shows the date, time (hh:mm), name, system and length. The playing line scrolls with
-  the date, full time (hh:mm:ss), length, name, TG number and system.
+- History and the Search still line start with Date, Time (hh:mm), TG Name, System and Length (Dur). The scrolling line adds Unit Names. **DEFAULTS** resets just the selected list. Saved layouts carry over when you update.
 - Tap **▶** or **double-tap** a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Encrypted calls that weren't decrypted can't be played.
 - The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows **Live Feed Off** in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.
-- Tap **■** to stop. With LIVE FEED on, that also turns **PAUSE** on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls to show the fields picked under ⚙ COLUMNS (at first: date, full time, length, name, TG number and system).
+- Tap **■** to stop. With LIVE FEED on, that also turns **PAUSE** on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.
 - **Hold a result line** (about half a second) to filter by its talkgroup: the filters open, the
   line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in
   that system. Picking a different system clears the other system's talkgroups. Sliding the list
   isn't a hold.
 - **LOAD MORE** adds the next page of results.
-- Closing or reopening Search leaves playback and PAUSE unchanged. Only results that start playing leave the live queue, including those played by AUTOPLAY. When Search finishes, the oldest waiting call plays first, including any interrupted live call. To return early, close Search and tap LIVE FEED. With Live Feed on, the light stays solid yellow through the last queued call, then turns green. New calls join the queue in order. Playback speed stays at your setting. Hold **SKIP NEXT** to jump 5 results ahead (or to the last one).
+- Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold **SKIP NEXT** to jump ahead five results or to the last one. To return early, tap **S** or close Search and tap **LIVE FEED**.
+
+### Search playback
+
+- Play a Search result, then tap **S** or its timer below **Q**. They replace the system type until Search playback ends. **S** blinks during playback and stays steady on pause.
+- **S:3** means three playable results follow the current call. **S:0** means this is the last or only call. The timer estimates minutes and seconds left at your playback speed, including the rest of the current call. Only results loaded when you started playback count.
+- **Search playback** shows your position in the list, the current and last recording times, playback speed, Autoplay status and the number of remaining calls by talkgroup.
+- Tap **PAUSE** or **RESUME** to control playback. **RETURN TO SEARCH** opens the original results at the current call. **CLOSE** dismisses the menu without changing playback.
+- With Live Feed on, new calls wait in **Q**. **JUMP TO QUEUE** ends Search and plays the oldest waiting call first. If the queue is empty, **JUMP TO LIVE** turns on Live Feed and waits for the next call. The button updates as calls arrive.
+- If you let Search finish with Live Feed on, queued calls play automatically. If the menu is still open when the queue starts, it switches to **Playback queue**. There, **JUMP TO LIVE** asks before clearing waiting calls.
+
+ScannerPro fetches audio one recording at a time. Pausing keeps the current audio in memory. Stopping, skipping or switching calls cancels an unfinished transfer.
 
 ### Settings
 
@@ -451,7 +460,7 @@ from RadioReference). The app never changes that file. These are the columns it 
 | `talkgroups.csv` column | In the app |
 |---|---|
 | `Decimal` | The TGID on the display, in the history and on each talkgroup in Select Talkgroups. |
-| `Alpha Tag` | The talkgroup's name: the large line on the display, the Name column in the history and search results, and the name on its Select Talkgroups key and in the Talkgroups filter. Without one, the app shows `TG <number>`, or for a patched call the names of the talkgroups patched into it (`Patch: Fire Dispatch + EMS Tac`). |
+| `Alpha Tag` | The talkgroup's name: the large line on the display, the TG Name column in History and Search, and the name on its Select Talkgroups key and in the Talkgroups filter. Without one, the app shows `TG <number>`, or for a patched call the names of the talkgroups patched into it (`Patch: Fire Dispatch + EMS Tac`). |
 | `Tag` | The line above the name on the display, the headings that talkgroups are sorted under in Select Talkgroups, the **tag keys** at the top of Select Talkgroups, and the **Tags** filter in Search. |
 | `Category` | The app calls this **Group**: the **group keys** at the top of Select Talkgroups and the **Groups** filter in Search. A RadioReference paste or a CSV with a `Group` header is read by TRP as `Category`, so either works. |
 | `Priority` | `-1` (or any negative number) means TRP ignores the talkgroup, so the app leaves it out of Select Talkgroups, the tag and group keys and the Search lists. |

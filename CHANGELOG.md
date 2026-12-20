@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.3]
+
+- Tap the blinking **S** below **Q** to open **Search playback**. See how many results follow the current recording, estimated time left at your speed, playback position, recording times, Autoplay status and counts by talkgroup.
+- Pause or resume, return to the original results, or choose **JUMP TO QUEUE** to play waiting calls oldest first. With an empty queue, the button reads **JUMP TO LIVE**. When Search finishes, the system type returns.
+- History and Search now label the talkgroup column **TG Name**. All three column menus use the same order. History and still results default to Date, Time, TG Name, System and Length. The scrolling line adds Unit Names. Saved layouts stay in place.
+- **Call Details** now has a heading above the talkgroup name.
+- Stopping, skipping or switching recordings cancels unfinished audio downloads.
+- Pausing and resuming reuses the current recording in memory, including a download still in progress.
+
 ## [1.3.2]
 
 - In Settings, check **Disable Custom Backlights** below **Screen backlight off** to use the normal day or Night mode backlight without talkgroup colors, signal colors or flicker.
