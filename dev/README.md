@@ -25,7 +25,7 @@ Not needed on the server. These let you try the app without a real recorder.
   Set `CHROME=/path/to/chrome` to use an installed Chrome, or `URL=` to point at another address.
 - `screenshots.mjs` (run the mock with `PATCHES=1` too since 1.2.0, for desktop.png's patched calls): retakes `main.png`, `signals.png`, `night-mode.png`, `desktop.png`, `select.png` and `talkgroup.png`
   against the mock (run it with `EVERY=1000 CYCLE=1` so a queue builds):
-  `node dev/screenshots.mjs ./trp-scannerpro/screenshots`.
+  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`.
 - `make_icons.py`: draws the app icons (needs Python with Pillow).
 - `queue-cap-engine-test.mjs`: the queue cap in the playback engine alone, no browser or mock:
   `node dev/queue-cap-engine-test.mjs`.

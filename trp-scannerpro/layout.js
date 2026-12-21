@@ -1,9 +1,9 @@
 // TRP ScannerPro: rotation (ROTATE, the rotation lock, fullscreen), the desktop layout and its
 // divider, and fitting the app to the screen. Moved out of app.js with the code unchanged.
-import { form } from "./search.js?v=1.3.3-11";
+import { form } from "./search.js?v=1.3.4-13";
 import {
   $, DESKTOP_MQ, pref, scheduleDraw, toast
-} from "./app.js?v=1.3.3-11";
+} from "./app.js?v=1.3.4-13";
 
 // Set when app.js calls the init function below.
 let orient, IS_PHONE, IS_IOS, CAN_FULL, fullscreenOn, needsTapForLock, scanPref;
@@ -68,7 +68,8 @@ function applyOrientation() {
         : Promise.reject(new Error("no fullscreen"));
   return full
     .then(() => {
-      if (orient !== "auto") return lockNow(orient);
+      const mode = activeOrientation();
+      if (mode !== "auto") return lockNow(mode);
       return followPhone();
     })
     .then(() => true)
@@ -79,6 +80,39 @@ function applyOrientation() {
     })
     .finally(layout);
 }
+// The expanded LCD is a temporary view, underneath sheets and Search in Back history.
+// Keep the saved ROTATE choice intact, including AUTO. While the LCD is expanded,
+// any request to restore a dropped orientation lock must also use landscape.
+function activeOrientation() {
+  return history.state?.lcdOnly ? "landscape" : orient;
+}
+let leavingDisplay = false, returnMode = null;
+function leaveDisplay() {
+  if (!history.state?.lcdOnly || leavingDisplay) return;
+  leavingDisplay = true;
+  history.back();
+}
+function expandDisplay() {
+  if (history.state?.lcdOnly || history.state?.sheet) return;
+  if (history.state?.panel) $(history.state.panel).hidden = true;
+  history.pushState({ lcdOnly: true }, "");
+  layout();
+  if (IS_PHONE && !IS_IOS) {
+    // The browser may have refused the saved lock. Restore the view the user actually saw.
+    returnMode = orient === "auto" ? "auto" : document.body.classList.contains("lcd-sideways") ? "portrait" : "landscape";
+    if (returnMode === "landscape" && orient === "landscape") return;
+    lockNow("landscape").catch(() => {}).finally(remeasure);
+  }
+}
+
+function restoreOrientation() {
+  const mode = returnMode;
+  returnMode = null;
+  if (!mode || mode === "landscape") return;
+  const restore = mode === "auto" ? followPhone() : lockNow(mode);
+  restore.catch(() => {}).finally(remeasure);
+}
+
 let deskZoom = 1;
 function layout() {
   // The layout follows the screen as it actually is, so nothing overlaps even if a lock fails.
@@ -88,7 +122,8 @@ function layout() {
   const vv = window.visualViewport;
   const useVV = vv && Math.abs(vv.scale - 1) < 0.01 && vv.width > 0 && vv.height > 0 && !typing();
   const w = useVV ? vv.width : innerWidth, h = useVV ? vv.height : innerHeight;
-  const desktop = DESKTOP_MQ.matches;
+  const expanded = !!history.state?.lcdOnly;
+  const desktop = !expanded && DESKTOP_MQ.matches;
   const landscape = !desktop && w > h && Math.min(w, h) < 700;
   document.body.classList.toggle("desktop", desktop);
   // Desktop: the app fills the window's width (8px margins), up to 2400px on ultrawide screens, where
@@ -101,6 +136,14 @@ function layout() {
   document.documentElement.style.setProperty("--desk-z", String(deskZoom));
   document.documentElement.style.setProperty("--desk-w", `${(deskW / deskZoom).toFixed(2)}px`);
   document.body.classList.toggle("landscape", landscape);
+  document.body.classList.toggle("lcd-sideways", expanded && w < h);
+  document.body.classList.toggle("lcd-only", expanded);
+  if (expanded) {
+    const face = document.querySelector(".face");
+    // Leave space for long names, the signal meter and a second row of flags.
+    const scale = Math.min(face.clientHeight / 254, face.clientWidth / 410);
+    document.body.style.setProperty("--lcd-scale", String(scale));
+  }
   applyScan();
   dockSearch();
   scheduleDraw();
@@ -154,7 +197,7 @@ function setScan(v, save) {
 // open (and by the COLUMNS screen, which is a page of its own). The keys are under Search as before.
 function dockSearch() {
   const open = !$("searchPanel").hidden;
-  const docked = open && form.hidden;
+  const docked = open && form.hidden && !document.body.classList.contains("lcd-only");
   document.body.classList.toggle("search-docked", docked);
   const s = document.body.style;
   if (document.body.classList.contains("desktop")) {
@@ -201,13 +244,14 @@ function cycleOrientation() {
 // keeps refusing it isn't asked over and over. Where the lock holds (Chrome) this never comes up.
 let relockAt = 0;
 function keepLock() {
-  if (!IS_PHONE || orient === "auto" || needsTapForLock) return;
+  const mode = activeOrientation();
+  if (!IS_PHONE || mode === "auto" || needsTapForLock) return;
   if (!(document.fullscreenElement || appFull())) return;
   const type = screen.orientation?.type ?? "";
-  if (!type || type.startsWith(orient)) return;
+  if (!type || type.startsWith(mode)) return;
   if (Date.now() - relockAt < 1000) return;
   relockAt = Date.now();
-  lockNow(orient).catch(() => {}).finally(layout);
+  lockNow(mode).catch(() => {}).finally(layout);
 }
 // ROTATE with Settings > Fullscreen off. Where the browser locks rotation without fullscreen (some
 // installed apps), it just locks. Where it needs fullscreen, this ROTATE press goes fullscreen for
@@ -346,6 +390,13 @@ function initLayout() {
     });
   }
   screen.orientation?.addEventListener?.("change", keepLock);
+  // Sheet close handlers consume popstate. Recheck the underlying view after they run.
+  addEventListener("popstate", () => {
+    leavingDisplay = false;
+    const wasExpanded = document.body.classList.contains("lcd-only");
+    if (wasExpanded && !history.state?.lcdOnly) restoreOrientation();
+    if (history.state?.lcdOnly || wasExpanded) requestAnimationFrame(layout);
+  }, true);
   addEventListener("resize", remeasure);
   screen.orientation?.addEventListener?.("change", remeasure);
   window.visualViewport?.addEventListener("resize", () => {
@@ -359,7 +410,12 @@ function initLayout() {
   document.addEventListener("fullscreenchange", () => {
     // Leaving fullscreen (back gesture, switching apps) ends the lock: make it again on the next tap.
     if (!document.fullscreenElement && IS_PHONE && fullscreenOn) needsTapForLock = true;
-    if (!document.fullscreenElement) rotateFull = false;
+    if (!document.fullscreenElement) {
+      rotateFull = false;
+      // Android may consume Back to leave browser fullscreen instead of firing popstate.
+      // Pop only the top entry, so an open sheet closes before the expanded display.
+      if (!document.hidden && history.state?.lcdOnly) leaveDisplay();
+    }
     remeasure();
   });
   document.addEventListener("webkitfullscreenchange", remeasure);
@@ -393,7 +449,7 @@ function setNeedsTapForLock(v) {
 }
 
 export {
-  appFull, applyOrientation, CAN_FULL, cycleOrientation, dockSearch, dropAuto, fitHeight,
+  appFull, applyOrientation, expandDisplay, leaveDisplay, CAN_FULL, cycleOrientation, dockSearch, dropAuto, fitHeight,
   followPhone, fullscreenOn, initLayout, IS_IOS, IS_PHONE, layout, lockNow, needsTapForLock,
   orient, remeasure, setFullscreenOn, setNeedsTapForLock
 };

@@ -4,9 +4,9 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.3.3** · Tap **S** below **Q** to [check Search playback](#search-playback), return to the current result or switch to waiting calls.
+**New in v1.3.4** · Tap the clock once for seven seconds of backlight. Double-tap it for the [full-screen landscape display](#full-screen-landscape).
 
-![Fire Dispatch and Station 7 with separate backlight outlines in History](trp-scannerpro/screenshots/main.png)
+![Station 7 with matching green backlight and History highlight](trp-scannerpro/screenshots/main.png)
 
 Its layout and feature set take their lead from [Rdio Scanner](https://github.com/chuot/rdio-scanner)
 by Chrystian Huot: live feed, hold, avoid, replay, talkgroup selection and search. TRP ScannerPro
@@ -31,7 +31,7 @@ large that the keys run off the screen. Double-click it for the automatic size; 
 (Tab), the arrow keys work too. The size is saved, in the backup, and cleared by RESET APP. SEARCH, SELECT TG, Settings and its screens all open in that right-hand panel, so
 the display and keys stay in view and can be used. Desktop History and Search still lines each support all 17 fields
 and keep their selections separate from the phone layout. A narrower window goes back to the phone layout. Phones and tablets always keep the phone
-layout. ROTATE does nothing on a computer.
+layout. On a computer, double-click the clock to toggle the expanded display. Tapping ROTATE does not rotate the window.
 
 ### iPhone and iPad
 
@@ -39,7 +39,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 
 - **Install:** Safari → **Share** → **Add to Home Screen**. The app opens like any other, with its icon and name.
 - **Works the same:** the keys, volume (VOL − / VOL +, the Settings slider and MUTE), playback speed, the queue, history, Search, Select Talkgroups, the Blotter, Night mode and the key styles.
-- **Not available on iPhone:** fullscreen and the rotation lock (iOS doesn't let web apps do either). The Fullscreen setting isn't shown, and ROTATE says to use **Rotation Lock** in Control Center instead.
+- **On iPhone**, double-tap the clock to expand the display within the browser. Safari controls the browser bars and iOS controls device rotation. The Fullscreen setting isn't shown, and ROTATE says to use **Rotation Lock** in Control Center instead.
 - **Screen off:** iOS pauses web apps when the screen locks or you switch apps, so calls stop until you come back. Turn on **Keep the screen on** in Settings (needs https://) to keep listening.
 - **Ring/silent switch:** on iOS 17 and later, calls play with the switch on silent. On older iOS, the switch may mute them.
 - No vibration on long presses (iPhone doesn't support it for web pages); the double beep still sounds.
@@ -50,8 +50,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   TGID on the right, the bold unit name beside a larger UID directly below TGID,
   frequency (FREQ, or F where the line is narrow), talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
   3 seconds after the last one when nothing else is waiting (Settings > Backlight timeout: 0, 1, 3, 5,
-  10 seconds or Always on). Double-tap it while nothing plays to
-  light it for 5 seconds (not with Screen backlight off).
+  10 seconds or Always on).
 - A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call. **Hold** a
   line to see everything about the recording: the call, the talkgroup, the radios that talked (with
@@ -85,7 +84,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 - **Playback speed** from 0.5x to 2.0x (⚙ Settings), with voices kept at their normal pitch.
 - Key styles: Backlight off (the default: keys with no color), or glowing orange, green, blue, cyan, red, purple or yellow,
   chosen in ⚙ Settings. Every key moves down while it's touched or held, like a real button.
-- **Screen backlight off** (⚙ Settings, or hold HOLD SYS): the display stays unlit while calls play.
+- **Screen backlight off** (⚙ Settings, or hold HOLD SYS): disables automatic lighting during calls. Tap the clock for seven seconds of light.
 - **Night mode** (hold HOLD TG, which shows **Day / Night**, or ⚙ Settings > Night mode): the display glows red-amber, like an old dispatch-desk scanner.
 - Portrait lock and fullscreen on phones (fullscreen can be turned off in Settings; the app installed on the home screen always opens full screen). ROTATE cycles portrait and landscape, plus auto when the app isn't kept full screen.
 - **Unit names**: tap the bold unit name to edit it. Settings > UNIT NAMES/FLAGS lists them all.
@@ -182,6 +181,16 @@ and Poor at 80%. Below 80% is Very poor. These are display guidelines. Corrected
 can occur even when voice sounds clear. Bad frames are damaged voice frames, not a count of
 network packets lost. The meter works with one site and requires no additional server requests.
 
+### Full-screen landscape
+
+- **Double-tap the clock or a blank area** of the main display in portrait or landscape. The display fills the screen in landscape, hiding the keypad and History. Playback continues.
+- **Tap the clock or a blank area once** to light the display for seven seconds. This works in every layout, even with **Screen backlight off** checked, and leaves your settings unchanged.
+- Tap the signal meter, talkgroup name, unit name, **Q** or **S** to use its usual shortcut. Hold the display for **Call Details**. Close the popup to return to the expanded display.
+- **Double-tap the clock or a blank area again** or use the Back button or back gesture to return to the previous layout. If a popup is open, Back closes it first. Your **ROTATE** setting stays the same.
+- In standard landscape, the icon, app name and version sit above the keypad beside the recorder light and Settings. This leaves more room for History below the display.
+
+![Full-screen landscape display during a Fire Dispatch call](docs/landscape.png)
+
 ### Display shortcuts
 
 - Dotted lines mark shortcuts. Tap **Q** for the live queue, **S** for Search playback, the meter for Recording Quality, or a talkgroup or unit name to edit it.
@@ -258,7 +267,7 @@ key and drag it, rest over another key for half a second (or let go on it) to sw
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
 | SKIP NEXT | Ends the current call and plays the next one. **Hold** (about half a second): while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback carries on from there. With live or queued calls, a hold skips one call, like a tap. |
 | VOL + | **Tap** to raise the volume one step. **Hold** to keep raising it up to 15 (**Vol Max**). The app starts at 15. Key beeps follow the volume. |
-| ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. In the installed app, AUTO follows the phone, and the app opens in whatever direction the phone is held until a lock is made. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
+| ROTATE | PORTRAIT → LANDSCAPE → AUTO. AUTO is left out while the app is kept full screen (Fullscreen on in ⚙ Settings, and always in the installed app); a saved AUTO becomes PORTRAIT there. Phones only. With Fullscreen off in ⚙ Settings, browsers that only lock the rotation in fullscreen go fullscreen for PORTRAIT and LANDSCAPE (the setting stays off), and AUTO leaves that fullscreen again. The back gesture also leaves it, which ends the lock until ROTATE is pressed again. **Hold** to change to the next key style (the same list as in ⚙ Settings). The choice is remembered. |
 | SEARCH | Filters update the results as you change them, and each time Search opens the results reload with the newest calls (the filters stay set). See [Search](#search) below. ▶ or a double-tap plays a line, then (with **AUTOPLAY** ticked) the newer results. LIVE FEED is left as it is: when it's on, the queue and live follow; when it's off, playback stops. The playing line scrolls so you can read all of it. |
 | VOL − | **Tap** to lower the volume one step. **Hold** to keep lowering it to 0. The steps sound evenly spaced. The bottom right of the display shows **Vol 1** through **Vol 14**, **Vol Max** at 15 or a blinking **MUTE** at 0. |
 | VOL + and VOL − | Hold both together for about half a second to disable or re-enable the volume buttons. |
@@ -288,7 +297,9 @@ talkgroup with both a tag and a group is changed by either key.
 - A bell beside the TGID shows up to two signal names. **+2** means two more are listed. Hold the display or a history row and scroll to **Signals** at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.
 - Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open **Settings → SIGNALS** below **UNIT NAMES/FLAGS**. Pick a color beside a signal to save it on this device. Choose **Default** to remove that override.
 - In History and Search, a colored outline around a talkgroup or signal name matches its own **Backlight** setting. Each signal keeps its own outline, even when another color lights the display. Choose **Default** to remove an outline. Flags are independent.
-- **Backlight priority** starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. **Screen backlight off** overrides all three.
+- **Backlight priority** starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. **Screen backlight off** keeps the display dim until you tap it.
+- The playing row in History follows the custom display color. When a signal flickers, the row stays steady. If the display switches to a talkgroup color, the row follows.
+- After a call ends, the display keeps its last custom color as it dims. Tap the clock to relight it in that color. The next recording sets its own color using the same priority.
 - To skip custom colors and signal flicker, check **Settings → Disable Custom Backlights** just below **Screen backlight off**. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.
 - For a brief alert, check **Flicker signal color for 3 seconds**. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.
 - Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.
@@ -382,14 +393,14 @@ ScannerPro fetches audio one recording at a time. Pausing keeps the current audi
 - **PLAYBACK SPEED**, under Volume: play calls from 0.5x (half speed) to 2.0x (twice as fast) in 0.25 steps. 1.0x is normal. Voices keep their normal pitch at every speed. A call playing now carries on from the same spot at the new speed. When the speed isn't normal, the right end of the TAG line shows it, such as **SPD 1.5x**. The speed is remembered.
 - **Key style** starts with unlit keys (**Backlight off**). Choose one of seven glowing colors or hold **ROTATE** to cycle through them.
 - **Backlight timeout** keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.
-- **Screen backlight off** keeps the display unlit during calls. The playing row in History and Search takes the unlit display color. Hold **HOLD SYS** to toggle this setting.
+- **Screen backlight off** disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold **HOLD SYS** to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.
 - **Disable Custom Backlights** is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.
 - **Night mode**: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.
 - **Key Beeps off**: unticked at first, so keys beep; tick it to silence them.
 - **Disable Volume Buttons** dims both on-screen keys. Hold **VOL +** and **VOL −** together for about half a second to disable or re-enable them, even while dimmed. The slider still works. Your choice is saved.
 - **Keep the screen on** (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.
 - **Alert Tones off**: unticked at first. Tick it to silence every alert tone without losing which talkgroups and units have one.
-- **Fullscreen** on phones: on, a tap hides the phone's bars. On a computer, a FULLSCREEN button. The app installed on your home screen always opens full screen, so this setting only matters in a browser tab.
+- **Fullscreen** hides the browser bars on supported phones. The installed app already opens full screen. On a computer, use the **FULLSCREEN** button. The double-tap gesture controls the scanner layout independently.
 - **UNIT NAMES/FLAGS**: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. **ADD** names or flags a unit by its ID, even one that isn't on the display.
 - **SIGNALS** sets signal colors, flicker and diagnostics. See Signals and backlights above.
 - Open **HISTORY COLUMNS** to pick up to five fields on a phone or any number on a computer. Tick **Signal** to show signal names. Use ▲▼ to reorder fields and **DEFAULTS** to restore the original columns.

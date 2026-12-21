@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.4]
+
+- **Tap the clock or a blank area of the display once** to light it for seven seconds, even with **Screen backlight off** checked. This replaces the five-second double-tap shortcut.
+- **Double-tap the same area** in portrait or landscape to fill the screen with the landscape display. The keypad and History hide while playback continues. Double-tap again or use Back to restore the previous layout.
+- The signal meter, talkgroup and unit names, **Q** and **S** still open their usual controls. Hold the display for **Call Details**. Closing a popup returns you to the expanded display.
+- In standard landscape, the app icon, name and version now sit above the keypad beside the recorder light and Settings. The display moves up to make more room for History. Holding **ROTATE** still cycles key colors.
+- The playing row in History matches the custom display color. When a signal hands off to a talkgroup color, the row changes with it.
+- After playback, the display keeps its last custom color as it dims. Tap once to relight it in that color. The next recording sets its own color.
+
 ## [1.3.3]
 
 - Tap the blinking **S** below **Q** to open **Search playback**. See how many results follow the current recording, estimated time left at your speed, playback position, recording times, Autoplay status and counts by talkgroup.

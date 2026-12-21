@@ -1,7 +1,7 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.3.3-11";
+import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.3.4-13";
 import { escapeHtml as esc } from "/api/client.js";
-import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.3.3-11";
+import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.3.4-13";
 
 let colors, flashOnly;
 const key = (sys, id) => JSON.stringify([sys, id]);
@@ -50,7 +50,7 @@ export function signalDetails(record) {
 }
 
 // Keep the flash tied to one playback, even across pauses and redraws.
-let started, flashing, timer;
+let started, flashing, timer, showFlashColor = false;
 function playbackStarted() {
   const current = scanner.current;
   if (!current || current === started) return;
@@ -75,10 +75,12 @@ function playbackStarted() {
 }
 
 export function playbackTint(signals, talkgroupColor) {
-  if ($("disableCustomBacklights").checked) return "";
   const current = scanner.current;
   const flash = !!current && current === flashing && flashOnly;
-  const color = current && (!flashOnly || flash) ? signals.find(s => s.color)?.color : "";
+  // A short recording can finish before the initial flicker hands off to the talkgroup.
+  if (current) showFlashColor = flash;
+  if ($("disableCustomBacklights").checked) return "";
+  const color = !flashOnly || showFlashColor ? signals.find(s => s.color)?.color : "";
   $("lcd").classList.toggle("signal-flash", flash && !!color);
   return color || talkgroupColor;
 }

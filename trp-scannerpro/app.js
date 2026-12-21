@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.3.3-11";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.3-11";
-import { StreamPlayer } from "./player.js?v=1.3.3-11";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.3.4-13";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.4-13";
+import { StreamPlayer } from "./player.js?v=1.3.4-13";
 import {
   queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.3.3-11";
+} from "./search.js?v=1.3.4-13";
 import {
-  applyOrientation, cycleOrientation, dockSearch, initLayout, IS_IOS, layout, needsTapForLock,
+  applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.3.3-11";
+} from "./layout.js?v=1.3.4-13";
 import {
   drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.3.3-11";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.3-11";
-import { callSignals, initSignals, playbackTint } from "./signals.js?v=1.3.3-11";
-import { initCodes, openCodes } from "./codes.js?v=1.3.3-11";
+} from "./lists.js?v=1.3.4-13";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.4-13";
+import { callSignals, initSignals, playbackTint } from "./signals.js?v=1.3.4-13";
+import { initCodes, openCodes } from "./codes.js?v=1.3.4-13";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.3.3-11";
+} from "./settings.js?v=1.3.4-13";
 
-const VERSION = "1.3.3";
+const VERSION = "1.3.4";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -118,6 +118,11 @@ let backlightOff = pref.get("backlightOff", false);
 // body.backlight-off: the playing line in the history and Search takes the unlit display's color too.
 document.body.classList.toggle("backlight-off", backlightOff);
 function setBacklightOff(on) {
+  if (on) {
+    cancelTap();
+    clearTimeout(tapGlowTimer);
+    tapGlowUntil = 0;
+  }
   backlightOff = on;
   pref.set("backlightOff", on);
   document.body.classList.toggle("backlight-off", on);
@@ -507,9 +512,9 @@ function backlightOn() {
       draw();
     }, ms + 20);
   }
-  if (playing) afterglowUntil = tapGlowUntil = 0;
+  if (playing) afterglowUntil = 0;
   wasPlaying = playing;
-  return playing || Date.now() < afterglowUntil || Date.now() < tapGlowUntil || Date.now() < nightMsgUntil;
+  return playing || Date.now() < afterglowUntil || Date.now() < nightMsgUntil;
 }
 function setBacklightTimeout(v) {
   backlightTimeout = BACKLIGHT_TIMEOUTS.includes(v) ? v : "3";
@@ -523,28 +528,46 @@ $("backlightTimeoutOpt").addEventListener("change", (e) => {
   setBacklightTimeout(e.target.value);
   beep();
 });
-// A double tap on the display while no call plays lights it for 5 s, to read it more easily (1.1.0).
-// Not with Settings > Screen backlight off. A call starting meanwhile takes over: lit while it plays,
-// then the usual 3 s afterglow. A hold (unit names) doesn't light it; Keys Locked doesn't stop it,
-// since the display isn't a key.
-const TAP_GLOW_MS = 5000;
+// A manual light lasts seven seconds even when automatic lighting is disabled.
+const TAP_GLOW_MS = 7000;
 let nightMsgUntil = 0; // see checkNight
 let tapGlowUntil = 0;
-let tapGlowTimer = null;
-let lastLcdTap = 0;
+let tapGlowTimer, pendingTap, repairDisplay;
+let tapCount = 0;
+function cancelTap() {
+  clearTimeout(pendingTap);
+  tapCount = 0;
+}
+addEventListener("popstate", cancelTap, true);
 function tapGlow(ev) {
-  const now = performance.now();
-  const second = now - lastLcdTap < 400;
-  lastLcdTap = second ? 0 : now;
-  if (!second || ev?.lcdRepaired) return;
-  if (backlightOff || scanner.current || egg) return;
-  tapGlowUntil = Date.now() + TAP_GLOW_MS;
-  clearTimeout(tapGlowTimer);
-  tapGlowTimer = setTimeout(() => {
-    tapGlowUntil = 0;
+  if (egg) return cancelTap();
+  clearTimeout(pendingTap);
+  if (++tapCount === 3) {
+    tapCount = 0;
+    repairDisplay = showImpact(ev);
+    return;
+  }
+  if (tapCount === 2) {
+    if (repairDisplay) {
+      tapCount = 0;
+      repairDisplay();
+      repairDisplay = null;
+      return;
+    }
+    pendingTap = setTimeout(() => {
+      tapCount = 0;
+      if (history.state?.lcdOnly) leaveDisplay();
+      else expandDisplay();
+    }, 300);
+    return;
+  }
+  pendingTap = setTimeout(() => {
+    tapCount = 0;
+    tapGlowUntil = Date.now() + TAP_GLOW_MS;
+    clearTimeout(tapGlowTimer);
+    tapGlowTimer = setTimeout(draw, TAP_GLOW_MS + 20);
     draw();
-  }, TAP_GLOW_MS + 20);
-  draw();
+  }, 350);
 }
 function draw() {
   const e = scanner.display;
@@ -555,13 +578,17 @@ function draw() {
   const lcd = $("lcd");
   // Settings > Screen backlight off: the display stays unlit while calls play (day and Night mode).
   const lightUp = backlightOn();
-  lcd.classList.toggle("lit", lightUp && !backlightOff);
-  // The display retains the last call after playback. Tint only the active call.
+  lcd.classList.toggle("lit", (lightUp && !backlightOff) || Date.now() < tapGlowUntil);
+  // Keep the color tied to the displayed call through afterglow, dimming and manual lighting.
   const signals = callSignals(r);
-  const tint = playbackTint(signals, scanner.current ? tgBacklight(entryKey(scanner.current.entry)) : "");
+  const tint = playbackTint(signals, e ? tgBacklight(entryKey(e)) : "");
   drawSignalLine(signals);
-  if (tint) lcd.dataset.backlight = tint;
-  else delete lcd.dataset.backlight;
+  // The signal can hand off to the talkgroup without changing the playing row.
+  for (const target of [lcd, $("history")]) {
+    if ((target.dataset.backlight || "") === tint) continue;
+    if (tint) target.dataset.backlight = tint;
+    else delete target.dataset.backlight;
+  }
   lcd.classList.toggle("paused", !!scanner.current && scanner.paused);
   showCallMilestone();
 
@@ -1418,7 +1445,7 @@ const holdActions = {
     if (r === "end") toast(scanner.current?.from === "search" ? "Already at the last result" : "Already at the newest call");
     return r !== "end";
   },
-  // ROTATE held: the next key style, saved as if picked in ⚙ Menu.
+  // Holding ROTATE cycles key styles in either orientation.
   orient() {
     const cur = pref.get("keyStyle", DEFAULT_KEY_STYLE);
     const v = KEY_STYLES[(KEY_STYLES.indexOf(keyStyleOf(cur)) + 1) % KEY_STYLES.length];
@@ -2159,10 +2186,8 @@ function toast(msg) {
 }
 
 // ---------- (no notes on this one) ----------
-{
+function showImpact(ev) {
   const lcd = $("lcd");
-  let taps = [];
-  let cracked = null;
   const NS = "http://www.w3.org/2000/svg";
   function rng(seed) {
     return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -2177,7 +2202,7 @@ function toast(msg) {
     for (let i = 0; i < rays; i++) {
       const base = (i / rays) * Math.PI * 2 + (rnd() - 0.5) * 0.6;
       let a = base, px = x, py = y, d = 0;
-      const pts = [[px, py]];
+      const pts = [[px, py]], branches = [];
       while (d < far) {
         const step = 8 + rnd() * 22;
         a += (rnd() - 0.5) * 0.5;
@@ -2187,6 +2212,7 @@ function toast(msg) {
         pts.push([px, py]);
         if (pts.length === 2) rings[0].push([px, py]);
         if (pts.length === 4) rings[1].push([px, py]);
+        if (px < 0 || px > w || py < 0 || py > h) break;
         if (rnd() < 0.12 && d > 20) {
           let ba = a + (rnd() < 0.5 ? 1 : -1) * (0.4 + rnd() * 0.6), bx = px, by = py;
           const b = [[bx, by]];
@@ -2196,13 +2222,20 @@ function toast(msg) {
             by += Math.sin(ba) * (6 + rnd() * 14);
             b.push([bx, by]);
           }
-          lines.push([b, 0.8]);
+          branches.push([b, d]);
         }
         if (d > far * (0.35 + rnd() * 0.65) && i % 3 === 2) break;
       }
-      lines.push([pts, 1.3]);
+      const delay = 100 + rnd() * 200;
+      const duration = 1300 + rnd() * 270 - delay;
+      for (const [branch, at] of branches) {
+        const end = delay + duration * (1 - at / d);
+        const span = Math.min(end, 240 + rnd() * 180);
+        lines.push([branch, 0.8, end - span, span]);
+      }
+      lines.push([pts, 1.3, delay, duration]);
     }
-    for (const r of rings) if (r.length > 2) lines.push([[...r, r[0]], 0.9]);
+    for (const r of rings) if (r.length > 2) lines.push([[...r, r[0]], 0.9, 600 + rnd() * 160, 350 + rnd() * 140]);
     const path = (pts) => "M" + pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join("L");
     const blobs = [];
     const R = Math.min(w, h) * (0.45 + rnd() * 0.15);
@@ -2223,7 +2256,14 @@ function toast(msg) {
     svg.innerHTML = `
       <defs>
         <radialGradient id="ink"><stop offset="0" stop-color="#000" stop-opacity=".97"/><stop offset=".55" stop-color="#05060a" stop-opacity=".9"/><stop offset=".8" stop-color="#1a1030" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-        <filter id="rough" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="${Math.floor(rnd() * 999)}"/><feDisplacementMap in="SourceGraphic" scale="38"/></filter>
+        <filter id="rough" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="${Math.floor(rnd() * 999)}" result="noise"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="38" result="stain"/>
+          <feComposite in="noise" in2="stain" operator="arithmetic" k2=".55" k3=".45"/>
+          <feComponentTransfer result="patches"><feFuncA type="linear" slope="5" intercept="1">
+            <animate attributeName="intercept" begin="indefinite" dur="1.35s" values="1;0;-3.2;-5" keyTimes="0;.12;.85;1" fill="freeze"/>
+          </feFuncA></feComponentTransfer>
+          <feComposite in="stain" in2="patches" operator="in"/>
+        </filter>
       </defs>
       <g filter="url(#rough)">${blobs.map(([cx, cy, rx, ry, rot]) => `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(${rot.toFixed(0)} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="url(#ink)"/>`).join("")}</g>
       ${cols.map(([cx, cw, c, o]) => `<rect x="${cx}" y="0" width="${cw}" height="${h}" fill="${c}" opacity="${o.toFixed(2)}"/>`).join("")}
@@ -2234,7 +2274,7 @@ function toast(msg) {
       </g>`;
     const id = `c${Math.floor(rnd() * 1e9)}`;
     svg.innerHTML = svg.innerHTML.replaceAll('id="ink"', `id="${id}i"`).replaceAll("url(#ink)", `url(#${id}i)`).replaceAll('id="rough"', `id="${id}r"`).replaceAll("url(#rough)", `url(#${id}r)`);
-    return svg;
+    return { overlay: svg, lines };
   }
   function crunch() {
     navigator.vibrate?.([30, 20, 60]);
@@ -2253,26 +2293,50 @@ function toast(msg) {
     src.connect(f).connect(g).connect(actx.destination);
     src.start();
   }
-  lcd.addEventListener("click", (ev) => {
-    const now = performance.now();
-    taps = taps.filter((t) => now - t < 700);
-    taps.push(now);
-    if (cracked && taps.length >= 2 && now - taps.at(-2) < 400) {
-      cracked.remove();
-      cracked = null;
-      taps = [];
-      ev.lcdRepaired = true; // not a double tap for the backlight
-      return;
+  const r = lcd.getBoundingClientRect();
+  const sideways = document.body.classList.contains("lcd-sideways");
+  const u = sideways ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width;
+  const v = sideways ? (r.right - ev.clientX) / r.width : (ev.clientY - r.top) / r.height;
+  const w = lcd.clientWidth, h = lcd.clientHeight;
+  const x = Math.max(4, Math.min(w - 4, u * lcd.offsetWidth - lcd.clientLeft));
+  const y = Math.max(4, Math.min(h - 4, v * lcd.offsetHeight - lcd.clientTop));
+  const { overlay, lines } = crack(x, y);
+  lcd.append(overlay);
+  crunch();
+  return () => {
+    const paths = overlay.querySelectorAll("path");
+    const count = paths.length / 2;
+    for (let i = 0; i < count; i++) {
+      const path = paths[i + count];
+      const [, , delay, duration] = lines[i];
+      for (const stroke of [paths[i], path]) {
+        stroke.setAttribute("pathLength", "1");
+        stroke.setAttribute("stroke-dasharray", "1 1");
+        stroke.animate([
+          { strokeDashoffset: "0", opacity: 1 },
+          { strokeDashoffset: ".82", opacity: .88, offset: .82 },
+          { strokeDashoffset: "1", opacity: 0 }
+        ], { delay, duration, fill: "forwards" });
+      }
     }
-    if (!cracked && taps.length >= 3 && now - taps.at(-3) < 700) {
-      const r = lcd.getBoundingClientRect();
-      const bw = lcd.clientLeft, bt = lcd.clientTop; // inside the border
-      cracked = crack(Math.max(4, Math.min(lcd.clientWidth - 4, ev.clientX - r.left - bw)), Math.max(4, Math.min(lcd.clientHeight - 4, ev.clientY - r.top - bt)));
-      lcd.append(cracked);
-      crunch();
-      taps = [];
+    overlay.querySelector("animate").beginElement();
+    overlay.querySelectorAll("ellipse").forEach((spot, i) => {
+      spot.animate({ opacity: [1, .85, 0] }, {
+        delay: 380 - i * 155 + Math.random() * 80, duration: 1050, fill: "forwards"
+      });
+    });
+    for (const column of overlay.querySelectorAll("rect")) {
+      const alpha = Number(column.getAttribute("opacity"));
+      column.animate({ opacity: [alpha, .1, alpha * .85, .04, alpha * .5, 0] }, {
+        delay: 60 + Math.random() * 720, duration: 280 + Math.random() * 240, fill: "forwards"
+      });
     }
-  });
+    const impact = overlay.querySelector("circle");
+    impact.style.transformOrigin = `${x}px ${y}px`;
+    const finish = impact.animate({ opacity: [1, 0], transform: ["scale(1)", "scale(.15)"] },
+      { delay: 1540, duration: 260, easing: "ease-in", fill: "forwards" });
+    finish.onfinish = finish.oncancel = () => overlay.remove();
+  };
 }
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup (lists.js) ----------

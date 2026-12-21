@@ -91,6 +91,26 @@ await p.waitForSelector(".sheet-tg");
 await p.mouse.up();
 await p.waitForTimeout(450);
 await p.screenshot({path:out+"/talkgroup.png"});
+if (process.env.DOC_SHOTS) {
+  await p.evaluate(() => { history.replaceState(null, ""); localStorage.setItem("ts.signalFlash", "false"); });
+  await p.setViewportSize({width:915,height:412});
+  await p.reload();
+  await p.waitForFunction(async () => {
+    window.demo = await import(document.querySelector('script[src*="app.js"]').src);
+    return demo.rec.history.some(e => e.record.short_name === "metro" && e.record.talkgroup === 2001);
+  });
+  await p.tap("#clock");
+  await p.tap("#clock");
+  await p.waitForSelector("body.lcd-only");
+  await p.evaluate(() => {
+    const {scanner, rec} = demo;
+    const e = rec.history.find(e => e.record.short_name === "metro" && e.record.talkgroup === 2001);
+    scanner.playSearchFrom([{...e,record:{...e.record,signals:["s7"]}}],0,{autoplay:false});
+  });
+  await p.waitForSelector('#lcd.lit[data-backlight="green"]');
+  await p.waitForTimeout(1250);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/landscape.png"});
+}
 await ctx.close();
 // The desktop layout: the scanner on the left, Search (Metro PD Dispatch ticked, with its patched
 // calls: Include patched calls is ticked at first) on the right, a patched call playing.

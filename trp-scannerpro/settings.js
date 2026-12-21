@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and BUTTON LAYOUT.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.3.3-11";
+import { drawResults, search } from "./search.js?v=1.3.4-13";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.3.3-11";
-import { closeSheet, openSheet } from "./lists.js?v=1.3.3-11";
+} from "./layout.js?v=1.3.4-13";
+import { closeSheet, openSheet } from "./lists.js?v=1.3.4-13";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, setVolKeysOff, speed, toast, updateWakeLock, VERSION, vol, volKeysOff
-} from "./app.js?v=1.3.3-11";
+} from "./app.js?v=1.3.4-13";
 
 // Set when app.js calls the init function below.
 let keysNav, DEFAULT_ORDER;
@@ -445,6 +445,11 @@ function initButtonLayout() {
     }
     if (layoutEditing) endLayout(false); // back cancels Button Layout
     for (const id of panels) $(id).hidden = true;
+    // A double tap can expand the LCD above a docked Search or desktop panel.
+    if (document.body.classList.contains("lcd-only") && history.state?.panel) {
+      $(history.state.panel).hidden = false;
+      return;
+    }
     // Back from the User's Guide returns to the Menu it was opened from.
     if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols || history.state.units || history.state.signals)) {
       history.replaceState({ panel: "menuPanel" }, "");

@@ -26,7 +26,10 @@ try {
     window.call("metro", 1001);
   });
   const bg = () => p.locator("#lcd").evaluate(el => getComputedStyle(el).backgroundColor);
+  const rowBg = () => p.locator("#history tr.now td").evaluateAll(cells =>
+    [...new Set(cells.map(cell => getComputedStyle(cell).backgroundColor))]);
   const original = await bg();
+  const originalRow = await rowBg();
   const choose = color => p.tap('#sheet [data-backlight="' + color + '"]');
   const edit = async () => {
     await p.tap("#tgname");
@@ -72,6 +75,7 @@ try {
     await p.waitForSelector('#lcd[data-backlight="' + color + '"]');
     assert.equal(await saved(), color);
     palette.add(await bg());
+    assert.deepEqual(await rowBg(), [await bg()]);
   }
   assert.equal(palette.size, 8);
   assert.ok(!palette.has(original));
@@ -80,6 +84,7 @@ try {
   await finish("save");
   await p.waitForSelector("#lcd:not([data-backlight])");
   assert.equal(await bg(), original);
+  assert.deepEqual(await rowBg(), originalRow);
   await edit();
   await choose("purple");
   await finish("save");
@@ -89,20 +94,33 @@ try {
   assert.equal(await bg(), purple);
   await p.evaluate(() => app.setNight(true));
   assert.equal(await bg(), purple);
+  assert.deepEqual(await rowBg(), [purple]);
   await p.evaluate(() => app.setBacklightOff(true));
   await p.waitForSelector("#lcd:not(.lit)");
   assert.notEqual(await bg(), purple);
+  assert.deepEqual(await rowBg(), [await bg()]);
   await p.evaluate(() => app.setBacklightOff(false));
   await p.waitForSelector("#lcd.lit");
   assert.equal(await bg(), purple);
   await p.evaluate(() => window.call("county", 1001));
   const night = await bg();
   assert.notEqual(night, purple);
+  assert.notDeepEqual(await rowBg(), [purple]);
   await p.evaluate(() => window.call("metro", 1001));
   assert.equal(await bg(), purple);
   await p.evaluate(() => app.scanner.player.dispatchEvent(new Event("ended")));
-  await p.waitForSelector("#lcd:not([data-backlight])");
+  await p.waitForSelector('#lcd.lit[data-backlight="purple"]');
+  assert.equal(await bg(), purple);
+  await p.waitForSelector('#lcd:not(.lit)[data-backlight="purple"]');
+  assert.deepEqual(await rowBg(), []);
+  const dim = await bg();
+  assert.notEqual(dim, purple);
+  await p.tap("#clock");
+  await p.waitForSelector('#lcd.lit[data-backlight="purple"]');
+  assert.equal(await bg(), purple);
+  await p.evaluate(() => window.call("county", 1001));
   assert.equal(await bg(), night);
+  await p.evaluate(() => window.call("metro", 1001));
   await p.tap("#menuBtn");
   const [download] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
   const file = await download.path();

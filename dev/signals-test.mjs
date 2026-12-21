@@ -65,8 +65,10 @@ try {
     };
   });
   const play = (ids,sys="metro",tg=2001) => p.evaluate(args => window.play(...args), [ids,sys,tg]);
+  const rowColor = () => p.locator("#history tr.now td").first().evaluate(el => getComputedStyle(el).backgroundColor);
   const tint = () => p.getAttribute("#lcd","data-backlight");
   await play([]);
+  const greenRow = await rowColor();
   await p.tap("#menuBtn");
   await p.check("#disableCustomBacklights");
   await p.check("#nightOpt");
@@ -135,6 +137,15 @@ try {
   assert.equal(await p.textContent("#signalNames"),"Station 7");
   await play(["missing","b","a"]);
   assert.equal(await tint(),"purple");
+  const endCall = () => p.evaluate(() => {
+    app.scanner.player.dispatchEvent(new Event("ended"));
+    app.draw();
+    if (app.scanner.current) throw Error("Expected idle scanner");
+  });
+  await endCall();
+  assert.equal(await tint(),"purple");
+  // The earlier tap on the signal line also starts the seven-second manual light.
+  await p.waitForSelector('#lcd:not(.lit)[data-backlight="purple"]', {timeout: 8500});
   await play(["a"],"fm");
   assert.equal(await tint(),"cyan");
   assert.equal(await p.textContent("#signalNames"),"West <Base>");
@@ -162,6 +173,7 @@ try {
   await close("menuPanel");
   await oldCall();
   assert.equal(await tint(),null);
+  assert.notEqual(await rowColor(), greenRow);
   assert.equal(await p.textContent("#signalNames"),"Station 7");
   assert.equal(await p.locator("#lcd.signal-flash").count(),0);
   await p.tap("#menuBtn");
@@ -170,6 +182,7 @@ try {
   await p.waitForSelector('#lcd[data-backlight="green"]');
   await oldCall();
   assert.equal(await tint(),"red");
+  assert.equal(await rowColor(), "rgb(255, 115, 115)");
   const pulse = await p.locator("#lcd").evaluate(el => {
     const animation = el.getAnimations().find(a => a.animationName === "signal-flicker");
     const {duration, iterations} = animation.effect.getTiming();
@@ -179,6 +192,7 @@ try {
   await p.waitForTimeout(2600);
   assert.equal(await tint(),"red");
   await p.waitForSelector('#lcd[data-backlight="green"]', {timeout:1100});
+  assert.equal(await rowColor(), greenRow);
   assert.equal(await p.locator("#lcd").evaluate(el => getComputedStyle(el).animationName), "none");
   await p.evaluate(() => {
     app.scanner.togglePause();
@@ -187,10 +201,14 @@ try {
     app.draw();
   });
   assert.equal(await tint(),"green");
+  await endCall();
+  assert.equal(await tint(),"green");
   await play(["a"],"metro",2002);
   assert.equal(await tint(),"red");
   await p.waitForSelector("#lcd:not([data-backlight])");
   await play(["b"]);
+  await endCall();
+  await p.waitForSelector('#lcd:not(.lit):not(.signal-flash)[data-backlight="purple"]');
   await p.tap("#menuBtn");
   await p.check(disable);
   await p.waitForSelector("#lcd:not([data-backlight]):not(.signal-flash)");
