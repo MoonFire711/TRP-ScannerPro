@@ -11,7 +11,7 @@ const fill = (id) => p.evaluate((id) => getComputedStyle(document.getElementById
 ok("full volume: fill 1", (await fill("volSlider")) === "1", await fill("volSlider"));
 ok("2.0x: fill 1", (await fill("speedSlider")) === "1", await fill("speedSlider"));
 await p.fill("#speedSlider", "1"); await p.waitForTimeout(200);
-ok("speed dragged to 1.0x: fill 1/3", Math.abs(Number(await fill("speedSlider")) - 1 / 3) < 0.01, await fill("speedSlider"));
+ok("speed dragged to 1.0x: fill 2/7", Math.abs(Number(await fill("speedSlider")) - 2 / 7) < 0.01, await fill("speedSlider"));
 await p.fill("#volSlider", "0"); await p.waitForTimeout(200);
 ok("volume to 0: fill 0", (await fill("volSlider")) === "0");
 await p.click('[data-close="menuPanel"]'); await p.waitForTimeout(400);

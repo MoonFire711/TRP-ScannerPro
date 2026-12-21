@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.3.4-13";
+import { entryKey } from "./engine.js?v=1.4.0-1";
 import { escapeHtml as esc } from "/api/client.js";
 import {
-  $, alertsOn, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
+  $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.3.4-13";
+} from "./app.js?v=1.4.0-1";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -364,6 +364,12 @@ function ownUnitName(sys, uid) {
   }
   return `Unit ${uid}`;
 }
+export function prepareUnits() {
+  $("unitAddSys").innerHTML = systemShortNames().map((s) => `<option value="${esc(s)}">${esc(systemLabel(s))}</option>`).join("");
+  $("unitsPanel").querySelector(".panel-body").scrollTop = 0;
+  drawUnits();
+}
+
 function drawUnits() {
   if ($("unitsPanel").hidden) return;
   const all = Object.entries(units)
@@ -401,7 +407,6 @@ function initLists(openDetails) {
   });
   $("alertsOpt").addEventListener("change", (e) => {
     setAlertsOn(!e.target.checked); // ticked = Alert Tones off
-    pref.set("alertsOn", alertsOn);
   });
 
   // ---- scan lists (Select TG > LISTS) ----
@@ -464,12 +469,9 @@ function initLists(openDetails) {
     beep();
     history.replaceState({ panel: "menuPanel", units: true }, "");
     history.pushState({ panel: "unitsPanel" }, "");
-    const sys = systemShortNames();
-    $("unitAddSys").innerHTML = sys.map((s) => `<option value="${esc(s)}">${esc(systemLabel(s))}</option>`).join("");
     $("menuPanel").hidden = true;
     $("unitsPanel").hidden = false;
-    $("unitsPanel").querySelector(".panel-body").scrollTop = 0;
-    drawUnits();
+    prepareUnits();
   };
 }
 

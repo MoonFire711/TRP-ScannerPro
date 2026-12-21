@@ -378,8 +378,8 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .menu .speed-marks span { position: absolute; top: 0; }
 .menu .speed-marks span:first-child { left: 0; }
 .menu .speed-marks span:last-child { right: 0; }
-/* 1.0x sits a third of the way along 0.5x to 2.0x */
-.menu .speed-marks .speed-normal { left: 33.333%; transform: translateX(-50%); font-weight: 800; }
+/* Normal speed is two of seven steps above the minimum. */
+.menu .speed-marks .speed-normal { left: calc(200% / 7); transform: translateX(-50%); font-weight: 800; }
 .menu .speed-row .panel-note { margin: 4px 0 0; }
 .about { margin-top: 24px; line-height: 1.6; }
 
@@ -439,9 +439,9 @@ body.desktop .blotter-go { zoom: var(--desk-z, 1); }
 }
 /* SELECT TG stays on one line on narrow phones, so it never runs into its hint: less side padding,
    and on the narrowest screens slightly tighter letters */
-.keys .key[data-act="select"] { white-space: nowrap; padding-left: 3px; padding-right: 3px; }
+.keys .key:is([data-act="select"], [data-act="dayNight"]) { white-space: nowrap; padding-left: 3px; padding-right: 3px; }
 @media (max-width: 360px) {
-  .keys .key[data-act="select"] { letter-spacing: .02em; }
+  .keys .key:is([data-act="select"], [data-act="dayNight"]) { letter-spacing: .02em; }
 }
 
 /* Menu > USER'S GUIDE */
@@ -468,20 +468,101 @@ a.small-key { display: inline-block; color: inherit; text-decoration: none; }
 .guide .sw.green { background: var(--led-green); box-shadow: 0 0 5px var(--led-green); }
 .guide .sw.yellow { background: #ffd21f; box-shadow: 0 0 5px #ffd21f; }
 
-/* Settings > BUTTON LAYOUT: the main screen grayed out, only the keys can be moved */
-.layout-bar { display: none; grid-column: 1 / -1; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
-.layout-bar .layout-hint { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; color: #aab0b8; }
-.layout-bar .save { padding: 10px 26px; font-size: 14px; color: #fff; }
-body.layout-edit .layout-bar { display: flex; }
-body.layout-edit .brand, body.layout-edit .face { opacity: .25; filter: grayscale(1); pointer-events: none; }
-body.layout-edit .keys .key { transition: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-body.layout-edit .keys .key.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 10px 24px rgba(0,0,0,.6); opacity: .92; }
-body.layout-edit .keys .key.swap-target { outline: 2px dashed rgba(255,255,255,.7); outline-offset: 3px; }
-body.layout-edit .keys .key small.hold { opacity: .6; }
-/* Settings > Disable Volume Buttons: VOL − and VOL + grayed out and doing nothing (the Settings slider
-   still sets the volume). In BUTTON LAYOUT they can still be moved. */
-body.vol-keys-off .keys .key[data-act="volDown"], body.vol-keys-off .keys .key[data-act="volUp"] { filter: grayscale(1) brightness(.6); opacity: .45; }
-body.layout-edit .keys { position: relative; }
+/* Button Layout uses the live key nodes with the scanner dimmed behind them. */
+#app .empty-slot { visibility: hidden; pointer-events: none; }
+body.layout-edit #app { filter: grayscale(1); opacity: .22; }
+#layoutEditor {
+  position: fixed; inset: 0; height: var(--app-h, 100dvh); z-index: 30;
+  display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1.25fr);
+  padding: max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background: rgba(11,13,16,.7); color: #dfe4ea; user-select: none; -webkit-user-select: none;
+  --key-gap: clamp(8px,2vw,18px);
+}
+#layoutEditor section {
+  display: flex; flex-direction: column; justify-content: center; min-height: 0;
+  width: min(100%, 460px); min-width: 0; margin-inline: auto; gap: 14px;
+}
+#extraPanel { padding-bottom: 14px; border-bottom: 2px dotted #747e8a; }
+#extraPanel h2 { text-align: center; font-size: 16px; letter-spacing: .04em; margin: 0; }
+#activePanel { padding-top: 12px; }
+.layout-bar { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+#quickLayoutRow { align-self: stretch; margin: 0; }
+#quickLayout, #layoutChoice { min-width: 0; flex: 1; background: #20262c; color: #ecf4fc; border: 1px solid #525e69; padding: 6px; border-radius: 7px; }
+.layout-choices { flex-basis: 100%; display: flex; gap: 8px; align-items: center; }
+.layout-bar .small-key:disabled { opacity: .42; }
+.layout-bar .small-key { padding-inline: 10px; white-space: nowrap; }
+.layout-bar .layout-hint { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; color: #bec6d0; }
+.layout-bar .save { background: #24486a; color: #fff; border-color: #689bc4; }
+#layoutEditor :is(.keys,#extraKeys) {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(4,minmax(0,1fr));
+  width: 100%; min-height: 0; height: 302px; padding: 0; margin: 0; zoom: 1;
+  justify-items: center; gap: 18px var(--key-gap);
+}
+#layoutEditor #extraKeys {
+  grid-template-rows: repeat(var(--rows),minmax(0,1fr));
+  height: calc(var(--rows) * 80px - 18px);
+}
+#layoutEditor :is(.key,.empty-slot) {
+  width: 100%; max-width: 118px; min-width: 0; height: 100%; padding-inline: 2px;
+  touch-action: none; cursor: grab; transition: none; font-size: 12px;
+}
+#layoutEditor .empty-slot {
+  border: 2px dotted #768290; border-radius: 11px; box-shadow: none; color: #c1ccd8;
+  background: #11161c99; text-shadow: none; cursor: default;
+}
+#layoutEditor #emptyTarget { letter-spacing: .05em; font-weight: 700; }
+#layoutEditor .required-key::after {
+  content: ""; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px;
+  border-radius: 50%; background: #a3d6ff;
+}
+#layoutEditor .key.selected { outline: 3px solid #ecfaff; outline-offset: 2px; }
+#layoutEditor .key.selected::before {
+  content: "✓"; position: absolute; top: -6px; left: -6px; border-radius: 50%;
+  background: #ecfaff; color: #102737; text-shadow: none; font: bold 13px/18px system-ui; width: 18px;
+}
+#layoutEditor #extraKeys:has(> :nth-child(13)) {
+  grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(var(--wide-rows),minmax(0,1fr));
+  max-height: 302px;
+}
+#layoutEditor #extraKeys:has(> :nth-child(17)) { row-gap: 12px; }
+#layoutEditor #extraKeys:has(> :nth-child(17)) .key:has(.hold:not([hidden])) { padding-bottom: 9px; }
+#layoutEditor #extraKeys:has(> :nth-child(17)) .led { top: -10px; height: 4px; }
+#layoutEditor #extraKeys [data-act="replay"] { line-height: .92; padding-bottom: 8px; }
+#layoutEditor .key.lifted { opacity: .28; }
+#layoutEditor .key.dragging { position: fixed; z-index: 5; pointer-events: none; opacity: .95; }
+#layoutEditor .swap-target { outline: 2px dashed #bfe2ff; outline-offset: 2px; }
+body:is(.landscape,.desktop) #layoutEditor {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 100%; column-gap: 0;
+}
+body:is(.landscape,.desktop) #layoutEditor section { width: 100%; align-items: center; }
+body:is(.landscape,.desktop) #layoutEditor #extraPanel { border: 0; border-right: 2px dashed #747e8a; padding: 0 14px 0 0; }
+body:is(.landscape,.desktop) #layoutEditor #activePanel { padding: 0 0 0 14px; }
+#layoutEditor :is(.keys,#extraKeys,.layout-bar) { max-width: 404px; }
+@media (max-height: 745px), (max-width: 380px) {
+  #layoutEditor section { gap: 10px; }
+  #layoutEditor .layout-bar { gap: 4px 7px; }
+  #layoutEditor .small-key { padding: 6px 10px; font-size: 12px; }
+  #layoutEditor .layout-hint { font-size: 11px; }
+  #layoutEditor :is(.key,.empty-slot) { font-size: 11px; letter-spacing: .02em; }
+  #layoutEditor .key small.hold { bottom: 3px; font-size: 9px; letter-spacing: .02em; }
+  #layoutEditor :is(.keys,#extraKeys) { gap: 15px 9px; }
+  #layoutEditor .led { top: -11px; height: 5px; }
+  #layoutEditor #extraKeys:has(> :nth-child(10)) {
+    grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(var(--wide-rows),minmax(0,1fr));
+  }
+}
+@media (max-height: 360px), (max-width: 345px) {
+  #layoutEditor .layout-hint { font-size: 10px; }
+  #layoutEditor .small-key { padding: 4px 8px; font-size: 10px; }
+  #layoutChoice { padding: 3px; }
+  #layoutEditor .layout-bar { gap: 4px 8px; }
+  #layoutEditor :is(.key,.empty-slot) { font-size: 10px; }
+  #layoutEditor .key small.hold { font-size: 8px; }
+  #layoutEditor #extraKeys:has(> :nth-child(10)) .key { font-size: 9px; }
+  #layoutEditor #extraKeys:has(> :nth-child(17)) [data-act="replay"] { font-size: 8px; letter-spacing: 0; }
+  #layoutEditor #extraKeys:has(> :nth-child(10)) .key small { font-size: 8px; letter-spacing: 0; }
+}
 .signal-option { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .signal-option input { width: 18px; height: 18px; accent-color: #ffd21f; }
 #signalList { margin-top: 18px; }

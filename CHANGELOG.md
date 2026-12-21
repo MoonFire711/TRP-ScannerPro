@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.4.0]
+
+### New in v1.4.0
+
+- In **Settings → Button Layout**, drag a key or tap it and its destination. Swap keys, leave empty spaces or move keys to Additional Buttons. Only **LIVE FEED** and **PAUSE** must stay. The editor shows both groups side by side in landscape and on desktop.
+- **SAVE AS** creates named layouts and identifies matching arrangements. Rename or delete saved layouts, including Custom. Switch with **Settings → Active layout**. Layouts are included in settings backups.
+- Add **SPD +** and **SPD −** to change speed during playback. The keys and Settings slider run from 0.6× to 2.0× in 0.2× steps.
+- Add **CODES** (hold for a configured Blotter), **SIGNALS**, **EDIT UNITS** or **GUIDE**. Tap **KEY BEEP** for key sounds or hold for alert tones. Tap **DAY/NIGHT** to switch modes or hold for the backlight setting.
+- **SEARCH** and **SELECT TALKGROUPS** are always available in Settings. Removing **HOLD SYS**, **HOLD TG** or **AVOID** with an active filter prompts you before clearing the affected filters.
+- To hide volume keys, remove either or both from the layout. This replaces the Disable Volume Buttons setting and two-key shortcut. The volume slider remains available.
+
+### Also included for users upgrading from v1.3.3 — v1.3.4 display changes
+
+- Tap the clock or a blank area once for seven seconds of light, even with **Screen backlight off** checked. Double-tap to fill the screen with the landscape display while playback continues. Double-tap again or use Back to restore the previous layout.
+- The signal meter, talkgroup, unit, **Q**, **S** and Call Details still work in full-screen mode. Standard landscape moves the header above the keypad to make more room for History.
+- The playing History row follows the custom backlight, including signal-to-talkgroup transitions. The display keeps its last custom color as it dims and when you relight it, until the next recording starts.
+
 ## [1.3.4]
 
 - **Tap the clock or a blank area of the display once** to light it for seven seconds, even with **Screen backlight off** checked. This replaces the five-second double-tap shortcut.

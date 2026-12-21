@@ -1,7 +1,7 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.3.4-13";
+import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.4.0-1";
 import { escapeHtml as esc } from "/api/client.js";
-import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.3.4-13";
+import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.4.0-1";
 
 let colors, flashOnly;
 const key = (sys, id) => JSON.stringify([sys, id]);
@@ -85,7 +85,7 @@ export function playbackTint(signals, talkgroupColor) {
   return color || talkgroupColor;
 }
 
-function drawSettings() {
+export function drawSignalSettings() {
   const systems = [...(rec.config?.systems ?? []), ...(rec.config?.conventional ?? [])];
   const list = $("signalList");
   list.replaceChildren();
@@ -151,8 +151,8 @@ export function initSignals() {
     history.pushState({ panel: "signalsPanel" }, "");
     $("menuPanel").hidden = true;
     $("signalsPanel").hidden = false;
-    drawSettings();
+    drawSignalSettings();
     $("signalsPanel").querySelector(".panel-body").scrollTop = 0;
   };
-  rec.on("config", () => { if (!$("signalsPanel").hidden) drawSettings(); });
+  rec.on("config", () => { if (!$("signalsPanel").hidden) drawSignalSettings(); });
 }

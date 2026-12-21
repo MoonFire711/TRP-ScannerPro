@@ -1,9 +1,9 @@
 // TRP ScannerPro: rotation (ROTATE, the rotation lock, fullscreen), the desktop layout and its
 // divider, and fitting the app to the screen. Moved out of app.js with the code unchanged.
-import { form } from "./search.js?v=1.3.4-13";
+import { form } from "./search.js?v=1.4.0-1";
 import {
   $, DESKTOP_MQ, pref, scheduleDraw, toast
-} from "./app.js?v=1.3.4-13";
+} from "./app.js?v=1.4.0-1";
 
 // Set when app.js calls the init function below.
 let orient, IS_PHONE, IS_IOS, CAN_FULL, fullscreenOn, needsTapForLock, scanPref;
@@ -163,6 +163,7 @@ function scanLimits() {
   return { min: 1, max: Math.max(1, Math.floor(Math.min(byHeight, byWidth) * 100) / 100) };
 }
 function applyScan() {
+  if (document.body.classList.contains("layout-edit")) return;
   const root = document.documentElement, split = $("deskSplit");
   if (!document.body.classList.contains("desktop")) {
     root.style.removeProperty("--scan-k");

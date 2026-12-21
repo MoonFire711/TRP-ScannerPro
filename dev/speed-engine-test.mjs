@@ -6,7 +6,7 @@ const check = (ok, msg) => (console.log(ok ? "ok  " : "FAIL", msg), ok || fail++
 for (const sr of [8000, 44100, 48000]) {
   const sec = 3, f = 440, x = new Float32Array(sr * sec);
   for (let i = 0; i < x.length; i++) x[i] = Math.sin((2 * Math.PI * f * i) / sr) * 0.5;
-  for (const rate of [0.5, 0.75, 1.25, 1.5, 1.75, 2]) {
+  for (const rate of [0.6, 0.8, 1.2, 1.4, 1.6, 1.8, 2]) {
     const t0 = performance.now();
     const [y] = timeStretch([x], sr, rate);
     const ms = performance.now() - t0;
@@ -25,8 +25,8 @@ for (const sr of [8000, 44100, 48000]) {
 {
   const sr = 48000, x = new Float32Array(sr * 60);
   for (let i = 0; i < x.length; i++) x[i] = Math.sin(i * 0.05) * Math.sin(i * 0.0003) * 0.5;
-  const t0 = performance.now(); timeStretch([x], sr, 0.5);
-  console.log(`60 s call at 0.5x: ${(performance.now() - t0).toFixed(0)} ms on this machine`);
+  const t0 = performance.now(); timeStretch([x], sr, 0.6);
+  console.log(`60 s call at 0.6x: ${(performance.now() - t0).toFixed(0)} ms on this machine`);
 }
 console.log(fail ? `${fail} failed` : "all passed");
 process.exit(fail ? 1 : 0);

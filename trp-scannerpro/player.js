@@ -19,7 +19,7 @@
 // 75 dB SPL to be heard) and below what phone speakers and earbuds reproduce. The app turns it on
 // only while it's out of view and not idle, and sleep() turns it off. It's not on the volume.
 //
-// Playback speed (0.5x to 2x, Settings > Speed): Web Audio can only speed a sound up by raising
+// Playback speed (0.6x to 2x, Settings > Speed): Web Audio can only speed a sound up by raising
 // its pitch, so a call played at another speed is first time-stretched (timeStretch below), which
 // changes its length but keeps voices at their normal pitch. At 1x the call plays untouched.
 

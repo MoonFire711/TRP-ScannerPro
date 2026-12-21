@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.3.4-13";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.3.4-13";
-import { StreamPlayer } from "./player.js?v=1.3.4-13";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.4.0-1";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.4.0-1";
+import { StreamPlayer } from "./player.js?v=1.4.0-1";
 import {
   queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.3.4-13";
+} from "./search.js?v=1.4.0-1";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.3.4-13";
+} from "./layout.js?v=1.4.0-1";
 import {
-  drawListName, initLists, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.3.4-13";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.3.4-13";
-import { callSignals, initSignals, playbackTint } from "./signals.js?v=1.3.4-13";
-import { initCodes, openCodes } from "./codes.js?v=1.3.4-13";
+  drawListName, initLists, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
+} from "./lists.js?v=1.4.0-1";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.4.0-1";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.4.0-1";
+import { initCodes, openCodes } from "./codes.js?v=1.4.0-1";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.3.4-13";
+} from "./settings.js?v=1.4.0-1";
 
-const VERSION = "1.3.4";
+const VERSION = "1.4.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -1105,8 +1105,6 @@ let vol = pref.get("vol", 15); // full volume until changed (12 before 1.0.0; a 
 function volGain(v = vol) {
   return v <= 0 ? 0 : Math.pow(10, (-(15 - v) * 2.5) / 20);
 }
-// Settings > Disable Volume Buttons: VOL − / VOL + grayed out and doing nothing; the slider still works.
-let volKeysOff = pref.get("volKeysOff", false);
 // Wrap whole words into the two available widths. Only the second row shares space with TGID.
 let descShown, descWidth;
 let signalNames = [];
@@ -1177,8 +1175,6 @@ if ("ResizeObserver" in window) {
   new ResizeObserver(fitSignalNames).observe($("signalLine"));
 }
 if ("ResizeObserver" in window) new ResizeObserver(() => fitFreqLabel()).observe($("freqLabel").closest(".lcd-row")); // FREQ or F (1.2.1)
-document.body.classList.toggle("vol-keys-off", volKeysOff);
-const isVolKey = (k) => k?.dataset.act === "volDown" || k?.dataset.act === "volUp";
 // While the volume is being changed the display shows the bar; then the same spot keeps the level,
 // bold and boxed: "Vol 1" to "Vol 14", "Vol Max" at 15, steady. At volume 0 it reads MUTE instead,
 // blinking slowly like the Q: count while the queue plays down. (Before 1.1.0 it went blank above 0.)
@@ -1203,13 +1199,20 @@ function setVol(v, show = true) {
 setVol(vol, false);
 
 // ---------- playback speed (Settings > PLAYBACK SPEED) ----------
-// 0.5x to 2.0x in 0.25 steps, kept in this browser. Not 1.0x: "SPD 1.5x" at the top center of the display.
-// The player keeps voices at their normal pitch (player.js).
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-const fmtSpeed = (s) => `${s % 0.5 === 0 ? s.toFixed(1) : s.toFixed(2)}x`;
-let speed = SPEEDS.includes(pref.get("speed", 1)) ? pref.get("speed", 1) : 1;
+// Round old quarter-step preferences to the nearest fifth, including after a restore.
+function speedStep(value) {
+  return Number.isFinite(value) ? Math.max(3, Math.min(10, Math.round(value * 5))) / 5 : 1;
+}
+const fmtSpeed = s => `${s.toFixed(1)}x`;
+const savedSpeed = pref.get("speed", 1);
+let speed = speedStep(savedSpeed);
+if (speed !== savedSpeed) pref.set("speed", speed);
+function stepSpeed(direction) {
+  setSpeed(speed + direction / 5);
+  toast(speed === 1 ? "1.0x normal" : `Playback speed ${fmtSpeed(speed)}`);
+}
 function setSpeed(s) {
-  s = SPEEDS.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a), 1);
+  s = speedStep(s);
   speed = s;
   pref.set("speed", s);
   $("speedSlider").value = s;
@@ -1228,7 +1231,7 @@ player.rate = speed;
 drawSpeed();
 $("speedVal").textContent = speed === 1 ? "1.0x normal" : fmtSpeed(speed);
 $("speedSlider").value = speed;
-  rangeFill($("speedSlider"));
+rangeFill($("speedSlider"));
 {
   const sl = $("speedSlider");
   sl.addEventListener("input", (e) => setSpeed(Number(e.target.value)));
@@ -1252,7 +1255,7 @@ function blotterUrlOf(v) {
   }
 }
 let blotterUrl = blotterUrlOf(pref.get("blotterUrl", ""));
-let blotterPending = false; // LIVE FEED was held: open the blotter when it's let go
+let blotterPending = false; // A Blotter shortcut was held: open the blotter when it's let go
 let swapCodesBlotter = pref.get("swapCodesBlotter", false) === true;
 $("swapCodesBlotter").checked = swapCodesBlotter;
 $("swapCodesBlotter").onchange = e => {
@@ -1263,6 +1266,7 @@ $("swapCodesBlotter").onchange = e => {
 };
 function drawBlotter() {
   $("blotterHint").textContent = swapCodesBlotter ? "Codes" : "Blotter";
+  $("codesHint").hidden = !blotterUrl;
   $("blotterHint").hidden = !swapCodesBlotter && !blotterUrl;
 }
 drawBlotter();
@@ -1363,7 +1367,17 @@ function drawBlotterField(bad = false) {
 }
 
 // ---------- keys ----------
+function toggleNight() {
+  const on = !document.body.classList.contains("night");
+  setNight(on);
+  toast(on ? "Night mode on" : "Night mode off");
+}
+function toggleBacklight() {
+  setBacklightOff(!backlightOff);
+  toast(backlightOff ? "Screen backlight off" : "Screen backlight on");
+}
 const actions = {
+  dayNight: toggleNight,
   live: () => scanner.toggleLiveFeed(),
   holdSys: () => scanner.holdSystem(),
   holdTg: () => scanner.holdTalkgroup(),
@@ -1376,6 +1390,16 @@ const actions = {
   orient: () => cycleOrientation(),
   volDown: () => (setVol(vol - 1), true),
   volUp: () => (setVol(vol + 1), true),
+  speedUp: () => stepSpeed(1),
+  speedDown: () => stepSpeed(-1),
+  codes: () => openCodes(),
+  signals: () => openPanel("signalsPanel"),
+  units: () => openPanel("unitsPanel"),
+  guide: () => openPanel("guidePanel"),
+  keyBeep() {
+    setBeeps(!beeps);
+    toast(beeps ? "Key beeps on" : "Key beeps off");
+  },
 };
 // Long presses (0.6 s): AVOID clears every avoid, SELECT TG turns every talkgroup back on,
 // HOLD SYS turns Screen backlight off on or off, HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
@@ -1400,6 +1424,15 @@ const holdActions = {
     blotterPending = true;
     return true;
   },
+  codes() {
+    blotterPending = true;
+    return true;
+  },
+  keyBeep() {
+    setAlertsOn(!alertsOn);
+    toast(alertsOn ? "Alert tones on" : "Alert tones off");
+    return true;
+  },
   avoid() {
     const n = scanner.clearAllAvoids();
     toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
@@ -1422,20 +1455,9 @@ const holdActions = {
     if (!ok) toast("Nothing played yet");
     return ok;
   },
-  // HOLD SYS held: Screen backlight off, on or off (the same as the Settings checkbox). A tap still
-  // holds the system.
-  holdSys() {
-    setBacklightOff(!backlightOff);
-    toast(backlightOff ? "Screen backlight off" : "Screen backlight on");
-    return true;
-  },
-  // HOLD TG held: Night mode on or off (a tap still holds the talkgroup).
-  holdTg() {
-    const on = !pref.get("night", false);
-    setNight(on);
-    toast(on ? "Night mode on" : "Night mode off");
-    return true;
-  },
+  holdSys: toggleBacklight,
+  holdTg: toggleNight,
+  dayNight: toggleBacklight,
   // SKIP NEXT held: 5 recordings forward in the history replay or the search results, or to the
   // newest call / last result when fewer than 5 are left. With live or queued calls it's a plain
   // SKIP NEXT, as a long press was before 0.7.6.
@@ -1485,9 +1507,14 @@ function longPress() {
   scheduleDraw();
 }
 let holdStartedAt = 0;
+function hasHold(act) {
+  if (act === "codes") return !!blotterUrl;
+  if (act === "live") return swapCodesBlotter || !!blotterUrl;
+  return true;
+}
 function holdStart(ev) {
   const k = ev.currentTarget;
-  if (k.dataset.act === "live" && !swapCodesBlotter && !blotterUrl) return;
+  if (!hasHold(k.dataset.act)) return;
   if (lockedOut(k)) return; // Lock Keys: no long presses but PAUSE's
   if (k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
   holdStartedAt = performance.now();
@@ -1501,7 +1528,7 @@ function holdStart(ev) {
 function holdEnd(ev) {
   clearTimeout(holdTimer);
   holdStartedAt = 0;
-  if (blotterPending && ev?.currentTarget?.dataset.act === "live" && !layoutEditing) {
+  if (blotterPending && ["live", "codes"].includes(ev?.currentTarget?.dataset.act) && !layoutEditing) {
     blotterPending = false; // pointerup and touchend for the same release: open once
     openBlotter();
   }
@@ -1514,7 +1541,7 @@ for (const act of Object.keys(holdActions)) {
   k.addEventListener("pointercancel", () => clearTimeout(holdTimer) /* Firefox: contextmenu follows */);
   k.addEventListener("touchend", holdEnd);
   k.addEventListener("contextmenu", (ev) => {
-    if (act === "live" && !swapCodesBlotter && !blotterUrl) return;
+    if (!hasHold(act)) return;
     ev.preventDefault(); // no long-press menu
     if (pairHeld && (act === "holdTg" || act === "orient")) return; // held together (below)
     if (lockedOut(k)) return; // Lock Keys
@@ -1526,7 +1553,7 @@ for (const act of Object.keys(holdActions)) {
 // Touch is followed by touch events (Firefox cancels the pointer at its long-press point), a mouse
 // or pen by pointer events.
 let pairHeld = false;
-function pairHold(pair, fire, onBothDown) {
+function pairHold(pair, fire) {
   let onRelease; // A new tab needs a user gesture, so defer it until the first key lifts.
   const down = new Set();
   let timer = null;
@@ -1535,7 +1562,6 @@ function pairHold(pair, fire, onBothDown) {
     swallow.delete(act); // A multi-touch release may never issue a click. Keep the next tap.
     down.add(act);
     if (!pair.every((a) => down.has(a))) return;
-    onBothDown?.();
     pairHeld = true;
     clearTimeout(holdTimer); // neither key's own hold
     holdKey = null;
@@ -1584,7 +1610,8 @@ let volRepeat = null;
 let volHeldAt = 0;
 function volHoldStart(ev) {
   const k = ev.currentTarget;
-  if (volKeysOff) return; // Settings > Disable Volume Buttons
+  if (swallowKey === k) swallowKey = null;
+  if (ev.touches?.length > 1) return volHoldEnd();
   if (lockedOut(k)) return; // Lock Keys: no repeating
   if (performance.now() - volHeldAt < 300) return; // pointerdown and touchstart for the same press
   volHeldAt = performance.now();
@@ -1619,12 +1646,6 @@ for (const act of ["volDown", "volUp"]) {
   k.addEventListener("contextmenu", (ev) => ev.preventDefault()); // no long-press menu
 }
 
-// Register after the individual holds so the second press cancels either repeat timer.
-pairHold(["volDown", "volUp"], () => {
-  setVolKeysOff(!volKeysOff);
-  toast(volKeysOff ? "Volume buttons disabled" : "Volume buttons enabled");
-}, volHoldEnd);
-
 // The pressed look of every key follows the finger (or mouse button), not the browser's :active:
 // phones drop :active during a long press (so a held key looked let go) and can leave it on
 // after a quick tap (so a key looked stuck down). A key goes down on touch/press, stays down
@@ -1648,7 +1669,6 @@ pairHold(["volDown", "volUp"], () => {
   const press = (ev) => {
     const k = ev.target.closest?.(".key");
     if (!k) return;
-    if (volKeysOff && isVolKey(k) && !document.body.classList.contains("layout-edit")) return; // turned off: no press
     if (down === k) return; // pointerdown and touchstart for the same press
     if (down) up(down);
     clearTimeout(upTimer);
@@ -1693,10 +1713,6 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
   const k = ev.target.closest(".key");
   if (!k) return;
   if (keysLocked && !layoutEditing && k !== swallowKey && lockedSeq(k.dataset.act)) return;
-  if (volKeysOff && isVolKey(k)) {
-    toast("Volume buttons are off (Settings)");
-    return;
-  }
   if (swallowKey) {
     const was = swallowKey;
     swallowKey = null;
@@ -1862,6 +1878,9 @@ function openPanel(id) {
   if (id === "searchPanel") openSearch();
   dockSearch();
   if (id === "menuPanel") drawMenu();
+  if (id === "unitsPanel") prepareUnits();
+  if (id === "signalsPanel") drawSignalSettings();
+  if (id === "signalsPanel" || id === "guidePanel") $(id).querySelector(".panel-body").scrollTop = 0;
   return true;
 }
 document.addEventListener("click", (ev) => {
@@ -1875,6 +1894,14 @@ document.addEventListener("click", (ev) => {
   }
 });
 $("menuBtn").onclick = () => (beep(), openPanel("menuPanel"));
+
+for (const [id, action] of [["settingsSearchBtn", actions.search], ["settingsSelectBtn", actions.select]]) {
+  $(id).onclick = () => {
+    beep();
+    action();
+    scheduleDraw();
+  };
+}
 
 // ---------- Select Talkgroups ----------
 // What TRP is set to record, from the config it sends (listen access includes these):
@@ -2511,7 +2538,9 @@ if ("serviceWorker" in navigator && isSecureContext) {
 
 // For the files split out of app.js, which can't assign to its variables.
 function setAlertsOn(v) {
-  return (alertsOn = v);
+  alertsOn = v;
+  pref.set("alertsOn", v);
+  $("alertsOpt").checked = !v;
 }
 
 // For the files split out of app.js, which can't assign to its variables.
@@ -2519,13 +2548,9 @@ function setUnitDirDirty(v) {
   return (unitDirDirty = v);
 }
 function setBeeps(v) {
-  return (beeps = v);
-}
-function setVolKeysOff(v) {
-  volKeysOff = v;
-  pref.set("volKeysOff", v);
-  document.body.classList.toggle("vol-keys-off", v);
-  $("volKeysOffOpt").checked = v;
+  beeps = v;
+  pref.set("beeps", v);
+  $("beepsOpt").checked = !v;
 }
 function setAwake(v) {
   return (awake = v);
@@ -2539,10 +2564,10 @@ export {
   FLAGS, hm, hms, isPatched, KEY_STYLES, keysLocked, keyStyleOf, learnPatches, learnUnits, mmdd,
   myTgName, myUnit, openPanel, playTone, pref, rangeFill, rec, saveUnitDir, scanner, scheduleDraw,
   SCROLL_FAST_MS, SCROLL_NEXT_MS, setAlertsOn, setAwake, setBacklightOff, setBeeps, setNight,
-  tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, setUnitDirDirty, setVol, setVolKeysOff, speed,
+  tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, setUnitDirDirty, setVol, speed,
   startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, SYSTYPE, tapGlow, tgDesc, tgFlag, tgFlags,
   tgGroup, tgInfo, tgName, tgTag, toast, TONES, unitDir, unitDirDirty, unitFlag, unitKey,
-  unitLabel, units, updateWakeLock, VERSION, vol, volKeysOff, ymd
+  unitLabel, units, updateWakeLock, VERSION, vol, ymd
 };
 
 // A tab opened by the user often cannot close itself. Unload the entire app in

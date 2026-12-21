@@ -1,0 +1,96 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+try {
+  const p = await browser.newPage({ viewport:{width:412,height:915},isMobile:true,hasTouch:true });
+  const errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  p.setDefaultTimeout(4000);
+  const key = act => '[data-act="'+act+'"]';
+  const press = act => p.tap(key(act));
+  const move = async (from, to) => {
+    await press(from);
+    assert(await p.isVisible(key(from)+".selected"));
+    await p.tap(to);
+  };
+  const order = () => p.locator(".keys > .key").evaluateAll(keys=>keys.map(k=>k.dataset.act ?? null));
+  const editor = async () => {
+    await p.tap("#menuBtn");
+    await p.tap("#layoutBtn");
+    await p.waitForSelector("#layoutEditor");
+  };
+  const done = () => p.waitForFunction(()=>!history.state?.panel && document.getElementById("layoutEditor").hidden);
+  const finish = async (save=true) => {
+    await p.tap(save ? "#layoutSave" : "#layoutCancel");
+    await done();
+  };
+  const dismiss = () => p.waitForFunction(()=>!history.state?.sheet);
+  const rename = async name => {
+    await p.tap("#layoutRename");
+    assert.equal(await p.inputValue("#layoutName"),await p.inputValue("#layoutChoice"));
+    await p.fill("#layoutName","default");
+    await p.tap("#sheet [data-create]");
+    assert(await p.textContent("#layoutError"));
+    await p.fill("#layoutName",name);
+    await p.tap("#sheet [data-create]");
+    await dismiss();
+    assert.equal(await p.inputValue("#layoutChoice"),name);
+  };
+  const remove = async () => {
+    await p.tap("#layoutDelete");
+    await p.tap("#sheet [data-delete]");
+    await dismiss();
+    assert.equal(await p.inputValue("#layoutChoice"),"Default");
+  };
+  const reload = async name => {
+    await p.reload();
+    await p.waitForSelector("#ver:not(:empty)");
+    assert.equal(await p.inputValue("#quickLayout"),name);
+    if (name !== "Custom") assert.equal(await p.evaluate(()=>localStorage.getItem("ts.keyOrder")),null);
+  };
+  await p.goto(process.env.URL ?? "http://localhost:8099/");
+  await p.waitForSelector("#ver:not(:empty)");
+  const original = await order();
+  await editor();
+  for (const id of ["layoutRename","layoutDelete"]) assert(await p.isDisabled("#"+id));
+  await move("volUp","#emptyTarget");
+  const custom = await order();
+  await finish();
+  await editor();
+  await rename("Home & Car");
+  await finish(false);
+  await reload("Custom");
+  await editor();
+  await rename("Home & Car");
+  await finish();
+  await reload("Home & Car");
+  assert.deepEqual(await order(),custom);
+  await editor();
+  await rename("Travel");
+  await finish();
+  await reload("Travel");
+  await editor();
+  await p.tap("#layoutDefault");
+  await move("volDown","#emptyTarget");
+  await finish();
+  await editor();
+  await remove();
+  await finish(false);
+  await reload("Custom");
+  await editor();
+  await remove();
+  await finish();
+  await reload("Default");
+  assert.deepEqual(await order(),original);
+  await editor();
+  await p.selectOption("#layoutChoice","Travel");
+  assert.deepEqual(await order(),custom);
+  await finish();
+  await editor();
+  await remove();
+  await finish();
+  await reload("Default");
+  assert.deepEqual(await order(),original);
+  assert.deepEqual(errors,[]);
+  console.log("PASS rename, cancellation, deletion and persistence");
+} finally { await browser.close(); }

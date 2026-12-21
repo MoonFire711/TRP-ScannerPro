@@ -93,6 +93,17 @@ await p.waitForTimeout(450);
 await p.screenshot({path:out+"/talkgroup.png"});
 if (process.env.DOC_SHOTS) {
   await p.evaluate(() => { history.replaceState(null, ""); localStorage.setItem("ts.signalFlash", "false"); });
+  await p.reload();
+  await p.tap("#menuBtn");
+  await p.selectOption("#keyStyleOpt","cyan");
+  await p.tap("#layoutBtn");
+  await p.tap('[data-act="speedUp"]');
+  await p.tap('[data-act="volUp"]');
+  await p.tap('[data-act="speedDown"]');
+  await p.waitForSelector('#extraKeys .selected');
+  await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});
+  await p.tap("#layoutCancel");
+  await p.waitForFunction(()=>!history.state?.panel);
   await p.setViewportSize({width:915,height:412});
   await p.reload();
   await p.waitForFunction(async () => {
