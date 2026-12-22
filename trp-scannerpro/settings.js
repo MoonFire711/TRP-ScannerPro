@@ -1,21 +1,21 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.4.1-19";
+import { drawResults, search } from "./search.js?v=1.5.0-1";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.4.1-19";
-import { closeSheet, openSheet } from "./lists.js?v=1.4.1-19";
+} from "./layout.js?v=1.5.0-1";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.0-1";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.4.1-19";
+} from "./app.js?v=1.5.0-1";
 
 // Set when app.js calls the init function below.
-let keysNav, DEFAULT_ORDER;
+let keysNav, defaultLayouts;
 
 // ---------- menu ----------
 function drawMenu() {
@@ -98,7 +98,8 @@ const activeOrder = () => keyEls().map(k => k.dataset.act ?? null);
 let buttons, extraKeys, editor, layoutBefore, drag;
 let layoutEditing = false;
 let favorites, activeName, editingName, draftLayouts, draftActive;
-const DEFAULT = "Default", CUSTOM = "Custom";
+const DEFAULT = "Default 12 key", CUSTOM = "Custom";
+let resetCustom = false;
 function validOrder(order) {
   if (!Array.isArray(order) || ![12, 16, MAX_KEYS].includes(order.length)) return false;
   const used = order.filter(a => a !== null);
@@ -107,16 +108,34 @@ function validOrder(order) {
 }
 function loadLayouts() {
   const saved = pref.get("keyLayouts", []);
-  favorites = new Map([[DEFAULT, DEFAULT_ORDER]]);
+  const layouts = Array.isArray(saved) ? saved : [];
+  favorites = new Map(defaultLayouts);
   const legacy = pref.get("keyOrder", null);
   if (validOrder(legacy)) favorites.set(CUSTOM, legacy);
-  for (const item of Array.isArray(saved) ? saved : []) {
+  let active = pref.get("activeLayout", "");
+  // Before 1.5.0 these names were available for favorites. Preserve those
+  // arrangements and their active selection when upgrading or restoring a backup.
+  const reserved = new Set([...defaultLayouts.keys()].map(n => n.toLowerCase()));
+  const taken = new Set(layouts.map(item => String(item?.name).toLowerCase()));
+  for (const item of layouts) {
     if (typeof item?.name !== "string" || !item.name.trim() || item.name.length > 40 ||
-        favorites.has(item.name) || item.name === CUSTOM || !validOrder(item.order)) continue;
-    favorites.set(item.name, item.order);
+        item.name === CUSTOM || !validOrder(item.order)) continue;
+    let name = item.name;
+    if (reserved.has(name.toLowerCase())) {
+      let i = 1;
+      do {
+        name = item.name + (i === 1 ? " (saved)" : ` (saved ${i})`);
+        i++;
+      } while (taken.has(name.toLowerCase()));
+      taken.add(name.toLowerCase());
+      if (active === item.name) active = name;
+    }
+    if (!favorites.has(name)) favorites.set(name, item.order);
   }
-  const name = pref.get("activeLayout", "");
-  activeName = favorites.has(name) ? name : favorites.has(CUSTOM) ? CUSTOM : DEFAULT;
+  if (active === "Default") active = DEFAULT;
+  // Preserve selections saved with the shorter built-in names unless a favorite owns the name.
+  if (!favorites.has(active) && defaultLayouts.has(active + " key")) active += " key";
+  activeName = favorites.has(active) ? active : favorites.has(CUSTOM) ? CUSTOM : DEFAULT;
   applyKeyOrder(favorites.get(activeName));
   fillLayouts($("quickLayout"), activeName);
 }
@@ -126,28 +145,28 @@ function fillLayouts(select, name) {
   for (const key of (editing ? draftLayouts : favorites).keys()) select.add(new Option(key, key));
   select.value = name;
   if (editing) {
-    $("layoutRename").disabled = name === DEFAULT;
-    $("layoutDelete").disabled = name === DEFAULT;
+    $("layoutRename").disabled = defaultLayouts.has(name);
+    $("layoutDelete").disabled = defaultLayouts.has(name);
   } else $("quickLayoutRow").hidden = favorites.size < 2;
 }
 function storeLayout(name, order) {
   if (layoutEditing) favorites = new Map(draftLayouts);
-  if (name === DEFAULT && order.join() !== DEFAULT_ORDER.join()) name = CUSTOM;
-  if (name === CUSTOM && order.join() === DEFAULT_ORDER.join()) name = DEFAULT;
-  if (name === DEFAULT && layoutEditing && draftActive === CUSTOM) favorites.delete(CUSTOM);
-  favorites.set(name, order);
+  if (defaultLayouts.has(name) && order.join() !== defaultLayouts.get(name).join()) name = CUSTOM;
+  if (layoutEditing && resetCustom && name === DEFAULT && draftActive === CUSTOM) favorites.delete(CUSTOM);
+  if (!defaultLayouts.has(name)) favorites.set(name, order);
   // Legacy Custom is stored separately. Do not resurrect it on reload or restore.
   if (favorites.has(CUSTOM)) pref.set("keyOrder", favorites.get(CUSTOM));
   else {
     try { localStorage.removeItem("ts.keyOrder"); } catch { /* private mode */ }
   }
-  pref.set("keyLayouts", [...favorites].filter(([n]) => n !== DEFAULT && n !== CUSTOM)
+  pref.set("keyLayouts", [...favorites].filter(([n]) => !defaultLayouts.has(n) && n !== CUSTOM)
     .map(([name, order]) => ({name, order})));
   activeName = name;
   pref.set("activeLayout", name);
   fillLayouts($("quickLayout"), activeName);
 }
-function chooseLayout(name) {
+function chooseLayout(name, reset = false) {
+  resetCustom = reset;
   dropDrag(false);
   selectKey(null);
   editingName = name;
@@ -167,7 +186,7 @@ function saveAs() {
   nameLayout(false);
 }
 function nameLayout(rename) {
-  if (rename && editingName === DEFAULT) return;
+  if (rename && defaultLayouts.has(editingName)) return;
   openSheet(rename ? "Rename layout" : "Save layout as", `<input id="layoutName" type="text" maxlength="40" placeholder="Layout name" aria-label="Layout name">
     <p id="layoutError" role="alert"></p><div class="row-btns">
     <button class="small-key" data-cancel>CANCEL</button><button class="small-key" data-create>${rename ? "RENAME" : "SAVE"}</button></div>`, ev => {
@@ -176,7 +195,7 @@ function nameLayout(rename) {
     const name = $("layoutName").value.trim();
     const taken = [...draftLayouts.keys()].some(n =>
       !(rename && n === editingName) && n.toLowerCase() === name.toLowerCase());
-    if (!name || taken || name.toLowerCase() === CUSTOM.toLowerCase()) {
+    if (!name || taken || name.toLowerCase() === CUSTOM.toLowerCase() || name.toLowerCase() === "default") {
       $("layoutError").textContent = name ? "Choose a different name." : "Enter a name.";
       return;
     }
@@ -209,9 +228,9 @@ function askForAnotherLayout() {
   });
 }
 function deleteLayout() {
-  if (editingName === DEFAULT) return;
+  if (defaultLayouts.has(editingName)) return;
   const useDefault = editingName === draftActive || editingName === CUSTOM;
-  openSheet("Delete layout?", `<p>Tap SAVE in Edit Keys to delete “${esc(editingName)}”.${useDefault ? " The keypad will return to Default." : ""}</p>
+  openSheet("Delete layout?", `<p>Tap SAVE in Edit Keys to delete “${esc(editingName)}”.${useDefault ? " The keypad will return to Default 12 key." : ""}</p>
     <div class="row-btns"><button class="small-key" data-cancel>CANCEL</button>
     <button class="small-key danger" data-delete>DELETE</button></div>`, ev => {
     if (ev.target.closest("[data-delete]")) {
@@ -246,6 +265,7 @@ function sizeKeyGrids() {
 }
 // Stage edits until SAVE. Cancel and Back leave the saved layouts unchanged.
 function beginLayoutDraft() {
+  resetCustom = false;
   layoutBefore = activeOrder();
   draftLayouts = new Map(favorites);
   draftActive = activeName;
@@ -602,7 +622,23 @@ function initButtonLayout() {
   // The keys' order is the grid's order. A custom order is saved in this browser only (localStorage),
   // as a list of the keys' data-act names; each key keeps its own tap, hold and light wherever it sits.
   keysNav = document.querySelector(".keys");
-  DEFAULT_ORDER = activeOrder();
+  // Capture the original 3 × 4 keypad before applying any saved preference.
+  defaultLayouts = new Map([
+    [DEFAULT, activeOrder()],
+    ["Default 16 key", [
+      "live", "holdSys", "holdTg", "select",
+      "pause", "avoid", "replay", "skip",
+      "codes", "keyColors", "speedUp", "volUp",
+      "orient", "search", "speedDown", "volDown"
+    ]],
+    ["Default 20 key", [
+      "live", "holdSys", "holdTg", "select",
+      "pause", "keyColors", "dayNight", "avoid",
+      "keyBeep", "codes", "skip", "replay",
+      "settings", "signals", "speedUp", "volUp",
+      "orient", "search", "speedDown", "volDown"
+    ]]
+  ]);
   editor = $("layoutEditor");
   extraKeys = $("extraKeys");
   defaultHint = editor.querySelector(".layout-hint").textContent;
@@ -627,7 +663,7 @@ function initButtonLayout() {
   $("layoutCancel").onclick = () => (beep(), endLayout(false));
   $("layoutDefault").onclick = () => {
     beep();
-    chooseLayout(DEFAULT);
+    chooseLayout(DEFAULT, true);
   };
   for (const type of ["click", "contextmenu"]) {
     editor.addEventListener(type, (ev) => {

@@ -4,9 +4,9 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.4.1** · [Edit Keys](#edit-keys) supports up to 20 active keys. Star columns to give them more space, or filter Select Talkgroups to switch just the matches on or off.
+**New in v1.5.0** · Choose a 12-, 16- or 20-key [layout](#edit-keys), [edit several talkgroups](#select-talkgroups) together, or [search recordings](#search) from either end of the archive.
 
-![Station 7 with matching green backlight and History highlight](trp-scannerpro/screenshots/main.png)
+![Default 12 key layout with a green Station 7 backlight and matching History highlight](trp-scannerpro/screenshots/main.png)
 
 Its layout and feature set take their lead from [Rdio Scanner](https://github.com/chuot/rdio-scanner)
 by Chrystian Huot: live feed, hold, avoid, replay, talkgroup selection and search. TRP ScannerPro
@@ -56,7 +56,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   line to see everything about the recording: the call, the talkgroup, the radios that talked (with
   when each keyed up) and the system, with a tap on a radio or SEARCH THIS TALKGROUP to search, and
   DOWNLOAD for the audio.
-- Keys in default order: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, VOL +, ROTATE, SEARCH and VOL −. The status lights use red, green and yellow.
+- Default 12 key order: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, VOL +, ROTATE, SEARCH and VOL −. The status lights use red, green and yellow.
 - **Lock Keys** (hold PAUSE): every key does nothing but give a low error beep, and the display
   shows KEYS LOCKED, until PAUSE is held again.
 - **Scan lists**: save the talkgroups that are on under a name and switch between lists from
@@ -102,9 +102,9 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 |---|---|
 | ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Talkgroup settings](trp-scannerpro/screenshots/talkgroup.png) |
 
-| Night mode | Signal settings |
+| Default 20 key layout in Night mode | Signal settings |
 |---|---|
-| ![Night mode](trp-scannerpro/screenshots/night-mode.png) | ![Signal settings](trp-scannerpro/screenshots/signals.png) |
+| ![Night mode with 20 orange keys](trp-scannerpro/screenshots/night-mode.png) | ![Signal settings](trp-scannerpro/screenshots/signals.png) |
 
 | On a computer: the desktop layout, with Search on the right finding a talkgroup's patched calls |
 |---|
@@ -247,18 +247,19 @@ While it runs:
 
 ### Edit Keys
 
-<img src="docs/button-layout.png" width="310" alt="Edit Keys with KEY COLORS on the keypad and SPD − selected for placement">
+<img src="docs/button-layout.png" width="310" alt="Default 16 key layout in Edit Keys with SETTINGS selected for placement">
 
-- Open **Settings → EDIT KEYS**. Once **KEY COLORS** is on your keypad, hold it to reopen the editor. A short tap cycles key colors.
+- Choose **Default 12 key** (3 × 4), **Default 16 key** (4 × 4) or **Default 20 key** (4 × 5) under **Settings → Active layout**. New installations start with 12 keys. The three built-ins appear above your saved layouts and cannot be renamed or deleted.
+- Open **Settings → EDIT KEYS** or hold **KEY COLORS** to customize a layout.
 - **Additional Keys** appears above the keypad in portrait, to its left in phone landscape and to its right on desktop. **LIVE FEED** and **PAUSE** have dots in the corner. You can move them, but they must stay on the keypad.
 - To add a key, drag it to **+ Add** or tap it and then tap **+ Add**. A checkmark and outline show your selection. Tap the same key again to cancel.
 - **+ Add** fills the first gap. The keypad expands from 3 × 4 to 4 × 4 at the 13th key and to 4 × 5 at the 17th. At 20 keys, replace an existing key to use another.
 - To swap keys, drag one onto another or tap them in sequence. If you replace an active key with one from Additional Keys, the old key moves there.
 - To leave a gap, move a key to **Remove**. Empty trailing rows beyond the first 12 positions disappear. To hide the volume keys, remove them individually. The Settings volume slider still works.
 - Removing **HOLD SYS**, **HOLD TG** or **AVOID** may leave a filter active. Review the warning and choose **CLEAR & SAVE** to clear only the affected filters, or cancel to keep them.
-- **SAVE** updates the selected layout. Editing Default and saving creates **Custom** or replaces your previous Custom. Use **SAVE AS** for a separate favorite. If the same arrangement already exists, the app shows its name.
+- **SAVE** updates a saved layout. Editing a built-in layout and saving creates or replaces **Custom**. Use **SAVE AS** to keep a separate favorite. If the arrangement already exists, the app shows its name.
 - After naming a new layout, choose **YES** to create another or **NO** to return to the scanner. Switch layouts anytime under **Settings → Active layout**. Settings backups include your layouts.
-- Select a layout to **RENAME** or **DELETE** it, then tap **SAVE**. Deleting Custom or the active layout restores Default. Default is protected. **DEFAULT** restores the original keys. Saving Default while Custom is active clears Custom.
+- Select a saved layout to **RENAME** or **DELETE** it, then tap **SAVE**. Deleting Custom or the active layout returns to **Default 12 key**. Tapping **DEFAULT** and then **SAVE** also returns to 12 keys and clears Custom if it was active.
 - **CANCEL** or Back discards unsaved changes.
 
 #### Additional Keys
@@ -274,7 +275,7 @@ While it runs:
 
 ### Keys
 
-The default keypad has these 12 keys.
+The **Default 12 key** layout starts with these keys.
 
 | | | |
 |---|---|---|
@@ -303,6 +304,12 @@ The default keypad has these 12 keys.
 
 - **Filter** by name, number, tag, group, system or description. Matching talkgroups appear even in folded systems. Tags and groups hide while you type.
 - Beside **Search results**, **ON** and **OFF** affect only matches in that system. Its count and light still cover the whole system. **ALL ON** and **ALL OFF** affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.
+- Tap **GROUP EDIT** to hide Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap **EDIT** to open the shared settings.
+- Choose an alert tone, flag or backlight, then tap **SAVE**. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.
+- **CLEAR** selects Off for tones and flags and Default for backlights. Tap **SAVE** to apply the reset. **CANCEL** returns to your selection without saving. Tap **CANCEL** again to leave group editing.
+
+<img src="docs/group-edit.png" width="310" alt="Setting a shared alert tone, flag and backlight for two talkgroups">
+
 - **LISTS** saves the talkgroups that are on as a **scan list** with a name (**SAVE AS**), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (**UPDATE** saves the change). While a list is loaded, talkgroups heard for the first time come in **off**. **No list** keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.
 - **Tags and groups** keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.
 - Groups appear when the recorder’s talkgroups.csv includes group names.
@@ -351,18 +358,12 @@ talkgroup with both a tag and a group is changed by either key.
 - Choose **Time range** below **From** and **To**. Presets fill both fields in gray using local time. **Today** starts at midnight. **Yesterday** runs from the previous midnight to today’s midnight. The other presets cover the last 15 minutes, 1, 6 or 24 hours, or 7 days.
 - Choose **Custom / all dates** to clear and edit **From** and **To**. Leave both blank for all dates. Saved presets recalculate when you run them.
 - **System** determines which talkgroups you can select. A single system is selected automatically.
-- **Site** shows only one site's calls. It lists the sites in TRP's settings plus any other site
-  named on calls the app has loaded (an old site name, say); with All systems each is followed by
-  its system. TRP's call store can't search by site, so the app asks for that site's system and
-  keeps the site's calls, as it does for tags and groups (LOAD MORE reaches further back).
-- **Talkgroups** lists the system's talkgroups once a **System** is picked (with only one system,
-  it's picked for you and RESET keeps it). Tick any number of
-  them. One talkgroup is looked up directly in TRP's call store. With several, the app queries up to four at a time and combines
-  their recordings in chronological order.
-- **Find a talkgroup**: the box at the top of the Talkgroups list shows only the talkgroups whose
-  name (yours or the recorder's), ID or description has what you type, so you can tick or untick one quickly. Talkgroups already ticked
-  stay ticked while hidden. Closing the list clears the box. While typing, the list ends above the
-  keyboard. **CLEAR**, just under the box, unticks every talkgroup at once, hidden ones too.
+- **Site** filters calls by recording site. The list includes configured sites and old names found on loaded calls.
+- Choose a **System** to see its **Talkgroups**. Tick any number of them. ScannerPro combines their calls in the selected order.
+- Type a talkgroup name, ID or description. Tap **SELECT ALL** to add every match without losing earlier selections. **CLEAR** unticks all talkgroups, including hidden ones. Closing the list clears the typed text.
+
+<img src="docs/search-talkgroups.png" width="310" alt="SELECT ALL and CLEAR in the recording Search talkgroup filter">
+
 - **Tags** lets you select one or more tags.
 - **Unit ID or name**: a radio's ID (numbers only), or part of its name (yours, the recorder's, or
   the one on its calls). A name searches every radio that matches it, up to 20. The phone remembers
@@ -372,7 +373,7 @@ talkgroup with both a tag and a group is changed by either key.
   (`"Smith, J"`); quotes only keep the comma in, and part of a name still matches. All together
   search up to 20 radios.
 - **Groups** lets you select one or more groups. A call can match any selected tag or group. Other filters narrow the results.
-- **Min length (s)** sets the shortest call to show. **Sort** lists the newest or oldest recordings first.
+- **Min length (s)** sets the shortest call to show. **Sort** sets the direction. With both dates blank, **Oldest first** starts at the earliest available match and **Newest first** starts at the latest.
 - **Emergency only** limits results to emergency calls. **Include encrypted** shows encrypted recordings even when their audio cannot be played.
 - Talkgroups, tags and groups only list what TRP records, as in Select Talkgroups. Patch
   supergroups the app has seen are listed too, as **Patch (number)** when they have no name, even
@@ -401,7 +402,7 @@ talkgroup with both a tag and a group is changed by either key.
   line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in
   that system. Picking a different system clears the other system's talkgroups. Sliding the list
   isn't a hold.
-- **LOAD MORE** adds the next page of results.
+- **LOAD MORE** continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.
 - Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold **SKIP NEXT** to jump ahead five results or to the last one. To return early, tap **S** or close Search and tap **LIVE FEED**.
 
 ### Search playback

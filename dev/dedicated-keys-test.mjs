@@ -120,7 +120,7 @@ try {
   await finish();
   await labels(false,false);
   await p.tap("#menuBtn");
-  await p.selectOption("#quickLayout","Default");
+  await p.selectOption("#quickLayout","Default 12 key");
   await p.tap('[data-close="menuPanel"]');
   await finish();
   await labels(true,true);

@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.4.1-19";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.4.1-19";
-import { StreamPlayer } from "./player.js?v=1.4.1-19";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.0-1";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.5.0-1";
+import { StreamPlayer } from "./player.js?v=1.5.0-1";
 import {
   queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.4.1-19";
+} from "./search.js?v=1.5.0-1";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.4.1-19";
+} from "./layout.js?v=1.5.0-1";
 import {
-  drawListName, initLists, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.4.1-19";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.4.1-19";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.4.1-19";
-import { initCodes, openCodes } from "./codes.js?v=1.4.1-19";
+  drawListName, initLists, editTgGroup, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
+} from "./lists.js?v=1.5.0-1";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.0-1";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.0-1";
+import { initCodes, openCodes } from "./codes.js?v=1.5.0-1";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.4.1-19";
+} from "./settings.js?v=1.5.0-1";
 
-const VERSION = "1.4.1";
+const VERSION = "1.5.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -158,9 +158,11 @@ function tgBacklight(k) {
   const color = tgBacklights[k];
   return typeof color === "string" ? flagOf(color) : "";
 }
-function setTgBacklight(k, color) {
-  if (flagOf(color)) tgBacklights[k] = color;
-  else delete tgBacklights[k];
+function setTgBacklight(keys, color) {
+  for (const k of Array.isArray(keys) ? keys : [keys]) {
+    if (flagOf(color)) tgBacklights[k] = color;
+    else delete tgBacklights[k];
+  }
   historyRevision++;
   pref.set("tgBacklights", tgBacklights);
   scheduleDraw();
@@ -170,9 +172,11 @@ const tgFlag = (sys, tg) => flagOf(tgFlags[tgKey(sys ?? "", tg)]);
 const unitFlag = (sys, uid) => flagOf(myUnit(sys, uid)?.flag);
 // A colored flag for a list cell or a box (no text, so a cell's text and its search are unchanged).
 const flagHtml = (c) => (flagOf(c) ? `<i class="tflag f-${c}" role="img" aria-label="${FLAGS[c]} flag"></i>` : "");
-function setTgFlag(k, c) {
-  if (flagOf(c)) tgFlags[k] = c;
-  else delete tgFlags[k];
+function setTgFlag(keys, c) {
+  for (const k of Array.isArray(keys) ? keys : [keys]) {
+    if (flagOf(c)) tgFlags[k] = c;
+    else delete tgFlags[k];
+  }
   historyRevision++;
   pref.set("tgFlags", tgFlags);
   scheduleDraw();
@@ -207,9 +211,11 @@ function setTgName(k, name) {
   pref.set("tgNames", tgNames);
   scheduleDraw();
 }
-function setTgAlert(k, tone) {
-  if (TONES[tone]) alertTgs[k] = tone;
-  else delete alertTgs[k];
+function setTgAlert(keys, tone) {
+  for (const k of Array.isArray(keys) ? keys : [keys]) {
+    if (TONES[tone]) alertTgs[k] = tone;
+    else delete alertTgs[k];
+  }
   pref.set("alertTgs", alertTgs);
 }
 function alertToneFor(entry) {
@@ -1972,7 +1978,7 @@ function openPanel(id) {
   $(id).hidden = false;
   if (id === "selectPanel") {
     $("tgFilter").value = "";
-    drawTalkgroups();
+    setGroupEdit(false);
     $("tgList").scrollTop = 0;
   }
   if (id === "searchPanel") openSearch();
@@ -2088,6 +2094,34 @@ function drawTagGroupKeys(full) {
   }
   return html + `</div></div>`;
 }
+// A separate selection, keyed by system and talkgroup, survives filtering and folding.
+let editingTgs = null;
+function drawGroupSelection() {
+  const count = editingTgs?.size ?? 0;
+  $("tgEdit").hidden = !count;
+  $("tgSelected").textContent = count ? `${count} selected` : "Select talkgroups to edit.";
+}
+function setGroupEdit(active) {
+  editingTgs = active ? new Set() : null;
+  $("selectPanel").classList.toggle("group-edit", active);
+  $("tgGroupEdit").textContent = active ? "CANCEL" : "GROUP EDIT";
+  $("tgHelp").hidden = active;
+  $("tgSelected").hidden = !active;
+  drawGroupSelection();
+  drawTalkgroups();
+}
+$("tgGroupEdit").onclick = () => setGroupEdit(!editingTgs);
+$("tgEdit").onclick = () => {
+  if (editingTgs?.size) editTgGroup([...editingTgs], () => setGroupEdit(false));
+};
+$("tgList").addEventListener("change", ev => {
+  if (!editingTgs || !ev.target.matches('input[type="checkbox"]')) return;
+  const key = ev.target.closest(".tg-btn").dataset.tg;
+  if (ev.target.checked) editingTgs.add(key);
+  else editingTgs.delete(key);
+  drawGroupSelection();
+});
+
 // Systems folded away in Select Talkgroups (remembered on this phone).
 const collapsed = new Set(pref.get("tgCollapsed", []));
 function drawTalkgroups() {
@@ -2099,7 +2133,7 @@ function drawTalkgroups() {
     $("tgList").innerHTML = `<p class="panel-note">${message}</p>`;
     return;
   }
-  let html = filtering ? "" : drawTagGroupKeys(all);
+  let html = filtering || editingTgs ? "" : drawTagGroupKeys(all);
   for (const [sys, list] of all) {
     // The light and count always cover the whole system, even when ON/OFF targets matches.
     const system = full.get(sys);
@@ -2124,7 +2158,9 @@ function drawTalkgroups() {
       const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
       const tint = tgBacklight(t.key);
       const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
-      html += `<button class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span></button>`;
+      const tag = editingTgs ? "label" : "button";
+      const check = editingTgs ? `<input type="checkbox"${editingTgs.has(t.key) ? " checked" : ""}>` : "";
+      html += `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
     }
     html += `</div></div>`;
   }

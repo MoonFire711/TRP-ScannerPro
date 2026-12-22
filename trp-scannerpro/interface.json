@@ -1,7 +1,7 @@
 {
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Listen to live and recorded calls on a phone or computer. Build scan lists, search by talkgroup or radio, check recording quality and recognize calls by signal names, custom backlights, flags and alert tones.",
   "api": 1,
   "access": "listen",
@@ -11,7 +11,7 @@
   "screenshots": [
     {
       "path": "screenshots/main.png",
-      "caption": "Station 7 with a matching green backlight and History highlight"
+      "caption": "Default 12 key layout with a green Station 7 backlight and matching History highlight"
     },
     {
       "path": "screenshots/select.png",
@@ -27,7 +27,7 @@
     },
     {
       "path": "screenshots/night-mode.png",
-      "caption": "Night mode with glowing orange keys"
+      "caption": "Default 20 key layout in Night mode with glowing orange keys"
     },
     {
       "path": "screenshots/desktop.png",

@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.4.1-19">
+<link rel="stylesheet" href="style.css?v=1.5.0-1">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -153,7 +153,12 @@
     <button id="tgAllOff" class="small-key">ALL OFF</button>
     <button id="tgLists" class="small-key">LISTS</button>
   </div>
-  <p class="panel-note">Only changes what this phone plays. Recording is not affected. Hold a talkgroup to set its name, alert tone, flag or backlight.</p>
+  <div class="tg-edit-bar">
+    <p class="panel-note" id="tgHelp">Hold a talkgroup to edit its name, tone, flag or backlight. Recording is unaffected.</p>
+    <p class="panel-note" id="tgSelected" aria-live="polite" hidden></p>
+    <button class="small-key" id="tgEdit" hidden>EDIT</button>
+    <button class="small-key" id="tgGroupEdit">GROUP EDIT</button>
+  </div>
   <div id="tgList" class="panel-body"></div>
 </div>
 
@@ -343,7 +348,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.4.1</h2>
+    <h2>User's Guide v1.5.0</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-body guide">
@@ -403,7 +408,7 @@
     </ul>
 
     <h3 id="g-keys">Keys</h3>
-    <p>The keys are listed from left to right, one row at a time, in the default layout. Use <b>Settings → EDIT KEYS</b> to rearrange them.</p>
+    <p>The keys are listed from left to right, one row at a time, in the Default 12 key layout. Use <b>Settings → EDIT KEYS</b> to rearrange them.</p>
     <dl class="guide-keys">
       <dt>LIVE FEED</dt><dd>Tap to toggle Live Feed. Turning it off clears the queue. During Search or replay, tap to resume the oldest waiting call and turn on Live Feed.<br>Hold for Codes, or Blotter if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> toggle automatic lighting unless <b>DAY/NIGHT</b> is on the keypad.</dd>
@@ -422,16 +427,17 @@
 
     <h3 id="g-layout">Edit Keys</h3>
     <ul>
-      <li>Open <b>Settings → EDIT KEYS</b>. Once <b>KEY COLORS</b> is on your keypad, hold it to reopen the editor. A short tap cycles key colors.</li>
+      <li>Choose <b>Default 12 key</b> (3 × 4), <b>Default 16 key</b> (4 × 4) or <b>Default 20 key</b> (4 × 5) under <b>Settings → Active layout</b>. New installations start with 12 keys. The three built-ins appear above your saved layouts and cannot be renamed or deleted.</li>
+      <li>Open <b>Settings → EDIT KEYS</b> or hold <b>KEY COLORS</b> to customize a layout.</li>
       <li><b>Additional Keys</b> appears above the keypad in portrait, to its left in phone landscape and to its right on desktop. <b>LIVE FEED</b> and <b>PAUSE</b> have dots in the corner. You can move them, but they must stay on the keypad.</li>
       <li>To add a key, drag it to <b>+ Add</b> or tap it and then tap <b>+ Add</b>. A checkmark and outline show your selection. Tap the same key again to cancel.</li>
       <li><b>+ Add</b> fills the first gap. The keypad expands from 3 × 4 to 4 × 4 at the 13th key and to 4 × 5 at the 17th. At 20 keys, replace an existing key to use another.</li>
       <li>To swap keys, drag one onto another or tap them in sequence. If you replace an active key with one from Additional Keys, the old key moves there.</li>
       <li>To leave a gap, move a key to <b>Remove</b>. Empty trailing rows beyond the first 12 positions disappear. To hide the volume keys, remove them individually. The Settings volume slider still works.</li>
       <li>Removing <b>HOLD SYS</b>, <b>HOLD TG</b> or <b>AVOID</b> may leave a filter active. Review the warning and choose <b>CLEAR &amp; SAVE</b> to clear only the affected filters, or cancel to keep them.</li>
-      <li><b>SAVE</b> updates the selected layout. Editing Default and saving creates <b>Custom</b> or replaces your previous Custom. Use <b>SAVE AS</b> for a separate favorite. If the same arrangement already exists, the app shows its name.</li>
+      <li><b>SAVE</b> updates a saved layout. Editing a built-in layout and saving creates or replaces <b>Custom</b>. Use <b>SAVE AS</b> to keep a separate favorite. If the arrangement already exists, the app shows its name.</li>
       <li>After naming a new layout, choose <b>YES</b> to create another or <b>NO</b> to return to the scanner. Switch layouts anytime under <b>Settings → Active layout</b>. Settings backups include your layouts.</li>
-      <li>Select a layout to <b>RENAME</b> or <b>DELETE</b> it, then tap <b>SAVE</b>. Deleting Custom or the active layout restores Default. Default is protected. <b>DEFAULT</b> restores the original keys. Saving Default while Custom is active clears Custom.</li>
+      <li>Select a saved layout to <b>RENAME</b> or <b>DELETE</b> it, then tap <b>SAVE</b>. Deleting Custom or the active layout returns to <b>Default 12 key</b>. Tapping <b>DEFAULT</b> and then <b>SAVE</b> also returns to 12 keys and clears Custom if it was active.</li>
       <li><b>CANCEL</b> or Back discards unsaved changes.</li>
     </ul>
     <p><b>Additional Keys</b></p>
@@ -462,6 +468,9 @@
     <ul>
       <li><b>Filter</b> by name, number, tag, group, system or description. Matching talkgroups appear even in folded systems. Tags and groups hide while you type.</li>
       <li>Beside <b>Search results</b>, <b>ON</b> and <b>OFF</b> affect only matches in that system. Its count and light still cover the whole system. <b>ALL ON</b> and <b>ALL OFF</b> affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.</li>
+      <li>Tap <b>GROUP EDIT</b> to hide Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap <b>EDIT</b> to open the shared settings.</li>
+      <li>Choose an alert tone, flag or backlight, then tap <b>SAVE</b>. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.</li>
+      <li><b>CLEAR</b> selects Off for tones and flags and Default for backlights. Tap <b>SAVE</b> to apply the reset. <b>CANCEL</b> returns to your selection without saving. Tap <b>CANCEL</b> again to leave group editing.</li>
       <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Groups appear when the recorder’s talkgroups.csv includes group names.</li>
@@ -506,11 +515,11 @@
       <li>Choose <b>Custom / all dates</b> to clear and edit <b>From</b> and <b>To</b>. Leave both blank for all dates. Saved presets recalculate when you run them.</li>
       <li><b>System</b> determines which talkgroups you can select. A single system is selected automatically.</li>
       <li><b>Site:</b> pick one site to see only its calls. With All systems, each site shows its system's name after it. The list has the recorder's sites plus any other site named on calls the app has loaded (such as an old site name).</li>
-      <li>Under <b>Talkgroups</b>, tick any number from the selected system. Search by name, ID or description. Filtering keeps hidden selections. <b>CLEAR</b> unticks all, including hidden ones.</li>
+      <li>Under <b>Talkgroups</b>, type a name, ID or description. Tap <b>SELECT ALL</b> to add every match without losing earlier selections. <b>CLEAR</b> unticks all talkgroups, including hidden ones. Closing the list clears the typed text.</li>
       <li><b>Tags</b> lets you select one or more tags.</li>
       <li>In <b>Unit ID or name</b>, enter an ID or part of a local or recorded name. Separate entries with commas, such as <i>Medic 1, 1234567</i>. Use quotes around names containing commas, such as <i>"Smith, J"</i>. Digits alone mean an ID. Names can match up to 20 radios.</li>
       <li><b>Groups</b> lets you select one or more groups. A call can match any selected tag or group. Other filters narrow the results.</li>
-      <li><b>Min length (s)</b> sets the shortest call to show. <b>Sort</b> lists the newest or oldest recordings first.</li>
+      <li><b>Min length (s)</b> sets the shortest call to show. <b>Sort</b> sets the direction. With both dates blank, <b>Oldest first</b> starts at the earliest available match and <b>Newest first</b> starts at the latest.</li>
       <li><b>Emergency only</b> limits results to emergency calls. <b>Include encrypted</b> shows encrypted recordings even when their audio cannot be played.</li>
       <li><b>Include patched calls</b> starts on. It finds calls filed under a patch involving your selected talkgroups. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as <b>Patch (number)</b>. Uncheck to search only the selected talkgroups directly.</li>
       <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
@@ -523,7 +532,7 @@
       <li>The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows <b>Live Feed Off</b> in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.</li>
       <li>Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
-      <li><b>LOAD MORE</b> adds the next page of results.</li>
+      <li><b>LOAD MORE</b> continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.</li>
       <li>Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold <b>SKIP NEXT</b> to jump ahead five results or to the last one. To return early, tap <b>S</b> or close Search and tap <b>LIVE FEED</b>.</li>
     </ul>
 
@@ -620,6 +629,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.4.1-19"></script>
+<script type="module" src="app.js?v=1.5.0-1"></script>
 </body>
 </html>

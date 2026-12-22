@@ -40,7 +40,7 @@ try {
     await p.tap("#layoutDelete");
     await p.tap("#sheet [data-delete]");
     await dismiss();
-    assert.equal(await p.inputValue("#layoutChoice"),"Default");
+    assert.equal(await p.inputValue("#layoutChoice"),"Default 12 key");
   };
   const reload = async name => {
     await p.reload();
@@ -80,7 +80,7 @@ try {
   await editor();
   await remove();
   await finish();
-  await reload("Default");
+  await reload("Default 12 key");
   assert.deepEqual(await order(),original);
   await editor();
   await p.selectOption("#layoutChoice","Travel");
@@ -89,7 +89,7 @@ try {
   await editor();
   await remove();
   await finish();
-  await reload("Default");
+  await reload("Default 12 key");
   assert.deepEqual(await order(),original);
   assert.deepEqual(errors,[]);
   console.log("PASS rename, cancellation, deletion and persistence");

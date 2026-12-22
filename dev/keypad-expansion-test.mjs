@@ -90,7 +90,7 @@ try {
     await done();
     await check(20,20);
     await click("#menuBtn");
-    await p.selectOption("#quickLayout","Default");
+    await p.selectOption("#quickLayout","Default 12 key");
     await check(12,12);
     await p.selectOption("#quickLayout","All keys");
     await check(20,20);

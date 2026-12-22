@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0]
+
+- **Three built-in keypads.** Choose **Default 12 key**, **Default 16 key** or **Default 20 key** in Settings → Active layout. New installations start with 12 keys. Saved layouts stay below the protected defaults. Edit a built-in layout and save it as Custom or a named favorite.
+- **Group Edit in Select Talkgroups.** Check talkgroups across systems and filters, then tap **EDIT**. Apply a shared alert tone, flag or backlight without changing names, listening selections or any setting you leave unselected. **CLEAR** resets all three when you save.
+- **Select All in recording Search.** Type in the Talkgroups filter and tap **SELECT ALL** to add every match. Earlier selections stay checked. **CLEAR** removes all checks, including hidden ones.
+- **Oldest first** now covers the same date range as **Newest first**. The automatic 24-hour restriction and 5,000-result cutoff are gone. Both directions use the same page sizes for the initial search and **LOAD MORE**. Highly selective filters can produce shorter pages.
+
 ## [1.4.1]
 
 - **Edit Keys** expands the keypad at 13 and 17 keys, up to 20. At capacity, swap keys to make room. Desktop puts active keys on the left. Phone landscape keeps them on the right.

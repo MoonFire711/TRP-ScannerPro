@@ -25,7 +25,7 @@ Not needed on the server. These let you try the app without a real recorder.
   Set `CHROME=/path/to/chrome` to use an installed Chrome, or `URL=` to point at another address.
 - `screenshots.mjs` (run the mock with `PATCHES=1` too since 1.2.0, for desktop.png's patched calls): retakes `main.png`, `signals.png`, `night-mode.png`, `desktop.png`, `select.png` and `talkgroup.png`
   against the mock (run it with `EVERY=1000 CYCLE=1` so a queue builds):
-  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`.
+  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`. The main and night images show 12 and 20 keys. The docs folder gets the 16-key editor, group editing, Search talkgroup selection and landscape display.
 - `make_icons.py`: draws the app icons (needs Python with Pillow).
 - `queue-cap-engine-test.mjs`: the queue cap in the playback engine alone, no browser or mock:
   `node dev/queue-cap-engine-test.mjs`.
@@ -83,6 +83,12 @@ Use the local mock with `EVERY=9999999`. Run each script with Node.
 - `dev/listening-controls-test.mjs` covers the sleep countdown through 24 hours.
 - `dev/vol-keys-off-test.mjs` checks that holding both volume buttons leaves volume unchanged and each button still works.
 - `dev/keypad-test.mjs` covers required keys, gaps, optional actions, Settings shortcuts, layout switching and filter warnings. `dev/layout-names-test.mjs` checks renaming, deletion, cancellation and persistence.
+
+### Checks for 1.5.0
+
+- Run `node dev/default-layouts-test.mjs` with the standard mock to check the three protected layouts, key order and saved layout upgrades.
+- Run `node dev/tg-group-edit-test.mjs` to check group editing, preserved names and listening states, and SELECT ALL in recording Search.
+- Start the mock with `BULK=1 EVERY=9999999` for `node dev/search-order-test.mjs`. It checks 8,005 calls, both sort orders, merged talkgroups, date boundaries and equal timestamps.
 
 ### Checks for 1.4.1
 

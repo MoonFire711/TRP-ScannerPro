@@ -75,7 +75,7 @@ try {
   const original=await order();
   assert.equal(original.length,12);
   await editor();
-  await duplicate("Default");
+  await duplicate("Default 12 key");
   await drag(key("speedUp"),key("volUp"));
   assert.equal((await order())[8],"speedUp");
   assert(await p.isVisible("#extraKeys "+key("volUp")));
@@ -190,7 +190,7 @@ try {
   assert(!("volKeysOff" in saved));
   await p.selectOption("#quickLayout","Travel");
   assert.deepEqual(await order(),custom);
-  await p.selectOption("#quickLayout","Default");
+  await p.selectOption("#quickLayout","Default 12 key");
   assert.deepEqual(await order(),original);
   await close("menuPanel");
   await p.evaluate(async()=>{

@@ -1,0 +1,101 @@
+// Run with the standard mock recorder.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+const browser = await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {});
+try {
+  for (const [width,height] of [[320,568],[412,915],[915,412],[1440,900]]) {
+    const touch = width<1000;
+    const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch});
+    p.setDefaultTimeout(6000);
+    const errors=[];
+    p.on("pageerror",e=>errors.push(e.message));
+    const tap=sel=>touch?p.tap(sel):p.click(sel);
+    const a="metro:1001", b="county:501", other="metro:2001";
+    const tg=k=>'#tgList [data-tg="'+k+'"]';
+    const stored=name=>p.evaluate(name=>JSON.parse(localStorage.getItem("ts."+name)),name);
+    await p.goto(process.env.URL ?? "http://localhost:8099/");
+    const initial={tgNames:{[a]:"Alpha",[b]:"Bravo"},tgFlags:{[a]:"red",[b]:"blue"},
+      tgBacklights:{[b]:"yellow"},alertTgs:{[other]:"double"},disabled:[a]};
+    await p.evaluate(values=>{
+      for(const [k,v] of Object.entries(values)) localStorage.setItem("ts."+k,JSON.stringify(v));
+    },initial);
+    await p.reload();
+    await p.waitForSelector("#ver:not(:empty)");
+    await tap('[data-act="select"]');
+    await p.waitForSelector(".tg-sets");
+    const lights=()=>p.locator("#tgList .tg-btn .dot").evaluateAll(ds=>ds.map(d=>d.className));
+    const before=await lights();
+    await tap("#tgGroupEdit");
+    assert(await p.isHidden(".tg-sets") && await p.isHidden("#tgEdit"));
+    assert.equal(await p.textContent("#tgGroupEdit"),"CANCEL");
+    assert.equal(await p.locator("#selectPanel .multi-select").count(),0);
+    await tap(tg(a)+" b");
+    assert(await p.isChecked(tg(a)+" input"));
+    await p.fill("#tgFilter","Bravo");
+    await tap(tg(b)+" input");
+    assert.equal(await p.textContent("#tgSelected"),"2 selected");
+    await p.fill("#tgFilter","");
+    assert(await p.isChecked(tg(a)+" input"));
+    assert.deepEqual(await lights(),before);
+    await tap("#tgEdit");
+    assert.equal(await p.locator("#tgNameBox").count(),0);
+    await tap("#sheet [data-clear]");
+    await tap("#sheet [data-cancel]");
+    await p.waitForFunction(()=>!history.state?.sheet);
+    for(const k of Object.keys(initial)) assert.deepEqual(await stored(k),initial[k]);
+    const save=async()=>{
+      await tap("#sheet [data-save]");
+      await p.waitForFunction(()=>!history.state?.sheet);
+      assert(await p.isVisible(".tg-sets"));
+      assert.deepEqual(await lights(),before);
+      assert.deepEqual(await stored("tgNames"),initial.tgNames);
+    };
+    await tap("#tgEdit");
+    await tap('#sheet [data-tone="chirp"]');
+    await save();
+    assert.deepEqual(await stored("alertTgs"),{...initial.alertTgs,[a]:"chirp",[b]:"chirp"});
+    assert.deepEqual(await stored("tgFlags"),initial.tgFlags);
+    assert.deepEqual(await stored("tgBacklights"),initial.tgBacklights);
+    const edit=async()=>{
+      await tap("#tgGroupEdit");
+      await tap(tg(a));await tap(tg(b));await tap("#tgEdit");
+    };
+    await edit();
+    await tap('#sheet [data-flag="green"]');
+    await tap('#sheet [data-backlight="cyan"]');
+    await save();
+    assert.deepEqual(await stored("tgFlags"),{[a]:"green",[b]:"green"});
+    assert.deepEqual(await stored("tgBacklights"),{[a]:"cyan",[b]:"cyan"});
+    await edit();await tap("#sheet [data-clear]");await save();
+    assert.deepEqual(await stored("alertTgs"),initial.alertTgs);
+    assert.deepEqual(await stored("tgFlags"),{});
+    assert.deepEqual(await stored("tgBacklights"),{});
+    await tap("#tgGroupEdit");await tap(tg(a));await tap("#tgGroupEdit");
+    assert(await p.isVisible(".tg-sets"));
+    await tap('[data-close="selectPanel"]');
+    await p.waitForSelector("#selectPanel",{state:"hidden"});
+    await tap('[data-act="search"]');await tap("#filterToggle");
+    await p.selectOption('[name="system"]',"metro");
+    await tap("#tgPick summary");
+    const find="#tgPick .multi-find", all="#tgPick .multi-select", clear="#tgPick .multi-clear";
+    assert(await p.isHidden(all));
+    await p.fill(find,"Alpha");
+    await tap(all);
+    await p.fill(find,"ops 1");
+    const shown=await p.locator("#tgPick label.check:not([hidden])").count();
+    assert(shown>1);
+    assert(await p.locator(".multi-actions").evaluate(e=>e.scrollWidth<=e.clientWidth));
+    await tap(all);
+    assert.equal(await p.locator("#tgPick input:checked").count(),shown+1);
+    assert.equal(await p.locator("#tgPick label:not([hidden]) input:checked").count(),shown);
+    await p.fill(find,"nothing-matches");
+    assert(await p.isDisabled(all));
+    await tap(clear);
+    assert.equal(await p.locator("#tgPick input:checked").count(),0);
+    await p.fill(find,"   ");
+    assert(await p.isHidden(all));
+    assert.deepEqual(errors,[]);
+    console.log("PASS",width,"group editing, saved names, listening states and Search selection");
+    await p.close();
+  }
+} finally {await browser.close();}

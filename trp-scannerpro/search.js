@@ -1,23 +1,24 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { tgKey } from "./engine.js?v=1.4.1-19";
-import { callSignals } from "./signals.js?v=1.4.1-19";
-import { openSheet, closeSheet } from "./lists.js?v=1.4.1-19";
+import { tgKey } from "./engine.js?v=1.5.0-1";
+import { callSignals } from "./signals.js?v=1.5.0-1";
+import { openSheet, closeSheet } from "./lists.js?v=1.5.0-1";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.4.1-19";
+} from "./app.js?v=1.5.0-1";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
 
 // ---------- Search ----------
-const PAGE = 50;
-let search = null; // { filters, cursor, done, rows, pending (asc: everything fetched, shown a page at a time) }
+const STORE_PAGE = 500;
+const MERGED_PAGE = 50;
+let search = null;
 
 function fillSelect(sel, options, keep) {
   const prev = keep ? sel.value : "";
@@ -91,7 +92,7 @@ function fillChecks(box, name, options, noun, empty = "") {
   const find = box.dataset.find != null && !empty && options.length;
   const typed = box.querySelector(".multi-find")?.value ?? "";
   box.querySelector(".multi-list").innerHTML =
-    (find ? `<div class="multi-head"><input type="search" class="multi-find" placeholder="Find: name, ID or description" autocomplete="off" enterkeyhint="done" aria-label="Find a ${noun}" value="${esc(typed)}"><button type="button" class="small-key multi-clear">CLEAR</button></div><span class="multi-none find-none" hidden>No match</span>` : "") +
+    (find ? `<div class="multi-head"><input type="search" class="multi-find" placeholder="Find: name, ID or description" autocomplete="off" enterkeyhint="done" aria-label="Find a ${noun}" value="${esc(typed)}"><div class="multi-actions"><button type="button" class="small-key multi-select" hidden>SELECT ALL</button><button type="button" class="small-key multi-clear">CLEAR</button></div></div><span class="multi-none find-none" hidden>No match</span>` : "") +
     (empty
       ? `<span class="multi-none">${esc(empty)}</span>`
       : options.length
@@ -100,13 +101,14 @@ function fillChecks(box, name, options, noun, empty = "") {
   if (find) findInList(box);
   summarizeChecks(box, noun, empty);
 }
-// CLEAR, under the Talkgroups find box: unticks every talkgroup, hidden ones too. It's grayed out
-// while none are ticked. The list stays open and what's typed in the find box is kept.
-function clearChecks(box) {
-  const on = [...box.querySelectorAll("input[type=checkbox]:checked")];
-  if (!on.length) return;
-  for (const c of on) c.checked = false;
-  on[0].dispatchEvent(new Event("change", { bubbles: true })); // searches again, as a tick would
+// Select only matches, but clear the entire selection. Notify Search just once.
+function setChecks(box, select) {
+  const changed = box.querySelectorAll(select
+    ? "label.check:not([hidden]) input:not(:checked)"
+    : "input[type=checkbox]:checked");
+  if (!changed.length) return;
+  for (const c of changed) c.checked = select;
+  changed[0].dispatchEvent(new Event("change", { bubbles: true }));
 }
 // Shows only the lines whose name, ID or description holds every word typed (any case). Ticked
 // lines that are hidden stay ticked.
@@ -121,6 +123,11 @@ function findInList(box) {
   }
   const none = box.querySelector(".find-none");
   if (none) none.hidden = shown > 0;
+  const select = box.querySelector(".multi-select");
+  if (select) {
+    select.hidden = !words.length;
+    select.disabled = !shown;
+  }
 }
 function summarizeChecks(box, noun, empty = "") {
   const on = [...box.querySelectorAll("input:checked")].map((c) => c.dataset.label);
@@ -283,7 +290,7 @@ function readFilters() {
   const ms = (v) => (v ? new Date(v).getTime() : undefined);
   return {
     system: f.system || undefined,
-    // Every ticked talkgroup is asked of the call store (several: one query each, merged newest first).
+    // Every ticked talkgroup is asked of the call store (several: one query each, merged in the selected order).
     talkgroups: f.system ? fd.getAll("talkgroup").map(Number) : [],
     // Unit: only digits is a unit ID, as before; anything else is a radio's name (1.2.0), yours
     // or the recorder's, turned into the IDs of the radios it matches (unitsNamed) when searching.
@@ -487,33 +494,98 @@ async function queuedCalls(batch, cancelled) {
   return found;
 }
 
-async function fetchMatches(f, cursor, want, maxPages) {
-  // Pages through the recorder's call store (server filters: system, talkgroup, unit, time),
-  // keeping what also passes the filters it doesn't have (tag, group, length, …).
-  const out = [];
-  let scanned = 0;
+// The recorder only pages backwards. For ascending results, find the start of
+// the archive with single-record probes, then reverse complete [from,to) windows.
+// Keep the high-water mark fixed so incoming calls cannot shift later pages.
+async function storePage(q, cursor, asc, owner) {
+  const read = async params => {
+    if (owner !== search) throw new Error("Search replaced");
+    const result = await queryCalls({ ...q, ...params });
+    if (result.error) throw new Error(result.error);
+    return result;
+  };
+  if (!asc) return read(cursor ? { cursor } : {});
+
+  if (!cursor) {
+    const first = await read({});
+    if (!first.next) return { entries: first.entries.reverse() };
+    const end = startMs(first.entries[0]) + 1;
+    let high = startMs(first.entries.at(-1));
+    let low = q.from ?? 0;
+    // Estimate a page's duration from the newest calls. Start by looking
+    // back one day, then double the distance until the oldest call is bracketed.
+    const span = Math.max(1000, end - high);
+    let step = Math.max(span, 86400000);
+    while (high - low > span) {
+      const to = Math.max(low, high - step);
+      if (to === low) break;
+      const probe = await read({ to, limit: 1 });
+      if (!probe.entries.length) { low = to; break; }
+      high = startMs(probe.entries[0]);
+      step *= 2;
+    }
+    while (high - low > span) {
+      const to = Math.floor((low + high) / 2);
+      const probe = await read({ to, limit: 1 });
+      if (probe.entries.length) high = startMs(probe.entries[0]);
+      else low = to;
+    }
+    cursor = { from: low, end, span };
+  }
+
+  const { from, end } = cursor;
+  let to = Math.min(end, from + cursor.span);
+  for (;;) {
+    const { entries, next } = await read({ from, to });
+    if (next && startMs(entries[0]) > from) {
+      // Never reverse a truncated interval. Shrink toward its older end.
+      to = Math.min(startMs(entries[0]), Math.floor((from + to) / 2));
+      continue;
+    }
+    // A timestamp shared by more than one page cannot be split by time.
+    let token = next;
+    while (token) {
+      const part = await read({ from, to, cursor: token });
+      entries.push(...part.entries);
+      token = part.next;
+    }
+    const scale = Math.min(4, 0.9 * q.limit / Math.max(1, entries.length));
+    const span = Math.max(1, Math.round((to - from) * scale));
+    return { entries: entries.reverse(), next: to < end ? { from: to, end, span } : undefined };
+  }
+}
+
+async function fetchMatches(f, state, maxPages) {
   if (!rec.capabilities.includes("calls")) {
-    return { rows: rec.history.filter((e) => matches(f, e)), next: undefined, scanned: rec.history.length, local: true };
+    const rows = rec.history.filter(e => matches(f, e));
+    return { rows: f.asc ? rows.reverse() : rows, local: true };
   }
-  if (f.talkgroups.length > 1 || f.units || f.sgs?.length) return fetchMulti(f, cursor, want, maxPages);
-  for (let page = 0; page < maxPages; page++) {
-    const q = { limit: 500 };
-    for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
-    if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
-    if (f.talkgroups.length === 1) q.talkgroup = f.talkgroups[0];
-    if (cursor) q.cursor = cursor;
-    const res = await queryCalls(q);
-    if (res.error) throw new Error(res.error);
-    scanned += res.entries.length;
-    for (const e of res.entries) if (matches(f, e)) out.push(e);
+  if (f.talkgroups.length > 1 || f.units || f.sgs?.length) return fetchMulti(f, state, MERGED_PAGE, maxPages);
+  const owner = search;
+  const q = { limit: STORE_PAGE };
+  for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
+  if (q.system == null && f.site) q.system = f.site[0];
+  if (f.talkgroups.length === 1) q.talkgroup = f.talkgroups[0];
+
+  // Keep surplus matches for LOAD MORE so a partial window or local filter
+  // doesn't determine the number of results displayed.
+  const rows = state?.pending.slice() ?? [];
+  let cursor = state?.cursor;
+  // Count calls, not windows: a long interval without traffic costs no scan budget.
+  let remaining = STORE_PAGE * maxPages;
+  while (rows.length < STORE_PAGE && remaining > 0 && (!state || cursor)) {
+    const res = await storePage(q, cursor, f.asc, owner);
+    remaining -= res.entries.length;
+    for (const e of res.entries) if (matches(f, e)) rows.push(e);
     cursor = res.next;
-    if (!cursor || out.length >= want) break;
+    if (!cursor) break;
   }
-  return { rows: out, next: cursor, scanned };
+  const pending = rows.splice(STORE_PAGE);
+  return { rows, next: cursor || pending.length ? { cursor, pending } : undefined };
 }
 
 // Several talkgroups ticked, or a unit name matching radios: the call store is asked for each
-// talkgroup and radio (it takes one of each at a time), and their calls are merged, newest first.
+// talkgroup and radio (it takes one of each at a time), and their calls are merged in the selected order.
 // A call heard in more than one of these lists is shown once. Before 1.1.0 the system's calls were paged through and
 // the ticked talkgroups picked out, so a talkgroup with older calls could show only its newest few
 // until MORE was pressed many times. `state` carries each talkgroup's place for MORE.
@@ -524,7 +596,7 @@ async function fetchMulti(f, state, want, maxPages) {
   const us = f.units ?? [undefined];
   const st = state ?? { seen: new Set(), lanes: tgs.flatMap((tg) => us.map((u) => ({ tg, u, buf: [], cursor: undefined, done: false }))) };
   const out = [];
-  let scanned = 0, pages = 0;
+  let pages = 0;
   const budget = maxPages * st.lanes.length; // as many pages for each talkgroup as one would get
   // Reserve pages before awaiting a response. Workers share the budget and stop
   // taking new work when the filters change or a sibling request fails.
@@ -534,15 +606,12 @@ async function fetchMulti(f, state, want, maxPages) {
     while (!lane.buf.length && !lane.done && pages < budget) {
       if (failed || owner !== search) return;
       pages++;
-      const q = { limit: 500 };
+      const q = { limit: STORE_PAGE };
       if (lane.tg != null) q.talkgroup = lane.tg;
       for (const k of ["system", "unit", "from", "to"]) if (f[k] != null) q[k] = f[k];
       if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
       if (lane.u) Object.assign(q, lane.u.sys ? { system: lane.u.sys, unit: lane.u.uid } : { unit: lane.u.uid });
-      if (lane.cursor) q.cursor = lane.cursor;
-      const res = await queryCalls(q);
-      if (res.error) throw new Error(res.error);
-      scanned += res.entries.length;
+      const res = await storePage(q, lane.cursor, f.asc, owner);
       for (const e of res.entries) if (matches(f, e)) lane.buf.push(e);
       lane.cursor = res.next;
       if (!res.next) lane.done = true;
@@ -567,19 +636,21 @@ async function fetchMulti(f, state, want, maxPages) {
       if (error) throw error.reason;
       if (owner !== search) break;
     }
-    // The newest call at the head of any talkgroup's list goes next; a list still waiting for its
-    // next page (out of pages for now) stops the merge, so the order is never wrong.
+    // Wait for every unfinished lane before choosing the next call in either direction.
     if (st.lanes.some((l) => !l.buf.length && !l.done)) break;
     const open = st.lanes.filter((l) => l.buf.length);
     if (!open.length) break;
-    const lane = open.reduce((a, b) => (startMs(b.buf[0]) > startMs(a.buf[0]) ? b : a));
+    const lane = open.reduce((a, b) => {
+      const delta = startMs(b.buf[0]) - startMs(a.buf[0]);
+      return (f.asc ? delta < 0 : delta > 0) ? b : a;
+    });
     const e = lane.buf.shift();
     if (st.seen.has(e.path)) continue;
     st.seen.add(e.path);
     out.push(e);
   }
   const more = st.lanes.some((l) => l.buf.length || !l.done);
-  return { rows: out, next: more ? st : undefined, scanned };
+  return { rows: out, next: more ? st : undefined };
 }
 
 async function runSearch(more = false) {
@@ -588,12 +659,7 @@ async function runSearch(more = false) {
   try {
     if (!more) {
       const f = readFilters();
-      let note = "";
-      if (f.asc && f.from == null) {
-        f.from = Date.now() - 24 * 3600 * 1000;
-        note = " · oldest first without a From date covers the last 24 hours";
-      }
-      search = { f, note, cursor: undefined, rows: [], pending: [], done: false };
+      search = { f, note: "", cursor: undefined, rows: [], done: false };
       s0 = search;
       $("results").innerHTML = "";
       const store = rec.capabilities.includes("calls");
@@ -640,27 +706,16 @@ async function runSearch(more = false) {
     status.textContent = "Searching…";
     $("searchMore").disabled = true;
     const s = search;
-    if (s.f.asc) {
-      if (!more) {
-        const got = await fetchMatches(s.f, undefined, 5000, 40);
-        s.pending = got.rows.reverse();
-        s.capped = !!got.next;
-      }
-      const page = s.pending.splice(0, PAGE);
-      s.rows.push(...page);
-      s.done = !s.pending.length;
-    } else {
-      const got = await fetchMatches(s.f, s.cursor, PAGE, 10);
-      s.rows.push(...got.rows);
-      learnUnits(got.rows);
-      learnPatches(got.rows, true);
-      s.cursor = got.next;
-      s.done = !got.next;
-      s.local = got.local;
-    }
-    if (s !== search) return; // the filters changed while this was loading
+    const got = await fetchMatches(s.f, s.cursor, 10);
+    if (s !== search) return;
+    s.rows.push(...got.rows);
+    learnUnits(got.rows);
+    learnPatches(got.rows, true);
+    s.cursor = got.next;
+    s.done = !got.next;
+    s.local = got.local;
     drawResults();
-    status.textContent = `${s.rows.length} recording${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.capped ? " (first 5,000 of the range)" : ""}${s.local ? " (recent calls only: the recorder's call store isn't open)" : ""}${s.note}`;
+    status.textContent = `${s.rows.length} recording${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " (recent calls only: the recorder's call store isn't open)" : ""}${s.note}`;
   } catch (err) {
     if (s0 === search) status.textContent = `Search failed: ${err.message}`;
   } finally {
@@ -1120,9 +1175,10 @@ function initSearch() {
       findInList(box);
     });
     box.addEventListener("click", (ev) => {
-      if (!ev.target.closest(".multi-clear")) return;
+      const button = ev.target.closest(".multi-actions button");
+      if (!button) return;
       beep();
-      clearChecks(box);
+      setChecks(box, button.classList.contains("multi-select"));
     });
     box.addEventListener("keydown", (ev) => {
       if (ev.target.classList.contains("multi-find") && ev.key === "Enter") {

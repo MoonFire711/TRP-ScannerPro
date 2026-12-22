@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.4.1-19";
+import { entryKey } from "./engine.js?v=1.5.0-1";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.4.1-19";
+} from "./app.js?v=1.5.0-1";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -117,10 +117,10 @@ function closeSheet(fromBack = false, afterClose) {
 }
 
 const toneChoices = (cur) =>
-  `<div class="choices">${[["", "Off"], ...Object.entries(TONES)].map(([v, t]) => `<button type="button" class="choice${(cur || "") === v ? " on" : ""}" data-tone="${v}">${t}</button>`).join("")}</div>`;
+  `<div class="choices">${[["", "Off"], ...Object.entries(TONES)].map(([v, t]) => `<button type="button" class="choice${cur !== null && (cur || "") === v ? " on" : ""}" data-tone="${v}">${t}</button>`).join("")}</div>`;
 // The flag choices (1.2.2): Off and the colors, each with its flag.
 const flagChoices = (cur) =>
-  `<div class="choices flag-choices">${[["", "Off"], ...Object.entries(FLAGS)].map(([v, t]) => `<button type="button" class="choice${flagOf(cur) === v ? " on" : ""}" data-flag="${v}">${flagHtml(v)}${t}</button>`).join("")}</div>`;
+  `<div class="choices flag-choices">${[["", "Off"], ...Object.entries(FLAGS)].map(([v, t]) => `<button type="button" class="choice${cur !== null && flagOf(cur) === v ? " on" : ""}" data-flag="${v}">${flagHtml(v)}${t}</button>`).join("")}</div>`;
 const markFlag = (v) => $("sheetBody").querySelectorAll("[data-flag]").forEach((b) => b.classList.toggle("on", b.dataset.flag === v));
 const markTone = (v) => $("sheetBody").querySelectorAll("[data-tone]").forEach((b) => b.classList.toggle("on", b.dataset.tone === v));
 
@@ -135,17 +135,32 @@ function pickTgAlert(k, record) {
   const description = (record ? tgDesc(record) : tgInfo(sys, t?.talkgroup)?.description)?.trim();
   const theirs = t?.recorderTag || "";
   const name = t?.alphaTag || `TG ${k.split(":").pop()}`;
-  // Keep edits local until SAVE. CLEAR resets all four talkgroup preferences.
-  let backlight = tgBacklight(k);
-  let tone = alertTgs[k] ?? "";
-  let flag = flagOf(tgFlags[k]);
-  // No beep as it opens (the hold buzzes): the only sound in this box is a tone picked in it, so a
-  // beep can't be taken for a tone that's set (1.1.0). The NAME box isn't focused, so no keyboard
-  // comes up; an empty box puts the recorder's name back.
-  openSheet(name, `<div class="sheet-tg" data-tg="${esc(k)}">
+  const header = `
     ${description ? `<p class="tg-description">${esc(description)}</p>` : ""}
     <p class="sub">${esc(systemLabel(sys))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
-    <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">
+    <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">`;
+  editTgPreferences([k], name, header);
+}
+
+function editTgGroup(keys, onSaved) {
+  const title = `Edit ${keys.length} talkgroup${keys.length === 1 ? "" : "s"}`;
+  editTgPreferences(keys, title, `<p class="sub">Only highlighted choices will change. Tap again to deselect. CLEAR resets all three when you save.</p>`, onSaved);
+}
+
+function editTgPreferences(keys, name, header, onSaved) {
+  // In group mode null means keep each talkgroup’s value, while "" means Off or Default.
+  const group = !!onSaved;
+  const k = keys[0];
+  let backlight = group ? null : tgBacklight(k);
+  let tone = group ? null : alertTgs[k] ?? "";
+  let flag = group ? null : flagOf(tgFlags[k]);
+  const choose = (previous, value) => group && previous === value ? null : value;
+  const markBacklight = () => {
+    for (const choice of $("sheetBody").querySelectorAll("[data-backlight]"))
+      choice.setAttribute("aria-pressed", String(choice.dataset.backlight === backlight));
+  };
+  openSheet(name, `<div class="sheet-tg"${group ? "" : ` data-tg="${esc(k)}"`}>
+    ${header}
     <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(tone)}
     <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(flag)}
     <label class="field" id="backlightLabel">BACKLIGHT</label>
@@ -158,22 +173,39 @@ function pickTgAlert(k, record) {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.tone !== undefined) {
-      tone = b.dataset.tone;
+      tone = choose(tone, b.dataset.tone);
       markTone(tone);
       if (tone) playTone(tone);
       else beep(false);
     } else if (b.dataset.flag !== undefined) {
-      flag = flagOf(b.dataset.flag);
+      flag = choose(flag, flagOf(b.dataset.flag));
       markFlag(flag);
       beep(!!flag);
     } else if (b.dataset.backlight !== undefined) {
-      backlight = flagOf(b.dataset.backlight);
-      for (const choice of b.parentElement.children)
-        choice.setAttribute("aria-pressed", String(choice === b));
+      backlight = choose(backlight, flagOf(b.dataset.backlight));
+      markBacklight();
       beep(!!backlight);
     } else if (b.dataset.cancel !== undefined) closeSheet();
     else if (b.dataset.clear !== undefined || b.dataset.save !== undefined) {
       const save = b.dataset.save !== undefined;
+      if (group) {
+        if (!save) {
+          tone = flag = backlight = "";
+          markTone(tone);
+          markFlag(flag);
+          markBacklight();
+          beep(false);
+          return;
+        }
+        if (tone !== null) setTgAlert(keys, tone);
+        if (flag !== null) setTgFlag(keys, flag);
+        if (backlight !== null) setTgBacklight(keys, backlight);
+        beep();
+        closeSheet();
+        onSaved();
+        toast(`${keys.length} talkgroup${keys.length === 1 ? "" : "s"} saved`);
+        return;
+      }
       const newName = save ? $("tgNameBox").value : "";
       if (myTgName(k) !== String(newName).trim().slice(0, 40)) tgRenamed = k; // redrawn and centered as it closes
       setTgName(k, newName);
@@ -401,7 +433,7 @@ function initLists(openDetails) {
     closeSheet(true);
     history.replaceState(sheetState, "");
   }, { capture: true });
-  onHold($("tgList"), ".tg-btn", btn => pickTgAlert(btn.dataset.tg), $("tgList"));
+  onHold($("tgList"), "button.tg-btn", btn => pickTgAlert(btn.dataset.tg), $("tgList"));
   $("sheetBody").addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && ev.target.id === "tgNameBox") ev.target.blur();
   });
@@ -481,6 +513,6 @@ function setScanListName(v) {
 }
 
 export {
-  closeSheet, drawListName, initLists, loadedList, onHold, openSheet, saveLists, scanListName,
+  closeSheet, drawListName, editTgGroup, initLists, loadedList, onHold, openSheet, saveLists, scanListName,
   setScanListName, talkgroupsOff
 };

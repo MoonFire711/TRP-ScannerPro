@@ -49,7 +49,16 @@ const atOne = async () => {
 const shot = async (name) => { await p.waitForTimeout(3500); /* let color changes finish */ await atOne(); await p.screenshot({ path: `${out}/${name}` }); console.log("wrote", name); };
 const style = async (v) => { await p.evaluate((v) => { localStorage.setItem("ts.keyStyle", JSON.stringify(v)); for (const c of [...document.body.classList]) if (c.startsWith("keys-")) document.body.classList.remove(c); document.body.classList.add(`keys-${v}`); }, v); };
 const night = async (on) => { await p.evaluate((on) => { localStorage.setItem("ts.night", JSON.stringify(on)); document.body.classList.toggle("night", on); }, on); };
+const useLayout = async count => {
+  await p.tap("#menuBtn");
+  await p.selectOption("#quickLayout", `Default ${count} key`);
+  await p.tap('[data-close="menuPanel"]');
+  await p.waitForFunction(n => !history.state?.panel && document.querySelectorAll(".keys > .key").length === n, count);
+};
+await useLayout(20);
 await style("orange"); await night(true); await shot("night-mode.png"); await night(false);
+await useLayout(12);
+await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
 await style("unlit");
 await p.evaluate(async () => {
   const {scanner, rec} = await import(document.querySelector('script[src*="app.js"]').src);
@@ -82,6 +91,19 @@ await p.tap('[data-act="select"]'); await p.waitForTimeout(800);
 await p.evaluate(() => document.querySelector('.tg-btn[data-tg="metro:2001"]')?.closest(".sys-block")?.scrollIntoView({ block: "start" }));
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/select.png` }); console.log("wrote select.png");
+if (process.env.DOC_SHOTS) {
+  await p.tap("#tgGroupEdit");
+  for (const id of [2001, 2002]) await p.tap(`[data-tg="metro:${id}"]`);
+  await p.tap("#tgEdit");
+  await p.tap('#sheet [data-tone="chirp"]');
+  await p.tap('#sheet [data-flag="orange"]');
+  await p.tap('#sheet [data-backlight="cyan"]');
+  await p.waitForTimeout(400);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/group-edit.png"});
+  await p.tap("#sheet [data-cancel]");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  await p.tap("#tgGroupEdit");
+}
 const fire = p.locator('.tg-btn[data-tg="metro:2001"]');
 await fire.scrollIntoViewIfNeeded();
 const bounds = await fire.boundingBox();
@@ -97,13 +119,21 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#menuBtn");
   await p.selectOption("#keyStyleOpt","cyan");
   await p.tap("#layoutBtn");
-  await p.tap('[data-act="keyColors"]');
-  await p.tap("#addTarget");
-  await p.tap('[data-act="speedDown"]');
+  await p.selectOption("#layoutChoice","Default 16 key");
+  await p.tap('[data-act="settings"]');
   await p.waitForSelector('#extraKeys .selected');
   await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});
   await p.tap("#layoutCancel");
   await p.waitForFunction(()=>!history.state?.panel);
+  await p.tap('[data-act="search"]');
+  await p.tap("#filterToggle");
+  await p.selectOption('#searchForm [name="system"]',"metro");
+  await p.tap("#tgPick summary");
+  await p.fill("#tgPick .multi-find","Fire");
+  await p.tap("#tgPick .multi-select");
+  await p.waitForTimeout(900);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/search-talkgroups.png"});
+  await p.evaluate(()=>history.replaceState(null, ""));
   await p.setViewportSize({width:915,height:412});
   await p.reload();
   await p.waitForFunction(async () => {
