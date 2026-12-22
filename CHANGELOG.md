@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.1]
+
+- **Edit Keys** expands the keypad at 13 and 17 keys, up to 20. At capacity, swap keys to make room. Desktop puts active keys on the left. Phone landscape keeps them on the right.
+- Tap **KEY COLORS** to cycle colors or hold it to edit keys. Tap **SETTINGS** for the menu or hold it for the guide unless **USER'S GUIDE** is on the keypad.
+- Hold **LIVE FEED** for Codes or **ROTATE** for a configured Blotter. These replace the ROTATE + SEARCH shortcut and the ROTATE color shortcut. Swap them in Settings. With the dedicated **CODES** key, the swap controls its tap and hold instead. Shortcut labels update as you edit.
+- **Select Talkgroups** hides tags and groups while filtering. System ON/OFF affects only matching talkgroups, while counts and lights still cover the whole system. Reopening clears the filter.
+- **History and Search** let you star text columns for more room. TG Name starts starred. The default History and still Search columns now include Unit Names in place of System. The talkgroup number is labeled TGID. Backups include column priorities.
+- One of 50 messages appears on the TGID line at startup until the first recording plays.
+
 ## [1.4.0]
 
 ### New in v1.4.0

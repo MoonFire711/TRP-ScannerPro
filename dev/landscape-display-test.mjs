@@ -6,6 +6,7 @@ try {
   p.setDefaultTimeout(4500);
   const errors = [];
   p.on("pageerror",e=>errors.push(e.message));
+  await p.addInitScript(() => localStorage.setItem("ts.swapCodesBlotter","true"));
   await p.goto(process.env.URL ?? "http://localhost:8099/");
   await p.evaluate(()=>{localStorage.setItem("ts.fullscreen","false");localStorage.setItem("ts.backlightOff","true");});
   await p.reload();
@@ -30,8 +31,11 @@ try {
   };
   const initial=await p.evaluate(()=>localStorage.getItem("ts.keyStyle"));
   await hold("#orientKey");
+  await p.waitForSelector("#codesPanel");
+  await p.goBack();
+  await p.waitForSelector("#codesPanel",{state:"hidden"});
   const style=await p.evaluate(()=>localStorage.getItem("ts.keyStyle"));
-  assert.notEqual(initial,style);
+  assert.equal(initial,style);
   assert(await p.isVisible(".keys"));
   const back=()=>p.evaluate(()=>history.back());
   const normal=()=>p.waitForSelector("body:not(.lcd-only) .keys");
@@ -125,7 +129,10 @@ try {
   assert(!await p.evaluate(()=>document.body.classList.contains("landscape")));
   await p.waitForFunction(()=>!history.state?.lcdOnly);
   await hold("#orientKey");
-  assert.notEqual(await p.evaluate(()=>localStorage.getItem("ts.keyStyle")),style);
+  await p.waitForSelector("#codesPanel");
+  await p.goBack();
+  await p.waitForSelector("#codesPanel",{state:"hidden"});
+  assert.equal(await p.evaluate(()=>localStorage.getItem("ts.keyStyle")),style);
   assert.deepEqual(errors,[]);
   console.log("PASS LCD sizing, gestures, temporary lighting, popups, Search, Back and portrait shortcut");
 } finally { await browser.close(); }

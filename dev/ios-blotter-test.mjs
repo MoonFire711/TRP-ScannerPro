@@ -11,6 +11,7 @@ const p = await ctx.newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 const pages = []; ctx.on("page", (pg) => pages.push(pg));
 const ok = (name, cond, info = "") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
+await p.addInitScript(() => localStorage.setItem("ts.swapCodesBlotter","true"));
 await p.goto(process.env.URL ?? "http://localhost:8099/");
 await p.evaluate((u) => localStorage.setItem("ts.blotterUrl", JSON.stringify(u)), BLOTTER);
 await p.reload(); await p.waitForTimeout(1000);

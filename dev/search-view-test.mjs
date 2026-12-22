@@ -15,7 +15,7 @@ ok("filters folded on open", await p.$eval("#searchForm", f => f.hidden));
 ok("no count with no filters", await p.$eval("#filterCount", c => c.hidden));
 const row = await p.$eval('#results tr[data-i="0"]', r => [...r.cells].map(c => c.textContent));
 ok("still line: 6 cells, hh:mm", row.length === 6 && /^\d\d:\d\d$/.test(row[2]), row.join(" | "));
-ok("header has no TG", !(await p.$eval(".results thead", t => [...t.querySelectorAll("th")].map(x=>x.textContent))).includes("TG"));
+ok("header has no TGID", !(await p.$eval(".results thead", t => [...t.querySelectorAll("th")].map(x=>x.textContent))).includes("TGID"));
 await p.tap('#results tr[data-i="0"] button.play-btn'); await p.waitForTimeout(1200);
 const strip = await p.$eval('#results tr.now .strip-run span', s => s.textContent);
 ok("playing line: hh:mm:ss, TG then system (1.2.2 order)", /\d\d:\d\d:\d\d/.test(strip) && /  \d+  (metro|county)$/.test(strip.trim()), strip);

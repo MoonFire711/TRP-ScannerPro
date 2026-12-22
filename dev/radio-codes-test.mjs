@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import fs from "node:fs";
-// The Codes screen (ROTATE + SEARCH held together) shows radio-codes.txt from beside index.html, or
+// The Codes screen (hold LIVE FEED) shows radio-codes.txt from beside index.html, or
 // how to add one when it's missing. Run with the mock serving ./trp-scannerpro (APP= points at the
 // app folder otherwise); the test writes and removes its own made-up radio-codes.txt there.
 const APP = process.env.APP ?? new globalThis.URL("../trp-scannerpro/", import.meta.url).pathname;
@@ -14,9 +14,9 @@ let bad = 0; const ok = (n, c, i = "") => { console.log(c ? "PASS" : "FAIL", n, 
 const SHOTS = process.env.SHOTS; const shot = async (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` });
 const ADDR = process.env.URL ?? "http://localhost:8099/";
 await p.goto(ADDR); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(900);
-const ids = { orient: 1, search: 2 };
+const ids = { live: 1 };
 const touch = (acts, type) => p.evaluate(([acts, type, ids]) => { for (const a of acts) { const k = document.querySelector(`[data-act="${a}"]`); const t = new Touch({ identifier: ids[a], target: k, clientX: 1, clientY: 1 }); k.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === "touchstart" ? [t] : [], changedTouches: [t] })); if (type === "touchend") k.click(); } }, [acts, type, ids]);
-const open = async () => { await touch(["orient"], "touchstart"); await p.waitForTimeout(80); await touch(["search"], "touchstart"); await p.waitForTimeout(900); await touch(["orient", "search"], "touchend"); await p.waitForTimeout(600); };
+const open = async () => { await touch(["live"], "touchstart"); await p.waitForTimeout(900); await touch(["live"], "touchend"); await p.waitForTimeout(600); };
 const close = async () => { await p.goBack(); await p.waitForTimeout(400); };
 const look = () => p.evaluate(() => { const panel = document.getElementById("codesPanel"); const body = panel.querySelector(".panel-body"); return { open: !panel.hidden, html: body.innerHTML, text: body.innerText, toc: [...panel.querySelectorAll(".cd-toc a")].map((a) => a.textContent), help: !!body.querySelector(".cd-help"), rows: body.querySelectorAll(".cd-row:not(.cd-head)").length, imgs: panel.querySelectorAll("img, script").length, pwned: !!window.__pwned }; });
 

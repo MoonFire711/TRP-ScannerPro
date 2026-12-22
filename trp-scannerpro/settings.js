@@ -1,18 +1,18 @@
-// TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and BUTTON LAYOUT.
+// TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.4.0-1";
+import { drawResults, search } from "./search.js?v=1.4.1-19";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.4.0-1";
-import { closeSheet, openSheet } from "./lists.js?v=1.4.0-1";
+} from "./layout.js?v=1.4.1-19";
+import { closeSheet, openSheet } from "./lists.js?v=1.4.1-19";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
-  blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, egg, KEY_STYLES, keyStyleOf,
+  blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.4.0-1";
+} from "./app.js?v=1.4.1-19";
 
 // Set when app.js calls the init function below.
 let keysNav, DEFAULT_ORDER;
@@ -52,6 +52,8 @@ const BACKUP_KEYS = {
   maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
+  "cols.history.priority": "array", "cols.still.priority": "array",
+  "cols.desk.history.priority": "array", "cols.desk.still.priority": "array",
   heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",
 };
 const typeOk = (v, t) => {
@@ -64,7 +66,7 @@ const typeOk = (v, t) => {
 };
 
 // Settings > RESET APP (1.1.0): everything this app keeps in the browser goes (every "ts." entry:
-// settings, Select TG choices, avoids, scan lists, alert tones, unit names, the BLOTTER URL, button
+// settings, Select TG choices, avoids, scan lists, alert tones, unit names, the BLOTTER URL, key
 // layout, columns, usage stats), after a box that says so and offers RESET or CANCEL. Then the app
 // starts again as on a first install, on the main screen. The recorder's recordings aren't touched.
 function resetApp() {
@@ -86,9 +88,10 @@ function resetApp() {
   }
   location.replace(location.pathname + location.search); // a fresh start on the main screen
 }
-// ---------- Button Layout ----------
-// Keep all 12 positions, including gaps. Move the original nodes so holds, LEDs
+// ---------- Edit Keys ----------
+// Keep all 12, 16 or 20 positions, including gaps. Move the original nodes so holds, LEDs
 // and shortcuts still belong to the same keys after editing.
+const MAX_KEYS = 20;
 const requiredKeys = new Set(["live", "pause"]);
 const keyEls = () => [...keysNav.querySelectorAll(":scope > .key")];
 const activeOrder = () => keyEls().map(k => k.dataset.act ?? null);
@@ -97,7 +100,7 @@ let layoutEditing = false;
 let favorites, activeName, editingName, draftLayouts, draftActive;
 const DEFAULT = "Default", CUSTOM = "Custom";
 function validOrder(order) {
-  if (!Array.isArray(order) || order.length !== DEFAULT_ORDER.length) return false;
+  if (!Array.isArray(order) || ![12, 16, MAX_KEYS].includes(order.length)) return false;
   const used = order.filter(a => a !== null);
   return new Set(used).size === used.length && used.every(a => buttons.has(a))
     && [...requiredKeys].every(a => used.includes(a));
@@ -154,8 +157,8 @@ function chooseLayout(name) {
 function saveAs() {
   const order = activeOrder();
   for (const [name, saved] of draftLayouts) {
-    if (!saved.every((act, i) => act === order[i])) continue;
-    openSheet("Layout already saved", `<p>These buttons are already arranged this way in “${esc(name)}”.</p>
+    if (saved.length !== order.length || !saved.every((act, i) => act === order[i])) continue;
+    openSheet("Layout already saved", `<p>This key arrangement is already saved as “${esc(name)}”.</p>
       <div class="row-btns"><button class="small-key" data-ok>OK</button></div>`, ev => {
       if (ev.target.closest("[data-ok]")) closeSheet();
     });
@@ -198,7 +201,7 @@ function askForAnotherLayout() {
   // Back or Cancel now discards only edits made after this save.
   beginLayoutDraft();
   chooseLayout(activeName);
-  openSheet("Layout saved", `<p>“${esc(activeName)}” is saved. Would you like to create another button layout?</p>
+  openSheet("Layout saved", `<p>“${esc(activeName)}” is saved. Would you like to create another key layout?</p>
     <div class="row-btns"><button class="small-key" data-finish>NO</button>
     <button class="small-key" data-more>YES</button></div>`, ev => {
     if (ev.target.closest("[data-more]")) closeSheet();
@@ -208,7 +211,7 @@ function askForAnotherLayout() {
 function deleteLayout() {
   if (editingName === DEFAULT) return;
   const useDefault = editingName === draftActive || editingName === CUSTOM;
-  openSheet("Delete layout?", `<p>Tap SAVE in Button Layout to delete “${esc(editingName)}”.${useDefault ? " The keypad will return to Default." : ""}</p>
+  openSheet("Delete layout?", `<p>Tap SAVE in Edit Keys to delete “${esc(editingName)}”.${useDefault ? " The keypad will return to Default." : ""}</p>
     <div class="row-btns"><button class="small-key" data-cancel>CANCEL</button>
     <button class="small-key danger" data-delete>DELETE</button></div>`, ev => {
     if (ev.target.closest("[data-delete]")) {
@@ -223,16 +226,20 @@ function gap() {
   const el = document.createElement("button");
   el.type = "button";
   el.className = "key empty-slot";
-  el.setAttribute("aria-label", "Empty button position");
+  el.setAttribute("aria-label", "Empty key position");
   return el;
 }
 function applyKeyOrder(order) {
   for (const empty of keysNav.querySelectorAll(".empty-slot")) empty.remove();
   for (const act of order) keysNav.append(act ? buttons.get(act) : gap());
   for (const [act, key] of buttons) if (!order.includes(act)) extraKeys.insertBefore(key, $("emptyTarget"));
-  sizeExtras();
+  sizeKeyGrids();
 }
-function sizeExtras() {
+function sizeKeyGrids() {
+  keysNav.classList.toggle("wide-keys", keysNav.childElementCount > 12);
+  keysNav.classList.toggle("five-rows", keysNav.childElementCount === MAX_KEYS);
+  $("addTarget").hidden = keysNav.childElementCount === MAX_KEYS && !keysNav.querySelector(".empty-slot");
+  refreshKeyShortcuts();
   const n = extraKeys.childElementCount;
   extraKeys.style.setProperty("--rows", Math.ceil(n / 3));
   extraKeys.style.setProperty("--wide-rows", Math.ceil(n / 4));
@@ -244,9 +251,13 @@ function beginLayoutDraft() {
   draftActive = activeName;
 }
 function startLayout() {
-  beep();
-  $("menuPanel").hidden = true;
-  history.replaceState({ panel: "layout" }, "");
+  if (layoutEditing) return;
+  // Direct entry from KEY COLORS needs its own Back entry. Replace an open panel as usual.
+  for (const id of panels) $(id).hidden = true;
+  if (history.state?.panel) history.replaceState({ panel: "layout" }, "");
+  else history.pushState({ panel: "layout" }, "");
+  dockSearch();
+  suppressClick = true; // the opening hold must not select the key on release
   beginLayoutDraft();
   editingName = activeName;
   fillLayouts($("layoutChoice"), editingName);
@@ -290,7 +301,7 @@ function endLayout(save) {
   if (!layoutEditing) return;
   dropDrag(false);
   selectKey(null);
-  if (save) toast("Button layout saved");
+  if (save) toast("Key layout saved");
   else applyKeyOrder(layoutBefore);
   layoutEditing = false;
   $("app").inert = false;
@@ -302,15 +313,32 @@ function endLayout(save) {
 }
 function inUse(k) { return k.parentElement === keysNav; }
 function exchange(a, b) {
-  if (!a || !b || a === b || !a.dataset.act || (!inUse(a) && !inUse(b))) return;
+  if (!a || !b || a === b || !a.dataset.act) return;
+  if (b === $("addTarget")) {
+    if (inUse(a)) return;
+    // Fill a gap first. Only grow when all current positions are occupied.
+    b = keysNav.querySelector(".empty-slot");
+    if (!b) {
+      if (keysNav.childElementCount >= MAX_KEYS) return;
+      b = gap();
+      keysNav.append(b, gap(), gap(), gap());
+    }
+  }
+  if (!inUse(a) && !inUse(b)) return;
   if (inUse(a) !== inUse(b) && requiredKeys.has((inUse(a) ? a : b).dataset.act)) {
-    toast("This button must stay on the keypad");
+    toast("This key must stay on the keypad");
     beep(false);
     return;
   }
   if (b === $("emptyTarget")) {
     a.replaceWith(gap());
     extraKeys.insertBefore(a, b);
+    // Retire only empty trailing rows. Never pack away gaps between buttons.
+    while (keysNav.childElementCount > 12) {
+      const tail = keyEls().slice(-4);
+      if (tail.some(k => k.dataset.act)) break;
+      for (const slot of tail) slot.remove();
+    }
   } else if (!b.dataset.act && !inUse(a)) {
     b.replaceWith(a);
   } else {
@@ -319,7 +347,7 @@ function exchange(a, b) {
     b.replaceWith(a);
     mark.replaceWith(b);
   }
-  sizeExtras();
+  sizeKeyGrids();
   navigator.vibrate?.(15);
 }
 let selectedKey, defaultHint, suppressClick = false;
@@ -330,10 +358,22 @@ function selectKey(key) {
   selectedKey?.classList.add("selected");
   selectedKey?.setAttribute("aria-pressed", "true");
   editor.querySelector(".layout-hint").textContent = key
-    ? "Tap a destination or tap again to cancel." : defaultHint;
+    ? (inUse(key) ? "Tap a destination or tap again to cancel." : $("addTarget").hidden
+      ? "Keypad full. Tap a key to replace it." : "Tap + Add or choose a spot to replace.")
+    : defaultHint;
 }
 function tapKey(key) {
   if (!key) return;
+  if (key === $("addTarget")) {
+    if (!selectedKey || inUse(selectedKey)) {
+      toast("Choose a key from Additional Keys first");
+      return;
+    }
+    const source = selectedKey;
+    selectKey(null);
+    exchange(source, key);
+    return;
+  }
   if (!selectedKey || key === selectedKey || (!inUse(key) && !inUse(selectedKey))) {
     selectKey(key !== selectedKey && key.dataset.act ? key : null);
     return;
@@ -375,7 +415,7 @@ function dragMove(cx, cy) {
     return;
   }
   drag.ghost.style.transform = `translate(${cx-drag.startX}px,${cy-drag.startY}px) scale(1.05)`;
-  const hit = document.elementFromPoint(cx, cy)?.closest(".key, #emptyTarget");
+  const hit = document.elementFromPoint(cx, cy)?.closest(".key, #emptyTarget, #addTarget");
   const over = hit && hit !== drag.key && editor.contains(hit) ? hit : null;
   if (over === drag.over) return;
   drag.over?.classList.remove("swap-target");
@@ -405,7 +445,7 @@ function dropDrag(swap = true) {
 }
 // Touch uses touch events: Firefox on Android cancels the pointer at its own long-press point,
 // but the touch carries on. A mouse or pen uses pointer events.
-const inBar = (ev) => !!ev.target.closest?.("#layoutBar");
+const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar");
 
 const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
@@ -545,7 +585,7 @@ function initBackup() {
     beep();
     openSheet(
       "Reset the app?",
-      `<p class="sub">Everything you've set in this app on this ${IS_PHONE ? "phone" : "device"} goes back to the way it was when first installed: all settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, the button layout, the columns and the usage stats. This can't be undone, so tap BACKUP SETTINGS first if you may want them back. The recordings on the recorder aren't touched. The app restarts.</p><div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key danger" data-reset>RESET</button></div>`,
+      `<p class="sub">Everything you've set in this app on this ${IS_PHONE ? "phone" : "device"} goes back to the way it was when first installed: all settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, the key layout, the columns and the usage stats. This can't be undone, so tap BACKUP SETTINGS first if you may want them back. The recordings on the recorder aren't touched. The app restarts.</p><div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key danger" data-reset>RESET</button></div>`,
       (ev) => {
         if (ev.target.closest("[data-cancel]")) {
           beep();
@@ -570,7 +610,7 @@ function initButtonLayout() {
   for (const act of requiredKeys) {
     const button = buttons.get(act);
     button.classList.add("required-key");
-    button.setAttribute("aria-description", "Required button. Can be moved within the keypad.");
+    button.setAttribute("aria-description", "Required key. Can be moved within the keypad.");
   }
   loadLayouts();
   $("quickLayout").onchange = e => {
@@ -582,7 +622,7 @@ function initButtonLayout() {
   $("layoutSaveAs").onclick = saveAs;
   $("layoutRename").onclick = () => nameLayout(true);
   $("layoutDelete").onclick = deleteLayout;
-  $("layoutBtn").onclick = startLayout;
+  $("layoutBtn").onclick = () => { beep(); startLayout(); };
   $("layoutSave").onclick = () => (beep(true), saveLayout());
   $("layoutCancel").onclick = () => (beep(), endLayout(false));
   $("layoutDefault").onclick = () => {
@@ -592,7 +632,7 @@ function initButtonLayout() {
   for (const type of ["click", "contextmenu"]) {
     editor.addEventListener(type, (ev) => {
       if (!layoutEditing || inBar(ev)) return;
-      if (type === "click" && (!suppressClick || ev.detail === 0)) tapKey(ev.target.closest(".key, #emptyTarget"));
+      if (type === "click" && (!suppressClick || ev.detail === 0)) tapKey(ev.target.closest(".key, #emptyTarget, #addTarget"));
       ev.stopPropagation(); // while editing, the keys do nothing else
       ev.preventDefault();
     }, { capture: true });
@@ -641,7 +681,7 @@ function initButtonLayout() {
       closeEgg(true); // back closes the boot screen / stats, and nothing else
       return;
     }
-    if (layoutEditing) endLayout(false); // back cancels Button Layout
+    if (layoutEditing) endLayout(false); // back cancels Edit Keys
     for (const id of panels) $(id).hidden = true;
     // A double tap can expand the LCD above a docked Search or desktop panel.
     if (document.body.classList.contains("lcd-only") && history.state?.panel) {
@@ -687,5 +727,5 @@ function initButtonLayout() {
 }
 
 export {
-  drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
+  drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
 };

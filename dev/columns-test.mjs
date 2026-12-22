@@ -13,14 +13,14 @@ const openCols = async () => { await p.click("#columnsBtn"); await p.waitForTime
 const closeCols = async () => { await p.click('[data-close="columnsPanel"]'); await p.waitForTimeout(400); };
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(1200);
 await p.tap('[data-act="search"]'); await p.waitForSelector('#results tr[data-i="2"]', { state:"attached", timeout:15000 });
-ok("default headings", (await heads()).join() === "Date,Time,TG Name,System,Dur", (await heads()).join());
+ok("default headings", (await heads()).join() === "Date,Time,TG Name,Unit names,Dur", (await heads()).join());
 await openCols();
 ok("COLUMNS opens over Search", !(await p.$eval("#columnsPanel", x => x.hidden)) && await p.$eval("#searchPanel", x => x.hidden));
 for (const list of ["still","strip"]) {
   const ids = await p.$$eval("#"+list+"Cols .col-row", rows => rows.map(r=>r.dataset.id).join());
-  ok(list+" column order", ids === "date,time,name,system,len,unitNames,units,site,type,tg,desc,tag,group,signal,freq,flags,timeSec", ids);
+  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,tg,desc,tag,group,signal,freq,flags,timeSec", ids);
 }
-ok("still defaults", (await ticked("still")).join() === "date,time,name,system,len");
+ok("still defaults", (await ticked("still")).join() === "date,time,name,unitNames,len");
 ok("strip defaults", (await ticked("strip")).join() === "date,time,name,system,len,unitNames");
 ok("still count 5 of 5", (await p.textContent("#stillCount")) === "5 of 5");
 ok("6th still field disabled", await p.$eval(row("still","tg") + " input", i => i.disabled));
@@ -29,7 +29,7 @@ ok("NORMAL speed selected", await p.$eval('[data-speed="normal"]', k => k.classL
 await p.click(row("still","date") + " input");
 await p.click(row("still","tg") + " input");
 for (let i = 0; i < 4; i++) await p.click(row("still","tg") + ' [data-move="-1"]');
-ok("still reordered", (await ticked("still")).join() === "tg,time,name,system,len", (await ticked("still")).join());
+ok("still reordered", (await ticked("still")).join() === "tg,time,name,unitNames,len", (await ticked("still")).join());
 ok("top ▲ disabled", await p.$eval(row("still","tg") + ' [data-move="-1"]', x => x.disabled));
 // strip: add frequency and units, move units above system
 await p.click(row("strip","freq") + " input"); await p.click(row("strip","units") + " input");
@@ -38,7 +38,7 @@ ok("strip reordered", (await ticked("strip")).join() === "date,time,name,units,s
 await p.click('[data-speed="fast"]');
 await closeCols();
 ok("✕ returns to Search", !(await p.$eval("#searchPanel", x => x.hidden)) && await p.$eval("#columnsPanel", x => x.hidden));
-ok("new headings", (await heads()).join() === "TG,Time,TG Name,System,Dur", (await heads()).join());
+ok("new headings", (await heads()).join() === "TGID,Time,TG Name,Unit names,Dur", (await heads()).join());
 const cells = await p.$eval('#results tr[data-i="0"]', r => [...r.cells].slice(1).map(c => c.textContent));
 ok("still cells follow", /^\d+$/.test(cells[0]) && /^\d\d:\d\d$/.test(cells[1]), cells.join(" | "));
 await p.tap('#results tr[data-i="0"] button.play-btn'); await p.waitForTimeout(1200);
@@ -50,14 +50,14 @@ await p.tap('#results tr.now button.play-btn'); await p.waitForTimeout(300);
 // saved across a reload
 await p.reload(); await p.waitForTimeout(1200);
 await p.tap('[data-act="search"]'); await p.waitForSelector('#results tr[data-i="2"]', { state:"attached", timeout:15000 });
-ok("kept after reload", (await heads()).join() === "TG,Time,TG Name,System,Dur", (await heads()).join());
+ok("kept after reload", (await heads()).join() === "TGID,Time,TG Name,Unit names,Dur", (await heads()).join());
 await openCols();
 ok("FAST kept", await p.$eval('[data-speed="fast"]', k => k.classList.contains("sel")));
 await p.goBack(); await p.waitForTimeout(400);
 ok("back returns to Search", !(await p.$eval("#searchPanel", x => x.hidden)) && await p.$eval("#columnsPanel", x => x.hidden));
 await openCols();
 await p.click('[data-col-defaults="still"]'); await p.click('[data-col-defaults="strip"]'); await p.click('[data-speed="normal"]');
-ok("DEFAULTS restore", (await ticked("still")).join() === "date,time,name,system,len" && (await ticked("strip")).join() === "date,time,name,system,len,unitNames");
+ok("DEFAULTS restore", (await ticked("still")).join() === "date,time,name,unitNames,len" && (await ticked("strip")).join() === "date,time,name,system,len,unitNames");
 ok("a line keeps one field", await (async () => { for (const id of ["date","time","len","system","name"]) await p.click(row("strip",id) + " input"); return (await ticked("strip")).join() === "unitNames" && await p.$eval(row("strip","unitNames") + " input", i => i.disabled); })());
 await p.click('[data-col-defaults="strip"]');
 ok("defaults leave nothing saved", await p.evaluate(() => localStorage.getItem("ts.cols.still") === null && localStorage.getItem("ts.cols.strip") === null));

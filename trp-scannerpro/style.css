@@ -107,7 +107,8 @@ button { font: inherit; color: inherit; }
 .lcd-named > button:enabled { cursor: pointer; }
 .lcd-named > button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 .tgname { font-size: 28px; font-weight: 800; line-height: 1.15; }
-.lcd-ids { gap: 0; }
+.lcd-ids { gap: 0; container-type: inline-size; }
+#startupMessage { flex: 0 0 100%; text-align: center; font-size: min(14px, 5.4cqw); }
 .lcd-ids, .lcd-freq { font-size: 14px; }
 .unitname { font-size: 15px; font-weight: 700; }
 .lcd-row .display-id { flex: none; margin-left: auto; padding-left: 8px; }
@@ -287,6 +288,12 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .sys-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; margin: 0 -2px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(180deg, #4a515b, #3a4049); border: 1px solid #5c646f; box-shadow: 0 4px 10px rgba(0,0,0,.55); }
 .sys-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #bfe0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sys-head h3 small { display: block; font-size: 10px; color: #c4c9d0; letter-spacing: .04em; text-transform: none; font-weight: 600; }
+.sys-results { font-size: 12px; font-weight: 600; color: #fff; text-align: center; }
+@media (max-width: 420px) {
+  .sys-head:has(.sys-results) { gap: 5px; padding-inline: 6px; }
+  .sys-results { flex: none; width: 48px; font-size: 11px; }
+  .sys-results ~ .small-key { padding-inline: 10px; }
+}
 .sys-led { flex: none; width: 14px; height: 14px; border-radius: 50%; }
 .sys-led.on { background: var(--led-green); box-shadow: 0 0 8px var(--led-green); }
 .sys-led.some { background: #ffd21f; box-shadow: 0 0 8px #ffd21f; }
@@ -358,6 +365,10 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .results { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
 .results th { text-align: left; color: #8b9099; font-weight: 600; padding: 4px; position: sticky; top: 0; background: #121417; z-index: 3; } /* above the playing line's moving strip */
 .results td { padding: 6px 4px; border-top: 1px solid #23262b; white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.results.weighted { table-layout: fixed; }
+.results.weighted td { max-width: none; }
+.results.weighted tr > :not(:first-child):not(.strip-cell) { padding-inline: 6px; }
+.weighted th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .results tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
 .results tr[data-i] { cursor: pointer; }
 .results td.strip-cell { position: relative; max-width: none; padding: 6px 0; }
@@ -468,7 +479,7 @@ a.small-key { display: inline-block; color: inherit; text-decoration: none; }
 .guide .sw.green { background: var(--led-green); box-shadow: 0 0 5px var(--led-green); }
 .guide .sw.yellow { background: #ffd21f; box-shadow: 0 0 5px #ffd21f; }
 
-/* Button Layout uses the live key nodes with the scanner dimmed behind them. */
+/* Edit Keys uses the live key nodes with the scanner dimmed behind them. */
 #app .empty-slot { visibility: hidden; pointer-events: none; }
 body.layout-edit #app { filter: grayscale(1); opacity: .22; }
 #layoutEditor {
@@ -536,8 +547,12 @@ body:is(.landscape,.desktop) #layoutEditor {
   grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 100%; column-gap: 0;
 }
 body:is(.landscape,.desktop) #layoutEditor section { width: 100%; align-items: center; }
-body:is(.landscape,.desktop) #layoutEditor #extraPanel { border: 0; border-right: 2px dashed #747e8a; padding: 0 14px 0 0; }
-body:is(.landscape,.desktop) #layoutEditor #activePanel { padding: 0 0 0 14px; }
+body.desktop #layoutEditor #activePanel,
+body.landscape #layoutEditor #extraPanel {
+  order: -1; border: 0; border-right: 2px dashed #747e8a; padding: 0 14px 0 0;
+}
+body.desktop #layoutEditor #extraPanel,
+body.landscape #layoutEditor #activePanel { border: 0; padding: 0 0 0 14px; }
 #layoutEditor :is(.keys,#extraKeys,.layout-bar) { max-width: 404px; }
 @media (max-height: 745px), (max-width: 380px) {
   #layoutEditor section { gap: 10px; }
@@ -598,6 +613,12 @@ body:is(.landscape,.desktop) #layoutEditor #activePanel { padding: 0 0 0 14px; }
 .col-row input { width: 20px; height: 20px; flex: none; accent-color: #ffb347; }
 .col-row:not(.on) label { color: #8b9099; }
 .col-row input:disabled + span { opacity: .55; }
+.col-star {
+  flex: none; width: 36px; height: 36px; border: 0; background: transparent;
+  color: #c4c9d0; font-size: 23px; line-height: 1; padding: 0; cursor: pointer;
+}
+.col-star[aria-pressed="true"] { color: #ffbf52; }
+.col-row:has(.col-star) label span { white-space: normal; }
 .col-row .arrow { flex: none; width: 40px; height: 34px; padding: 0; color: #e8e8e8; font-size: 12px; }
 .col-row .arrow:disabled { opacity: .25; cursor: default; }
 .col-row .arrow:disabled:active { transform: none; box-shadow: 0 3px 0 #0c0d0f, inset 0 1px 1px rgba(255,255,255,.25); }
@@ -934,4 +955,71 @@ body:not(.desktop) #app { overflow-y: auto; }
   body:not(.landscape):not(.desktop) .history-wrap { min-height: 60px; }
   body:not(.landscape):not(.desktop) .keys { row-gap: 16px; column-gap: 14px; }
   body:not(.landscape):not(.desktop) .key { font-size: 11px; }
+}
+
+/* A full 12- or 16-position grid grows when an additional key is dropped on + Add. */
+.layout-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+#addTarget {
+  flex: none; padding: 6px 12px; border: 2px dotted #8cb7dc; border-radius: 10px;
+  color: #c6e5ff; font-size: 13px; font-weight: 800; background: #152333; cursor: pointer;
+}
+#layoutEditor #activePanel .keys.wide-keys, #app .keys.wide-keys {
+  grid-template-columns: repeat(4,minmax(0,1fr)); column-gap: 10px; padding-inline: 0;
+}
+#layoutEditor #activePanel .keys.five-rows { grid-template-rows: repeat(5,minmax(0,1fr)); }
+#layoutEditor #activePanel .keys.wide-keys .key, #app .keys.wide-keys .key {
+  min-width: 0; font-size: 11px; letter-spacing: .01em; padding-inline: 1px;
+}
+#layoutEditor #activePanel .keys.wide-keys .key:has(.hold:not([hidden])),
+#app .keys.wide-keys .key:has(.hold:not([hidden])) { padding-bottom: 8px; }
+#layoutEditor #activePanel .keys.wide-keys small.hold, #app .keys.wide-keys small.hold {
+  bottom: 4px; font-size: 9px; letter-spacing: 0;
+}
+#app .keys.five-rows { row-gap: 15px; }
+#app .keys.five-rows .key { height: clamp(40px, 5.5vh, 50px); }
+body.desktop #app .keys.five-rows .key { height: 48px; }
+body.landscape #app .keys.five-rows .key { height: clamp(32px, calc((var(--app-h, 100dvh) - 146px) / 5), 48px); }
+#layoutEditor #activePanel .keys.five-rows { row-gap: 14px; }
+:is(#app,#layoutEditor) .keys.five-rows .led { height: 5px; top: -11px; }
+body:not(.landscape,.desktop) #layoutEditor:has(.wide-keys) {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.8fr);
+}
+@media (max-width: 380px), (orientation: landscape) and (max-width: 800px), (max-height: 400px) {
+  #layoutEditor #activePanel .keys.wide-keys, #app .keys.wide-keys { column-gap: 7px; }
+  #layoutEditor #activePanel .keys.wide-keys .key, #app .keys.wide-keys .key { font-size: 9px; letter-spacing: 0; }
+  #layoutEditor #activePanel .keys.wide-keys small.hold, #app .keys.wide-keys small.hold { bottom: 3px; font-size: 8px; }
+  #layoutEditor #activePanel .keys.wide-keys [data-act="replay"], #app .keys.wide-keys [data-act="replay"] { font-size: 8px; }
+  #addTarget { font-size: 11px; padding: 4px 8px; }
+}
+#app .keys.wide-keys #orientLabel, #layoutEditor #activePanel .wide-keys #orientLabel { font-size: 8px; letter-spacing: 0; }
+@media (max-height: 675px) and (orientation: portrait) {
+  #app:has(.wide-keys) { row-gap: 6px; }
+  #app .keys.wide-keys { row-gap: 13px; }
+  #app .keys.wide-keys .key { height: clamp(36px, calc((var(--app-h) - 430px) / 4), 50px); }
+  #app .keys.five-rows .key { height: clamp(31px, calc((var(--app-h) - 440px) / 5), 40px); }
+  #app .keys.wide-keys .led { top: -10px; height: 4px; }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  body:not(.lcd-only) #app:has(.wide-keys) .lcd { zoom: .89; }
+}
+@media (max-height: 360px) {
+  #layoutEditor #activePanel .keys.five-rows { row-gap: 11px; }
+  #layoutEditor #activePanel .keys.five-rows .led { height: 4px; top: -9px; }
+  #layoutEditor #activePanel .keys.five-rows small.hold { bottom: 1px; }
+  #layoutEditor #activePanel .keys.five-rows .key { line-height: 1; }
+}
+@media (max-width: 620px) and (orientation: landscape) {
+  body.landscape #app:has(.wide-keys) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #layoutEditor #activePanel .keys.wide-keys .key, #app .keys.wide-keys .key { font-size: 8px; }
+  #layoutEditor #activePanel .keys.wide-keys small.hold, #app .keys.wide-keys small.hold { font-size: 7px; }
+}
+
+/* Stack the shortcut below the orientation even on five-row keypads. */
+:is(#app,#layoutEditor) #orientKey:has(#orientHint:not([hidden])) {
+  padding-block: 0;
+  line-height: 1;
+}
+#orientKey #orientHint { position: static; margin-top: 4px; }
+@media (max-height: 400px), (max-width: 380px) {
+  #orientKey #orientHint { margin-top: 2px; }
 }

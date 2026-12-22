@@ -97,8 +97,8 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#menuBtn");
   await p.selectOption("#keyStyleOpt","cyan");
   await p.tap("#layoutBtn");
-  await p.tap('[data-act="speedUp"]');
-  await p.tap('[data-act="volUp"]');
+  await p.tap('[data-act="keyColors"]');
+  await p.tap("#addTarget");
   await p.tap('[data-act="speedDown"]');
   await p.waitForSelector('#extraKeys .selected');
   await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});

@@ -150,7 +150,7 @@ try {
   await p.tap("#menuBtn");
   await p.fill("#blotterUrl","https://blotter.example.test/test");
   await p.locator("#blotterUrl").blur();
-  await p.check("#swapCodesBlotter");
+  await p.uncheck("#swapCodesBlotter");
   await close("menuPanel");
   assert(await p.isVisible("#codesHint"));
   const [tab]=await Promise.all([p.context().waitForEvent("page"),hold("codes")]);

@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 // nothing on a tap or a hold, and gives the low error beep (silent at volume 0); only holding PAUSE
 // again unlocks. KEYS LOCKED shows on the display (day, Night, backlight off), the hint under PAUSE
 // reads Unlock Keys, and the lock is kept after a restart. Settings and a double-tapped history
-// line still work, and so does Button Layout.
+// line still work, and so does Edit Keys.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage();
 await p.addInitScript(() => {
@@ -98,12 +98,12 @@ await p.tap('[data-act="skip"]'); await p.waitForTimeout(300);
 ok("volume 0: no locked beep", (await beeps()).length === 0);
 await p.evaluate(() => localStorage.setItem("ts.vol", "15")); await p.reload(); await p.waitForTimeout(700);
 
-// Button Layout still works while locked, and the lock comes back after it.
+// Edit Keys still works while locked, and the lock comes back after it.
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 await p.click("#layoutBtn"); await p.waitForTimeout(400);
-ok("Button Layout opens while locked", await p.evaluate(() => document.body.classList.contains("layout-edit")));
+ok("Edit Keys opens while locked", await p.evaluate(() => document.body.classList.contains("layout-edit")));
 await p.click("#layoutCancel"); await p.waitForTimeout(400);
-ok("lock still on after Button Layout", /KEYS LOCKED/.test((await st()).flags));
+ok("lock still on after Edit Keys", /KEYS LOCKED/.test((await st()).flags));
 
 // Unlock: PAUSE held. Its release doesn't pause, and the keys work again.
 await p.tap('[data-act="live"]'); await p.waitForTimeout(300); await beeps();

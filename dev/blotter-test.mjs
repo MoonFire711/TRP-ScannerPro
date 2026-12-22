@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-// Settings > BLOTTER URL: the field sits between BUTTON LAYOUT and USER'S GUIDE; only http(s)
+// Settings > BLOTTER URL: the field sits between EDIT KEYS and USER'S GUIDE; only http(s)
 // addresses are kept (in this browser only); with one set, LIVE FEED shows "Blotter" in every key
 // style and holding it (mouse or touch) opens the page in a new tab with no opener or referrer.
 // A tap on LIVE FEED still turns the live feed on and off; with no address there's no hint or hold.
@@ -12,6 +12,7 @@ const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 const opened = []; ctx.on("page", (pg) => opened.push(pg));
 const ok = (name, cond, info = "") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
 const url = process.env.URL ?? "http://localhost:8099/";
+await p.addInitScript(() => localStorage.setItem("ts.swapCodesBlotter","true"));
 await p.goto(url); await p.waitForTimeout(800);
 const live = '[data-act="live"]';
 const liveOn = () => p.evaluate(() => /\bon\b/.test(document.querySelector('[data-act="live"] .led').className.replace(/^led/, "")));
@@ -36,7 +37,7 @@ const setField = async (v) => {
 // No address: no hint, and a hold works like a tap, as before.
 ok("no address: no Blotter hint", !(await hint()));
 const order = await p.$$eval("#menuPanel :is(#layoutBtn, #maxAge, #sleepMinutes, #blotterUrl, #guideBtn)", els => els.map(e => e.id));
-ok("queue age and sleep timer between Button Layout and Blotter URL", order.join() === "layoutBtn,maxAge,sleepMinutes,blotterUrl,guideBtn", order.join());
+ok("queue age and sleep timer between Edit Keys and Blotter URL", order.join() === "layoutBtn,maxAge,sleepMinutes,blotterUrl,guideBtn", order.join());
 let before = await liveOn(); await hold(); let after = await liveOn();
 ok("no address: holding LIVE FEED toggles it like a tap", before !== after && opened.length === 0, `${before}->${after}`);
 await p.tap(live); await p.waitForTimeout(300);

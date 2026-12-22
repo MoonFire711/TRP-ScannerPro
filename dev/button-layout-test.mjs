@@ -1,5 +1,5 @@
 import { chromium } from "playwright"; // npm install playwright
-// Settings > BUTTON LAYOUT: hold-and-drag keys, hover 1 s to swap, drop to swap, SAVE keeps it
+// Settings > EDIT KEYS: hold-and-drag keys, hover 1 s to swap, drop to swap, SAVE keeps it
 // (after a reload too), CANCEL and back put it back, DEFAULT slides back; moved keys still work.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 });

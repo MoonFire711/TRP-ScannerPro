@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.4.0-1">
+<link rel="stylesheet" href="style.css?v=1.4.1-19">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -51,6 +51,7 @@
       <div class="lcd-row lcd-named"><span id="tgflag" class="lcd-flag tgflag" hidden></span><button type="button" id="tgname" class="tgname" title="Edit talkgroup name, alert tone, flag and backlight" disabled>TALKGROUP</button></div>
       <div id="descRow" class="lcd-row lcd-desc"><span id="tgdesc" class="tgdesc"></span></div>
       <div class="lcd-row lcd-ids">
+        <span id="startupMessage"></span>
         <span id="descNext" class="tgdesc"></span>
         <span id="signalLine" hidden>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
@@ -58,7 +59,7 @@
           </svg>
           <span id="signalNames"></span><span id="signalMore"></span>
         </span>
-        <span class="display-id">TGID <b id="tgid">0</b></span>
+        <span id="tgidLine" class="display-id" hidden>TGID <b id="tgid">0</b></span>
       </div>
       <div class="lcd-row lcd-named lcd-unit-id">
         <span id="unitflag" class="lcd-flag unitflag" hidden></span><button type="button" id="unitname" class="unitname" title="Edit unit name, alert tone and flag" disabled></button>
@@ -81,14 +82,14 @@
 
     <div class="history-wrap">
       <table class="history">
-        <thead id="historyHead"><tr><th class="c-date">Date</th><th class="c-time">Time</th><th class="c-name">TG Name</th><th class="c-system">System</th><th class="c-len">Dur</th></tr></thead>
+        <thead id="historyHead"><tr><th class="c-date">Date</th><th class="c-time">Time</th><th class="c-name">TG Name</th><th class="c-unitNames">Unit names</th><th class="c-len">Dur</th></tr></thead>
         <tbody id="history"></tbody>
       </table>
     </div>
   </section>
 
   <nav class="keys">
-    <button class="key" data-act="live"><i class="led"></i>LIVE FEED<small id="blotterHint" class="hold" hidden>Blotter</small></button>
+    <button class="key" data-act="live"><i class="led"></i>LIVE FEED<small id="blotterHint" class="hold">Codes</small></button>
     <button class="key" data-act="holdSys"><i class="led"></i>HOLD SYS<small class="hold">Backlight</small></button>
     <button class="key" data-act="holdTg"><i class="led"></i>HOLD TG<small class="hold">Day / Night</small></button>
     <button class="key" data-act="pause"><i class="led"></i>PAUSE<small id="lockHint" class="hold">Lock Keys</small></button>
@@ -97,29 +98,31 @@
     <button class="key" data-act="replay">REPLAY LAST<small class="hold">hold +10</small></button>
     <button class="key" data-act="skip">SKIP NEXT<small class="hold">hold +5</small></button>
     <button class="key" data-act="volUp">VOL +</button>
-    <button class="key" data-act="orient" id="orientKey">ROTATE<small id="orientLabel">PORTRAIT</small></button>
+    <button class="key" data-act="orient" id="orientKey">ROTATE<small id="orientLabel">PORTRAIT</small><small class="hold" id="orientHint" hidden>Blotter</small></button>
     <button class="key" data-act="search">SEARCH<small class="hold">Reboot</small></button>
     <button class="key" data-act="volDown">VOL −</button>
   </nav>
   <div id="deskSplit" class="desk-split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Size of the display and keys" title="Drag to make the display and keys larger or smaller. Double-click for the automatic size."></div>
 </div>
 
-<div id="layoutEditor" role="dialog" aria-label="Button Layout" aria-modal="true" hidden>
+<div id="layoutEditor" role="dialog" aria-label="Edit Keys" aria-modal="true" hidden>
   <section id="extraPanel">
-    <h2>Additional Buttons</h2>
+    <h2>Additional Keys</h2>
     <div id="extraKeys">
       <button class="key" data-act="speedUp">SPD +</button>
       <button class="key" data-act="speedDown">SPD −</button>
-      <button class="key" data-act="codes">CODES<small class="hold" id="codesHint" hidden>Blotter</small></button>
+      <button class="key" data-act="codes"><span id="codesLabel">CODES</span><small class="hold" id="codesHint" hidden>Blotter</small></button>
       <button class="key" data-act="signals">SIGNALS</button>
       <button class="key" data-act="units">EDIT UNITS</button>
-      <button class="key" data-act="guide">GUIDE</button>
+      <button class="key" data-act="guide">USER'S GUIDE</button>
       <button class="key" data-act="keyBeep">KEY BEEP<small class="hold">Alert Tones</small></button>
       <button class="key" data-act="dayNight">DAY/NIGHT<small class="hold">Backlight</small></button>
-      <button id="emptyTarget" type="button" class="empty-slot" aria-label="Remove a button from the keypad">Remove</button>
+      <button class="key" data-act="keyColors">KEY COLORS<small class="hold">Edit Keys</small></button>
+      <button class="key" data-act="settings">SETTINGS<small class="hold" hidden>User's Guide</small></button>
+      <button id="emptyTarget" type="button" class="empty-slot" aria-label="Remove a key from the keypad">Remove</button>
     </div>
   </section>
-  <section id="activePanel" aria-label="Active buttons">
+  <section id="activePanel" aria-label="Active keys">
     <div id="layoutBar" class="layout-bar">
       <div class="layout-choices">
         <select id="layoutChoice" aria-label="Edit saved layout"></select>
@@ -130,7 +133,10 @@
       <button type="button" id="layoutSave" class="small-key save">SAVE</button>
       <button type="button" id="layoutSaveAs" class="small-key">SAVE AS</button>
       <button type="button" id="layoutCancel" class="small-key">CANCEL</button>
-      <p class="layout-hint" aria-live="polite">Hold and drag, or tap a button and its destination.</p>
+      <div class="layout-actions">
+        <p class="layout-hint" aria-live="polite">Drag or tap a key, then its destination.</p>
+        <button type="button" id="addTarget" aria-label="Add to keypad">+ Add</button>
+      </div>
     </div>
   </section>
 </div>
@@ -195,7 +201,7 @@
   </form>
   <div class="panel-body">
     <table class="results">
-      <thead id="resultsHead"><tr><th></th><th>Date</th><th>Time</th><th>TG Name</th><th>System</th><th>Dur</th></tr></thead>
+      <thead id="resultsHead"><tr><th></th><th>Date</th><th>Time</th><th>TG Name</th><th>Unit names</th><th>Dur</th></tr></thead>
       <tbody id="results"></tbody>
     </table>
     <button id="searchMore" class="small-key more" hidden>LOAD MORE</button>
@@ -217,7 +223,7 @@
     </div>
     <p class="panel-note">How fast the playing line moves.</p>
     <div class="col-head"><h3>Still line <small id="stillCount"></small></h3><button type="button" class="small-key" data-col-defaults="still">DEFAULTS</button></div>
-    <p class="panel-note">Lines that aren't playing. Up to 5 fields on phones and tablets. ▲▼ set the order, left to right.</p>
+    <p class="panel-note">Lines that aren't playing. Up to 5 fields on phones and tablets. ▲▼ set the order. Tap ☆ to give a column more room. Tap ★ to remove priority.</p>
     <ul id="stillCols" class="col-list" data-list="still"></ul>
     <div class="col-head"><h3>Scrolling line</h3><button type="button" class="small-key" data-col-defaults="strip">DEFAULTS</button></div>
     <p class="panel-note">The playing line, which scrolls. ▲▼ set which comes first.</p>
@@ -233,7 +239,7 @@
   </div>
   <div class="panel-body cols">
     <div class="col-head"><h3>History list <small id="historyCount"></small></h3><button type="button" class="small-key" data-col-defaults="history">DEFAULTS</button></div>
-    <p class="panel-note">The list of calls under the display. Up to 5 fields on phones and tablets. ▲▼ set the order, left to right.</p>
+    <p class="panel-note">The list of calls under the display. Up to 5 fields on phones and tablets. ▲▼ set the order. Tap ☆ to give a column more room. Tap ★ to remove priority.</p>
     <ul id="historyCols" class="col-list" data-list="history"></ul>
   </div>
 </div>
@@ -303,7 +309,7 @@
       <button id="unitsBtn" class="small-key guide-btn">UNIT NAMES/FLAGS</button>
       <button id="signalsBtn" class="small-key guide-btn">SIGNALS</button>
       <button id="historyColsBtn" class="small-key guide-btn">HISTORY COLUMNS</button>
-      <button id="layoutBtn" class="small-key guide-btn">BUTTON LAYOUT</button>
+      <button id="layoutBtn" class="small-key guide-btn">EDIT KEYS</button>
       <label id="quickLayoutRow" hidden>Active layout <select id="quickLayout"></select></label>
     </div>
     <label>Maximum queue age <select id="maxAge"><option value="0">Unlimited</option><option value="600">10 minutes</option><option value="300">5 minutes</option><option value="180">3 minutes</option><option value="60">1 minute</option></select></label>
@@ -320,7 +326,7 @@
       <div class="blotter-row">
         <label for="blotterUrl">BLOTTER URL</label>
         <input id="blotterUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" aria-describedby="blotterNote">
-        <p id="blotterNote" class="panel-note">Hold LIVE FEED to open this page. Kept in this browser only. Leave empty to turn it off.</p>
+        <p id="blotterNote" class="panel-note">Hold ROTATE to open this page. Hold LIVE FEED for Codes. Kept in this browser only. Leave empty to turn it off.</p>
       </div>
       <label style="margin:0"><input type="checkbox" id="swapCodesBlotter"> Swap Codes and Blotter shortcuts</label>
       <button id="guideBtn" class="small-key guide-btn">USER'S GUIDE</button>
@@ -337,26 +343,27 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.4.0</h2>
+    <h2>User's Guide v1.4.1</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-layout">Button layout</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
       <li>Your first tap enables audio. On supported Android browsers, it also hides the browser bars if <b>Fullscreen</b> is on.</li>
       <li>Tap <b>LIVE FEED</b> to start hearing new calls as they're recorded.</li>
-      <li>A <b>long press</b> means holding a key for about half a second. Hold <b>ROTATE</b> to cycle through key colors.</li>
+      <li>A <b>long press</b> means holding a key for about half a second. To change key colors, use <b>Settings → Key style</b> or add <b>KEY COLORS</b>.</li>
     </ul>
 
     <h3 id="g-display">Display</h3>
     <ul>
       <li><b>Tap the clock or a blank area once</b> to light the display for seven seconds. This works in every layout, even with <b>Screen backlight off</b> checked, and leaves your settings unchanged.</li>
-      <li>From the top: the clock, recording quality and Q: (all calls waiting, even above 100. Q blinks as queued calls play), the system, the tag with any speed or connection message on the right, the talkgroup name and description, TGID on the right, the unit name on the left with a larger UID below TGID, the frequency (labeled <b>FREQ</b>, or <b>F</b> where the line is too narrow), the talk time, and when the call was recorded.</li>
-      <li>Tap the radio tower, bars or percentage at the top center between the clock and Q to see recording quality for the displayed call. The bars show the recorder's signal-to-noise ratio (SNR). The percentage shows how many digital voice frames decoded cleanly. It matches the clock color in every display mode. Tap it to see the voice quality rating. Empty bars mean SNR is unavailable. A dash means no clean voice measurement, including on analog calls. These readings belong to the recording, even during replay.</li>
+      <li>Each launch picks one of 50 messages for the TGID line. The first recording replaces it with the talkgroup number.</li>
+      <li>The display shows the system, tag, talkgroup name and description, TGID, unit name and UID, frequency, talk time and recording time. <b>FREQ</b> shortens to <b>F</b> on narrow screens.</li>
+      <li>Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.</li>
       <li>The time to the left of <b>Q</b> is the age of the oldest waiting recording, measured from when it finished. Tap <b>Q</b> on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. Totals include calls beyond the first 100. The scanner skips recordings that are no longer available and displays a notice.</li>
       <li><b>CATCH UP</b> ends replay or Search playback and resumes the queue at your selected speed.</li>
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
@@ -386,7 +393,7 @@
 
     <h3 id="g-history">History</h3>
     <ul>
-      <li>History lists the last 100 calls you heard, newest first. To add <b>Signal</b>, open <b>Settings → HISTORY COLUMNS</b>. Untick another field first if all five slots are full.</li>
+      <li>History lists the last 100 calls you heard, newest first. In <b>Settings → HISTORY COLUMNS</b>, tap ☆ to give a text field more space or tick <b>Signal</b> to show signals. On phones and tablets, untick a field first if all five slots are full.</li>
       <li>Colored outlines show each talkgroup’s or signal’s assigned backlight color.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
       <li>Hold a row to open <b>Call Details</b>. Check timing, frequency, patches, talkgroup settings, radio IDs and when each radio keyed up. Below the system details, look for recording quality, radio source and any signals.</li>
@@ -396,42 +403,47 @@
     </ul>
 
     <h3 id="g-keys">Keys</h3>
-    <p>The keys are listed from left to right, one row at a time, in the default layout. Use <b>Settings → BUTTON LAYOUT</b> to rearrange them.</p>
+    <p>The keys are listed from left to right, one row at a time, in the default layout. Use <b>Settings → EDIT KEYS</b> to rearrange them.</p>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd>Tap to toggle Live Feed. Turning it off clears the queue. During Search or replay, tap to resume the oldest waiting call and turn on Live Feed.<br>Hold to open the shortcut printed on the key. With no shortcut, a hold acts like a tap.</dd>
-      <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> toggle automatic lighting during calls. The scanner remembers this setting.</dd>
-      <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> turn Night mode on or off: the backlit display glows red-amber, like an old dispatch-desk scanner, which is easier on the eyes in the dark. The key shows <b>Day / Night</b>, and <b>Night mode</b> in Settings does the same. The choice is remembered.</dd>
-      <dt>PAUSE</dt><dd><b>Tap:</b> pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All keypad buttons still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
+      <dt>LIVE FEED</dt><dd>Tap to toggle Live Feed. Turning it off clears the queue. During Search or replay, tap to resume the oldest waiting call and turn on Live Feed.<br>Hold for Codes, or Blotter if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
+      <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> toggle automatic lighting unless <b>DAY/NIGHT</b> is on the keypad.</dd>
+      <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> toggle Night mode unless <b>DAY/NIGHT</b> is on the keypad.</dd>
+      <dt>PAUSE</dt><dd><b>Tap:</b> pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
       <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.  Multiple talkgroups can be avoided at a time.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
       <dt>SELECT TG</dt><dd><b>Tap:</b> open Select Talkgroups screen to choose which talkgroups play. Choices are remembered.<br><b>Hold:</b> turn every talkgroup back on without opening the Select Talkgroup screen. This also leaves a loaded scan list.</dd>
       <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. LIVE FEED is left as it is: when it's off, playback stops after the newest call.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
       <dt>SKIP NEXT</dt><dd><b>Tap:</b> end the call playing and go to the next one.<br><b>Hold:</b> while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback then carries on from there. With live or queued calls, a hold skips one call, like a tap.</dd>
       <dt>VOL +</dt><dd><b>Tap</b> to raise the volume one step. <b>Hold</b> to keep raising it up to 15 (<b>Vol Max</b>). The app starts at 15. Key beeps follow the volume.</dd>
-      <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT or LANDSCAPE, or AUTO (follows the phone) when browser fullscreen is off and the app is running in a tab. On iPhone, use Control Center.<br><b>Hold:</b> change to the next key color/style.</dd>
+      <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT or LANDSCAPE, or AUTO (follows the phone) when browser fullscreen is off and the app is running in a tab. On iPhone, use Control Center.<br><b>Hold:</b> open Blotter, or <a href="#g-codes">Codes</a> if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
       <dt>SEARCH</dt><dd><b>Tap:</b> open Search Recordings to find and play recorded calls.</dd>
       <dt>VOL −</dt><dd><b>Tap</b> to lower the volume one step. <b>Hold</b> to keep lowering it to 0. The steps sound evenly spaced. The bottom right of the display shows <b>Vol 1</b> through <b>Vol 14</b>, <b>Vol Max</b> at 15 or a blinking <b>MUTE</b> at 0.</dd>
       <dt>⚙</dt><dd><b>Tap:</b> open Settings.</dd>
-      <dt>ROTATE + SEARCH</dt><dd>On a touchscreen, hold both keys together for <a href="#g-codes">Codes</a>, or for Blotter if you swapped the shortcuts in Settings. Unlock the keys first.</dd>
     </dl>
 
-    <h3 id="g-layout">Button layout</h3>
+    <h3 id="g-layout">Edit Keys</h3>
     <ul>
-      <li>Open <b>Settings → BUTTON LAYOUT</b>. Additional Buttons sits above the keypad in portrait and to its left in landscape or on a computer. The two dotted keys, <b>LIVE FEED</b> and <b>PAUSE</b>, must stay on the keypad. You can move them.</li>
-      <li>Hold and drag a key to its destination, or tap it and then tap the destination. A checkmark and solid outline show your selection. Tap it again to cancel. Dropping a new key on an occupied position moves the old key to Additional Buttons.</li>
-      <li>To leave a gap, move a key to the dotted <b>Remove</b> target. Move any available key into the empty position later. To hide the volume keys, remove them individually. The Settings volume slider still works.</li>
+      <li>Open <b>Settings → EDIT KEYS</b>. Once <b>KEY COLORS</b> is on your keypad, hold it to reopen the editor. A short tap cycles key colors.</li>
+      <li><b>Additional Keys</b> appears above the keypad in portrait, to its left in phone landscape and to its right on desktop. <b>LIVE FEED</b> and <b>PAUSE</b> have dots in the corner. You can move them, but they must stay on the keypad.</li>
+      <li>To add a key, drag it to <b>+ Add</b> or tap it and then tap <b>+ Add</b>. A checkmark and outline show your selection. Tap the same key again to cancel.</li>
+      <li><b>+ Add</b> fills the first gap. The keypad expands from 3 × 4 to 4 × 4 at the 13th key and to 4 × 5 at the 17th. At 20 keys, replace an existing key to use another.</li>
+      <li>To swap keys, drag one onto another or tap them in sequence. If you replace an active key with one from Additional Keys, the old key moves there.</li>
+      <li>To leave a gap, move a key to <b>Remove</b>. Empty trailing rows beyond the first 12 positions disappear. To hide the volume keys, remove them individually. The Settings volume slider still works.</li>
       <li>Removing <b>HOLD SYS</b>, <b>HOLD TG</b> or <b>AVOID</b> may leave a filter active. Review the warning and choose <b>CLEAR &amp; SAVE</b> to clear only the affected filters, or cancel to keep them.</li>
       <li><b>SAVE</b> updates the selected layout. Editing Default and saving creates <b>Custom</b> or replaces your previous Custom. Use <b>SAVE AS</b> for a separate favorite. If the same arrangement already exists, the app shows its name.</li>
       <li>After naming a new layout, choose <b>YES</b> to create another or <b>NO</b> to return to the scanner. Switch layouts anytime under <b>Settings → Active layout</b>. Settings backups include your layouts.</li>
       <li>Select a layout to <b>RENAME</b> or <b>DELETE</b> it, then tap <b>SAVE</b>. Deleting Custom or the active layout restores Default. Default is protected. <b>DEFAULT</b> restores the original keys. Saving Default while Custom is active clears Custom.</li>
-      <li><b>CANCEL</b> or Back discards unsaved changes. To keep a long-press shortcut, keep its key on the keypad. The two-key Codes or Blotter shortcut needs both <b>ROTATE</b> and <b>SEARCH</b>.</li>
+      <li><b>CANCEL</b> or Back discards unsaved changes.</li>
     </ul>
-    <p><b>Additional Buttons</b></p>
+    <p><b>Additional Keys</b></p>
     <ul>
+      <li><b>KEY COLORS</b> cycles through seven colors and unlit keys. Hold it for <b>Edit Keys</b>.</li>
+      <li><b>SETTINGS</b> opens the same menu as the gear icon. Hold it for the User’s Guide unless <b>USER'S GUIDE</b> is on the keypad.</li>
+      <li><b>CODES</b> opens Codes on a tap and Blotter on a hold. Check <b>Swap Codes and Blotter shortcuts</b> in Settings to put <b>BLOTTER</b> on top. Tap it for Blotter or hold it for Codes. Without a URL, the key always opens Codes on a tap.</li>
+      <li><b>DAY/NIGHT</b> switches display modes. Hold it to toggle <b>Screen backlight off</b>. It replaces the holds on <b>HOLD TG</b> and <b>HOLD SYS</b>.</li>
+      <li>Adding CODES, DAY/NIGHT or USER'S GUIDE hides the shortcuts it replaces, even in Additional Keys. Moving it back restores those labels immediately.</li>
       <li><b>SPD +</b> and <b>SPD −</b> change playback speed by 0.2× per tap, from 0.6× to 2.0×.</li>
-      <li><b>CODES</b> opens Codes. Hold it to open Blotter in a new tab when a URL is configured. This key keeps the same actions if you swap the other Codes and Blotter shortcuts.</li>
-      <li><b>SIGNALS</b> opens signal settings. <b>EDIT UNITS</b> opens Unit Names/Flags. <b>GUIDE</b> opens this user’s guide.</li>
+      <li><b>SIGNALS</b> opens signal settings. <b>EDIT UNITS</b> opens Unit Names/Flags. <b>USER'S GUIDE</b> opens the guide with one tap.</li>
       <li><b>KEY BEEP</b> toggles key sounds. Hold it to mute or restore alert tones.</li>
-      <li><b>DAY/NIGHT</b> switches display modes. Hold it to toggle Screen backlight off.</li>
     </ul>
 
     <h3 id="g-lights">Lights</h3>
@@ -448,13 +460,13 @@
 
     <h3 id="g-select-talkgroups">Select Talkgroups</h3>
     <ul>
-      <li><b>Filter</b> by talkgroup name (yours or the recorder’s), number, tag, group, system or description. Matching talkgroups appear even in folded systems.</li>
-      <li><b>ALL ON</b> and <b>ALL OFF</b> apply to the talkgroups matching the filter. Clear the filter to change every talkgroup.</li>
+      <li><b>Filter</b> by name, number, tag, group, system or description. Matching talkgroups appear even in folded systems. Tags and groups hide while you type.</li>
+      <li>Beside <b>Search results</b>, <b>ON</b> and <b>OFF</b> affect only matches in that system. Its count and light still cover the whole system. <b>ALL ON</b> and <b>ALL OFF</b> affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.</li>
       <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
-      <li>Groups reference categories listed in your talkgroups.csv file in Trunk Recorder Pro.  If you don't use that column, you won't see groups.</li>
+      <li>Groups appear when the recorder’s talkgroups.csv includes group names.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
-      <li>Tap a talkgroup to turn it on or off. Only talkgroups the recorder records are listed.  If you don't see it, check your talkgroups.csv file in Trunk Recorder Pro for a priority column with a -1 set for the talkgroup.</li>
+      <li>Tap a talkgroup to turn it on or off. If one is missing, check for a negative priority in the recorder’s talkgroups.csv.</li>
       <li>To change a talkgroup’s color, tap its name on the display or hold it in <b>SELECT TG</b>. Check the description under the name, choose one of eight <b>BACKLIGHT</b> colors and tap <b>SAVE</b>. A matching outline around the on/off button marks that choice in Select Talkgroups. Choose <b>Default</b> and save to remove just the color. The flag and alert tone are independent.</li>
       <li><b>Hold a talkgroup</b> to edit its local name, alert tone, flag and backlight. Leave the name blank to use the recorder’s name. Choose Chirp, Double chirp or Warble to preview an alert. A bell marks the tone, which plays before calls you hear.</li>
       <li>Tap <b>SAVE</b> to keep your choices. <b>CLEAR</b> removes all four. <b>CANCEL</b>, Back or a tap outside discards unsaved changes.</li>
@@ -480,7 +492,9 @@
       <li><b>SAVED</b> lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.</li>
       <li><b>FILTER</b> opens or folds the filters. Search opens with them folded. The yellow number shows how many filters are set.</li>
       <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.</li>
-      <li>History and the Search still line start with Date, Time (hh:mm), TG Name, System and Length (Dur). The scrolling line adds Unit Names. <b>DEFAULTS</b> resets just the selected list. Saved layouts carry over when you update.</li>
+      <li>History and Search’s still line default to Date, Time, <b>TG Name</b>, Unit Names and Length (Dur). The scrolling line also includes System. Choose <b>TGID</b> to show talkgroup numbers.</li>
+      <li>In <b>HISTORY COLUMNS</b> or Search’s <b>COLUMNS → Still line</b>, tap ☆ to prioritize a text field or ★ to remove priority. <b>TG Name</b> starts starred. You can star several fields. When space is tight, each gets twice the weight of an unstarred text field. Short fields give unused space back.</li>
+      <li>Clear all stars for ordinary sizing. <b>DEFAULTS</b> resets the selected list. History and Search keep separate choices, with separate desktop settings. Backups include these choices.</li>
       <li>To see signal names, tick <b>Signal</b> on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.</li>
       <li><b>AUTOPLAY</b> plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.</li>
       <li><b>⟳</b> refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.</li>
@@ -527,11 +541,11 @@
     <ul>
       <li><b>Volume</b> adjusts the sound from 0 (mute) to 15 (full volume).</li>
       <li><b>PLAYBACK SPEED</b> and the <b>SPD +</b> and <b>SPD −</b> keys adjust speed from 0.6× to 2.0× in 0.2× steps. Normal speed is 1.0×. Older saved speeds round to the nearest step. The current call continues at the new speed with the same voice pitch. The TAG line shows speeds other than normal, such as <b>SPD 1.6x</b>. Your choice is saved.</li>
-      <li><b>Key style</b> starts with unlit keys (<b>Backlight off</b>). Choose one of seven glowing colors or hold <b>ROTATE</b> to cycle through them.</li>
+      <li><b>Key style</b> starts unlit. Choose a style here or tap <b>KEY COLORS</b>.</li>
       <li><b>Backlight timeout</b> keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.</li>
-      <li><b>Screen backlight off</b> disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold <b>HOLD SYS</b> to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.</li>
+      <li><b>Screen backlight off</b> disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold <b>DAY/NIGHT</b> or, without that key, <b>HOLD SYS</b> to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.</li>
       <li><b>Disable Custom Backlights</b> is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.</li>
-      <li><b>Night mode</b>: unticked at first (day). Ticked, the display glows red-amber. Holding HOLD TG ticks or unticks it too. Remembered.</li>
+      <li><b>Night mode</b> gives the display a red-amber glow. Tap <b>DAY/NIGHT</b> or, without that key, hold <b>HOLD TG</b>.</li>
       <li><b>Key Beeps off</b>: unticked at first, so keys beep; tick it to silence them.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.</li>
       <li><b>Alert Tones off</b>: unticked at first. Tick it to silence every alert tone without losing which talkgroups and units have one.</li>
@@ -540,14 +554,14 @@
       <li><b>UNIT NAMES/FLAGS</b>: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. <b>ADD</b> names or flags a unit by its ID, even one that isn't on the display.</li>
       <li><b>SIGNALS</b> sets signal colors, flicker and diagnostics. See Signals and backlights above.</li>
       <li>Open <b>HISTORY COLUMNS</b> to pick up to five fields on a phone or any number on a computer. Tick <b>Signal</b> to show signal names. Use ▲▼ to reorder fields and <b>DEFAULTS</b> to restore the original columns.</li>
-      <li><b>BUTTON LAYOUT</b> lets you change keys and save layouts. Switch between them with <b>Active layout</b>.</li>
+      <li><b>EDIT KEYS</b> opens the keypad editor. You can also hold <b>KEY COLORS</b>. Switch saved layouts with <b>Active layout</b>.</li>
       <li><b>Maximum queue age</b> defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.</li>
       <li><b>Sleep timer</b> accepts 1 to 1,440 minutes. Tap <b>START</b> to see <b>HH:MM:SS</b> remaining (90 minutes starts at 01:30:00). Tap <b>RESTART</b> to start over or <b>CANCEL</b> to stop the timer. Reloading cancels it.</li>
       <li>At zero, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser prevents closing, a dark page appears. A suspended browser finishes shutdown when it wakes.</li>
-      <li>Enter a web address under <b>BLOTTER URL</b> to open it by holding <b>LIVE FEED</b>. The app adds https:// if omitted. Clear the field to turn off the link. On iPhone or iPad, tap <b>OPEN BLOTTER</b> within five seconds.</li>
-      <li>Check <b>Swap Codes and Blotter shortcuts</b> below the URL to put <b>Codes</b> on <b>LIVE FEED</b>. Hold that key for Codes, even without a URL. Hold <b>ROTATE + SEARCH</b> together for the Blotter link. Uncheck to restore the original shortcuts. A tap on LIVE FEED still controls playback.</li>
+      <li>Enter a web address under <b>BLOTTER URL</b>. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows <b>OPEN BLOTTER</b>, tap it within five seconds.</li>
+      <li><b>Swap Codes and Blotter shortcuts</b> exchanges the long-press labels and actions on <b>LIVE FEED</b> (Codes) and <b>ROTATE</b> (Blotter). Adding the dedicated <b>CODES</b> key disables both holds. The checkbox then swaps tap and hold on that key.</li>
       <li><b>USER'S GUIDE</b> opens this guide. Tap a section in the contents to jump to it.</li>
-      <li><b>BACKUP SETTINGS</b> saves a JSON file with your preferences, including columns, shortcuts, colors, names, scan lists and saved searches. Keep a copy somewhere safe.</li>
+      <li><b>BACKUP SETTINGS</b> saves a JSON file with your preferences, including columns and their priorities, key layouts, shortcuts, colors, names, scan lists and saved searches. Keep a copy somewhere safe.</li>
       <li><b>RESTORE SETTINGS</b> loads a backup on this device or another one. Review the contents and confirm to restart the app with those settings. Nothing is sent anywhere.</li>
       <li><b>RESET APP</b> clears settings, saved searches, names, scan lists and usage stats on this device. Back up first. Confirm <b>RESET</b> to restart or tap <b>CANCEL</b>. Recordings stay on the recorder.</li>
       <li><b>REPORT AN ISSUE</b> opens ScannerPro’s GitHub Issues page.</li>
@@ -555,7 +569,7 @@
     </ul>
 
     <h3 id="g-codes">Codes screen</h3>
-    <p>Tap the optional <b>CODES</b> key, hold <b>ROTATE + SEARCH</b> on a touchscreen, or hold <b>LIVE FEED</b> if it says Codes. Tap ✕ or Back to close. Add your own <b>radio-codes.txt</b> beside index.html in ScannerPro’s folder on the recorder. If the file is missing, the screen shows setup instructions.</p>
+    <p>Tap <b>CODES</b> or hold <b>BLOTTER</b> if the shortcuts are swapped. Without the dedicated key, hold <b>LIVE FEED</b> for Codes, or hold <b>ROTATE</b> if the shortcuts are swapped. Tap ✕ or Back to close. Add your own <b>radio-codes.txt</b> beside index.html in ScannerPro’s folder on the recorder. If the file is missing, the screen shows setup instructions.</p>
     <p>One item per line, with a <b>Tab</b> between the two columns:</p>
     <ul>
       <li><b># Title</b> starts a section. With two or more, links to each sit at the top.</li>
@@ -584,7 +598,7 @@
       <li><b>Resize the display and keys:</b> drag the divider between them and the right-hand panel. They start at phone size and can't get smaller, or so large that the keys run off the screen. Double-click the divider for the automatic size again. With the divider selected (Tab), the arrow keys resize too. The size is saved, included in BACKUP SETTINGS, and cleared by RESET APP.</li>
       <li><b>SEARCH</b>, <b>SELECT TG</b>, Settings and its screens all open in that right-hand panel, so the display and keys stay in view and can be used. Close the screen to see the history again.</li>
       <li>Desktop History and Search still lines have their own saved layouts. Pick up to 17 fields in each. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
-      <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer (holding it still changes the key style).</li>
+      <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.</li>
     </ul>
     <h3 id="g-iphone">iPhone and iPad</h3>
     <ul>
@@ -606,6 +620,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.4.0-1"></script>
+<script type="module" src="app.js?v=1.4.1-19"></script>
 </body>
 </html>

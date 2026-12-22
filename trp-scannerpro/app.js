@@ -1,31 +1,31 @@
 // TRP ScannerPro: the screen, keys and panels. The playback rules are in engine.js.
 // Parts of the app are in their own files: search.js (Search, COLUMNS), layout.js (rotation, desktop
 // layout, fitting the screen), lists.js (alert tones, flags, talkgroup names, scan lists, unit
-// names) and settings.js (the menu, backup and restore, BUTTON LAYOUT). What each part ran as the app
+// names) and settings.js (the menu, backup and restore, EDIT KEYS). What each part ran as the app
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.4.0-1";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.4.0-1";
-import { StreamPlayer } from "./player.js?v=1.4.0-1";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.4.1-19";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.4.1-19";
+import { StreamPlayer } from "./player.js?v=1.4.1-19";
 import {
-  queuedCalls, cellHtml, COL, cols, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.4.0-1";
+  queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
+} from "./search.js?v=1.4.1-19";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.4.0-1";
+} from "./layout.js?v=1.4.1-19";
 import {
   drawListName, initLists, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.4.0-1";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.4.0-1";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.4.0-1";
-import { initCodes, openCodes } from "./codes.js?v=1.4.0-1";
+} from "./lists.js?v=1.4.1-19";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.4.1-19";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.4.1-19";
+import { initCodes, openCodes } from "./codes.js?v=1.4.1-19";
 import {
-  drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels
-} from "./settings.js?v=1.4.0-1";
+  drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
+} from "./settings.js?v=1.4.1-19";
 
-const VERSION = "1.4.0";
+const VERSION = "1.4.1";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -569,11 +569,69 @@ function tapGlow(ev) {
     draw();
   }, 350);
 }
+
+// Pick once per launch so redraws and orientation changes keep the same message.
+const startupMessages = [
+  "Listening for trouble...",
+  "Silence is suspicious...",
+  "All quiet... for now.",
+  "Waiting for the good stuff...",
+  "Ears on, mouths off.",
+  "Standing by for chaos...",
+  "10-8 and listening...",
+  "Somebody say something...",
+  "Monitoring the mayhem...",
+  "The calm before the call.",
+  "No news is good news...",
+  "Awaiting radio chatter...",
+  "Scanning for shenanigans...",
+  "Your neighbors are quiet.",
+  "Is this thing on?",
+  "Dispatch, you there?",
+  "Still quieter than a library.",
+  "Over. Over what?",
+  "One ping would be nice.",
+  "No gossip on this frequency.",
+  "My antenna is all ears.",
+  "Quiet shift. Who said that?",
+  "Don't jinx the quiet.",
+  "Squelch is doing its job.",
+  "Mic check. Anyone? Anyone?",
+  "Tuned in. Zoned out.",
+  "My scanner has stage fright.",
+  "I hear you thinking.",
+  "Go ahead, make my day.",
+  "The airwaves hit snooze.",
+  "Even the static is asleep.",
+  "Waiting on a hot mic...",
+  "You had me at 10-4.",
+  "Talkgroups on silent mode.",
+  "Calling all chatterboxes...",
+  "Did everyone switch channels?",
+  "I brake for radio traffic.",
+  "Dispatch is typing...",
+  "Psst... pass the scanner.",
+  "Radio silence. Literally.",
+  "All ears, no transmit button.",
+  "Just me and the squelch.",
+  "Please hold for excitement.",
+  "Somewhere, a mic awaits.",
+  "10-4, good buddy. Anyone?",
+  "The birds are louder.",
+  "Nothing but air on the air.",
+  "I spy with my little ear...",
+  "Too quiet. Who hit mute?",
+  "First caller wins!"
+];
+setText("startupMessage", startupMessages[Math.floor(Math.random() * startupMessages.length)]);
+
 function draw() {
   const e = scanner.display;
   const r = e?.record;
   countStats();
   drawQuality(r);
+  $("startupMessage").hidden = !!r;
+  $("tgidLine").hidden = !r;
   $("tgname").disabled = r?.talkgroup == null;
   const lcd = $("lcd");
   // Settings > Screen backlight off: the display stays unlit while calls play (day and Night mode).
@@ -722,6 +780,7 @@ function drawHistory() {
   const body = $("history");
   if (historyEntries !== scanner.played) {
     syncHistoryRows(body, cols.history);
+    sizeColumns("history");
     historyEntries = scanner.played;
   }
   const path = scanner.current?.entry.path;
@@ -738,7 +797,11 @@ function drawHistory() {
 function syncHistoryRows(body, ids) {
   // Reuse cells for unchanged entries. data-i always points into the current playback list.
   const head = `<tr>${ids.map((id) => `<th class="c-${id}">${esc(COL[id].head)}</th>`).join("")}</tr>`;
-  if ($("historyHead").innerHTML !== head) $("historyHead").innerHTML = head;
+  const header = $("historyHead");
+  if (header.dataset.columns !== ids.join()) {
+    header.innerHTML = head;
+    header.dataset.columns = ids.join();
+  }
   const rows = scanner.played.map((e, i) => {
     let row = historyRows.get(e);
     if (!row) {
@@ -951,7 +1014,6 @@ document.addEventListener("visibilitychange", showCallMilestone);
 // PAUSE goes on as it starts. A tap on SEARCH or back closes it, turning PAUSE off again
 // (only if the boot screen turned it on); a tap on PAUSE closes it and turns PAUSE off. Releasing after the hold doesn't open Search.
 const EGG_HOLD_MS = 3000;
-let cancelSearchHold = () => {}; // set below; a key held with SEARCH stops its own hold
 let egg = null; // { pausedByEgg, timers }
 function eggLine(html, cls = "") {
   const d = document.createElement("div");
@@ -1071,7 +1133,6 @@ function closeEgg(fromBack = false) {
     timer = null;
     downAt = 0;
   };
-  cancelSearchHold = () => (clearTimeout(timer), (timer = null));
   k.addEventListener("pointerdown", start);
   k.addEventListener("touchstart", start, { passive: true });
   k.addEventListener("pointerup", (ev) => ev.pointerType !== "touch" && end());
@@ -1264,16 +1325,46 @@ $("swapCodesBlotter").onchange = e => {
   drawBlotter();
   drawBlotterField($("blotterUrl").classList.contains("bad"));
 };
+// Use the actual grid, including during layout previews and after Cancel.
+const replacedHolds = new Set();
+function refreshKeyShortcuts() {
+  replacedHolds.clear();
+  for (const [act, dedicated] of Object.entries({ live: "codes", holdSys: "dayNight", holdTg: "dayNight", orient: "codes", settings: "guide" })) {
+    if (document.querySelector(`.keys [data-act="${dedicated}"]`)) replacedHolds.add(act);
+  }
+  for (const act of ["holdSys", "holdTg", "settings"]) {
+    document.querySelector(`[data-act="${act}"] .hold`).hidden = replacedHolds.has(act);
+  }
+  drawBlotter();
+  drawBlotterField($("blotterUrl").classList.contains("bad"));
+}
+function blotterOnTap() {
+  return replacedHolds.has("live") && swapCodesBlotter && !!blotterUrl;
+}
 function drawBlotter() {
-  $("blotterHint").textContent = swapCodesBlotter ? "Codes" : "Blotter";
+  $("codesLabel").textContent = blotterOnTap() ? "BLOTTER" : "CODES";
+  $("codesHint").textContent = blotterOnTap() ? "Codes" : "Blotter";
+  for (const [act, id] of [["live", "blotterHint"], ["orient", "orientHint"]]) {
+    const shortcut = holdShortcut(act);
+    $(id).textContent = shortcut;
+    $(id).hidden = !shortcut;
+  }
   $("codesHint").hidden = !blotterUrl;
-  $("blotterHint").hidden = !swapCodesBlotter && !blotterUrl;
+}
+function holdShortcut(act) {
+  if (replacedHolds.has(act)) return "";
+  if (act === (swapCodesBlotter ? "orient" : "live")) return "Codes";
+  return blotterUrl ? "Blotter" : "";
+}
+function holdCodesOrBlotter(act) {
+  if (holdShortcut(act) === "Codes") openCodes();
+  else blotterPending = true; // Open on release for the browser's user gesture.
 }
 drawBlotter();
-function openBlotter() {
+function openBlotter(fromTap = false) {
   const url = blotterUrlOf(pref.get("blotterUrl", "")); // checked again as it opens
   if (!url) return toast("Set a Blotter URL in Settings first");
-  if (IS_IOS) {
+  if (IS_IOS && !fromTap) {
     // iPhone and iPad (1.2.0): iOS opens a new page only from a real tap on a link, never from the
     // end of a long press, so the hold shows OPEN BLOTTER (a link to the address) for 5 seconds and
     // a tap on it opens the page in Safari.
@@ -1297,7 +1388,10 @@ function drawBlotterField(bad = false) {
   $("blotterUrl").classList.toggle("bad", bad);
   $("blotterNote").classList.toggle("bad", bad);
   $("blotterNote").textContent = bad ? "That isn't a web address. Use one that starts with https:// or http://."
-    : swapCodesBlotter ? "Hold ROTATE + SEARCH to open this page. Hold LIVE FEED for Codes. Leave the address empty to turn off the link."
+    : blotterOnTap() ? "Tap BLOTTER to open this page. Hold BLOTTER for Codes. Clear the address to turn off the link."
+    : replacedHolds.has("live") && !blotterUrl ? "Tap CODES for Codes. Enter a web address to enable Blotter."
+    : replacedHolds.has("live") ? "Tap CODES for Codes. Hold CODES to open the Blotter. Leave the address empty to turn off the link."
+    : swapCodesBlotter ? "Hold LIVE FEED to open this page. Hold ROTATE for Codes. Leave the address empty to turn off the link."
     : BLOTTER_NOTE;
 }
 {
@@ -1315,7 +1409,9 @@ function drawBlotterField(bad = false) {
     inp.value = url;
     drawBlotterField(false);
     drawBlotter();
-    toast(url ? `Blotter set: hold ${swapCodesBlotter ? "ROTATE + SEARCH" : "LIVE FEED"} to open it` : "Blotter turned off");
+    const shortcut = replacedHolds.has("live") ? "CODES" : swapCodesBlotter ? "LIVE FEED" : "ROTATE";
+    const gesture = blotterOnTap() ? "tap BLOTTER" : `hold ${shortcut}`;
+    toast(url ? `Blotter set: ${gesture} to open it` : "Blotter turned off");
   });
   inp.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") inp.blur(); // saves through "change"
@@ -1378,6 +1474,8 @@ function toggleBacklight() {
 }
 const actions = {
   dayNight: toggleNight,
+  keyColors: cycleKeyStyle,
+  settings: () => openPanel("menuPanel"),
   live: () => scanner.toggleLiveFeed(),
   holdSys: () => scanner.holdSystem(),
   holdTg: () => scanner.holdTalkgroup(),
@@ -1392,7 +1490,7 @@ const actions = {
   volUp: () => (setVol(vol + 1), true),
   speedUp: () => stepSpeed(1),
   speedDown: () => stepSpeed(-1),
-  codes: () => openCodes(),
+  codes: () => blotterOnTap() ? openBlotter(true) : openCodes(),
   signals: () => openPanel("signalsPanel"),
   units: () => openPanel("unitsPanel"),
   guide: () => openPanel("guidePanel"),
@@ -1403,29 +1501,22 @@ const actions = {
 };
 // Long presses (0.6 s): AVOID clears every avoid, SELECT TG turns every talkgroup back on,
 // HOLD SYS turns Screen backlight off on or off, HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
-// ROTATE moves to the next key style. The tap that ends a long press does nothing else.
+// The tap that ends a long press does nothing else.
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
 const holdActions = {
-  // PAUSE held: Lock Keys on or off. While locked, the 12 keys still move when pressed but do
+  // PAUSE held: Lock Keys on or off. While locked, the keys still move when pressed but do
   // nothing and give the low error beep; only holding PAUSE again unlocks. Kept after a restart.
   pause() {
     setKeysLocked(!keysLocked);
     toast(keysLocked ? "Keys locked: hold PAUSE to unlock" : "Keys unlocked");
     return true;
   },
-  // Open the link on release so the browser has a user gesture for the new tab.
-  live() {
-    if (swapCodesBlotter) {
-      openCodes();
-      return true;
-    }
-    if (!blotterUrl) return false;
-    blotterPending = true;
-    return true;
-  },
+  live: () => holdCodesOrBlotter("live"),
+  orient: () => holdCodesOrBlotter("orient"),
   codes() {
-    blotterPending = true;
+    if (blotterOnTap()) openCodes();
+    else blotterPending = true;
     return true;
   },
   keyBeep() {
@@ -1467,17 +1558,18 @@ const holdActions = {
     if (r === "end") toast(scanner.current?.from === "search" ? "Already at the last result" : "Already at the newest call");
     return r !== "end";
   },
-  // Holding ROTATE cycles key styles in either orientation.
-  orient() {
-    const cur = pref.get("keyStyle", DEFAULT_KEY_STYLE);
-    const v = KEY_STYLES[(KEY_STYLES.indexOf(keyStyleOf(cur)) + 1) % KEY_STYLES.length];
-    pref.set("keyStyle", v);
-    applyKeyStyle(v);
-    $("keyStyleOpt").value = v;
-    toast(`Keys: ${$("keyStyleOpt").selectedOptions[0]?.textContent ?? v}`);
-    return true;
-  },
+  keyColors: startLayout,
+  settings: actions.guide,
 };
+function cycleKeyStyle() {
+  const cur = pref.get("keyStyle", DEFAULT_KEY_STYLE);
+  const v = KEY_STYLES[(KEY_STYLES.indexOf(keyStyleOf(cur)) + 1) % KEY_STYLES.length];
+  pref.set("keyStyle", v);
+  applyKeyStyle(v);
+  $("keyStyleOpt").value = v;
+  toast(`Keys: ${$("keyStyleOpt").selectedOptions[0]?.textContent ?? v}`);
+  return true;
+}
 // ---------- Lock Keys ----------
 // (keysLocked is read near the top, since the display draws it.)
 function setKeysLocked(on) {
@@ -1500,6 +1592,8 @@ function longPress() {
   holdFired = true;
   clearTimeout(holdTimer);
   swallowKey = holdKey;
+  // Consume the release too, so a retired hold never triggers the ordinary tap.
+  if (replacedHolds.has(holdKey.dataset.act)) return;
   const ok = holdActions[holdKey.dataset.act]() !== false;
   beep(ok);
   if (ok) setTimeout(() => beep(true), 90);
@@ -1507,16 +1601,17 @@ function longPress() {
   scheduleDraw();
 }
 let holdStartedAt = 0;
-function hasHold(act) {
+function handlesHold(act) {
+  if (replacedHolds.has(act)) return true;
   if (act === "codes") return !!blotterUrl;
-  if (act === "live") return swapCodesBlotter || !!blotterUrl;
+  if (act === "live" || act === "orient") return !!holdShortcut(act);
   return true;
 }
 function holdStart(ev) {
   const k = ev.currentTarget;
-  if (!hasHold(k.dataset.act)) return;
+  if (!handlesHold(k.dataset.act)) return;
   if (lockedOut(k)) return; // Lock Keys: no long presses but PAUSE's
-  if (k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
+  if (holdStartedAt > 0 && k === holdKey && performance.now() - holdStartedAt < 300) return; // pointerdown and touchstart for the same press
   holdStartedAt = performance.now();
   blotterPending = false;
   holdKey = k;
@@ -1528,7 +1623,7 @@ function holdStart(ev) {
 function holdEnd(ev) {
   clearTimeout(holdTimer);
   holdStartedAt = 0;
-  if (blotterPending && ["live", "codes"].includes(ev?.currentTarget?.dataset.act) && !layoutEditing) {
+  if (blotterPending && ["live", "orient", "codes"].includes(ev?.currentTarget?.dataset.act) && !layoutEditing) {
     blotterPending = false; // pointerup and touchend for the same release: open once
     openBlotter();
   }
@@ -1541,7 +1636,7 @@ for (const act of Object.keys(holdActions)) {
   k.addEventListener("pointercancel", () => clearTimeout(holdTimer) /* Firefox: contextmenu follows */);
   k.addEventListener("touchend", holdEnd);
   k.addEventListener("contextmenu", (ev) => {
-    if (!hasHold(act)) return;
+    if (!handlesHold(act)) return;
     ev.preventDefault(); // no long-press menu
     if (pairHeld && (act === "holdTg" || act === "orient")) return; // held together (below)
     if (lockedOut(k)) return; // Lock Keys
@@ -1554,7 +1649,6 @@ for (const act of Object.keys(holdActions)) {
 // or pen by pointer events.
 let pairHeld = false;
 function pairHold(pair, fire) {
-  let onRelease; // A new tab needs a user gesture, so defer it until the first key lifts.
   const down = new Set();
   let timer = null;
   let swallow = new Set(); // their releases after the pair fired aren't taps
@@ -1565,33 +1659,39 @@ function pairHold(pair, fire) {
     pairHeld = true;
     clearTimeout(holdTimer); // neither key's own hold
     holdKey = null;
-    cancelSearchHold();
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!pair.every((a) => down.has(a)) || keysLocked || layoutEditing) return;
       swallow = new Set(pair);
       swallowKey = null;
-      onRelease = fire();
+      fire();
       beep(true);
       setTimeout(() => beep(true), 90);
       navigator.vibrate?.(40);
       scheduleDraw();
     }, 600);
   };
-  const release = (act, ev) => {
+  const release = (act) => {
     if (!down.delete(act)) return;
-    const pending = onRelease;
-    onRelease = null;
-    if (pending && !ev.type.endsWith("cancel") && !keysLocked && !layoutEditing) pending();
     pairHeld = false;
     clearTimeout(timer);
   };
   for (const act of pair) {
     const k = document.querySelector(`[data-act="${act}"]`);
     k.addEventListener("touchstart", () => press(act), { passive: true });
-    for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, ev => release(act, ev));
-    k.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && press(act));
-    for (const e of ["pointerup", "pointercancel"]) k.addEventListener(e, (ev) => ev.pointerType !== "touch" && release(act, ev));
+    for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, () => release(act));
+    let pointer;
+    k.addEventListener("pointerdown", ev => {
+      if (ev.pointerType === "touch") return;
+      pointer = ev.pointerId;
+      press(act);
+    });
+    // Codes can cover ROTATE before the mouse or pen lifts.
+    for (const e of ["pointerup", "pointercancel"]) document.addEventListener(e, ev => {
+      if (ev.pointerId !== pointer) return;
+      pointer = undefined;
+      release(act);
+    }, true);
     k.addEventListener("click", (ev) => {
       if (!swallow.delete(act)) return;
       ev.stopImmediatePropagation();
@@ -1599,10 +1699,6 @@ function pairHold(pair, fire) {
   }
 }
 pairHold(["holdTg", "orient"], () => { nextRetro(); });
-pairHold(["search", "orient"], () => {
-  if (swapCodesBlotter) return openBlotter;
-  openCodes();
-});
 
 // VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
 // or it reaches 0 or 15. A tap is still one step (the click below).
@@ -1874,7 +1970,11 @@ function openPanel(id) {
   if ($(id).hidden && history.state?.panel == null) history.pushState({ panel: id }, "");
   else if (history.state?.panel) history.replaceState({ panel: id }, "");
   $(id).hidden = false;
-  if (id === "selectPanel") drawTalkgroups();
+  if (id === "selectPanel") {
+    $("tgFilter").value = "";
+    drawTalkgroups();
+    $("tgList").scrollTop = 0;
+  }
   if (id === "searchPanel") openSearch();
   dockSearch();
   if (id === "menuPanel") drawMenu();
@@ -1946,10 +2046,10 @@ function allTalkgroups(recordedOnly = false, withPatched = false) {
   }
   return out;
 }
-function visibleTalkgroups() {
+function visibleTalkgroups(full = allTalkgroups(true)) {
   const q = $("tgFilter").value.trim().toLowerCase();
-  const all = allTalkgroups(true);
-  if (!q) return all;
+  if (!q) return full;
+  const all = new Map(full);
   for (const [sys, list] of all) {
     // The talkgroup's description is matched too (1.2.0), as in Search's talkgroup filter.
     const f = list.filter((t) => `${t.alphaTag} ${t.recorderTag} ${t.talkgroup} ${t.tag} ${t.group} ${sys} ${tgInfo(sys, t.talkgroup)?.description || ""}`.toLowerCase().includes(q));
@@ -1991,22 +2091,24 @@ function drawTagGroupKeys(full) {
 // Systems folded away in Select Talkgroups (remembered on this phone).
 const collapsed = new Set(pref.get("tgCollapsed", []));
 function drawTalkgroups() {
-  const all = visibleTalkgroups();
+  const filtering = !!$("tgFilter").value.trim();
+  const full = allTalkgroups(true);
+  const all = visibleTalkgroups(full);
   if (!all.size) {
-    $("tgList").innerHTML = `<p class="panel-note">No talkgroups yet. They appear here from the recorder's talkgroup files and as calls are heard.</p>`;
+    const message = filtering ? "No matching talkgroups." : "No talkgroups yet. They appear here from the recorder's talkgroup files and as calls are heard.";
+    $("tgList").innerHTML = `<p class="panel-note">${message}</p>`;
     return;
   }
-  const full = allTalkgroups(true);
-  const filtering = !!$("tgFilter").value.trim();
-  let html = drawTagGroupKeys(full);
+  let html = filtering ? "" : drawTagGroupKeys(all);
   for (const [sys, list] of all) {
-    // The system's light: green all on, yellow some, red none (avoided ones count as off).
-    const every = full.get(sys) ?? list;
-    const on = every.filter((t) => scanner.isEnabled(t.key) && !scanner.avoided.has(t.key)).length;
-    const light = on === every.length ? "on" : on === 0 ? "off" : "some";
+    // The light and count always cover the whole system, even when ON/OFF targets matches.
+    const system = full.get(sys);
+    const on = system.filter((t) => scanner.isEnabled(t.key) && !scanner.avoided.has(t.key)).length;
+    const light = on === system.length ? "on" : on === 0 ? "off" : "some";
     // Collapsed systems show only their bar; while the filter box has text, every match shows.
     const shut = collapsed.has(sys) && !filtering;
-    html += `<div class="sys-block${shut ? " shut" : ""}"><div class="sys-head"><button class="chev" data-chev="${esc(sys)}" aria-expanded="${!shut}" aria-label="${shut ? "Show" : "Hide"} ${esc(systemLabel(sys))} talkgroups">▾</button><i class="sys-led ${light}" title="${on} of ${every.length} on"></i><h3>${esc(systemLabel(sys))}<small>${on}/${every.length} on</small></h3>
+    html += `<div class="sys-block${shut ? " shut" : ""}"><div class="sys-head"><button class="chev" data-chev="${esc(sys)}" aria-expanded="${!shut}" aria-label="${shut ? "Show" : "Hide"} ${esc(systemLabel(sys))} talkgroups">▾</button><i class="sys-led ${light}" title="${on} of ${system.length} on"></i><h3>${esc(systemLabel(sys))}<small>${on}/${system.length} on</small></h3>
+      ${filtering ? '<span class="sys-results">Search results</span>' : ""}
       <button class="small-key" data-sys-on="${esc(sys)}">ON</button><button class="small-key" data-sys-off="${esc(sys)}">OFF</button></div>`;
     if (shut) {
       html += `</div>`;
@@ -2056,7 +2158,7 @@ $("tgList").addEventListener("click", (ev) => {
     }
   } else if (b.dataset.sysOn || b.dataset.sysOff) {
     const sys = b.dataset.sysOn || b.dataset.sysOff;
-    const list = ($("tgFilter").value.trim() ? visibleTalkgroups() : allTalkgroups(true)).get(sys) ?? [];
+    const list = visibleTalkgroups().get(sys) ?? [];
     scanner.setEnabled(list.map((t) => t.key), !!b.dataset.sysOn);
     beep(!!b.dataset.sysOn);
   }
@@ -2529,7 +2631,7 @@ $("history").addEventListener("click", (ev) => {
 });
 
 // Back button / back swipe closes the panel that's open, instead of leaving the app.
-// ---------- Button Layout (settings.js) ----------
+// ---------- Edit Keys (settings.js) ----------
 initButtonLayout();
 // ---------- installable app (only on https://; plain http works as a home-screen shortcut) ----------
 if ("serviceWorker" in navigator && isSecureContext) {
@@ -2560,7 +2662,7 @@ function setAwake(v) {
 export {
   $, alertsOn, alertTgs, allTalkgroups, applyKeyStyle, awake, backlightOff, backlightTimeout, beep,
   beeps, blotterUrl, blotterUrlOf, centerRow, closeEgg, currentUnit, DEFAULT_KEY_STYLE, DESKTOP_MQ,
-  dockSearch, draw, drawBlotterField, drawHistory, drawTalkgroups, dur, egg, flagHtml, flagOf,
+  dockSearch, draw, drawBlotterField, refreshKeyShortcuts, drawHistory, drawTalkgroups, dur, egg, flagHtml, flagOf,
   FLAGS, hm, hms, isPatched, KEY_STYLES, keysLocked, keyStyleOf, learnPatches, learnUnits, mmdd,
   myTgName, myUnit, openPanel, playTone, pref, rangeFill, rec, saveUnitDir, scanner, scheduleDraw,
   SCROLL_FAST_MS, SCROLL_NEXT_MS, setAlertsOn, setAwake, setBacklightOff, setBeeps, setNight,

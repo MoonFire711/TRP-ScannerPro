@@ -1,16 +1,16 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { tgKey } from "./engine.js?v=1.4.0-1";
-import { callSignals } from "./signals.js?v=1.4.0-1";
-import { openSheet, closeSheet } from "./lists.js?v=1.4.0-1";
+import { tgKey } from "./engine.js?v=1.4.1-19";
+import { callSignals } from "./signals.js?v=1.4.1-19";
+import { openSheet, closeSheet } from "./lists.js?v=1.4.1-19";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.4.0-1";
+} from "./app.js?v=1.4.1-19";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -690,6 +690,7 @@ function drawResults() {
     })
     .join("");
   $("resultsHead").innerHTML = `<tr><th></th>${cols.still.map((id) => `<th>${esc(COL[id].head)}</th>`).join("")}</tr>`;
+  sizeColumns("still");
   $("searchMore").hidden = search.done;
   markSearchPlaying();
 }
@@ -895,7 +896,7 @@ const COLUMNS = [
   { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
   { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
   { id: "type", label: "System type", head: "Type", get: (r) => SYSTYPE[r.system_type] ?? r.system_type ?? "" },
-  { id: "tg", label: "TG number", head: "TG", get: (r) => String(r.talkgroup) },
+  { id: "tg", label: "TGID", head: "TGID", get: (r) => String(r.talkgroup) },
   { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
   { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
@@ -905,13 +906,103 @@ const COLUMNS = [
   { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
 ];
 const columnIds = COLUMNS.map(c => c.id);
-const COL_DEFAULTS = { still: columnIds.slice(0, 5), strip: columnIds.slice(0, 6), history: columnIds.slice(0, 5) };
+const defaultFields = ["date", "time", "name", "unitNames", "len"];
+const COL_DEFAULTS = { still: defaultFields, strip: columnIds.slice(0, 6), history: defaultFields };
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
 // A cell's HTML: html() where a field has one (flags), else its text, escaped.
 const cellHtml = (c, r, d) => (c.html ? c.html(r, d) : esc(String(c.get(r, d) ?? "")));
 // A computer keeps its own history and still-line choices (ts.cols.desk.*), apart from the phone's,
 // so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
 const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
+// Keep compact fields and the playback button readable. Text fields share the rest.
+const fixedWidths = { date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 47, tg: 47, flags: 47 };
+const priorities = {};
+const priorityKey = list => colKey(list) + ".priority";
+function loadPriority(list) {
+  const saved = pref.get(priorityKey(list), null);
+  priorities[list] = new Set(Array.isArray(saved)
+    ? saved.filter(id => columnIds.includes(id) && !fixedWidths[id]) : ["name"]);
+}
+function priorityButton(list, id) {
+  if (list === "strip" || fixedWidths[id]) return "";
+  const on = priorities[list].has(id);
+  return `<button type="button" class="col-star" aria-label="Prioritize ${esc(COL[id].head)}" aria-pressed="${on}">${on ? "★" : "☆"}</button>`;
+}
+
+// Divide space by weight, releasing unused width from short fields first.
+function shareWidths(fields, available) {
+  let weight = fields.reduce((sum, f) => sum + f.weight, 0);
+  const needed = fields.reduce((sum, f) => sum + f.need, 0);
+  if (needed <= available) {
+    for (const f of fields) f.width = f.need + (available - needed) * f.weight / weight;
+    return;
+  }
+  fields.sort((a, b) => a.need / a.weight - b.need / b.weight);
+  for (const f of fields) {
+    f.width = Math.min(f.need, available * f.weight / weight);
+    available -= f.width;
+    weight -= f.weight;
+  }
+}
+
+function sizeColumns(list) {
+  const history = list === "history";
+  const table = $(history ? "historyHead" : "resultsHead").parentElement;
+  const heads = table.tHead.rows[0]?.cells;
+  const ids = cols[list];
+  const offset = history ? 0 : 1;
+  if (!heads || heads.length !== ids.length + offset) return;
+  const active = ids.some(id => priorities[list].has(id));
+  table.classList.toggle("weighted", active);
+  if (!active) {
+    for (const th of heads) th.style.removeProperty("width");
+    return;
+  }
+  let available = table.parentElement.clientWidth;
+  if (!available) return; // ResizeObserver will retry when the panel opens.
+  if (!history) {
+    heads[0].style.width = "42px";
+    available -= 42;
+  }
+  const fields = [];
+  ids.forEach((id, i) => {
+    const index = i + offset;
+    const th = heads[index];
+    if (fixedWidths[id]) {
+      th.style.width = fixedWidths[id] + "px";
+      available -= fixedWidths[id];
+    } else {
+      fields.push({ th, index, weight: priorities[list].has(id) ? 2 : 1, need: 0 });
+    }
+  });
+  // Reserve the 6px padding on both sides before sharing any text space.
+  // Both tables use 12px monospace. Estimate the longest entry without measuring layout per cell.
+  const gap = 12;
+  const space = Math.max(20 * fields.length, available - fields.length * gap);
+  if (fields.length === 1) {
+    fields[0].th.style.width = (space + gap) + "px";
+    return;
+  }
+  for (const f of fields) f.need = f.th.textContent.length * 7.3;
+  for (const row of table.tBodies[0].rows) {
+    for (const f of fields) {
+      const cell = row._scrollCells ? row._scrollCells[f.index - 1] : row.cells[f.index];
+      f.need = Math.max(f.need, cell.textContent.length * 7.3 + cell.childElementCount * 14);
+    }
+  }
+  // If a 2:1 split would squeeze an ordinary field below 32px, reserve
+  // that minimum first, then divide the remaining space among starred fields.
+  const starred = fields.filter(f => f.weight === 2);
+  const minimum = Math.min(32, space / fields.length);
+  if (space < minimum * (fields.length + starred.length)) {
+    for (const f of fields) f.width = minimum;
+    shareWidths(starred, space - minimum * (fields.length - starred.length));
+  } else {
+    shareWidths(fields, space);
+  }
+  for (const f of fields) f.th.style.width = (gap + f.width) + "px";
+}
+
 function savedCols(list) {
   const v = pref.get(colKey(list), null);
   let ids = Array.isArray(v) ? [...new Set(v.filter((id) => COL[id]))] : [];
@@ -937,6 +1028,7 @@ function drawColumns(lists = ["still", "strip"]) {
         const last = ticked && on.length === 1; // a line keeps at least one field
         return `<li class="col-row${ticked ? " on" : ""}" data-id="${id}">
           <label><input type="checkbox" ${ticked ? "checked" : ""} ${full || last ? "disabled" : ""}><span>${esc(COL[id].label)}</span></label>
+          ${ticked ? priorityButton(list, id) : ""}
           <button type="button" class="small-key arrow" data-move="-1" aria-label="Move up" ${!ticked || i === 0 ? "disabled" : ""}>▲</button><button type="button" class="small-key arrow" data-move="1" aria-label="Move down" ${!ticked || i === on.length - 1 ? "disabled" : ""}>▼</button>
         </li>`;
       })
@@ -970,6 +1062,20 @@ function redrawCols(list) {
   } else drawColumns();
 }
 function colsClick(ev) {
+  const star = ev.target.closest(".col-star");
+  if (star) {
+    const list = star.closest(".col-list").dataset.list;
+    const id = star.closest(".col-row").dataset.id;
+    const selected = priorities[list];
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    pref.set(priorityKey(list), [...selected]);
+    star.setAttribute("aria-pressed", selected.has(id));
+    star.textContent = selected.has(id) ? "★" : "☆";
+    if (list === "history") sizeColumns(list);
+    beep();
+    return;
+  }
   const mv = ev.target.closest("[data-move]");
   const def = ev.target.closest("[data-col-defaults]");
   const sp = ev.target.closest("[data-speed]");
@@ -982,8 +1088,14 @@ function colsClick(ev) {
     [on[i], on[j]] = [on[j], on[i]];
     saveCols(list);
   } else if (def) {
-    cols[def.dataset.colDefaults] = [...COL_DEFAULTS[def.dataset.colDefaults]];
-    saveCols(def.dataset.colDefaults);
+    const list = def.dataset.colDefaults;
+    if (list !== "strip") {
+      priorities[list] = new Set(["name"]);
+      pref.set(priorityKey(list), ["name"]);
+      if (list === "history") sizeColumns(list);
+    }
+    cols[list] = [...COL_DEFAULTS[list]];
+    saveCols(list);
   } else if (sp) {
     scrollSpeed = sp.dataset.speed;
     pref.set("scrollSpeed", scrollSpeed);
@@ -1204,6 +1316,16 @@ function initSearch() {
   const limit = DESK_COLS ? COLUMNS.length : 5;
   COL_MAX = { still: limit, history: limit, strip: Infinity };
   cols = { still: savedCols("still"), strip: savedCols("strip"), history: savedCols("history") };
+  for (const list of ["history", "still"]) {
+    loadPriority(list);
+    const table = $(list === "history" ? "historyHead" : "resultsHead").parentElement;
+    let width;
+    new ResizeObserver(([entry]) => {
+      if (width === entry.contentRect.width) return;
+      width = entry.contentRect.width;
+      if (width) sizeColumns(list);
+    }).observe(table.parentElement);
+  }
   // COLUMNS opens on top of Search; ✕ or back returns to Search.
   function refreshSignalResults() {
     if (search && (cols.still.includes("signal") || cols.strip.includes("signal"))) drawResults();
@@ -1237,6 +1359,6 @@ function initSearch() {
 }
 
 export {
-  queuedCalls, cellHtml, COL, cols, drawResults, fillSites, form, initSearch, markSearchPlaying,
+  queuedCalls, cellHtml, COL, cols, sizeColumns, drawResults, fillSites, form, initSearch, markSearchPlaying,
   openSearch, search, searchFor, startMs
 };

@@ -21,11 +21,11 @@ const steps = [
   ["User's Guide, back, back", async () => { await tap("#menuBtn"); await tap("#guideBtn"); await back(); await back(); }],
   ["HISTORY COLUMNS, ✕, ✕", async () => { await tap("#menuBtn"); await tap("#historyColsBtn"); await tap('[data-close="historyColsPanel"]'); await tap('[data-close="menuPanel"]'); }],
   ["Search COLUMNS, ✕, ✕", async () => { await tap('[data-act="search"]'); await tap("#columnsBtn"); await tap('[data-close="columnsPanel"]'); await tap('[data-close="searchPanel"]'); }],
-  ["BUTTON LAYOUT, SAVE", async () => { await tap("#menuBtn"); await tap("#layoutBtn"); await p.click("#layoutSave"); await p.waitForTimeout(350); }],
-  ["BUTTON LAYOUT, CANCEL", async () => { await tap("#menuBtn"); await tap("#layoutBtn"); await p.click("#layoutCancel"); await p.waitForTimeout(350); }],
-  ["BUTTON LAYOUT, back", async () => { await tap("#menuBtn"); await tap("#layoutBtn"); await back(); }],
+  ["EDIT KEYS, SAVE", async () => { await tap("#menuBtn"); await tap("#layoutBtn"); await p.click("#layoutSave"); await p.waitForTimeout(350); }],
+  ["EDIT KEYS, CANCEL", async () => { await tap("#menuBtn"); await tap("#layoutBtn"); await p.click("#layoutCancel"); await p.waitForTimeout(350); }],
+  ["EDIT KEYS, back", async () => { await tap("#menuBtn"); await tap("#layoutBtn"); await back(); }],
 ];
 for (const [name, run] of steps) { await run(); await check(`${name}: back at the main screen's own entry`); }
-ok("BUTTON LAYOUT closed after back", !(await p.evaluate(() => document.body.classList.contains("layout-edit"))));
+ok("EDIT KEYS closed after back", !(await p.evaluate(() => document.body.classList.contains("layout-edit"))));
 ok("no page errors", !errs.length, errs.join("; "));
 await b.close();
