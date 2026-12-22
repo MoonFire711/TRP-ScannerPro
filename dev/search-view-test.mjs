@@ -1,7 +1,7 @@
 import { chromium } from "playwright"; // npm install playwright
 // Search: filters fold under FILTER (folded each time Search opens, a count shows how many are set);
-// still lines show hh:mm and no TG; the playing line scrolls with hh:mm:ss and the TG.
-// The SELECT TG light: red with every talkgroup on, yellow with some off, and no startup bar.
+// the playing line adds System and moves Unit Names after Length.
+// The SELECT TG light: red with every talkgroup on, green with some off, blinking yellow with all off, and no startup bar.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
 const errs=[]; p.on("pageerror", e=>errs.push(e.message));
@@ -18,7 +18,10 @@ ok("still line: 6 cells, hh:mm", row.length === 6 && /^\d\d:\d\d$/.test(row[2]),
 ok("header has no TGID", !(await p.$eval(".results thead", t => [...t.querySelectorAll("th")].map(x=>x.textContent))).includes("TGID"));
 await p.tap('#results tr[data-i="0"] button.play-btn'); await p.waitForTimeout(1200);
 const strip = await p.$eval('#results tr.now .strip-run span', s => s.textContent);
-ok("playing line: hh:mm:ss, TG then system (1.2.2 order)", /\d\d:\d\d:\d\d/.test(strip) && /  \d+  (metro|county)$/.test(strip.trim()), strip);
+const fields = strip.trim().split(/\s{2,}/);
+ok("playing line: date, time, TG name, system, length, unit names",
+  /^(metro|county)$/.test(fields[3]) &&
+  JSON.stringify(fields) === JSON.stringify([row[1], row[2], row[3], fields[3], row[5], row[4]]), strip);
 await p.tap('#results tr.now button.play-btn'); await p.waitForTimeout(500);
 const back = await p.$eval('#results tr[data-i="0"]', r => [...r.cells].map(c => c.textContent));
 ok("stopped line back to hh:mm", back.length === 6 && /^\d\d:\d\d$/.test(back[2]), back.join(" | "));
@@ -37,9 +40,9 @@ await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
 await p.click('[data-act="select"]'); await p.waitForTimeout(500);
 await p.locator(".tg-btn").first().click(); await p.waitForTimeout(200);
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
-ok("select light yellow with one off", (await light()) === "led some", await light());
+ok("select light green with one off", (await light()) === "led on", await light());
 await p.reload(); await p.waitForTimeout(1200);
-ok("still yellow after reopening the app", (await light()) === "led some", await light());
+ok("still green after reopening the app", (await light()) === "led on", await light());
 const bx = await p.locator('[data-act="select"]').boundingBox(); await p.mouse.move(bx.x+bx.width/2, bx.y+bx.height/2); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(300);
 ok("hold SELECT TG: red again", (await light()) === "led off", await light());
 ok("no page errors", !errs.length, errs.join("; "));

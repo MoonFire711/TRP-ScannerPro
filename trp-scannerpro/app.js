@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.0-1";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.5.0-1";
-import { StreamPlayer } from "./player.js?v=1.5.0-1";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.1-2";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.5.1-2";
+import { StreamPlayer } from "./player.js?v=1.5.1-2";
 import {
   queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.0-1";
+} from "./search.js?v=1.5.1-2";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.0-1";
+} from "./layout.js?v=1.5.1-2";
 import {
   drawListName, initLists, editTgGroup, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.0-1";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.0-1";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.0-1";
-import { initCodes, openCodes } from "./codes.js?v=1.5.0-1";
+} from "./lists.js?v=1.5.1-2";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.1-2";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.1-2";
+import { initCodes, openCodes } from "./codes.js?v=1.5.1-2";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.0-1";
+} from "./settings.js?v=1.5.1-2";
 
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -899,8 +899,7 @@ function drawKeys() {
   led("pause", scanner.paused);
   const t = scanner.target;
   led("avoid", !!t && scanner.avoided.has(entryKey(t)));
-  // SELECT TG: red while every talkgroup is on, yellow while some are turned off.
-  led("select", talkgroupsOff() ? "some" : false);
+  drawSelectLight();
   setText("orientLabel", { auto: "AUTO", portrait: "PORTRAIT", landscape: "LANDSCAPE" }[orient]);
 }
 
@@ -2028,24 +2027,45 @@ function talkgroupRecorded(sys, t) {
   return true;
 }
 
+function drawSelectLight() {
+  if (!scanner.only && !scanner.disabled.size) return led("select", false);
+  // Use the full selection across systems, without sorting names on every redraw.
+  let on = false, off = false;
+  for (const sys of systemShortNames()) {
+    for (const t of systemTalkgroups(sys, true)) {
+      if (scanner.isEnabled(tgKey(sys, t.talkgroup))) on = true;
+      else off = true;
+      if (on && off) return led("select", true);
+    }
+  }
+  led("select", false, off); // Blink yellow only for a nonempty set with every talkgroup off.
+}
+
 // withPatched (Search, 1.2.0): heard supergroups that carried a patch are listed even when the
 // recorder doesn't record unknown talkgroups, as it records them while a listed talkgroup is patched in.
+function* systemTalkgroups(sys, recordedOnly, withPatched = false) {
+  if (recordedOnly && !systemRecords(sys)) return;
+  const known = rec.talkgroups(sys);
+  for (const t of known.values()) {
+    if (!recordedOnly || talkgroupRecorded(sys, t)) yield t;
+  }
+  const unknownOk = !recordedOnly || recordingRule(sys, "recordUnknown", true);
+  for (const h of Object.values(heard)) {
+    if ((unknownOk || (withPatched && h.patched)) && h.system === sys && !known.has(h.talkgroup)) {
+      yield { ...h, heardOnly: true, patched: !!h.patched };
+    }
+  }
+}
+
 function allTalkgroups(recordedOnly = false, withPatched = false) {
   // alphaTag: the name shown (yours, when set); recorderTag: the recorder's own name.
   const out = new Map(); // system → [{ key, talkgroup, alphaTag, recorderTag, tag, group }]
   const named = (o) => ({ ...o, recorderTag: o.alphaTag, alphaTag: myTgName(o.key) || o.alphaTag });
   for (const sys of systemShortNames()) {
-    if (recordedOnly && !systemRecords(sys)) continue;
     const list = [];
-    const seen = new Set();
-    for (const t of rec.talkgroups(sys).values()) {
-      seen.add(t.talkgroup);
-      if (recordedOnly && !talkgroupRecorded(sys, t)) continue;
-      list.push(named({ key: tgKey(sys, t.talkgroup), talkgroup: t.talkgroup, alphaTag: t.alphaTag, tag: t.tag, group: t.group }));
-    }
-    const unknownOk = !recordedOnly || recordingRule(sys, "recordUnknown", true);
-    for (const h of Object.values(heard)) {
-      if ((unknownOk || (withPatched && h.patched)) && h.system === sys && !seen.has(h.talkgroup)) list.push(named({ key: tgKey(sys, h.talkgroup), talkgroup: h.talkgroup, alphaTag: h.alphaTag, tag: h.tag, group: h.group, heardOnly: true, patched: !!h.patched }));
+    for (const t of systemTalkgroups(sys, recordedOnly, withPatched)) {
+      list.push(named({ key: tgKey(sys, t.talkgroup), talkgroup: t.talkgroup, alphaTag: t.alphaTag, tag: t.tag, group: t.group,
+        ...(t.heardOnly ? { heardOnly: true, patched: t.patched } : {}) }));
     }
     list.sort((a, b) => (a.tag || "~").localeCompare(b.tag || "~") || (a.alphaTag || "").localeCompare(b.alphaTag || "") || a.talkgroup - b.talkgroup);
     if (list.length) out.set(sys, list);

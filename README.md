@@ -4,7 +4,9 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.5.0** · Choose a 12-, 16- or 20-key [layout](#edit-keys), [edit several talkgroups](#select-talkgroups) together, or [search recordings](#search) from either end of the archive.
+**New in v1.5.1** · The **SELECT TG** light is red when all talkgroups are on, green when some are on and some are off, and blinks yellow when all are off.
+
+**Also in v1.5.0** · Choose a 12-, 16- or 20-key [layout](#edit-keys), [edit several talkgroups](#select-talkgroups) together, or [search recordings](#search) from either end of the archive.
 
 ![Default 12 key layout with a green Station 7 backlight and matching History highlight](trp-scannerpro/screenshots/main.png)
 
@@ -166,7 +168,7 @@ turn it on again). In a browser tab the rotation lock needs fullscreen, so with 
 screen follows the phone's own rotation. Installed on the home screen, the app always opens full
 screen by itself, with no fullscreen request (so Android shows no "swipe to exit" hint), and the
 Fullscreen setting only applies in a browser tab. Talkgroups you turned off
-stay off when the app opens again: SELECT TG's light shows yellow while any are off.
+stay off when the app opens again.
 
 ### Recording quality
 
@@ -291,7 +293,7 @@ The **Default 12 key** layout starts with these keys.
 | HOLD TG (light) | Keep only calls on the displayed talkgroup. Tap again to release. Hold to toggle Night mode unless DAY/NIGHT is active. |
 | PAUSE (light) | Green means paused. Red means PAUSE is off, even when nothing is playing. Pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged. **Hold** (about half a second) to **lock the keys**, so a pocket or a stray finger can't change anything: all keys still move when pressed but do nothing, tapped or held, and give a low error beep. The display shows **KEYS LOCKED** and PAUSE reads **Unlock Keys**. Hold PAUSE again to unlock. Settings, the history (double-tap) and the phone's own media controls still work. The lock is kept if the app is closed and opened again. |
 | AVOID (light) | Skips the talkgroup on screen until the app is closed. Press again to allow it. **Hold** (about half a second) to clear every avoid. |
-| SELECT TG (light) | Red: every talkgroup is on. Yellow: some are turned off. Turns talkgroups on or off for playback on this phone. Only talkgroups TRP records are listed. Choices are remembered. See [Select Talkgroups](#select-talkgroups) below. **Hold** (about half a second) to turn every talkgroup back on without opening the screen; this also leaves a loaded scan list. Avoids are left as they are. In the screen, **hold** a talkgroup to name it, set an alert tone, flag or backlight, and **LISTS** saves and loads scan lists. |
+| SELECT TG (light) | **Red** means all on, **green** means some on and some off, and **blinking yellow** means all off. The light covers all selectable talkgroups, even when you filter the list. **Tap** to [choose talkgroups](#select-talkgroups) for playback on this device. **Hold** to turn all talkgroups on and leave the loaded scan list. Avoids stay in effect. |
 | REPLAY LAST | Restarts the current call. Press again quickly to step one call further back each time. **Hold** to go 10 calls back (10 more for each hold, stopping at the oldest). Once you've gone back, playback carries on through the history in the order you first heard it, up to the newest call, then plays the queue, then live. See [Playing back the history](#playing-back-the-history). |
 | SKIP NEXT | Tap to skip one recording. Hold to jump ahead five calls in History or Search, or to the last available call. During live or queued playback, a hold skips one call. |
 | VOL + | **Tap** to raise the volume one step. **Hold** to keep raising it up to 15 (**Vol Max**). The app starts at 15. Key beeps follow the volume. |

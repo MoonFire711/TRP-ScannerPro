@@ -13,6 +13,11 @@ try {
     const open = () => p.click('[data-act="select"]');
     const filter = text => p.fill("#tgFilter",text);
     const enabled = id => p.locator('[data-tg="'+id+'"] .dot.on').count();
+    const light = (state, animation = "none") => p.waitForFunction(([state, animation]) => {
+      const led = document.querySelector('[data-act="select"] .led');
+      return led.classList.contains(state) && getComputedStyle(led).animationName === animation;
+    }, [state, animation]);
+    await light("off");
     const tags = p.locator(".tg-sets");
     const labels = p.locator(".sys-results");
     await open();
@@ -28,6 +33,7 @@ try {
     assert.equal(await metro.locator("small").textContent(),`${total-2}/${total} on`);
     assert(await metro.locator(".sys-led.some").isVisible());
     assert.equal(await enabled("county:501"),1);
+    await light("on");
     await filter(" ");
     assert.equal(await labels.count(),0);
     assert(await tags.isVisible());
@@ -52,6 +58,17 @@ try {
     await open();
     assert.equal(await p.inputValue("#tgFilter"),"");
     assert.equal(await labels.count(),0);
+    await p.click("#tgAllOff");
+    await p.click('[data-close="selectPanel"]');
+    await light("some", "blink");
+    await p.reload();
+    await p.waitForSelector("#ver:not(:empty)");
+    await light("some", "blink");
+    await open();
+    await p.click('[data-tg="metro:1001"]');
+    await light("on");
+    await p.click("#tgAllOn");
+    await light("off");
     assert.deepEqual(errors,[]);
     console.log("PASS",width);
     await p.close();

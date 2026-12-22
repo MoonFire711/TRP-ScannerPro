@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.1]
+
+- The **SELECT TG** light is red when all talkgroups are on, green when some are on and some are off, and blinks yellow when all are off. Filtering the list does not change what the light counts.
+
 ## [1.5.0]
 
 - **Three built-in keypads.** Choose **Default 12 key**, **Default 16 key** or **Default 20 key** in Settings → Active layout. New installations start with 12 keys. Saved layouts stay below the protected defaults. Edit a built-in layout and save it as Custom or a named favorite.
