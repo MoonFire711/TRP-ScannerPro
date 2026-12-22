@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.2]
+
+- Reordered the keys on the **Default 20 key** layout.
+
 ## [1.5.1]
 
 - The **SELECT TG** light is red when all talkgroups are on, green when some are on and some are off, and blinks yellow when all are off. Filtering the list does not change what the light counts.

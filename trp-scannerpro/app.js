@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.1-2";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.5.1-2";
-import { StreamPlayer } from "./player.js?v=1.5.1-2";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.2-3";
+import { Scanner, tgKey, entryKey } from "./engine.js?v=1.5.2-3";
+import { StreamPlayer } from "./player.js?v=1.5.2-3";
 import {
   queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.1-2";
+} from "./search.js?v=1.5.2-3";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.1-2";
+} from "./layout.js?v=1.5.2-3";
 import {
   drawListName, initLists, editTgGroup, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.1-2";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.1-2";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.1-2";
-import { initCodes, openCodes } from "./codes.js?v=1.5.1-2";
+} from "./lists.js?v=1.5.2-3";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.2-3";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.2-3";
+import { initCodes, openCodes } from "./codes.js?v=1.5.2-3";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.1-2";
+} from "./settings.js?v=1.5.2-3";
 
-const VERSION = "1.5.1";
+const VERSION = "1.5.2";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -1633,17 +1633,32 @@ function holdEnd(ev) {
     openBlotter();
   }
 }
+const pairedKeys = ["holdTg", "orient"];
 for (const act of Object.keys(holdActions)) {
   const k = document.querySelector(`[data-act="${act}"]`);
-  k.addEventListener("pointerdown", holdStart);
+  const paired = pairedKeys.includes(act);
+  // For these keys touchstart/end own the timer. Android can send contextmenu
+  // and cancel the pointer before the second finger lands.
+  k.addEventListener("pointerdown", ev => {
+    if (!paired || ev.pointerType !== "touch") holdStart(ev);
+  });
   k.addEventListener("touchstart", holdStart, { passive: true });
   k.addEventListener("pointerup", holdEnd);
-  k.addEventListener("pointercancel", () => clearTimeout(holdTimer) /* Firefox: contextmenu follows */);
+  k.addEventListener("pointercancel", ev => {
+    if (!paired || ev.pointerType !== "touch") clearTimeout(holdTimer);
+  });
+  if (paired) k.addEventListener("touchcancel", () => {
+    clearTimeout(holdTimer);
+    blotterPending = false;
+  });
   k.addEventListener("touchend", holdEnd);
   k.addEventListener("contextmenu", (ev) => {
+    if (paired) {
+      ev.preventDefault();
+      return; // Only the timers decide between a single hold and a pair.
+    }
     if (!handlesHold(act)) return;
     ev.preventDefault(); // no long-press menu
-    if (pairHeld && (act === "holdTg" || act === "orient")) return; // held together (below)
     if (lockedOut(k)) return; // Lock Keys
     holdKey = k;
     longPress();
@@ -1652,7 +1667,6 @@ for (const act of Object.keys(holdActions)) {
 
 // Touch is followed by touch events (Firefox cancels the pointer at its long-press point), a mouse
 // or pen by pointer events.
-let pairHeld = false;
 function pairHold(pair, fire) {
   const down = new Set();
   let timer = null;
@@ -1661,7 +1675,7 @@ function pairHold(pair, fire) {
     swallow.delete(act); // A multi-touch release may never issue a click. Keep the next tap.
     down.add(act);
     if (!pair.every((a) => down.has(a))) return;
-    pairHeld = true;
+    blotterPending = false;
     clearTimeout(holdTimer); // neither key's own hold
     holdKey = null;
     clearTimeout(timer);
@@ -1678,7 +1692,6 @@ function pairHold(pair, fire) {
   };
   const release = (act) => {
     if (!down.delete(act)) return;
-    pairHeld = false;
     clearTimeout(timer);
   };
   for (const act of pair) {
@@ -1703,7 +1716,7 @@ function pairHold(pair, fire) {
     }, true);
   }
 }
-pairHold(["holdTg", "orient"], () => { nextRetro(); });
+pairHold(pairedKeys, nextRetro);
 
 // VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
 // or it reaches 0 or 15. A tap is still one step (the click below).

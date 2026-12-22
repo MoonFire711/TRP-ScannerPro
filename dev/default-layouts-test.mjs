@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 const layouts = {
   "Default 12 key": "live holdSys holdTg pause avoid select replay skip volUp orient search volDown",
   "Default 16 key": "live holdSys holdTg select pause avoid replay skip codes keyColors speedUp volUp orient search speedDown volDown",
-  "Default 20 key": "live holdSys holdTg select pause keyColors dayNight avoid keyBeep codes skip replay settings signals speedUp volUp orient search speedDown volDown"
+  "Default 20 key": "live holdSys holdTg select pause keyColors dayNight avoid codes keyBeep replay skip settings signals speedUp volUp orient search speedDown volDown"
 };
 const names = Object.keys(layouts);
 const browser = await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {});
@@ -43,7 +43,7 @@ try {
     }
     await click('[data-act="skip"]');await click('[data-act="replay"]');
     await click("#layoutSave");await done();
-    const changed = layouts["Default 20 key"].replace("skip replay","replay skip");
+    const changed = layouts["Default 20 key"].replace("replay skip","skip replay");
     assert.equal(await order(),changed);
     await click("#menuBtn");
     assert.deepEqual(await options("#quickLayout"),[...names,"Custom"]);

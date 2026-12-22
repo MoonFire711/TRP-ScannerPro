@@ -4,7 +4,9 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.5.1** · The **SELECT TG** light is red when all talkgroups are on, green when some are on and some are off, and blinks yellow when all are off.
+**New in v1.5.2** · Reordered the keys on the **Default 20 key** layout.
+
+**In v1.5.1** · The **SELECT TG** light is red when all talkgroups are on, green when some are on and some are off, and blinks yellow when all are off.
 
 **Also in v1.5.0** · Choose a 12-, 16- or 20-key [layout](#edit-keys), [edit several talkgroups](#select-talkgroups) together, or [search recordings](#search) from either end of the archive.
 

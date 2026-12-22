@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.1-2";
+import { drawResults, search } from "./search.js?v=1.5.2-3";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.1-2";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.1-2";
+} from "./layout.js?v=1.5.2-3";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.2-3";
 import {
   $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.1-2";
+} from "./app.js?v=1.5.2-3";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -634,7 +634,7 @@ function initButtonLayout() {
     ["Default 20 key", [
       "live", "holdSys", "holdTg", "select",
       "pause", "keyColors", "dayNight", "avoid",
-      "keyBeep", "codes", "skip", "replay",
+      "codes", "keyBeep", "replay", "skip",
       "settings", "signals", "speedUp", "volUp",
       "orient", "search", "speedDown", "volDown"
     ]]
