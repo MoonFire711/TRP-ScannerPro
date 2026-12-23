@@ -1,16 +1,17 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { tgKey } from "./engine.js?v=1.5.2-3";
-import { callSignals } from "./signals.js?v=1.5.2-3";
-import { openSheet, closeSheet } from "./lists.js?v=1.5.2-3";
+import { tgKey } from "./engine.js?v=1.5.3-9";
+import { callSignals } from "./signals.js?v=1.5.3-9";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.5.3-9";
+import { openSheet, closeSheet, onHold } from "./lists.js?v=1.5.3-9";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
-  isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, saveUnitDir, scanner, SCROLL_FAST_MS,
+  isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.5.2-3";
+} from "./app.js?v=1.5.3-9";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -213,6 +214,7 @@ function savedSearches() {
 function restoreFields(fields) {
   form.reset();
   const values = new URLSearchParams(fields);
+  values.delete("download");
   form.system.value = values.get("system") || "";
   fillSearchSelects();
   for (const input of form.elements) {
@@ -225,7 +227,7 @@ function restoreFields(fields) {
   syncDates();
   countFilters();
   const restored = new FormData(form);
-  return fields.every(([key, value]) => !value || restored.getAll(key).includes(value));
+  return fields.every(([key, value]) => key === "download" || !value || restored.getAll(key).includes(value));
 }
 
 function writeSaved(rows) {
@@ -658,6 +660,7 @@ async function runSearch(more = false) {
   let s0 = search;
   try {
     if (!more) {
+      clearDownloads();
       const f = readFilters();
       search = { f, note: "", cursor: undefined, rows: [], done: false };
       s0 = search;
@@ -723,6 +726,61 @@ async function runSearch(more = false) {
   }
 }
 
+// Selection follows recording paths through LOAD MORE and column redraws.
+const selectedCalls = new Map();
+let downloading = false;
+// A long fetch can outlast the browser's user gesture. A second tap can
+// share the prepared file directly. Release it when the selection changes.
+let preparedFiles = null;
+function updateDownloadButton() {
+  const button = $("downloadCalls");
+  $("recordingActions").hidden = !selectedCalls.size;
+  $("shareCalls").hidden = !selectedCalls.size || !canShareAudio();
+  $("shareCalls").disabled = downloading;
+  button.disabled = downloading;
+  if (!downloading) button.textContent = "DOWNLOAD (" + selectedCalls.size + ")";
+}
+function clearDownloads() {
+  preparedFiles = null;
+  selectedCalls.clear();
+  updateDownloadButton();
+}
+function exitDownloadMode() {
+  if (!form.download.checked && !selectedCalls.size) return;
+  form.download.checked = false;
+  clearDownloads();
+  if (search) drawResults();
+}
+function showPick(button, selected) {
+  button.setAttribute("aria-pressed", String(selected));
+  button.textContent = selected ? "✓" : "⬇︎";
+}
+async function saveCalls(share) {
+  if (downloading || !selectedCalls.size) return;
+  const files = [...selectedCalls.values()].map(recordingInfo);
+  downloading = true;
+  updateDownloadButton();
+  beep();
+  try {
+    const progress = n => {
+      if (files.length > 1) $("downloadCalls").textContent = (share ? "Preparing " : "ZIP ") + n + "/" + files.length;
+    };
+    if (share) {
+      const attachments = preparedFiles ?? await prepareShare(files, progress);
+      if (!selectedCalls.size) return;
+      preparedFiles = attachments;
+      if (!await shareFiles(attachments, toast)) return;
+    } else saveFile(await prepareCalls(files, progress, preparedFiles));
+    clearDownloads();
+    for (const b of $("results").querySelectorAll(".download-pick")) showPick(b, false);
+  } catch (err) {
+    toast(err.message || "Download failed. Try again.");
+  } finally {
+    downloading = false;
+    updateDownloadButton();
+  }
+}
+
 function drawResults() {
   fillSites(); // sites named on these results (1.2.1)
   const dl = form.download.checked;
@@ -731,7 +789,7 @@ function drawResults() {
       const r = e.record;
       const d = startOf(r);
       const btn = dl
-        ? `<a class="play-btn" href="${esc(rec.callUrl(e, "wav"))}" download="${esc(`${r.short_name}-${r.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.wav`)}" aria-label="Download">⬇</a>`
+        ? `<button type="button" class="play-btn download-pick" data-i="${i}" aria-label="Select recording" aria-pressed="${selectedCalls.has(e.path)}">${selectedCalls.has(e.path) ? "✓" : "⬇︎"}</button>`
         : `<button class="play-btn" data-i="${i}" aria-label="Play">▶</button>`;
       // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
       // The strip is HTML since 1.2.2 (its flags); each field escaped.
@@ -761,7 +819,7 @@ function markSearchPlaying() {
     tr.classList.toggle("now", on);
     if (on) startRowScroll(tr);
     else stopRowScroll(tr);
-    const b = tr.querySelector("button.play-btn");
+    const b = tr.querySelector("button.play-btn:not(.download-pick)");
     if (b) {
       const symbol = on ? "■" : "▶";
       if (b.textContent !== symbol) {
@@ -886,6 +944,7 @@ function searchSoon(ms) {
 // filters are set, so a filtered list is never mistaken for everything.
 function showFilters(open) {
   $("searchPanel").scrollTop = 0;
+  if (!open) exitDownloadMode();
   form.hidden = !open;
   dockSearch();
   $("filterToggle").setAttribute("aria-expanded", String(open));
@@ -1162,6 +1221,26 @@ function colsClick(ev) {
 // What ran as app.js loaded, in order.
 function initSearch() {
   form = $("searchForm");
+  // Download mode is transient, never a search filter or saved preference.
+  form.addEventListener("formdata", ev => ev.formData.delete("download"));
+  form.addEventListener("reset", clearDownloads);
+  new MutationObserver(() => {
+    if ($("searchPanel").hidden && history.state?.panel !== "columnsPanel") exitDownloadMode();
+  }).observe($("searchPanel"), { attributes: true, attributeFilter: ["hidden"] });
+  $("downloadCalls").onclick = () => saveCalls(false);
+  $("shareCalls").onclick = () => saveCalls(true);
+  $("searchPause").onclick = () => {
+    scanner.togglePause();
+    beep();
+  };
+  $("searchLive").onclick = () => {
+    scanner.toggleSearchLive();
+    beep();
+  };
+  onHold($("filterToggle"), "#filterToggle", () => {
+    $("searchReset").click();
+    toast("Search filters reset");
+  });
   form.period.addEventListener("change", () => {
     if (!form.period.value) form.from.value = form.to.value = "";
     syncDates();
@@ -1310,6 +1389,16 @@ function initSearch() {
     const b = ev.target.closest("button.play-btn");
     if (b) {
       const e = search.rows[Number(b.dataset.i)];
+      if (form.download.checked) {
+        if (downloading) return;
+        preparedFiles = null;
+        if (selectedCalls.has(e.path)) selectedCalls.delete(e.path);
+        else selectedCalls.set(e.path, e);
+        showPick(b, selectedCalls.has(e.path));
+        updateDownloadButton();
+        beep();
+        return;
+      }
       if (scanner.current?.from === "search" && scanner.current.entry.path === e.path) {
         scanner.stopSearchPlayback();
         beep();
@@ -1340,7 +1429,10 @@ function initSearch() {
     if (ev.target.name === "download" || !ev.target.name) return;
     searchSoon(ev.target.type === "number" ? 600 : 150);
   });
-  form.download.addEventListener("change", () => search && drawResults());
+  form.download.addEventListener("change", () => {
+    clearDownloads();
+    if (search) drawResults();
+  });
   $("filterToggle").onclick = () => {
     beep();
     showFilters(form.hidden);

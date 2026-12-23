@@ -1,7 +1,7 @@
 import { chromium } from "playwright"; // npm install playwright
 // Search: filters fold under FILTER (folded each time Search opens, a count shows how many are set);
 // the playing line adds System and moves Unit Names after Length.
-// The SELECT TG light: red with every talkgroup on, green with some off, blinking yellow with all off, and no startup bar.
+// The SELECT TG light: red with every talkgroup on, yellow with some off while live is off, and no startup bar.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
 const errs=[]; p.on("pageerror", e=>errs.push(e.message));
@@ -40,9 +40,9 @@ await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
 await p.click('[data-act="select"]'); await p.waitForTimeout(500);
 await p.locator(".tg-btn").first().click(); await p.waitForTimeout(200);
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
-ok("select light green with one off", (await light()) === "led on", await light());
+ok("select light yellow with one off and live off", (await light()) === "led some", await light());
 await p.reload(); await p.waitForTimeout(1200);
-ok("still green after reopening the app", (await light()) === "led on", await light());
+ok("still yellow after reopening the app", (await light()) === "led some", await light());
 const bx = await p.locator('[data-act="select"]').boundingBox(); await p.mouse.move(bx.x+bx.width/2, bx.y+bx.height/2); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(300);
 ok("hold SELECT TG: red again", (await light()) === "led off", await light());
 ok("no page errors", !errs.length, errs.join("; "));

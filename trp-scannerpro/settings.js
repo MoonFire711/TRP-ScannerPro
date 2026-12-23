@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.2-3";
+import { drawResults, search } from "./search.js?v=1.5.3-9";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.2-3";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.2-3";
+} from "./layout.js?v=1.5.3-9";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.3-9";
 import {
-  $, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
+  $, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   setUnitDirDirty, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.2-3";
+} from "./app.js?v=1.5.3-9";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -49,7 +49,7 @@ function drawMenu() {
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
-  maxAge: "number", savedSearches: "array",
+  playPatched: "boolean", maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   "cols.history.priority": "array", "cols.still.priority": "array",
@@ -715,6 +715,10 @@ function initButtonLayout() {
   addEventListener("popstate", () => {
     if (egg) {
       closeEgg(true); // back closes the boot screen / stats, and nothing else
+      return;
+    }
+    if (!history.state?.panel && cancelGroupEdit()) {
+      history.pushState({ panel: "selectPanel" }, "");
       return;
     }
     if (layoutEditing) endLayout(false); // back cancels Edit Keys

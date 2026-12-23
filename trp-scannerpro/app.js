@@ -5,27 +5,27 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.2-3";
-import { Scanner, tgKey, entryKey } from "./engine.js?v=1.5.2-3";
-import { StreamPlayer } from "./player.js?v=1.5.2-3";
+import { initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.3-9";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.3-9";
+import { StreamPlayer } from "./player.js?v=1.5.3-9";
 import {
   queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.2-3";
+} from "./search.js?v=1.5.3-9";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.2-3";
+} from "./layout.js?v=1.5.3-9";
 import {
   drawListName, initLists, editTgGroup, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.2-3";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.2-3";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.2-3";
-import { initCodes, openCodes } from "./codes.js?v=1.5.2-3";
+} from "./lists.js?v=1.5.3-9";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.3-9";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.3-9";
+import { initCodes, openCodes } from "./codes.js?v=1.5.3-9";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.2-3";
+} from "./settings.js?v=1.5.3-9";
 
-const VERSION = "1.5.2";
+const VERSION = "1.5.3";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -274,9 +274,16 @@ function playTone(tone) {
 // ---------- recorder link ----------
 const rec = new TrunkClient({ historyLimit: 500 });
 const player = new StreamPlayer($("player"), anchorWav());
+const recordingUrl = e => rec.callUrl(e, "m4a");
+function recordingInfo(e) {
+  const r = e.record, date = startOf(r);
+  const name = (r.short_name + "-" + r.talkgroup + "-" + ymd(date) + "_" + hms(date).replaceAll(":", ""))
+    .replace(/[^a-zA-Z0-9_.-]/g, "_");
+  return { name, date, url: recordingUrl(e) };
+}
 const scanner = new Scanner({
   player,
-  urlFor: (e) => rec.callUrl(e, "wav"),
+  urlFor: recordingUrl,
   onChange: () => {
     scheduleDraw();
     syncMsState(); // the lock screen's play/pause (1.2.1), drawn or not
@@ -381,7 +388,6 @@ function learnTalkgroup(e, onlyPatched = false) {
 // talkgroups at most. Not in the backup; RESET APP clears it.
 const PATCH_DIR_MAX = 3000;
 const patchDir = objPref("patchDir");
-const isPatched = (r) => (r?.patched_talkgroups?.length ?? 0) >= 2;
 function learnPatches(entries, fromStore = false) {
   let changed = false;
   for (const e of entries) {
@@ -675,7 +681,10 @@ function draw() {
   // S also identifies single-result playback and the last call in a run.
   $("searchCount").classList.toggle("draining", scanner.current?.from === "search" && !scanner.paused);
   // Match the Search label to the live key, even while the panel is hidden.
+  $("searchPause").setAttribute("aria-pressed", String(scanner.paused));
+  setText("searchPause", scanner.paused ? "RESUME" : "PAUSE");
   setText("searchLive", scanner.liveFeed ? "Live Feed On" : "Live Feed Off");
+  $("searchLive").setAttribute("aria-pressed", String(scanner.liveFeed));
   $("searchLive").classList.toggle("on", scanner.liveFeed);
   $("searchLive").classList.toggle("waiting", scanner.liveWaiting);
 
@@ -892,14 +901,17 @@ function led(act, on, blink = false) {
   if (el) el.className = blink ? "led some searching" : `led ${on === "some" ? "some" : on ? "on" : "off"}`;
 }
 function drawKeys() {
-  led("live", scanner.liveWaiting ? "some" : scanner.liveFeed,
-    scanner.current?.from === "search" && !scanner.paused);
-  led("holdSys", !!scanner.holdSys);
-  led("holdTg", !!scanner.holdTg);
+  const searching = scanner.current?.from === "search" && !scanner.paused;
+  led("live", scanner.liveWaiting ? "some" : scanner.liveFeed, searching);
+  // Only a red LIVE FEED light puts the active filter indicators on standby.
+  const standby = !scanner.liveFeed && !searching;
+  const activeColor = standby ? "some" : true;
+  led("holdSys", scanner.holdSys && activeColor);
+  led("holdTg", scanner.holdTg && activeColor);
   led("pause", scanner.paused);
   const t = scanner.target;
   led("avoid", !!t && scanner.avoided.has(entryKey(t)));
-  drawSelectLight();
+  drawSelectLight(standby);
   setText("orientLabel", { auto: "AUTO", portrait: "PORTRAIT", landscape: "LANDSCAPE" }[orient]);
 }
 
@@ -2005,6 +2017,7 @@ document.addEventListener("click", (ev) => {
   const c = ev.target.closest("[data-close]");
   if (c) {
     beep();
+    if (c.dataset.close === "selectPanel") cancelGroupEdit();
     if (history.state?.panel) history.back(); // closes it through popstate
     else $(c.dataset.close).hidden = true;
     dockSearch();
@@ -2040,7 +2053,7 @@ function talkgroupRecorded(sys, t) {
   return true;
 }
 
-function drawSelectLight() {
+function drawSelectLight(standby) {
   if (!scanner.only && !scanner.disabled.size) return led("select", false);
   // Use the full selection across systems, without sorting names on every redraw.
   let on = false, off = false;
@@ -2048,10 +2061,10 @@ function drawSelectLight() {
     for (const t of systemTalkgroups(sys, true)) {
       if (scanner.isEnabled(tgKey(sys, t.talkgroup))) on = true;
       else off = true;
-      if (on && off) return led("select", true);
+      if (on && off) return led("select", standby ? "some" : true);
     }
   }
-  led("select", false, off); // Blink yellow only for a nonempty set with every talkgroup off.
+  led("select", off ? "some" : false, off && !standby);
 }
 
 // withPatched (Search, 1.2.0): heard supergroups that carried a patch are listed even when the
@@ -2134,6 +2147,11 @@ function drawGroupSelection() {
   $("tgEdit").hidden = !count;
   $("tgSelected").textContent = count ? `${count} selected` : "Select talkgroups to edit.";
 }
+function cancelGroupEdit() {
+  if (!editingTgs || $("selectPanel").hidden) return false;
+  setGroupEdit(false);
+  return true;
+}
 function setGroupEdit(active) {
   editingTgs = active ? new Set() : null;
   $("selectPanel").classList.toggle("group-edit", active);
@@ -2143,6 +2161,12 @@ function setGroupEdit(active) {
   drawGroupSelection();
   drawTalkgroups();
 }
+const playPatched = $("playPatched");
+playPatched.checked = scanner.playPatched = pref.get("playPatched", true) !== false;
+playPatched.onchange = () => {
+  pref.set("playPatched", playPatched.checked);
+  scanner.setPlayPatched(playPatched.checked);
+};
 $("tgGroupEdit").onclick = () => setGroupEdit(!editingTgs);
 $("tgEdit").onclick = () => {
   if (editingTgs?.size) editTgGroup([...editingTgs], () => setGroupEdit(false));
@@ -2549,7 +2573,7 @@ initBackup();
 // anything else) is what browsers need before they allow sound and the portrait lock.
 function firstTouch(ev) {
   // Fullscreen first: it must be the first thing a tap asks for.
-  if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"], #fullscreenOptRow')) applyOrientation(); // ROTATE and Fullscreen make their own
+  if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"], #fullscreenOptRow, #shareCalls, [data-share]')) applyOrientation(); // Sharing needs the tap for its own dialog.
   if (!player.unlocked) scanner.start();
   actx = player.ctx; // key beeps share the stream's audio context
   lastTouch = Date.now();
@@ -2729,11 +2753,11 @@ function setAwake(v) {
 
 // For the files split out of app.js (search.js and the others), which use these.
 export {
-  $, alertsOn, alertTgs, allTalkgroups, applyKeyStyle, awake, backlightOff, backlightTimeout, beep,
+  $, cancelGroupEdit, alertsOn, alertTgs, allTalkgroups, applyKeyStyle, awake, backlightOff, backlightTimeout, beep,
   beeps, blotterUrl, blotterUrlOf, centerRow, closeEgg, currentUnit, DEFAULT_KEY_STYLE, DESKTOP_MQ,
   dockSearch, draw, drawBlotterField, refreshKeyShortcuts, drawHistory, drawTalkgroups, dur, egg, flagHtml, flagOf,
   FLAGS, hm, hms, isPatched, KEY_STYLES, keysLocked, keyStyleOf, learnPatches, learnUnits, mmdd,
-  myTgName, myUnit, openPanel, playTone, pref, rangeFill, rec, saveUnitDir, scanner, scheduleDraw,
+  myTgName, myUnit, openPanel, playTone, pref, rangeFill, rec, recordingInfo, saveUnitDir, scanner, scheduleDraw,
   SCROLL_FAST_MS, SCROLL_NEXT_MS, setAlertsOn, setAwake, setBacklightOff, setBeeps, setNight,
   tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, setUnitDirDirty, setVol, speed,
   startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, SYSTYPE, tapGlow, tgDesc, tgFlag, tgFlags,

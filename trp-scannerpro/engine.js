@@ -4,6 +4,7 @@
 // get played, in what order, and keeps the queue, holds, avoids and talkgroup
 // selection. It never sends anything to the recorder, so it can't affect recording.
 
+export const isPatched = (r) => (r?.patched_talkgroups?.length ?? 0) >= 2;
 export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
 export const entryKey = (e) => tgKey(e.record.short_name ?? "", e.record.talkgroup);
 
@@ -47,7 +48,9 @@ export class Scanner {
     this._oldestOverflow = Infinity;
     this.blocked = false; // a call is waiting for the first tap to start sound
     this.liveFeed = false;
+    this.playPatched = true;
     this.paused = false;
+    this._pauseCollectionOff = false;
     this.holdSys = null; // a system's short name
     this.holdTg = null; // a tgKey
     this.avoided = new Set(); // tgKeys: this session only, never saved
@@ -97,7 +100,20 @@ export class Scanner {
 
   // ---- what may play ----
 
-  allowed(e) {
+  setPlayPatched(on) {
+    this.playPatched = on;
+    if (!on) {
+      this._filterQueue();
+      if (this.current?.from === "live" && isPatched(this.current.entry.record)) {
+        this._stop();
+        this._kick();
+      }
+    }
+    this.onChange();
+  }
+
+  allowed(e, live = true) {
+    if (live && !this.playPatched && (e.patched || isPatched(e.record))) return false;
     const r = e.record;
     if (r.encrypted && !r.decrypted) return false;
     const k = entryKey(e);
@@ -151,7 +167,7 @@ export class Scanner {
   offer(e, kick = true) {
     if (this._seen.has(e.path) || this._overflow.has(e.path)) return;
     this._remember(e.path);
-    if (!this.liveFeed && !this.paused) return;
+    if (!this.liveFeed && (!this.paused || this._pauseCollectionOff)) return;
     if (!this.allowed(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
     // A long pause or a large search can outlast the rolling cache.
     if (this._recent.length === SEEN_MAX && (this.current?.entry.path === e.path ||
@@ -181,7 +197,7 @@ export class Scanner {
   _defer(e) {
     const { short_name, talkgroup, talkgroup_tag, call_length } = e.record;
     const stop_time_ms = completedMs(e);
-    this._overflow.set(e.path, { path: e.path, record: {
+    this._overflow.set(e.path, { path: e.path, patched: isPatched(e.record), record: {
       short_name, talkgroup, talkgroup_tag, call_length, start_time_ms: startMs(e), stop_time_ms
     } });
     if (this._overflow.size === 1 || this._oldestOverflow !== Infinity) {
@@ -266,6 +282,18 @@ export class Scanner {
       this.current?.from === "search" || (!this.current && this.waitingCount > 0));
   }
 
+  // The Search label controls live collection without interrupting a recording.
+  toggleSearchLive() {
+    if (!this.search && !this.history && this.current?.from !== "search" && this.current?.from !== "replay")
+      return this.toggleLiveFeed();
+    this.liveFeed = !this.liveFeed;
+    // Explicitly switching collection off during this pause wins over PAUSE buffering.
+    this._pauseCollectionOff = !this.liveFeed && this.paused;
+    if (!this.liveFeed) this.clearQueue();
+    else this.onChange();
+    return true;
+  }
+
   toggleLiveFeed() {
     // Return directly to live playback from replay or an active Search run.
     if (this.current?.from === "replay" || this.history ||
@@ -295,6 +323,7 @@ export class Scanner {
       if (this.current) this._play(this.current);
       else this._kick();
     } else {
+      this._pauseCollectionOff = false;
       this.paused = true;
       if (this.current) this.current.resumeAt = this.player.stop({ keepAudio: true });
     }
@@ -584,7 +613,7 @@ export class Scanner {
       }
       this._replayIdx = next;
       const e = this.played[next];
-      if (!this.allowed(e)) continue; // avoided, turned off or outside a hold since
+      if (!this.allowed(e, false)) continue; // avoided, turned off or outside a hold since
       this._start(e, "replay");
       return;
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.3]
+
+- Select recordings in Search and tap **DOWNLOAD** to save one audio file or a ZIP of multiple recordings. Hiding the filters or leaving Search turns off download mode.
+- Share files from Search or Call Details on supported browsers over HTTPS. Chrome on Android can share up to ten recordings as separate attachments. Use **DOWNLOAD** if sharing is unavailable.
+- Playback, downloads and sharing prefer M4A to reduce data use and fall back to WAV when needed.
+- Pause or resume playback and toggle Live Feed from Search. Turning Live Feed off clears the queue while Search playback continues. Hold **FILTER** to reset even with the filters hidden.
+- Clear **Patched Talkgroups Included** in Select Talkgroups to exclude patched calls from Live Feed and the queue. Search has its own filter. Android Back now leaves Group Edit first.
+- When Live Feed is off, active **HOLD SYS**, **HOLD TG** and **SELECT TG** lights turn solid yellow. Red lights stay red. Normal indications return when Live Feed resumes.
+
 ## [1.5.2]
 
 - Reordered the keys on the **Default 20 key** layout.

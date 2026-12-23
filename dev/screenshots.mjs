@@ -133,6 +133,14 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#tgPick .multi-select");
   await p.waitForTimeout(900);
   await p.screenshot({path:process.env.DOC_SHOTS+"/search-talkgroups.png"});
+  await p.tap("#searchStatus");
+  await p.tap("#searchReset");
+  await p.waitForSelector('#results tr[data-i="4"]');
+  await p.check('#searchForm [name="download"]');
+  await p.locator(".download-pick").nth(0).tap();
+  await p.locator(".download-pick").nth(2).tap();
+  await p.waitForFunction(() => document.getElementById("downloadCalls").textContent === "DOWNLOAD (2)");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/search-downloads.png"});
   await p.evaluate(()=>history.replaceState(null, ""));
   await p.setViewportSize({width:915,height:412});
   await p.reload();

@@ -1,14 +1,10 @@
 # TRP ScannerPro
 
 A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https://github.com/TrunkRecorder/trunk-recorder-pro)
-(built for v0.6.5, tested with v0.7.2). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
+(Interface API 1). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.5.2** · Reordered the keys on the **Default 20 key** layout.
-
-**In v1.5.1** · The **SELECT TG** light is red when all talkgroups are on, green when some are on and some are off, and blinks yellow when all are off.
-
-**Also in v1.5.0** · Choose a 12-, 16- or 20-key [layout](#edit-keys), [edit several talkgroups](#select-talkgroups) together, or [search recordings](#search) from either end of the archive.
+**New in v1.5.3** · [Download and share recordings](#download-and-share-recordings), pause playback or toggle Live Feed from Search, and choose whether to hear patched calls in [Select Talkgroups](#select-talkgroups). See the [release notes](CHANGELOG.md).
 
 ![Default 12 key layout with a green Station 7 backlight and matching History highlight](trp-scannerpro/screenshots/main.png)
 
@@ -18,10 +14,7 @@ shares no code with Rdio Scanner. It's a separate app written for Trunk Recorder
 
 ## Compatibility
 
-TRP ScannerPro was originally built for **Trunk Recorder Pro v0.6.5** and is tested with **v0.7.2**. Trunk
-Recorder Pro is still in active development, so a later release may change something this app
-relies on. The app may be updated from time to time when that happens. If something stops working
-after a Trunk Recorder Pro update, please [open an issue](https://github.com/MoonFire711/TRP-ScannerPro/issues).
+ScannerPro uses **Interface API 1** with listen-only access. The original integration targeted TRP v0.6.5. The v1.5.3 audio changes support TRP v0.8.1’s M4A and WAV handling. If a recorder update causes problems, please [open an issue](https://github.com/MoonFire711/TRP-ScannerPro/issues).
 
 ### On a computer
 
@@ -59,7 +52,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call. **Hold** a
   line to see everything about the recording: the call, the talkgroup, the radios that talked (with
   when each keyed up) and the system, with a tap on a radio or SEARCH THIS TALKGROUP to search, and
-  DOWNLOAD for the audio.
+  **DOWNLOAD** or **SHARE** for the audio on supported devices.
 - Default 12 key order: LIVE FEED, HOLD SYS, HOLD TG, PAUSE, AVOID, SELECT TG, REPLAY LAST, SKIP NEXT, VOL +, ROTATE, SEARCH and VOL −. The status lights use red, green and yellow.
 - **Lock Keys** (hold PAUSE): every key does nothing but give a low error beep, and the display
   shows KEYS LOCKED, until PAUSE is held again.
@@ -76,8 +69,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   flagged calls stand out at a glance.
 - Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
   many talkgroups, tags and groups as you like. Results update as you change the filters, and
-  playback runs on through newer results, then the queue, then live. Download mode saves calls as
-  WAV files. Hold a result line to add its talkgroup to the filters, or find a talkgroup by name
+  playback runs on through newer results, then the queue, then live. Download mode lets you save or share selected recordings. Hold a result line to add its talkgroup to the filters, or find a talkgroup by name
   or ID at the top of the Talkgroups list. ⚙ COLUMNS picks and orders the fields on each line and
   sets how fast the playing line scrolls.
 - **Patches** (Harris dynamic patches, Motorola patches): a talkgroup's calls made while it was
@@ -306,11 +298,15 @@ The **Default 12 key** layout starts with these keys.
 
 ### Select Talkgroups
 
+When the **LIVE FEED** light is red, active **HOLD SYS**, **HOLD TG** and **SELECT TG** lights turn solid yellow. Red lights stay red. Normal colors and blinking return when Live Feed resumes. Your selections stay in place.
+
+- Leave **Patched Talkgroups Included** checked to hear patched calls. Uncheck it to stop a live patch, remove queued patches and skip future ones. Search keeps its own **Include patched calls** filter. History replay is unchanged.
 - **Filter** by name, number, tag, group, system or description. Matching talkgroups appear even in folded systems. Tags and groups hide while you type.
 - Beside **Search results**, **ON** and **OFF** affect only matches in that system. Its count and light still cover the whole system. **ALL ON** and **ALL OFF** affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.
 - Tap **GROUP EDIT** to hide Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap **EDIT** to open the shared settings.
 - Choose an alert tone, flag or backlight, then tap **SAVE**. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.
-- **CLEAR** selects Off for tones and flags and Default for backlights. Tap **SAVE** to apply the reset. **CANCEL** returns to your selection without saving. Tap **CANCEL** again to leave group editing.
+- **CLEAR** resets tones, flags and backlights when you tap **SAVE**. **CANCEL** or Back closes the editor without saving.
+- While selecting talkgroups in **GROUP EDIT**, tap **CANCEL** or use Back to leave Group Edit. Back again closes Select Talkgroups.
 
 <img src="docs/group-edit.png" width="310" alt="Setting a shared alert tone, flag and backlight for two talkgroups">
 
@@ -350,12 +346,14 @@ talkgroup with both a tag and a group is changed by either key.
   display), so the call playing stays in view. Opening the filters, or the COLUMNS screen, covers
   the display until you close them.
 - **SAVED** lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.
-- **FILTER** opens or folds the filters. Search opens with them folded. The yellow number shows how many filters are set.
+- Tap **FILTER** to show or hide filters. The yellow number counts active filters. Hold **FILTER** to reset them even when hidden.
 - **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.
 - To see signal names, tick **Signal** on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.
 - **AUTOPLAY** plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.
 - **⟳** refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.
-- **Live Feed On** (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or **Live Feed Off** (red) shows the listening state. Tap **Q** beside it to manage the queue.
+- Tap **PAUSE** or **RESUME** to control playback just like the main PAUSE key. Tap **Q** to manage the queue.
+- Tap **Live Feed On** or **Live Feed Off** to switch live collection without interrupting Search. Turning it off clears the waiting queue, even while paused. Turn it on to collect new calls for playback after Search.
+- The main **LIVE FEED** key ends Search playback and jumps to the queue or live calls.
 
 #### Filters
 
@@ -390,9 +388,23 @@ talkgroup with both a tag and a group is changed by either key.
   learn more. A patch older than that, on a supergroup this phone never saw, isn't found. Ticked
   tags and groups also match the talkgroups in a patch. Unticked, only calls on the ticked
   talkgroups themselves show, as before 1.2.0; FILTER counts it as a filter then.
-- **Download mode** turns each ▶ into ⬇, which saves the call as a WAV file.
 - **SAVE SEARCH** stores your filters under a name. Use the same name to replace a search. Settings backups include saved searches.
 - **RESET** clears the filters and keeps the system selected if there is only one.
+
+#### Download and share recordings
+
+- ScannerPro prefers **M4A** for playback, downloads and sharing to reduce data use. If M4A is unavailable, it requests or receives **WAV**. Files keep their original format.
+- Open **FILTER** and check **Download mode**. Tap a recording’s arrow to select it. A black checkmark confirms your choice. Tap it again to deselect. You can select calls without playing them.
+- **DOWNLOAD** shows the selection count. Tap it to save one recording or a ZIP containing all selected recordings.
+- **SHARE** opens the device’s share menu with the files attached. ScannerPro sends no recorder link and does not save a separate copy in Downloads. Chrome shares up to 10 recordings together. Other browsers may share a ZIP.
+- If prompted, tap **SHARE** again when the files are ready. If SHARE is missing or blocked, use **DOWNLOAD** and share the saved file from your device’s file manager.
+- After a download or successful share, the checks clear and Download mode stays on. Canceling a share keeps your selection. Folding **FILTER** or leaving Search turns Download mode off.
+
+<img src="docs/search-downloads.png" width="310" alt="Two recordings selected in Search with DOWNLOAD (2) and SHARE">
+
+**Browser support.** Use HTTPS for direct sharing. Chrome on Android supports audio attachments. Firefox on Android users can download and share through Files. On iPhone, Safari shows SHARE when it reports file support. Available destinations depend on the device and file type.
+
+**Recorder setup.** In TRP v0.8.1, enable **Keep .m4a** and confirm an encoder is available. Leave **Keep .wav** on to retain both formats. TRP encodes new recordings automatically. Requesting an older WAV does not convert it. See [TRP’s recording guide](https://github.com/TrunkRecorder/trunk-recorder-pro/blob/v0.8.1/docs/guides/recordings.md#m4a-files).
 
 #### Results
 

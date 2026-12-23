@@ -148,3 +148,55 @@ test("Stop keeps a pause-only backlog silent until explicitly resumed", () => {
   assert.equal(s.liveFeed, true);
   assert.equal(s.current.entry.path, "2");
 });
+
+test("Search Live Feed toggle preserves playback and clears queued calls even while paused", () => {
+  const s = scanner();
+  s.playSearchFrom([call(1),call(2)],0);
+  s.toggleSearchLive();
+  s.offer(call(3));
+  assert.deepEqual(paths(s),["3"]);
+  s.togglePause();
+  s.toggleSearchLive();
+  s.offer(call(4));
+  assert.deepEqual(paths(s),[]);
+  assert.equal(s.paused,true);
+  s.togglePause();
+  assert.equal(s.current.entry.path,"1");
+  assert.equal(s.liveFeed,false);
+  end(s);
+  assert.equal(s.current.entry.path,"2");
+  s.toggleSearchLive();
+  s.offer(call(5));
+  end(s);
+  assert.equal(s.current.entry.path,"5");
+});
+
+test("patch switch filters current live, waiting and overflow calls, but leaves Search intact", () => {
+  const s = scanner();
+  const patch = id => {
+    const e = call(id);
+    e.record.patched_talkgroups = [1,2];
+    return e;
+  };
+  s.toggleLiveFeed();
+  s.offer(patch(1));
+  assert.equal(s.current.entry.path, "1");
+  for (let i=2; i<=105; ++i) s.offer(patch(i));
+  assert.equal(s.waitingCount,104);
+  s.setPlayPatched(false);
+  assert.equal(s.current,null);
+  assert.equal(s.waitingCount,0);
+  s.offer(patch(106));
+  assert.equal(s.current,null);
+  s.playSearchFrom([patch(1),patch(2)],0);
+  s.setPlayPatched(false);
+  assert.equal(s.current.entry.path,"1");
+  s.offer(call(107));
+  end(s);
+  assert.equal(s.current.entry.path,"2");
+  end(s);
+  assert.equal(s.current.entry.path,"107");
+  s.setPlayPatched(true);
+  s.offer(patch(108));
+  assert.deepEqual(paths(s),["108"]);
+});

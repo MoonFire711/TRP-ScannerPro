@@ -2,20 +2,20 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
+import { recordingFile } from "./recording.js?v=1.5.3-9";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.3-9";
 import { escapeHtml as esc } from "/api/client.js";
 import {
-  $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec,
+  $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.5.2-3";
-import { signalDetails } from "./signals.js?v=1.5.2-3";
-import { tgKey } from "./engine.js?v=1.5.2-3";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.2-3";
-import { searchFor } from "./search.js?v=1.5.2-3";
+} from "./app.js?v=1.5.3-9";
+import { signalDetails } from "./signals.js?v=1.5.3-9";
+import { tgKey } from "./engine.js?v=1.5.3-9";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.3-9";
+import { searchFor } from "./search.js?v=1.5.3-9";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
-let audio = null; // { path, file } once fetched
-
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
 const mhz = (f) => `${(f / 1e6).toFixed(5).replace(/0$/, "")} MHz`;
@@ -165,41 +165,9 @@ function detailsHtml(e) {
     <div class="row-btns">
       <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
       <button type="button" class="small-key" data-download>DOWNLOAD</button>
+      ${canShareAudio() ? '<button type="button" class="small-key" data-share>SHARE</button>' : ""}
       <button type="button" class="small-key" data-close-details>CLOSE</button>
     </div>`;
-}
-
-// The audio as a file named like the Search download: system-talkgroup-date_time, .wav or .m4a
-// (the recorder answers with whichever it kept). null when the recorder no longer has it.
-async function fetchAudio(e) {
-  if (audio?.path === e.path) return audio.file;
-  try {
-    const res = await fetch(rec.callUrl(e, "wav"));
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const m4a = /mp4|m4a|aac/i.test(blob.type);
-    const d = startOf(e.record);
-    const name = `${e.record.short_name}-${e.record.talkgroup}-${ymd(d)}_${hms(d).replaceAll(":", "")}.${m4a ? "m4a" : "wav"}`;
-    const file = new File([blob], name, { type: blob.type || (m4a ? "audio/mp4" : "audio/wav") });
-    audio = { path: e.path, file };
-    return file;
-  } catch {
-    return null;
-  }
-}
-const noAudio = () => toast("The recorder no longer has this call's audio");
-
-async function download(e) {
-  const file = await fetchAudio(e);
-  if (!file) return noAudio();
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 // Search opens once the box's own entry has left the back history, so the back gesture then
@@ -214,8 +182,8 @@ function thenSearch(what) {
 
 function openDetails(e) {
   if (!e?.record) return;
-  audio = null;
-  openSheet("Call Details", detailsHtml(e), (ev) => {
+  let audio;
+  openSheet("Call Details", detailsHtml(e), async (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
     const r = e.record;
@@ -225,9 +193,21 @@ function openDetails(e) {
     } else if (b.dataset.searchTg !== undefined) {
       beep();
       thenSearch({ system: r.short_name, talkgroup: r.talkgroup });
-    } else if (b.dataset.download !== undefined) {
+    } else if (b.matches("[data-download], [data-share]")) {
       beep();
-      download(e);
+      b.disabled = true;
+      try {
+        audio ??= recordingFile(recordingInfo(e));
+        const file = await audio;
+        if (b.hasAttribute("data-share")) {
+          if (b.isConnected) await shareFiles([file], toast);
+        } else saveFile(file);
+      } catch {
+        audio = null;
+        toast("The recorder could not provide this call's audio");
+      } finally {
+        b.disabled = false;
+      }
     } else if (b.dataset.closeDetails !== undefined) {
       beep(false);
       closeSheet();

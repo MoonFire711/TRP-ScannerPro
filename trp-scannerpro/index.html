@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.5.2-3">
+<link rel="stylesheet" href="style.css?v=1.5.3-9">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -159,6 +159,7 @@
     <button class="small-key" id="tgEdit" hidden>EDIT</button>
     <button class="small-key" id="tgGroupEdit">GROUP EDIT</button>
   </div>
+  <label class="patch-option"><input type="checkbox" id="playPatched" checked> Patched Talkgroups Included</label>
   <div id="tgList" class="panel-body"></div>
 </div>
 
@@ -170,13 +171,14 @@
     <button class="icon-btn close" data-close="searchPanel" aria-label="Close">✕</button>
   </div>
   <div class="search-bar">
-    <button type="button" id="filterToggle" class="small-key filter-btn" aria-controls="searchForm" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>FILTER<b id="filterCount" hidden></b><i class="chev-s" aria-hidden="true">▾</i></button>
+    <button type="button" id="filterToggle" title="Hold to reset filters" class="small-key filter-btn" aria-controls="searchForm" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>FILTER<b id="filterCount" hidden></b><i class="chev-s" aria-hidden="true">▾</i></button>
     <button type="button" id="columnsBtn" class="small-key filter-btn cols-btn" aria-label="Columns"><i class="gear" aria-hidden="true">&#9881;&#xFE0E;</i>COLUMNS</button>
     <label class="autoplay-check"><input type="checkbox" id="autoplay" checked> AUTOPLAY</label>
     <button type="button" id="searchRefresh" class="small-key filter-btn refresh-btn" aria-label="Refresh the results" title="Refresh"><span aria-hidden="true">&#10227;&#xFE0E;</span></button>
     <span class="bar-break" aria-hidden="true"></span>
     <div id="searchStatus" class="panel-note"></div>
-    <span id="searchLive" class="search-live">Live Feed Off</span>
+    <button type="button" id="searchPause" class="small-key" aria-pressed="false">PAUSE</button>
+    <button type="button" id="searchLive" class="search-live" aria-pressed="false">Live Feed Off</button>
     <button type="button" id="searchQueue" class="search-q" aria-label="Playback queue">Q:0</button>
   </div>
   <form id="searchForm" class="search-form" hidden>
@@ -201,6 +203,10 @@
     <label class="check"><input type="checkbox" name="download"> Download mode</label>
     <div class="search-buttons">
       <button type="button" id="saveFilters" class="small-key">SAVE SEARCH</button>
+      <div id="recordingActions" hidden>
+        <button type="button" id="downloadCalls" class="small-key">DOWNLOAD</button>
+        <button type="button" id="shareCalls" class="small-key" hidden>SHARE</button>
+      </div>
       <button type="button" id="searchReset" class="small-key">RESET</button>
     </div>
   </form>
@@ -348,7 +354,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.5.2</h2>
+    <h2>User's Guide v1.5.3</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-body guide">
@@ -402,7 +408,7 @@
       <li>Colored outlines show each talkgroup’s or signal’s assigned backlight color.</li>
       <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
       <li>Hold a row to open <b>Call Details</b>. Check timing, frequency, patches, talkgroup settings, radio IDs and when each radio keyed up. Below the system details, look for recording quality, radio source and any signals.</li>
-      <li>Tap a radio to find its calls, or choose <b>SEARCH THIS TALKGROUP</b>. <b>DOWNLOAD</b> saves the audio if the recorder still has it. Tap <b>CLOSE</b>, Back or outside the box to dismiss it.</li>
+      <li>Tap a radio to find its calls, or choose <b>SEARCH THIS TALKGROUP</b>. <b>DOWNLOAD</b> saves the recording. On supported devices, <b>SHARE</b> opens the share menu with the audio attached. Tap <b>CLOSE</b>, Back or outside the box to dismiss it.</li>
       <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
       <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, calls queue only while paused. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
@@ -457,20 +463,23 @@
       <tr><th>Light</th><th><i class="sw red"></i> Red</th><th><i class="sw green"></i> Green</th><th><i class="sw yellow"></i> Yellow</th></tr>
       <tr><td>Dot by ⚙</td><td>Not connected to the recorder</td><td>Connected</td><td></td></tr>
       <tr><td>LIVE FEED</td><td>Off</td><td>Caught up and ready for or playing live calls</td><td>Blinking during Search playback, even with Live Feed off. Solid with Live Feed on while playing queued calls, paused, replaying history or loading the queue</td></tr>
-      <tr><td>HOLD SYS, HOLD TG</td><td>Not holding</td><td>Holding</td><td></td></tr>
+      <tr><td>HOLD SYS, HOLD TG</td><td>Not holding</td><td>Holding</td><td>Holding while LIVE FEED is red</td></tr>
       <tr><td>PAUSE</td><td>Off, even when idle</td><td>Paused</td><td></td></tr>
       <tr><td>AVOID</td><td>The talkgroup on screen isn't avoided</td><td>It's avoided</td><td></td></tr>
-      <tr><td>SELECT TG</td><td>All talkgroups on</td><td>Some on, some off</td><td>Blinks when all talkgroups are off</td></tr>
+      <tr><td>SELECT TG</td><td>All talkgroups on</td><td>Some on, some off</td><td>Blinks when all are off. Solid yellow for any off while LIVE FEED is red</td></tr>
     </table>
+    <p>When the <b>LIVE FEED</b> light is red, active <b>HOLD SYS</b>, <b>HOLD TG</b> and <b>SELECT TG</b> lights turn solid yellow. Red lights stay red. Normal colors and blinking return when Live Feed resumes. Your selections stay in place.</p>
     <p>In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) or blinking amber (avoided). Tag, group and system lights are green (all on), yellow (some on) or red (all off).</p>
 
     <h3 id="g-select-talkgroups">Select Talkgroups</h3>
     <ul>
+      <li>Leave <b>Patched Talkgroups Included</b> checked to hear patched calls. Uncheck it to stop a live patch, remove queued patches and skip future ones. Search keeps its own <b>Include patched calls</b> filter. History replay is unchanged.</li>
       <li><b>Filter</b> by name, number, tag, group, system or description. Matching talkgroups appear even in folded systems. Tags and groups hide while you type.</li>
       <li>Beside <b>Search results</b>, <b>ON</b> and <b>OFF</b> affect only matches in that system. Its count and light still cover the whole system. <b>ALL ON</b> and <b>ALL OFF</b> affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.</li>
       <li>Tap <b>GROUP EDIT</b> to hide Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap <b>EDIT</b> to open the shared settings.</li>
       <li>Choose an alert tone, flag or backlight, then tap <b>SAVE</b>. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.</li>
-      <li><b>CLEAR</b> selects Off for tones and flags and Default for backlights. Tap <b>SAVE</b> to apply the reset. <b>CANCEL</b> returns to your selection without saving. Tap <b>CANCEL</b> again to leave group editing.</li>
+      <li><b>CLEAR</b> resets tones, flags and backlights when you tap <b>SAVE</b>. <b>CANCEL</b> or Back closes the editor without saving.</li>
+      <li>While selecting talkgroups in <b>GROUP EDIT</b>, tap <b>CANCEL</b> or use Back to leave Group Edit. Back again closes Select Talkgroups.</li>
       <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Groups appear when the recorder’s talkgroups.csv includes group names.</li>
@@ -499,7 +508,7 @@
     <ul>
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li><b>SAVED</b> lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.</li>
-      <li><b>FILTER</b> opens or folds the filters. Search opens with them folded. The yellow number shows how many filters are set.</li>
+      <li>Tap <b>FILTER</b> to show or hide filters. The yellow number counts active filters. Hold <b>FILTER</b> to reset them even when hidden.</li>
       <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.</li>
       <li>History and Search’s still line default to Date, Time, <b>TG Name</b>, Unit Names and Length (Dur). The scrolling line also includes System. Choose <b>TGID</b> to show talkgroup numbers.</li>
       <li>In <b>HISTORY COLUMNS</b> or Search’s <b>COLUMNS → Still line</b>, tap ☆ to prioritize a text field or ★ to remove priority. <b>TG Name</b> starts starred. You can star several fields. When space is tight, each gets twice the weight of an unstarred text field. Short fields give unused space back.</li>
@@ -507,7 +516,9 @@
       <li>To see signal names, tick <b>Signal</b> on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.</li>
       <li><b>AUTOPLAY</b> plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.</li>
       <li><b>⟳</b> refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.</li>
-      <li><b>Live Feed On</b> (green when ready or playing live calls, yellow while playing Search results, replaying history, paused or catching up with the queue) or <b>Live Feed Off</b> (red) shows the listening state. Tap <b>Q</b> beside it to manage the queue.</li>
+      <li>Tap <b>PAUSE</b> or <b>RESUME</b> to control playback just like the main PAUSE key. Tap <b>Q</b> to manage the queue.</li>
+      <li>Tap <b>Live Feed On</b> or <b>Live Feed Off</b> to switch live collection without interrupting Search. Turning it off clears the waiting queue, even while paused. Turn it on to collect new calls for playback after Search.</li>
+      <li>The main <b>LIVE FEED</b> key ends Search playback and jumps to the queue or live calls.</li>
     </ul>
     <p><b>Filters</b></p>
     <ul>
@@ -522,9 +533,17 @@
       <li><b>Min length (s)</b> sets the shortest call to show. <b>Sort</b> sets the direction. With both dates blank, <b>Oldest first</b> starts at the earliest available match and <b>Newest first</b> starts at the latest.</li>
       <li><b>Emergency only</b> limits results to emergency calls. <b>Include encrypted</b> shows encrypted recordings even when their audio cannot be played.</li>
       <li><b>Include patched calls</b> starts on. It finds calls filed under a patch involving your selected talkgroups. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as <b>Patch (number)</b>. Uncheck to search only the selected talkgroups directly.</li>
-      <li><b>Download mode</b> turns ▶ into ⬇ to save the call as a WAV file.</li>
       <li><b>SAVE SEARCH</b> stores your filters under a name. Use the same name to replace a search. Settings backups include saved searches.</li>
       <li><b>RESET</b> clears the filters and keeps the system selected if there is only one.</li>
+    </ul>
+    <p><b>Download and share recordings</b></p>
+    <ul>
+      <li>ScannerPro prefers <b>M4A</b> for playback, downloads and sharing to reduce data use. If M4A is unavailable, it requests or receives <b>WAV</b>. Files keep their original format.</li>
+      <li>Open <b>FILTER</b> and check <b>Download mode</b>. Tap a recording’s arrow to select it. A black checkmark confirms your choice. Tap it again to deselect. You can select calls without playing them.</li>
+      <li><b>DOWNLOAD</b> shows the selection count. Tap it to save one recording or a ZIP containing all selected recordings.</li>
+      <li><b>SHARE</b> opens the device’s share menu with the files attached. ScannerPro sends no recorder link and does not save a separate copy in Downloads. Chrome shares up to 10 recordings together. Other browsers may share a ZIP.</li>
+      <li>If prompted, tap <b>SHARE</b> again when the files are ready. If SHARE is missing or blocked, use <b>DOWNLOAD</b> and share the saved file from your device’s file manager.</li>
+      <li>After a download or successful share, the checks clear and Download mode stays on. Canceling a share keeps your selection. Folding <b>FILTER</b> or leaving Search turns Download mode off.</li>
     </ul>
     <p><b>Results</b></p>
     <ul>
@@ -629,6 +648,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.5.2-3"></script>
+<script type="module" src="app.js?v=1.5.3-9"></script>
 </body>
 </html>

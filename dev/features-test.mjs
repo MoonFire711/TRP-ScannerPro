@@ -118,7 +118,7 @@ await p.click('#sheet [data-load="0"]'); await p.waitForTimeout(200);
 ok("load again", (await p.textContent("#listName")) === "Renamed" && (await ls("only")).length === 3);
 await p.click("#sheet [data-done]"); await p.waitForTimeout(200);
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
-ok("SELECT TG light: some off", await p.evaluate(() => /\bon\b/.test(document.querySelector('[data-act="select"] .led').className)));
+ok("SELECT TG light: some off, live off", await p.evaluate(() => /\bsome\b/.test(document.querySelector('[data-act="select"] .led').className)));
 await hold('[data-act="select"]');
 ok("SELECT TG held: all on, list left", (await ls("only")) === null && (await ls("scanListName")) === null && /left the list Renamed/.test(await p.textContent("#toast")));
 await p.tap('[data-act="select"]'); await p.waitForTimeout(400);

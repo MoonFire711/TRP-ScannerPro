@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 // 1.2.3: a history line held opens the recording's details: CALL, TALKGROUP, UNITS, SYSTEM and RECORDING QUALITY, in
 // that order, with your name, tone and flag when set, each radio with the times it keyed up, and
-// SEARCH THIS TALKGROUP, DOWNLOAD and CLOSE (no SHARE, no replay).
+// SEARCH THIS TALKGROUP, DOWNLOAD and CLOSE (SHARE on supported devices).
 // The release after the hold plays nothing and presses nothing in the box; a double tap still plays.
 // A radio tapped opens Search for that radio's calls; SEARCH THIS TALKGROUP for the talkgroup's.
 // DOWNLOAD saves the audio; with the audio gone from the recorder, a toast says so.
@@ -59,7 +59,7 @@ const units = await p.$$eval("#sheetBody .dt-unit", (x) => x.map((u) => u.textCo
 ok("units: each radio with its key-up times", units.length >= 1 && units.every((u) => /\d:\d\d/.test(u)), JSON.stringify(units));
 ok("units: your name and flag shown", units.some((u) => /Engine 7/.test(u) && /your name/.test(u)) && !!(await p.$("#sheetBody .dt-unit .tflag.f-blue")), JSON.stringify(units));
 const btns = await p.$$eval("#sheetBody .row-btns button", (x) => x.map((b) => b.textContent));
-ok("buttons: SEARCH THIS TALKGROUP, DOWNLOAD, CLOSE; no share or replay", btns.includes("SEARCH THIS TALKGROUP") && btns.includes("DOWNLOAD") && btns.includes("CLOSE") && !btns.some((t) => /SHARE|REPLAY|PLAY/.test(t)), btns.join("|"));
+ok("buttons: SEARCH THIS TALKGROUP, DOWNLOAD, CLOSE; no replay", btns.includes("SEARCH THIS TALKGROUP") && btns.includes("DOWNLOAD") && btns.includes("CLOSE") && !btns.some((t) => /REPLAY|PLAY/.test(t)), btns.join("|"));
 ok("the release played nothing", (await p.evaluate(() => document.querySelector("#history tr.now")?.dataset.i ?? null)) === playingBefore);
 await p.tap("#sheetBody [data-close-details]"); await p.waitForTimeout(400);
 ok("CLOSE closes it", !(await p.isVisible("#sheet")));
@@ -120,5 +120,5 @@ await d.route("**/calls/**", (rt) => rt.fulfill({ status: 404, body: "nf" }));
 await d.click("#sheetBody [data-close-details]"); await d.waitForTimeout(300);
 await d.mouse.move(r.x + 30, r.y + r.height / 2); await d.mouse.down(); await d.waitForTimeout(900); await d.mouse.up(); await d.waitForTimeout(300);
 await d.click("#sheetBody [data-download]"); await d.waitForTimeout(800);
-ok("audio gone: a toast says so", /no longer has this call's audio/.test(await d.textContent("body")));
+ok("audio gone: a toast says so", /could not provide this call's audio/.test(await d.textContent("body")));
 await b.close();

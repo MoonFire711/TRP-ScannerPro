@@ -1,3 +1,5 @@
+import { decodeRecording } from "./recording.js?v=1.5.3-9";
+
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
 // Firefox on Android (and sometimes Chrome) won't let a page start a *new* sound while the
@@ -232,11 +234,7 @@ export class StreamPlayer extends EventTarget {
   async _loadAudio(audio) {
     const { signal } = audio.controller;
     try {
-      const res = await fetch(audio.url, { cache: "no-store", signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.arrayBuffer();
-      if (signal.aborted) return;
-      return await this.ctx.decodeAudioData(data);
+      return await decodeRecording(this.ctx, audio.url, signal);
     } catch (err) {
       // A failed load during PAUSE must be retried on resume.
       if (this.audio === audio) this.audio = null;

@@ -72,7 +72,14 @@ try {
     assert.deepEqual(await stored("tgBacklights"),{});
     await tap("#tgGroupEdit");await tap(tg(a));await tap("#tgGroupEdit");
     assert(await p.isVisible(".tg-sets"));
-    await tap('[data-close="selectPanel"]');
+    assert(await p.isChecked("#playPatched"));
+    await p.uncheck("#playPatched");
+    await tap("#tgGroupEdit");await tap(tg(a));
+    await p.goBack();
+    await p.waitForSelector("#selectPanel:not(.group-edit)");
+    assert(await p.isVisible(".tg-sets"));
+    assert(!await p.isChecked("#playPatched"));
+    await p.goBack();
     await p.waitForSelector("#selectPanel",{state:"hidden"});
     await tap('[data-act="search"]');await tap("#filterToggle");
     await p.selectOption('[name="system"]',"metro");

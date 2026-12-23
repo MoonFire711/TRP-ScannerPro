@@ -33,7 +33,7 @@ try {
     assert.equal(await metro.locator("small").textContent(),`${total-2}/${total} on`);
     assert(await metro.locator(".sys-led.some").isVisible());
     assert.equal(await enabled("county:501"),1);
-    await light("on");
+    await light("some");
     await filter(" ");
     assert.equal(await labels.count(),0);
     assert(await tags.isVisible());
@@ -60,9 +60,13 @@ try {
     assert.equal(await labels.count(),0);
     await p.click("#tgAllOff");
     await p.click('[data-close="selectPanel"]');
+    await light("some");
+    await p.click('[data-act="live"]');
     await light("some", "blink");
     await p.reload();
     await p.waitForSelector("#ver:not(:empty)");
+    await light("some");
+    await p.click('[data-act="live"]');
     await light("some", "blink");
     await open();
     await p.click('[data-tg="metro:1001"]');
