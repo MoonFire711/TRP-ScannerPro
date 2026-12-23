@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.4]
+
+- **Bookmark recordings** with MARK, Call Details or a long press on a Search play, stop or download button. Hold MARK to open bookmarks newest first. Search and History highlight marked calls. Expired recordings are removed from bookmarks automatically.
+- **Back up bookmarks** with your settings. Restore merges bookmarks without duplicates and accepts files up to 20 MB. Audio stays on the recorder. CLEAR BOOKMARKS removes marks on this device.
+- **Add optional keys** in Settings → EDIT KEYS. SLEEP opens or cancels the timer, SCAN LISTS switches saved lists, MARK toggles a bookmark and TG STATS shows 24 hours of talkgroup activity. Hold TG STATS for today’s listening across all talkgroups. The sleep countdown appears when no signal name is displayed.
+- **Navigate Search results** with LAST and SKIP, even with Autoplay off. Hold to move back ten or ahead five. Controls and progress move below expanded filters. Active filter values turn green.
+- **Search across gaps in recordings.** Both sort orders continue through empty batches and report progress, including when older recordings lack site names. Moving From past To sets To to the following day at the same time. The Include encrypted checkbox is gone.
+- **Customize History and Search** with Quality, Bad Frames (Err), Audio Size and Bookmark columns. Emergency (Emerg) replaces Status and shows a red beacon for emergency calls.
+- **Edit a tag** by holding it in Select Talkgroups. Apply tones, flags or backlights to all members. Changing which talkgroups are on switches to No list while preserving saved lists. Use UPDATE to replace a list with the current selection.
+- **Browse radio codes** one section at a time or hold a heading to hide or restore that section. Desktop Codes uses two columns.
+- RESET APP now discards pending listening statistics before restarting.
+
 ## [1.5.3]
 
 - Select recordings in Search and tap **DOWNLOAD** to save one audio file or a ZIP of multiple recordings. Hiding the filters or leaving Search turns off download mode.

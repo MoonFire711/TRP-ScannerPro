@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.5.3-9";
+import { entryKey } from "./engine.js?v=1.5.4-26";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.5.3-9";
+} from "./app.js?v=1.5.4-26";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -142,8 +142,8 @@ function pickTgAlert(k, record) {
   editTgPreferences([k], name, header);
 }
 
-function editTgGroup(keys, onSaved) {
-  const title = `Edit ${keys.length} talkgroup${keys.length === 1 ? "" : "s"}`;
+function editTgGroup(keys, onSaved, tag = "") {
+  const title = `${tag ? tag + " · " : ""}Edit ${keys.length} talkgroup${keys.length === 1 ? "" : "s"}`;
   editTgPreferences(keys, title, `<p class="sub">Only highlighted choices will change. Tap again to deselect. CLEAR resets all three when you save.</p>`, onSaved);
 }
 
@@ -246,28 +246,41 @@ function saveLists() {
 }
 function loadedList() {
   if (!scanner.only) return null; // ALL ON (or SELECT TG held) left the list
-  return scanLists.find((l) => l.name === scanListName) ?? null;
-}
-function listChanged(l) {
-  const on = new Set(l.on);
-  return on.size !== scanner.only.size || [...on].some((k) => !scanner.only.has(k));
+  const list = scanLists.find((l) => l.name === scanListName);
+  // Older installs may still have a modified selection stored under a saved name.
+  return list && list.on.length === scanner.only.size && list.on.every((k) => scanner.only.has(k)) ? list : null;
 }
 function drawListName() {
-  const l = loadedList();
-  $("listName").textContent = l ? `${l.name}${listChanged(l) ? " *" : ""}` : "";
+  $("listName").textContent = loadedList()?.name ?? "";
+}
+function leaveList() {
+  const off = knownKeys().filter((k) => !scanner.isEnabled(k));
+  scanListName = null;
+  pref.set("scanListName", null);
+  scanner.setSelection(null, off);
+}
+export function setTalkgroupsEnabled(keys, on) {
+  const changed = scanner.only && keys.some((k) => scanner.isEnabled(k) !== on);
+  scanner.setEnabled(keys, on);
+  if (changed) leaveList();
 }
 function currentOn() {
   return scanner.only ? [...scanner.only] : knownKeys().filter((k) => scanner.isEnabled(k));
 }
-function drawLists() {
+function listRows(editable) {
   const l = loadedList();
-  const rows = scanLists
+  return scanLists
     .map((x, i) => {
       const here = x === l;
-      return `<div class="list-row${here ? " loaded" : ""}"><button type="button" class="pick" data-load="${i}"><b>${esc(x.name)}${here && listChanged(x) ? " *" : ""}</b><span>${x.on.length} talkgroups${here ? " · loaded" : ""}</span></button><button type="button" class="small-key" data-update="${i}">UPDATE</button><button type="button" class="small-key" data-rename="${i}">RENAME</button><button type="button" class="small-key" data-del="${i}">DELETE</button></div>`;
+      const actions = editable ? `<button type="button" class="small-key" data-update="${i}">UPDATE</button><button type="button" class="small-key" data-rename="${i}">RENAME</button><button type="button" class="small-key" data-del="${i}">DELETE</button>` : "";
+      return `<div class="list-row${here ? " loaded" : ""}"><button type="button" class="pick" data-load="${i}"><b>${esc(x.name)}</b><span>${x.on.length} talkgroups${here ? " · loaded" : ""}</span></button>${actions}</div>`;
     })
     .join("");
-  const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b><span>${l ? "Keep these talkgroups on; new ones come in on" : "Loaded · new talkgroups come in on"}</span></button></div>`;
+}
+function drawLists() {
+  const l = loadedList();
+  const rows = listRows(true);
+  const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b></button></div>`;
   return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p>${rows || `<p class="sub">No lists yet.</p>`}${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
 }
 function listsChanged() {
@@ -276,23 +289,45 @@ function listsChanged() {
   if (!$("selectPanel").hidden) drawTalkgroups();
   $("sheetBody").innerHTML = drawLists();
 }
+function loadList(x) {
+  scanner.setSelection(x.on);
+  scanListName = x.name;
+  toast("Scan list: " + x.name);
+}
+function switchList(x) {
+  loadList(x);
+  saveLists();
+  drawListName();
+  if (!$("selectPanel").hidden) drawTalkgroups();
+}
+function cycleLists() {
+  if (!scanLists.length) return toast("No saved scan lists");
+  switchList(scanLists[(scanLists.indexOf(loadedList()) + 1) % scanLists.length]);
+}
+function pickScanList() {
+  const rows = listRows(false) || '<p class="sub">No saved lists. Create one in Select Talkgroups → LISTS.</p>';
+  openSheet("Scan lists", rows + '<div class="row-btns"><button type="button" class="small-key" data-done>CLOSE</button></div>', ev => {
+    const button = ev.target.closest("button");
+    if (!button) return;
+    if (button.hasAttribute("data-done")) return closeSheet();
+    const list = scanLists[button.dataset.load];
+    if (!list) return;
+    switchList(list);
+    beep();
+    closeSheet();
+  });
+}
 function openLists() {
-  beep();
   openSheet("Scan lists", drawLists(), (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
     const d = b.dataset;
     if (d.done !== undefined) return closeSheet();
     if (d.load !== undefined) {
-      const x = scanLists[Number(d.load)];
-      scanner.setSelection(x.on);
-      scanListName = x.name;
+      loadList(scanLists[Number(d.load)]);
       beep();
-      toast(`Scan list: ${x.name}`);
     } else if (d.none !== undefined) {
-      const on = new Set(currentOn());
-      scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
-      scanListName = null;
+      leaveList();
       beep();
       toast("No scan list: new talkgroups come in on");
     } else if (d.update !== undefined) {
@@ -315,9 +350,7 @@ function openLists() {
       if (!confirm(`Delete the list "${x.name}"? The talkgroups on now stay on.`)) return;
       scanLists.splice(Number(d.del), 1);
       if (scanListName === x.name) {
-        const on = new Set(currentOn());
-        scanner.setSelection(null, knownKeys().filter((k) => !on.has(k)));
-        scanListName = null;
+        leaveList();
       }
       beep(false);
     } else if (d.save !== undefined) {
@@ -334,9 +367,6 @@ function openLists() {
       toast(`Saved and loaded: ${name}`);
     } else return;
     listsChanged();
-  });
-  $("sheetBody").addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.target.id === "listNew") ev.target.blur();
   });
 }
 
@@ -444,10 +474,13 @@ function initLists(openDetails) {
   // ---- scan lists (Select TG > LISTS) ----
   // A list is a name and the talkgroups on in it. Loading one turns exactly those on; while it's
   // loaded, talkgroups heard for the first time come in off. Nothing is saved into a list unless
-  // SAVE AS or UPDATE is pressed; a list changed since it was loaded shows a *.
+  // SAVE AS or UPDATE is pressed; changing which talkgroups are on leaves the list.
   scanLists = (Array.isArray(pref.get("scanLists", [])) ? pref.get("scanLists", []) : []).filter((l) => l && typeof l.name === "string" && Array.isArray(l.on));
   scanListName = pref.get("scanListName", null);
-  $("tgLists").onclick = openLists;
+  $("sheetBody").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "listNew") ev.target.blur();
+  });
+  $("tgLists").onclick = () => { beep(); openLists(); };
   const lcd = $("lcd");
   lcd.addEventListener("click", tapGlow);
   // Capture what was visible when the press began, even if another unit or call starts.
@@ -513,6 +546,6 @@ function setScanListName(v) {
 }
 
 export {
-  closeSheet, drawListName, editTgGroup, initLists, loadedList, onHold, openSheet, saveLists, scanListName,
+  closeSheet, cycleLists, pickScanList, drawListName, editTgGroup, initLists, loadedList, onHold, openSheet, saveLists, scanListName,
   setScanListName, talkgroupsOff
 };

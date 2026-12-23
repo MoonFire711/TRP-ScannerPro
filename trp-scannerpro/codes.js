@@ -2,8 +2,9 @@
 // optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
 // as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { $, openPanel } from "./app.js?v=1.5.3-9";
-import { panels } from "./settings.js?v=1.5.3-9";
+import { $, openPanel, pref } from "./app.js?v=1.5.4-26";
+import { onHold } from "./lists.js?v=1.5.4-26";
+import { panels } from "./settings.js?v=1.5.4-26";
 
 const FILE = "radio-codes.txt";
 const MAX = 262144; // characters read at most
@@ -42,14 +43,81 @@ function parse(text) {
 
 function codesHtml(sections) {
   const linked = sections.filter((s) => s.title).length > 1;
-  const toc = linked ? `<nav class="cd-toc">${sections.map((s, i) => s.title ? `<a href="#cd-s${i}">${esc(s.title)}</a>` : "").join("")}</nav>` : "";
-  return toc + sections.map((s, i) => {
+  const toc = linked ? `<label class="cd-mode"><input type="checkbox"> Show one section at a time</label>
+    <nav class="cd-toc" aria-label="Code sections">${sections.map((s, i) =>
+      `<a href="#cd-s${i}"${s.title ? "" : " hidden"}>${esc(s.title || "Section " + (i + 1))}</a>`).join("")}</nav>` : "";
+  return toc + '<div class="cd-pages">' + sections.map((s, i) => {
     const wide = s.items.some((it) => (it.type === "row" || it.type === "head") && it.code.length > 6);
     const items = s.items.map((it) => it.type === "note"
       ? `<p class="panel-note">${esc(it.text)}</p>`
       : `<div class="cd-row${it.type === "head" ? " cd-head" : ""}"><b>${esc(it.code)}</b><span>${esc(it.text)}${it.subs.length ? `<span class="cd-sub">${it.subs.map((t) => `<span>${esc(t)}</span>`).join("")}</span>` : ""}</span></div>`).join("");
     return `<section class="cd-sec${wide ? " cd-wide" : ""}">${s.title ? `<h3 id="cd-s${i}">${esc(s.title)}</h3>` : ""}${items}</section>`;
-  }).join("");
+  }).join("") + "</div>";
+}
+
+function markHidden(link, hidden) {
+  link.classList.toggle("cd-hidden", hidden);
+  link.title = hidden ? "Hidden. Hold to show this section" : "Hold to hide this section";
+  link.setAttribute("aria-expanded", String(!hidden));
+}
+
+function toggleSection(link) {
+  const body = link.closest(".codes");
+  if (!body || body.classList.contains("cd-single")) return;
+  const section = $(link.hash.slice(1)).closest(".cd-sec");
+  section.hidden = !section.hidden;
+  markHidden(link, section.hidden);
+  const positions = [...body.querySelectorAll(".cd-toc a")].flatMap((a, i) =>
+    a.classList.contains("cd-hidden") ? [i] : []);
+  pref.set("codesHidden", positions);
+}
+
+// Keep the controls outside the scrolling page in single-section mode.
+// Save only the position so a settings backup contains no text from the codes file.
+function setupSections(body) {
+  const mode = body.querySelector(".cd-mode input");
+  if (!mode) return;
+  const pages = body.querySelector(".cd-pages");
+  const sections = [...pages.children];
+  const links = [...body.querySelectorAll(".cd-toc a")];
+  const saved = pref.get("codesSection", 0);
+  let current = Number.isInteger(saved) && sections[saved] ? saved : 0;
+
+  function display() {
+    body.classList.toggle("cd-single", mode.checked);
+    const positions = pref.get("codesHidden", []);
+    const hidden = new Set(Array.isArray(positions) ? positions : []);
+    sections.forEach((section, i) => {
+      section.hidden = mode.checked ? i !== current : hidden.has(i) && !!section.querySelector("h3");
+      if (mode.checked) {
+        links[i].classList.remove("cd-hidden");
+        links[i].removeAttribute("title");
+        links[i].removeAttribute("aria-expanded");
+      } else markHidden(links[i], section.hidden);
+      links[i].hidden = !mode.checked && !section.querySelector("h3");
+      if (mode.checked && i === current) links[i].setAttribute("aria-current", "true");
+      else links[i].removeAttribute("aria-current");
+    });
+    pages.scrollTop = body.scrollTop = 0;
+    if (mode.checked) links[current].scrollIntoView({ block: "nearest" });
+  }
+
+  mode.checked = pref.get("codesSingle", false) === true;
+  mode.onchange = () => {
+    pref.set("codesSingle", mode.checked);
+    display();
+  };
+  links.forEach((link, i) => {
+    link.onclick = ev => {
+      ev.preventDefault();
+      if (!mode.checked && sections[i].hidden) return;
+      current = i;
+      pref.set("codesSection", i);
+      if (mode.checked) display();
+      else sections[i].querySelector("h3")?.scrollIntoView({ block: "start" });
+    };
+  });
+  display();
 }
 
 const EXAMPLE = "# Sample Codes\n10-4\tAcknowledged\n10-20\tLocation\n\n# Sample Town Units\nUnits you may hear on the town's dispatch channel:\n!Label\tAgency\n7Kilo\tSample Town Police\n9Lima\tSample Town Fire";
@@ -80,13 +148,8 @@ function initCodes() {
     <div class="panel-body codes"></div>`;
   document.body.append(el);
   panels.push("codesPanel");
-  // The contents' links scroll within the card, leaving the back history alone.
-  el.addEventListener("click", (ev) => {
-    const a = ev.target.closest('a[href^="#cd-"]');
-    if (!a) return;
-    ev.preventDefault();
-    $(a.getAttribute("href").slice(1))?.scrollIntoView({ block: "start" });
-  });
+  const body = el.querySelector(".codes");
+  onHold(body, ".codes:not(.cd-single) .cd-toc a", toggleSection, body);
 }
 
 let asked = 0;
@@ -106,10 +169,12 @@ async function loadCodes() {
   if (n !== asked) return; // a newer opening's answer wins
   const body = $("codesPanel").querySelector(".panel-body");
   body.innerHTML = html;
+  setupSections(body);
   body.scrollTop = 0;
 }
 function openCodes() {
   const body = $("codesPanel").querySelector(".panel-body");
+  body.classList.remove("cd-single");
   body.innerHTML = `<p class="panel-note">Loading…</p>`;
   openPanel("codesPanel");
   body.scrollTop = 0;

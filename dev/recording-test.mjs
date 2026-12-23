@@ -38,3 +38,30 @@ test("cancel during AAC decoding prevents a WAV retry", async t => {
   await assert.rejects(decodeRecording(ctx,url,controller.signal), /cancelled/);
   assert.equal(fetch.mock.callCount(),1);
 });
+
+test("expiry needs two explicit missing responses, never a failed request or missing WAV alone", async t => {
+  const { recordingExpired, RecordingMissing } = await import("../trp-scannerpro/recording.js");
+  let statuses;
+  const request = t.mock.method(globalThis, "fetch", async (u, options) => {
+    assert.equal(options.method, "HEAD");
+    assert.equal(options.cache, "no-store");
+    assert.equal(options.redirect, "error");
+    assert.equal(u, statuses.length === 2 ? url : wav);
+    const status = statuses.shift();
+    if (!status) throw Error("offline");
+    return new Response(null,{status});
+  });
+  for (const [first,second,expired] of [[200,404,false],[404,200,false],[404,410,true],[410,404,true],
+    [404,401,false],[403,404,false],[404,500,false],[405,404,false],[0,404,false],[404,0,false]]) {
+    statuses = [first,second];
+    assert.equal(await recordingExpired(url),expired);
+    assert.equal(statuses.length,first===404 || first===410 ? 0 : 1);
+  }
+  request.mock.mockImplementation(async () => new Response(null,{status:404}));
+  const signal = new AbortController().signal;
+  await assert.rejects(decodeRecording({},url,signal),RecordingMissing);
+  await assert.rejects(decodeRecording({},wav,signal),e=>!(e instanceof RecordingMissing));
+  request.mock.mockImplementation(async u => u === url ? response("m4a") : new Response(null,{status:404}));
+  await assert.rejects(decodeRecording({decodeAudioData(){throw Error("codec");}},url,signal),
+    e=>!(e instanceof RecordingMissing));
+});

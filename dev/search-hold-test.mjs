@@ -105,7 +105,7 @@ ok("hidden tick kept", (await st()).ticked === id);
 await p.keyboard.press("Enter"); await p.waitForTimeout(300);
 ok("Enter: no page change, list stays", await p.evaluate(() => document.getElementById("tgPick").open && !document.getElementById("searchPanel").hidden));
 // closing clears the find
-await p.click("#searchStatus"); await p.waitForTimeout(300);
+await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(300);
 await p.click("#tgPick summary"); await p.waitForTimeout(300);
 ok("closed and opened: whole list again", (await p.$$eval("#tgPick label.check", (l) => l.filter((x) => !x.hidden).length)) === all && (await p.inputValue("#tgPick .multi-find")) === "");
 

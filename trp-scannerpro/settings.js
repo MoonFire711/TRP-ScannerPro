@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.3-9";
+import { drawResults, search } from "./search.js?v=1.5.4-26";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.3-9";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.3-9";
+} from "./layout.js?v=1.5.4-26";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.4-26";
 import {
-  $, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
+  $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
-  setUnitDirDirty, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.3-9";
+  discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
+} from "./app.js?v=1.5.4-26";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -49,6 +49,7 @@ function drawMenu() {
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
+  codesSingle: "boolean", codesSection: "number", codesHidden: "array",
   playPatched: "boolean", maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
@@ -70,7 +71,7 @@ const typeOk = (v, t) => {
 // layout, columns, usage stats), after a box that says so and offers RESET or CANCEL. Then the app
 // starts again as on a first install, on the main screen. The recorder's recordings aren't touched.
 function resetApp() {
-  setUnitDirDirty(false); // the saved radio names aren't written back as the page closes
+  discardPendingSaves(); // Prevent pagehide from restoring cleared radio names or listening stats.
   const keys = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -518,10 +519,50 @@ function initMenu() {
     drawMenu();
   };
 }
+// Bookmarks merge by recorder-relative path. Keep them outside BACKUP_KEYS
+// so a settings-only backup can never clear the device's existing bookmarks.
+const MAX_BACKUP_BYTES = 20_000_000;
+function backupBookmarks(rows) {
+  const unique = new Map();
+  if (!Array.isArray(rows)) return unique;
+  for (const row of rows) {
+    const { path, record } = row ?? {};
+    if (typeof path !== "string" || !path.includes("/") || /[\\?#:\x00-\x1f]/.test(path)
+        || path.split("/").some(part => !part || part === "." || part === "..")) continue;
+    try { encodeURIComponent(path); } catch { continue; }
+    if (!typeOk(record, "object") || typeof record.short_name !== "string" || !record.short_name
+        || !["string", "number"].includes(typeof record.talkgroup)
+        || !(Number(record.start_time_ms) > 0 || Number(record.start_time) > 0)
+        || (record.srcList != null && !Array.isArray(record.srcList))) continue;
+    unique.set(path, { path, record });
+  }
+  return unique;
+}
+function restoreBackup(take, incoming) {
+  const merged = new Map(bookmarks);
+  for (const [path, entry] of incoming) if (!merged.has(path)) merged.set(path, entry);
+  const added = merged.size > bookmarks.size;
+  const keys = Object.keys(take).length ? Object.keys(BACKUP_KEYS) : [];
+  const affected = added ? [...keys, "bookmarksChecked"] : keys;
+  // Retain the previous settings if the combined collection exceeds browser storage.
+  const previous = affected.map(k => ["ts." + k, localStorage.getItem("ts." + k)]);
+  try {
+    for (const k of keys) localStorage.removeItem("ts." + k);
+    for (const [k, v] of Object.entries(take)) localStorage.setItem("ts." + k, JSON.stringify(v));
+    if (added) {
+      localStorage.removeItem("ts.bookmarksChecked");
+      localStorage.setItem("ts.bookmarks", JSON.stringify([...merged.values()]));
+    }
+  } catch (err) {
+    for (const k of keys) localStorage.removeItem("ts." + k);
+    for (const [key, value] of previous) if (value !== null) localStorage.setItem(key, value);
+    throw err;
+  }
+}
 function initBackup() {
   $("backupBtn").onclick = () => {
     beep();
-    const settings = {};
+    const settings = { bookmarks: [...bookmarks.values()] };
     for (const k of Object.keys(BACKUP_KEYS)) {
       try {
         const raw = localStorage.getItem(`ts.${k}`);
@@ -535,13 +576,15 @@ function initBackup() {
     const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`; // local time, no colons
     const file = { app: "TRP ScannerPro", kind: "settings", version: VERSION, saved: d.toISOString(), settings };
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+    const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
+    if (blob.size > MAX_BACKUP_BYTES) return toast("Backup exceeds 20 MB. Reduce bookmarks and try again.");
+    a.href = URL.createObjectURL(blob);
     a.download = `ScannerPro-backup-${stamp}.json`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    toast("Settings saved to a file");
+    toast("Settings and bookmarks backed up");
   };
   $("restoreBtn").onclick = () => {
     beep();
@@ -554,7 +597,7 @@ function initBackup() {
     if (!f) return;
     let data = null;
     try {
-      if (f.size > 2_000_000) throw new Error("too big");
+      if (f.size > MAX_BACKUP_BYTES) return toast("Backup exceeds the 20 MB limit");
       data = JSON.parse(await f.text());
     } catch {
       data = null;
@@ -573,14 +616,16 @@ function initBackup() {
         take[k] = u;
       } else take[k] = v;
     }
+    const incoming = backupBookmarks(data.settings.bookmarks);
     const n = Object.keys(take).length;
-    if (!n) {
+    if (!n && !incoming.size) {
       beep(false);
       toast("Nothing in that file this app can use");
       return;
     }
     const what = [
       `${n} settings`,
+      Array.isArray(data.settings.bookmarks) ? `${incoming.size} bookmark${incoming.size === 1 ? "" : "s"}` : "",
       take.savedSearches?.length ? `${take.savedSearches.length} saved searches` : "",
       take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
       take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
@@ -590,22 +635,38 @@ function initBackup() {
       take.tgBacklights ? `${Object.keys(take.tgBacklights).length} talkgroup backlights` : "",
       take.disabled || take.only ? "Select TG choices" : "",
     ].filter(Boolean).join(", ");
-    if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\nReplace my settings? The app will restart.`)) return;
-    for (const k of Object.keys(BACKUP_KEYS)) {
-      try {
-        localStorage.removeItem(`ts.${k}`);
-      } catch {
-        /* private mode */
-      }
+    const note = incoming.size ? "Merge bookmarks with this device, skipping duplicates. Use the same recorder. No audio is included.\n\n" : "";
+    if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\n${note}${n ? "Replace my settings?" : "Restore bookmarks?"} The app will restart.`)) return;
+    try {
+      restoreBackup(take, incoming);
+    } catch {
+      beep(false);
+      toast("Restore failed. Check available browser storage.");
+      return;
     }
-    for (const [k, v] of Object.entries(take)) pref.set(k, v);
     location.reload();
   });
+  $("clearBookmarksBtn").onclick = () => {
+    beep();
+    openSheet("Clear all bookmarks?", `
+      <p class="sub">This will permanently remove all bookmarks stored on this device. You cannot undo this. Recordings on the recorder and your other settings will stay intact.</p>
+      <div class="row-btns">
+        <button type="button" class="small-key" data-cancel>CANCEL</button>
+        <button type="button" class="small-key danger" data-clear-bookmarks>CLEAR BOOKMARKS</button>
+      </div>`, ev => {
+      if (ev.target.closest("[data-clear-bookmarks]")) {
+        if (!clearBookmarks()) return;
+        toast("Bookmarks cleared");
+      } else if (!ev.target.closest("[data-cancel]")) return;
+      beep();
+      closeSheet();
+    });
+  };
   $("resetAppBtn").onclick = () => {
     beep();
     openSheet(
       "Reset the app?",
-      `<p class="sub">Everything you've set in this app on this ${IS_PHONE ? "phone" : "device"} goes back to the way it was when first installed: all settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, the key layout, the columns and the usage stats. This can't be undone, so tap BACKUP SETTINGS first if you may want them back. The recordings on the recorder aren't touched. The app restarts.</p><div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key danger" data-reset>RESET</button></div>`,
+      `<p class="sub">Everything you've set in this app on this ${IS_PHONE ? "phone" : "device"} goes back to the way it was when first installed: all settings, Select TG choices and avoids, scan lists, alert tones, unit names, the BLOTTER URL, the key layout, the columns, bookmarks and listening stats. Use BACKUP SETTINGS first to keep your settings and bookmarks. Listening stats cannot be restored. The recordings on the recorder aren't touched. The app restarts.</p><div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button><button type="button" class="small-key danger" data-reset>RESET</button></div>`,
       (ev) => {
         if (ev.target.closest("[data-cancel]")) {
           beep();

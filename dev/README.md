@@ -108,3 +108,12 @@ Start the local mock with `EVERY=9999999` so only the test supplies new calls.
 - `node dev/audio-download-test.mjs` uses a second loopback server to verify that canceled transfers close, repeated pauses reuse audio and interrupted loads retry on resume.
 
 Run the column, History column and desktop checks with the usual mock settings to check defaults, limits and saved layouts.
+
+### Checks for 1.5.4
+
+Run the mock with `EVERY=9999999` and use a fresh browser profile. Use a temporary app copy for the Codes test, which writes a sample file.
+
+- `dev/listening-test.mjs` checks the new keys, timer, stats, columns and bookmark actions.
+- `dev/bookmark-cleanup-test.mjs` and `dev/bookmark-backup-test.mjs` check file availability, merging, older backups, large files and storage failures.
+- `dev/search-playback-test.mjs` covers result navigation and the expanded and collapsed layouts. Restart the mock with `BULK=1` for `dev/search-order-test.mjs`, including searches across 6,000 nonmatching calls.
+- `dev/tg-group-edit-test.mjs` covers tag edits. `dev/radio-codes-test.mjs` checks section navigation, hiding and desktop layout.

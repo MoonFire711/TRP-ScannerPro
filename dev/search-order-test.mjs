@@ -29,6 +29,7 @@ try {
   const more = async n => { await p.click("#searchMore"); await wait(n); };
   await p.click('[data-act="search"]');
   await wait(500);
+  assert.equal(await p.textContent("#searchStatus"),"500 results so far");
   assert.deepEqual(await rows(),expected.slice(0,500));
   await more(1000);
   assert.deepEqual(await rows(),expected.slice(0,1000));
@@ -50,12 +51,92 @@ try {
   await p.uncheck('[name="patched"]');
   await p.click("#tgPick summary");
   for(const tg of [1001,1002]) await p.check('#tgPick [value="'+tg+'"]');
-  await p.click("#searchStatus");
+  await p.click("#searchPanel .panel-head h2");
   await wait(50);
   await p.click("#filterToggle");
   await more(100);
   assert.deepEqual(await rows(),expected.slice(0,100));
   console.log("PASS merged ascending talkgroups, 50 at a time");
+
+  // The oldest 6,000 calls fail either Site or Tag. Both are checked locally.
+  await p.evaluate(()=>{
+    const base = Date.now() - 86400000;
+    const calls = Array.from({length:6650},(_,i)=>{
+      const dispatch = i>=6000 || i%2===0;
+      return {path:"site"+i,record:{...app.rec.history[0].record, short_name:"metro",
+        site:i>=6000 || !dispatch ? "Site 1" : "Elsewhere", talkgroup:dispatch?1001:1002,
+        talkgroup_group_tag:dispatch?"Law Dispatch":"Law Tac", start_time_ms:base+i*10000}};
+    }).reverse();
+    app.rec.queryCalls = async ({system,from=0,to=Infinity,limit,cursor})=>{
+      if (system!=="metro") throw new Error("Missing system");
+      const rows = calls.filter(e=>e.record.start_time_ms>=from && e.record.start_time_ms<to);
+      const start = Number(cursor||0), end = start+limit;
+      return {entries:rows.slice(start,end),next:end<rows.length?String(end):undefined};
+    };
+  });
+  for (const sort of ["asc","desc"]) {
+    await p.evaluate(sort=>{
+      const f=document.querySelector("#searchForm");
+      f.reset();
+      f.system.value="metro";
+      f.site.value=JSON.stringify(["metro","Site 1"]);
+      document.querySelector('#tagPick [value="Law Dispatch"]').checked=true;
+      f.sort.value=sort;
+      f.requestSubmit();
+    },sort);
+    await wait(500);
+    await more(650);
+    // In descending order a partial batch can leave older calls to rule out.
+    if (await p.isVisible("#searchMore")) {
+      await p.click("#searchMore");
+      await p.waitForSelector("#searchMore",{state:"hidden"});
+    }
+    const paths=Array.from({length:650},(_,i)=>"site"+(6000+i));
+    assert.deepEqual(await rows(),sort==="asc"?paths:paths.reverse());
+    assert(await p.isHidden("#searchMore"));
+  }
+  console.log("PASS both orders with blank dates and 6,000 nonmatching calls before site and tag matches");
+
+  await p.evaluate(()=>{
+    const f=document.querySelector("#searchForm");
+    f.sort.value="asc";
+    f.emergency.checked=true;
+    const query=app.rec.queryCalls;
+    window.sparseQuery=query;
+    app.rec.queryCalls=async q=>{
+      const page=await query(q);
+      for (const e of page.entries) e.record.emergency=0;
+      return page;
+    };
+    f.requestSubmit();
+  });
+  await p.waitForFunction(()=>document.querySelector("#searchStatus").textContent==="0 results");
+  assert(await p.isHidden("#searchMore"));
+  assert.deepEqual(await rows(),[]);
+  await p.evaluate(()=>{
+    const query=app.rec.queryCalls;
+    app.rec.queryCalls=async q=>{
+      if (document.querySelector("#searchStatus").textContent.includes("calls checked")) {
+        await new Promise(resolve=>window.resumeOldQuery=resolve);
+      }
+      return query(q);
+    };
+    document.querySelector("#searchForm").requestSubmit();
+  });
+  await p.waitForFunction(()=>!!window.resumeOldQuery);
+  await p.evaluate(()=>{
+    app.rec.queryCalls=window.sparseQuery;
+    const f=document.querySelector("#searchForm");
+    f.emergency.checked=false;
+    f.sort.value="desc";
+    f.requestSubmit();
+  });
+  await wait(500);
+  await p.evaluate(()=>window.resumeOldQuery());
+  await p.waitForTimeout(150);
+  assert.equal((await rows())[0],"site6649");
+  assert.equal(await p.textContent("#searchStatus"),"500 results so far");
+  console.log("PASS no matches and filter changes during extended searches");
 
   // Force a page boundary inside a single timestamp and put calls immediately
   // outside the selected dates. Only half of the remaining calls match locally.

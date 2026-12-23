@@ -38,12 +38,12 @@ try {
   await p.tap(row+" button.play-btn");
   await close();
   await details();
-  await p.tap("#searchPause");
-  await expect("searchPause","RESUME");
+  await p.tap("#searchProgressPause");
+  await expect("searchProgressPause","RESUME");
   await expectBlink(false);
-  await p.tap("#searchPause");
+  await p.tap("#searchProgressPause");
   await expectBlink(true);
-  await p.tap("#searchPause");
+  await p.tap("#searchProgressPause");
   await expectBlink(false);
   await p.tap("#searchReturn");
   await p.waitForSelector(row+".now");
@@ -77,7 +77,7 @@ try {
   await details();
   await expect("searchPosition","2 of 3");
   await expect("searchEstimate","0:25");
-  await p.tap("#searchPause");
+  await p.tap("#searchProgressPause");
   await expect("searchJump","JUMP TO LIVE");
   await p.evaluate(()=>{arrival("oldest"); arrival("newest");});
   await expect("searchJump","JUMP TO QUEUE");

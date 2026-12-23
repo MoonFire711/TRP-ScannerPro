@@ -84,6 +84,25 @@ try {
   await play([]);
   const height = await p.locator("#lcd").evaluate(el => el.offsetHeight);
   assert.ok(await p.textContent("#descNext"));
+  const description = await p.textContent("#descNext");
+  await p.evaluate(() => {
+    document.querySelector("#sleepMinutes").value = "65";
+    document.querySelector("#sleepStart").click();
+  });
+  await p.waitForSelector("#sleepLine");
+  assert.equal(await p.textContent("#sleepLine"),"Sleep 01:05:00");
+  assert.ok(await p.isHidden("#descNext"));
+  await play(["a"]);
+  assert.ok(await p.isVisible("#signalLine"));
+  assert.ok(await p.isHidden("#sleepLine"));
+  await p.waitForFunction(()=>document.querySelector("#sleepLine").textContent==="Sleep 01:04:59");
+  await play([]);
+  assert.ok(await p.isVisible("#sleepLine"));
+  assert.equal(await p.locator("#lcd").evaluate(el=>el.offsetHeight),height);
+  await p.evaluate(()=>document.querySelector("#sleepCancel").click());
+  await p.waitForSelector("#descNext");
+  assert.equal(await p.textContent("#descNext"),description);
+  console.log("PASS signal, sleep countdown and description priority");
   await play(["a","b","c","a"]);
   await p.waitForTimeout(1100);
   assert.equal(await p.locator("#lcd").evaluate(el => getComputedStyle(el).animationName), "none");

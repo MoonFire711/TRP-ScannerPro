@@ -28,7 +28,7 @@ try {
     await p.click("#tgPick summary"); await p.waitForTimeout(200);
     const c = p.locator(`#tgPick input[name="talkgroup"][value="${tg}"]`);
     if ((await c.isChecked()) !== on) await c.click();
-    await p.click("#searchStatus"); await p.waitForTimeout(2500); // closes the list; the search runs
+    await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(2500); // closes the list; the search runs
   };
   const rows = () => p.$$eval("#results tr[data-i]", (trs) => trs.map((tr) => { const td = [...tr.querySelectorAll("td")].map((x) => x.textContent.trim()).filter(Boolean); return td.slice(-3); }));
   const key = (r) => { const [mm, dd] = r[0].split("/").map(Number); return mm * 1e8 + dd * 1e6 + Number(r[1].replace(/:/g, "")); };

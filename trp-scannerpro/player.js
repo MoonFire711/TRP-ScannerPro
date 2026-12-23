@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.5.3-9";
+import { decodeRecording } from "./recording.js?v=1.5.4-26";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //

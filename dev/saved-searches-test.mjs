@@ -16,6 +16,8 @@ try {
   const dateColors = () => p.locator('#searchForm input[type="datetime-local"]').evaluateAll(
     inputs => inputs.map(input => getComputedStyle(input).color));
   const customColors = await dateColors();
+  const green = "rgb(83, 231, 155)";
+  const color = sel => p.locator(sel).evaluate(el => getComputedStyle(el).color);
   assert.ok(await p.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const range = rect(".period-label");
@@ -45,6 +47,14 @@ try {
   await p.tap("#searchReset");
   assert.ok(await p.isEnabled('[name="from"]'));
   assert.deepEqual(await dates(), ["",""]);
+  assert.equal(await p.locator("#searchForm .filter-active").count(),0);
+  // Restore the other filters even if an earlier version saved Include encrypted.
+  assert.equal(await p.locator('#searchForm [name="encrypted"]').count(), 0);
+  await p.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem("ts.savedSearches"));
+    rows[0].fields.push(["encrypted", "on"]);
+    localStorage.setItem("ts.savedSearches", JSON.stringify(rows));
+  });
   await p.reload();
   await p.waitForFunction(async () => (await import(document.querySelector('script[src*="app.js"]').src)).rec.connected);
   await p.tap(search);
@@ -63,6 +73,11 @@ try {
     rec.queryCalls = q => { window.lastQuery = q; return query(q); };
   });
   await p.tap("#filterToggle");
+  for (const field of ["period","system","unit"]) assert.equal(await color('[name="'+field+'"]'),green);
+  assert.equal(await color("#tgPick summary"),green);
+  assert.notEqual(await color('[name="sort"]'),green);
+  assert.notEqual(await color('label:has(> [name="emergency"])'),green);
+  assert.deepEqual(await dateColors(), Array(2).fill("rgb(150, 157, 166)"));
   for (const range of ["today","yesterday","15","60","360","1440","10080"]) {
     await p.evaluate(() => { window.lastQuery = null; });
     await p.selectOption('[name="period"]', range);
@@ -82,10 +97,26 @@ try {
   }
   await p.selectOption('[name="period"]', "");
   assert.deepEqual(await dates(), ["",""]);
+  assert.notEqual(await color('[name="period"]'),green);
+  assert.equal(await p.locator("#searchForm .filter-active").count(),3);
   assert.deepEqual(await dateColors(), customColors);
   await p.fill('[name="from"]', "2026-01-01T10:15");
+  assert.deepEqual(await dates(), ["2026-01-01T10:15",""]);
   await p.fill('[name="to"]', "2026-01-01T12:30");
   assert.deepEqual(await dates(), ["2026-01-01T10:15","2026-01-01T12:30"]);
+  assert.deepEqual(await dateColors(), [green,green]);
+  for (const [from, to] of [
+    ["2026-01-01T11:15", "2026-01-01T12:30"],
+    ["2026-01-01T12:30", "2026-01-01T12:30"],
+    ["2026-01-01T12:31", "2026-01-02T12:31"],
+    ["2026-03-07T14:05", "2026-03-08T14:05"],
+    ["2026-12-31T23:59", "2027-01-01T23:59"],
+    ["2028-02-28T07:30", "2028-02-29T07:30"]
+  ]) {
+    await p.fill('[name="from"]', from);
+    assert.deepEqual(await dates(), [from, to]);
+  }
+  console.log("PASS From moves an earlier To to the next calendar day at the same time");
   console.log("PASS saved filters survive reload, reset, multiple talkgroups and all seven relative dates");
   await p.click('[data-close="searchPanel"]');
   await p.waitForTimeout(300);

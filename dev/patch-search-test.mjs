@@ -45,7 +45,7 @@ try {
     await p.click("#tgPick summary"); await p.waitForTimeout(200);
     const c = p.locator(`#tgPick input[name="talkgroup"][value="${tg}"]`);
     if ((await c.isChecked()) !== on) await c.click();
-    await p.click("#searchStatus"); await p.waitForTimeout(2500);
+    await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(2500);
   };
   const rows = () => p.$$eval("#results tr[data-i]", (trs) => trs.map((tr) => [...tr.querySelectorAll("td")].map((x) => x.textContent.trim()).filter(Boolean).slice(-2)));
 
@@ -68,10 +68,10 @@ try {
   // A tag of a patched talkgroup finds the patch call (no talkgroup ticked).
   await tick(1001, false);
   await p.click("#tagPick summary"); await p.waitForTimeout(200);
-  await p.click('#tagPick input[value="Fire Dispatch"]'); await p.click("#searchStatus"); await p.waitForTimeout(2500);
+  await p.click('#tagPick input[value="Fire Dispatch"]'); await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(2500);
   r = await rows();
   ok("tag Fire Dispatch: also the patches Metro Fire Dispatch was in", sgRows(r).length === 2 && sgRows(r).every((x) => x[0] === "65012"), JSON.stringify(sgRows(r)));
-  await p.click('#tagPick summary'); await p.click('#tagPick input[value="Fire Dispatch"]'); await p.click("#searchStatus"); await p.waitForTimeout(1500);
+  await p.click('#tagPick summary'); await p.click('#tagPick input[value="Fire Dispatch"]'); await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(1500);
 
   // Picking the supergroup itself: every call on it, whatever it carried.
   await tick(65012);

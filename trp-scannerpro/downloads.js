@@ -1,4 +1,4 @@
-import { recordingFile } from "./recording.js?v=1.5.3-9";
+import { recordingFile } from "./recording.js?v=1.5.4-26";
 
 // Assemble a standard, uncompressed ZIP locally. Only fetch selected recordings,
 // one at a time. Blob parts let the browser manage the completed files.

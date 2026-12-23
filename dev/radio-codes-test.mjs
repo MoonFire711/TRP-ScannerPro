@@ -50,12 +50,87 @@ await p.click('.cd-toc a[href="#cd-s1"]'); await p.waitForTimeout(400);
 const vis = await p.evaluate(() => { const r = document.getElementById("cd-s1").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
 ok("file: a link scrolls to its section, no history entry", vis && (await p.evaluate(() => history.length)) === hist0);
 await shot("codes-file");
+const mode = p.getByLabel("Show one section at a time");
+const visible = p.locator(".cd-sec:visible");
+ok("continuous view by default", !await mode.isChecked() && await visible.count() === 2);
+const firstLink = p.locator(".cd-toc a").first();
+const holdLink = async () => {
+  await firstLink.dispatchEvent("touchstart", { touches: [{identifier: 1, clientX: 40, clientY: 90}] });
+  await p.waitForTimeout(700);
+  await firstLink.dispatchEvent("touchend", { touches: [] });
+};
+await holdLink();
+ok("holding hides only one section and turns its link red", await visible.count() === 1 &&
+  await firstLink.evaluate(el => getComputedStyle(el).color === "rgb(255, 146, 146)") && (await visible.innerText()).includes("7Kilo"));
+await firstLink.tap();
+ok("short tap keeps a hidden section hidden", await visible.count() === 1);
+await holdLink();
+ok("second hold restores section", await visible.count() === 2 && await firstLink.getAttribute("aria-expanded") === "true");
+await holdLink();
+await mode.check();
+ok("single view has no hidden links", await p.locator(".cd-hidden").count() === 0);
+ok("single view follows last link", await visible.count() === 1 && (await visible.innerText()).includes("7Kilo"));
+await p.click('.cd-toc a[href="#cd-s0"]');
+ok("first section only", await visible.count() === 1 && (await visible.innerText()).includes("Signal Weak"));
+await p.click('.cd-toc a[href="#cd-s1"]');
+ok("selected link highlighted, no history entry", await p.locator(".cd-toc [aria-current]").innerText() === "Sample Town Units" && await p.evaluate(() => history.length) === hist0);
+const download = p.waitForEvent("download");
+await p.evaluate(() => document.getElementById("backupBtn").click());
+const backup = JSON.parse(fs.readFileSync(await (await download).path(), "utf8"));
+ok("backup stores mode and section", backup.settings.codesSingle === true && backup.settings.codesSection === 1 && JSON.stringify(backup.settings.codesHidden) === "[0]");
+await close();
+fs.writeFileSync(FILE, "# First\nA\tExample\n# Second\n" + "B\tLong list\n".repeat(100));
+await open();
+ok("reopens on second section", await mode.isChecked() && await visible.count() === 1 && (await visible.innerText()).includes("Long list"));
+const pinned = await p.evaluate(() => {
+  const nav = document.querySelector(".cd-toc"), pages = document.querySelector(".cd-pages");
+  const top = nav.getBoundingClientRect().top;
+  pages.scrollTop = 500;
+  return pages.scrollTop > 0 && nav.getBoundingClientRect().top === top && top > 0;
+});
+ok("section links stay visible", pinned);
+ok("phone keeps one column", await visible.evaluate(el => el.scrollWidth <= el.clientWidth &&
+  el.querySelector(".cd-row").offsetLeft === el.lastElementChild.offsetLeft));
+
+// Desktop uses the same file, with two columns under each full-width heading.
+const desktop = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await desktop.goto(ADDR);
+await desktop.waitForSelector("body.desktop");
+await desktop.locator('[data-act="live"]').first().click({ delay: 900 });
+await desktop.waitForSelector("#cd-s1");
+const columns = () => desktop.locator(".cd-sec").last().evaluate(section => {
+  const rows = [...section.querySelectorAll(".cd-row")];
+  const first = rows[0].getBoundingClientRect(), last = rows.at(-1).getBoundingClientRect();
+  return last.left > first.right && section.querySelector("h3").getBoundingClientRect().width > 2 * first.width &&
+    rows.every(row => row.getClientRects().length === 1) && section.scrollWidth <= section.clientWidth;
+});
+ok("desktop continuous view uses two columns", await columns());
+const second = desktop.locator(".cd-toc a").last();
+await second.click({ delay: 750 });
+ok("desktop hold hides without scrolling", await desktop.locator(".cd-sec:visible").count() === 1 && await second.getAttribute("aria-expanded") === "false");
+await second.click({ delay: 750 });
+ok("desktop hold restores columns", await columns() && await desktop.locator(".cd-sec:visible").count() === 2);
+await desktop.getByLabel("Show one section at a time").check();
+await desktop.click('.cd-toc a[href="#cd-s1"]');
+ok("desktop single section uses two columns", await columns());
+await desktop.setViewportSize({ width: 850, height: 800 });
+await desktop.waitForSelector("body:not(.desktop)");
+ok("narrow window returns to one column", !await columns());
+await desktop.close();
+await p.click('.cd-toc a[href="#cd-s0"]');
+ok("switching resets scroll", await p.locator(".cd-pages").evaluate(el => el.scrollTop === 0));
+await mode.uncheck();
+ok("hidden choices survive mode changes and reopening", await visible.count() === 1 && await firstLink.getAttribute("aria-expanded") === "false");
+await holdLink();
+ok("all sections return", await visible.count() === 2 && await p.locator(".cd-toc [aria-current]").count() === 0);
+await mode.check();
 await close();
 ok("file: back still closes the page", !(await look()).open);
 
 // 3. Edited, one section, no heading: read fresh, no links.
 fs.writeFileSync(FILE, "X1\tChanged\n");
 await open(); s = await look();
+ok("no checkbox for one section", await mode.count() === 0);
 ok("edited file: the new text on the next opening, one part has no links", /Changed/.test(s.text) && !/Signal Weak/.test(s.text) && s.toc.length === 0 && !s.help);
 await close();
 

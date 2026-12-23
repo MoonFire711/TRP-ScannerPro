@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.5.3-9">
+<link rel="stylesheet" href="style.css?v=1.5.4-26">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -53,6 +53,7 @@
       <div class="lcd-row lcd-ids">
         <span id="startupMessage"></span>
         <span id="descNext" class="tgdesc"></span>
+        <span id="sleepLine" hidden></span>
         <span id="signalLine" hidden>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
             <path d="M2 12h12l-2-3V6a4 4 0 0 0-8 0v3zM8 1v1M6.5 14a2 2 0 0 0 3 0"/>
@@ -119,6 +120,10 @@
       <button class="key" data-act="dayNight">DAY/NIGHT<small class="hold">Backlight</small></button>
       <button class="key" data-act="keyColors">KEY COLORS<small class="hold">Edit Keys</small></button>
       <button class="key" data-act="settings">SETTINGS<small class="hold" hidden>User's Guide</small></button>
+      <button class="key" data-act="sleep">SLEEP<small class="hold">Cancel</small></button>
+      <button class="key" data-act="scanLists">SCAN LISTS<small class="hold">Cycle Lists</small></button>
+      <button class="key" data-act="mark"><span id="markLabel">MARK</span><small class="hold">BOOKMARKS</small></button>
+      <button class="key" data-act="stats">TG STATS<small class="hold">Today's Stats</small></button>
       <button id="emptyTarget" type="button" class="empty-slot" aria-label="Remove a key from the keypad">Remove</button>
     </div>
   </section>
@@ -175,11 +180,18 @@
     <button type="button" id="columnsBtn" class="small-key filter-btn cols-btn" aria-label="Columns"><i class="gear" aria-hidden="true">&#9881;&#xFE0E;</i>COLUMNS</button>
     <label class="autoplay-check"><input type="checkbox" id="autoplay" checked> AUTOPLAY</label>
     <button type="button" id="searchRefresh" class="small-key filter-btn refresh-btn" aria-label="Refresh the results" title="Refresh"><span aria-hidden="true">&#10227;&#xFE0E;</span></button>
-    <span class="bar-break" aria-hidden="true"></span>
-    <div id="searchStatus" class="panel-note"></div>
-    <button type="button" id="searchPause" class="small-key" aria-pressed="false">PAUSE</button>
-    <button type="button" id="searchLive" class="search-live" aria-pressed="false">Live Feed Off</button>
-    <button type="button" id="searchQueue" class="search-q" aria-label="Playback queue">Q:0</button>
+    <div class="search-summary">
+      <div id="searchStatus" class="panel-note"></div>
+      <div class="search-controls">
+        <div class="search-transport" role="group" aria-label="Playback controls">
+          <button type="button" id="searchLast" class="small-key" title="Previous result. Hold to go back 10 results.">LAST</button>
+          <button type="button" id="searchSkip" class="small-key" title="Next result. Hold to skip ahead 5 results.">SKIP</button>
+          <button type="button" id="searchPause" class="small-key" aria-pressed="false">PAUSE</button>
+        </div>
+        <button type="button" id="searchLive" class="search-live" aria-pressed="false">Live Feed Off</button>
+        <button type="button" id="searchQueue" class="search-q" aria-label="Playback queue">Q:0</button>
+      </div>
+    </div>
   </div>
   <form id="searchForm" class="search-form" hidden>
     <label>From <input type="datetime-local" name="from"></label>
@@ -198,8 +210,8 @@
     <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
     <label>Sort <select name="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
     <label class="check"><input type="checkbox" name="emergency"> Emergency only</label>
-    <label class="check"><input type="checkbox" name="encrypted"> Include encrypted</label>
     <label class="check"><input type="checkbox" name="patched" checked> Include patched calls</label>
+    <label class="check"><input type="checkbox" name="bookmarks"> Bookmarks only</label>
     <label class="check"><input type="checkbox" name="download"> Download mode</label>
     <div class="search-buttons">
       <button type="button" id="saveFilters" class="small-key">SAVE SEARCH</button>
@@ -344,6 +356,7 @@
       <button id="backupBtn" class="small-key guide-btn">BACKUP SETTINGS</button>
       <button id="restoreBtn" class="small-key guide-btn">RESTORE SETTINGS</button>
       <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+      <button id="clearBookmarksBtn" class="small-key guide-btn reset-app-btn">CLEAR BOOKMARKS</button>
       <button id="resetAppBtn" class="small-key guide-btn reset-app-btn">RESET APP</button>
       <a id="issueBtn" class="small-key guide-btn issue-btn" href="https://github.com/MoonFire711/TRP-ScannerPro/issues" target="_blank" rel="noopener">REPORT AN ISSUE</a>
     </div>
@@ -354,13 +367,13 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.5.3</h2>
+    <h2>User's Guide v1.5.4</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-bookmarks">Bookmarks</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -412,6 +425,12 @@
       <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
       <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, calls queue only while paused. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
     </ul>
+    <h3 id="g-bookmarks">Bookmarks</h3>
+    <ul>
+      <li>Tap <b>MARK</b> in Call Details or use the optional <b>MARK</b> key. Tap <b>UNMARK</b> to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Holding the rest of the row filters by talkgroup.</li>
+      <li>A bookmark appears beside the recording time. Marked Search rows have green outlines and green action buttons. History uses a green outline unless the Bookmark column is on.</li>
+      <li>Hold <b>MARK</b> or choose <b>Search → FILTER → Bookmarks only</b> to play marked calls. Bookmarks store call details on this device. The audio stays on the recorder. ScannerPro checks daily when connected and removes confirmed missing recordings.</li>
+    </ul>
 
     <h3 id="g-keys">Keys</h3>
     <p>The keys are listed from left to right, one row at a time, in the Default 12 key layout. Use <b>Settings → EDIT KEYS</b> to rearrange them.</p>
@@ -456,6 +475,10 @@
       <li><b>SPD +</b> and <b>SPD −</b> change playback speed by 0.2× per tap, from 0.6× to 2.0×.</li>
       <li><b>SIGNALS</b> opens signal settings. <b>EDIT UNITS</b> opens Unit Names/Flags. <b>USER'S GUIDE</b> opens the guide with one tap.</li>
       <li><b>KEY BEEP</b> toggles key sounds. Hold it to mute or restore alert tones.</li>
+      <li><b>SLEEP</b> opens the timer. Hold to cancel it. When no signal name is showing, <b>Sleep HH:MM:SS</b> takes the second description line until the timer ends.</li>
+      <li><b>SCAN LISTS</b> opens the saved lists. Tap one to load it and close the picker. Hold the key to cycle through lists. Manage lists in <b>SELECT TG → LISTS</b>.</li>
+      <li><b>MARK</b> bookmarks the displayed call and changes to <b>UNMARK</b>. Hold either to open bookmarks in Search, newest first.</li>
+      <li><b>TG STATS</b> shows the displayed talkgroup’s last 24 hours of recordings and your listening activity. Without a call store, recorder totals cover recent calls only. Hold for <b>Today’s Stats</b> across all talkgroups since local midnight. History replays add listening time without increasing the call count.</li>
     </ul>
 
     <h3 id="g-lights">Lights</h3>
@@ -480,7 +503,9 @@
       <li>Choose an alert tone, flag or backlight, then tap <b>SAVE</b>. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.</li>
       <li><b>CLEAR</b> resets tones, flags and backlights when you tap <b>SAVE</b>. <b>CANCEL</b> or Back closes the editor without saving.</li>
       <li>While selecting talkgroups in <b>GROUP EDIT</b>, tap <b>CANCEL</b> or use Back to leave Group Edit. Back again closes Select Talkgroups.</li>
-      <li><b>LISTS</b> saves the talkgroups that are on as a <b>scan list</b> with a name (<b>SAVE AS</b>), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (<b>UPDATE</b> saves the change). While a list is loaded, talkgroups heard for the first time come in <b>off</b>. <b>No list</b> keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.</li>
+      <li>Open <b>LISTS</b> and use <b>SAVE AS</b> to name the talkgroups currently on. Tap a saved list to load it. Newly heard talkgroups start off while a list is active.</li>
+      <li>Changing which talkgroups are on switches to <b>No list</b>. Your current choices stay in place and newly heard talkgroups start on. Saved lists stay unchanged. To replace one with your current choices, tap <b>UPDATE</b> beside its name. This also loads it. Use <b>RENAME</b> or <b>DELETE</b> to manage lists.</li>
+      <li>Hold a <b>tag</b> to edit every talkgroup under it. Choose an alert tone, flag or backlight and tap <b>SAVE</b>. Each choice replaces existing values across the tag. Untouched fields and names stay unchanged. <b>CLEAR</b> followed by <b>SAVE</b> removes all three settings.</li>
       <li><b>Tags and groups</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Groups appear when the recorder’s talkgroups.csv includes group names.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
@@ -509,7 +534,9 @@
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li><b>SAVED</b> lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.</li>
       <li>Tap <b>FILTER</b> to show or hide filters. The yellow number counts active filters. Hold <b>FILTER</b> to reset them even when hidden.</li>
-      <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.</li>
+      <li>Active filter values appear green. Checkboxes show their own state. With filters open, playback controls and progress move below <b>SAVE SEARCH</b> and <b>RESET</b>.</li>
+      <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 21 fields.</li>
+      <li><b>Quality</b> shows the percentage of clean voice frames. <b>Bad Frames</b> (Err) counts damaged frames. <b>Audio Size</b> shows the file size when available. <b>Emergency</b> (Emerg) replaces Status and shows a red beacon for emergency calls. <b>Bookmark</b> (Mark) identifies saved calls. These fields are also available in History.</li>
       <li>History and Search’s still line default to Date, Time, <b>TG Name</b>, Unit Names and Length (Dur). The scrolling line also includes System. Choose <b>TGID</b> to show talkgroup numbers.</li>
       <li>In <b>HISTORY COLUMNS</b> or Search’s <b>COLUMNS → Still line</b>, tap ☆ to prioritize a text field or ★ to remove priority. <b>TG Name</b> starts starred. You can star several fields. When space is tight, each gets twice the weight of an unstarred text field. Short fields give unused space back.</li>
       <li>Clear all stars for ordinary sizing. <b>DEFAULTS</b> resets the selected list. History and Search keep separate choices, with separate desktop settings. Backups include these choices.</li>
@@ -517,6 +544,7 @@
       <li><b>AUTOPLAY</b> plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.</li>
       <li><b>⟳</b> refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.</li>
       <li>Tap <b>PAUSE</b> or <b>RESUME</b> to control playback just like the main PAUSE key. Tap <b>Q</b> to manage the queue.</li>
+      <li>After playing a result, tap <b>LAST</b> for the previous older call or <b>SKIP</b> for the next newer call in the loaded results. Hold LAST to go back 10 or SKIP to go forward 5. These work in either sort order. With <b>AUTOPLAY</b> off, only the selected call plays.</li>
       <li>Tap <b>Live Feed On</b> or <b>Live Feed Off</b> to switch live collection without interrupting Search. Turning it off clears the waiting queue, even while paused. Turn it on to collect new calls for playback after Search.</li>
       <li>The main <b>LIVE FEED</b> key ends Search playback and jumps to the queue or live calls.</li>
     </ul>
@@ -524,6 +552,7 @@
     <ul>
       <li>Choose <b>Time range</b> below <b>From</b> and <b>To</b>. Presets fill both fields in gray using local time. <b>Today</b> starts at midnight. <b>Yesterday</b> runs from the previous midnight to today’s midnight. The other presets cover the last 15 minutes, 1, 6 or 24 hours, or 7 days.</li>
       <li>Choose <b>Custom / all dates</b> to clear and edit <b>From</b> and <b>To</b>. Leave both blank for all dates. Saved presets recalculate when you run them.</li>
+      <li>If you move <b>From</b> past an existing <b>To</b>, ScannerPro sets To to the following day at the same local time.</li>
       <li><b>System</b> determines which talkgroups you can select. A single system is selected automatically.</li>
       <li><b>Site:</b> pick one site to see only its calls. With All systems, each site shows its system's name after it. The list has the recorder's sites plus any other site named on calls the app has loaded (such as an old site name).</li>
       <li>Under <b>Talkgroups</b>, type a name, ID or description. Tap <b>SELECT ALL</b> to add every match without losing earlier selections. <b>CLEAR</b> unticks all talkgroups, including hidden ones. Closing the list clears the typed text.</li>
@@ -531,7 +560,8 @@
       <li>In <b>Unit ID or name</b>, enter an ID or part of a local or recorded name. Separate entries with commas, such as <i>Medic 1, 1234567</i>. Use quotes around names containing commas, such as <i>"Smith, J"</i>. Digits alone mean an ID. Names can match up to 20 radios.</li>
       <li><b>Groups</b> lets you select one or more groups. A call can match any selected tag or group. Other filters narrow the results.</li>
       <li><b>Min length (s)</b> sets the shortest call to show. <b>Sort</b> sets the direction. With both dates blank, <b>Oldest first</b> starts at the earliest available match and <b>Newest first</b> starts at the latest.</li>
-      <li><b>Emergency only</b> limits results to emergency calls. <b>Include encrypted</b> shows encrypted recordings even when their audio cannot be played.</li>
+      <li><b>Emergency only</b> limits results to emergency calls. Search excludes encrypted calls without decoded audio.</li>
+      <li>Check <b>Bookmarks only</b> to filter marked calls by date, system or other criteria. Use <b>Download mode</b> to save selected files before the recorder deletes them.</li>
       <li><b>Include patched calls</b> starts on. It finds calls filed under a patch involving your selected talkgroups. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as <b>Patch (number)</b>. Uncheck to search only the selected talkgroups directly.</li>
       <li><b>SAVE SEARCH</b> stores your filters under a name. Use the same name to replace a search. Settings backups include saved searches.</li>
       <li><b>RESET</b> clears the filters and keeps the system selected if there is only one.</li>
@@ -552,6 +582,7 @@
       <li>Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.</li>
       <li><b>Hold a result line</b> (about half a second) to filter by its talkgroup: the filters open, the line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in that system. Sliding the list isn't a hold.</li>
       <li><b>LOAD MORE</b> continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.</li>
+      <li>If a batch has no matches, Search keeps checking and shows the number of calls examined. A site filter skips calls without that site name. A narrower date range can speed up <b>Oldest first</b> on large archives.</li>
       <li>Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold <b>SKIP NEXT</b> to jump ahead five results or to the last one. To return early, tap <b>S</b> or close Search and tap <b>LIVE FEED</b>.</li>
     </ul>
 
@@ -589,15 +620,17 @@
       <li>Enter a web address under <b>BLOTTER URL</b>. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows <b>OPEN BLOTTER</b>, tap it within five seconds.</li>
       <li><b>Swap Codes and Blotter shortcuts</b> exchanges the long-press labels and actions on <b>LIVE FEED</b> (Codes) and <b>ROTATE</b> (Blotter). Adding the dedicated <b>CODES</b> key disables both holds. The checkbox then swaps tap and hold on that key.</li>
       <li><b>USER'S GUIDE</b> opens this guide. Tap a section in the contents to jump to it.</li>
-      <li><b>BACKUP SETTINGS</b> saves a JSON file with your preferences, including columns and their priorities, key layouts, shortcuts, colors, names, scan lists and saved searches. Keep a copy somewhere safe.</li>
-      <li><b>RESTORE SETTINGS</b> loads a backup on this device or another one. Review the contents and confirm to restart the app with those settings. Nothing is sent anywhere.</li>
-      <li><b>RESET APP</b> clears settings, saved searches, names, scan lists and usage stats on this device. Back up first. Confirm <b>RESET</b> to restart or tap <b>CANCEL</b>. Recordings stay on the recorder.</li>
+      <li><b>BACKUP SETTINGS</b> saves preferences, columns, layouts, colors, names, scan lists, saved searches and bookmarks in a JSON file. Audio and listening stats are excluded. Keep the file private because it contains call details and any saved Blotter URL.</li>
+      <li><b>RESTORE SETTINGS</b> accepts backups up to 20 MB. Check the bookmark count before confirming. The app replaces settings and merges bookmarks by recording path, keeping existing copies. Older backups leave bookmarks untouched. Connect to the same recorder so paths match.</li>
+      <li>Use <b>CLEAR BOOKMARKS</b> above RESET APP to remove all bookmarks from this device after confirmation. Recordings and other settings stay intact.</li>
+      <li><b>RESET APP</b> clears this device’s settings, saved searches, names, lists, bookmarks and listening stats. Back up first. Confirm <b>RESET</b> to restart with defaults. Recordings on the server stay intact.</li>
       <li><b>REPORT AN ISSUE</b> opens ScannerPro’s GitHub Issues page.</li>
       <li>The information at the bottom shows the app and recorder versions, connection, access level, call store status and number of avoided talkgroups.</li>
     </ul>
 
     <h3 id="g-codes">Codes screen</h3>
     <p>Tap <b>CODES</b> or hold <b>BLOTTER</b> if the shortcuts are swapped. Without the dedicated key, hold <b>LIVE FEED</b> for Codes, or hold <b>ROTATE</b> if the shortcuts are swapped. Tap ✕ or Back to close. Add your own <b>radio-codes.txt</b> beside index.html in ScannerPro’s folder on the recorder. If the file is missing, the screen shows setup instructions.</p>
+    <p>With two or more named sections, check <b>Show one section at a time</b> and tap a heading at the top to switch sections. With the box clear, tap a heading to jump there or hold it to hide that section. Hold a red heading to restore it. ScannerPro remembers your choices. Desktop Codes uses two columns.</p>
     <p>One item per line, with a <b>Tab</b> between the two columns:</p>
     <ul>
       <li><b># Title</b> starts a section. With two or more, links to each sit at the top.</li>
@@ -625,7 +658,7 @@
       <li>In a browser window 1000 pixels or wider, used with a mouse, the display and keys sit on the left and the history fills a wide panel on the right. The app fills the window's width (2400 pixels at most, centered on very wide screens) at its normal size. To make everything larger or smaller, text included, use the browser's zoom (Ctrl or ⌘ with + or −).</li>
       <li><b>Resize the display and keys:</b> drag the divider between them and the right-hand panel. They start at phone size and can't get smaller, or so large that the keys run off the screen. Double-click the divider for the automatic size again. With the divider selected (Tab), the arrow keys resize too. The size is saved, included in BACKUP SETTINGS, and cleared by RESET APP.</li>
       <li><b>SEARCH</b>, <b>SELECT TG</b>, Settings and its screens all open in that right-hand panel, so the display and keys stay in view and can be used. Close the screen to see the history again.</li>
-      <li>Desktop History and Search still lines have their own saved layouts. Pick up to 17 fields in each. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
+      <li>Desktop History and Search still lines have their own saved layouts. Pick up to 21 fields in each. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
       <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.</li>
     </ul>
     <h3 id="g-iphone">iPhone and iPad</h3>
@@ -648,6 +681,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.5.3-9"></script>
+<script type="module" src="app.js?v=1.5.4-26"></script>
 </body>
 </html>

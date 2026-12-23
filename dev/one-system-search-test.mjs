@@ -35,7 +35,7 @@ try {
   ok("not counted by FILTER", (await filterCount(p)) === 0);
   await p.click("#tgPick summary"); await p.waitForTimeout(200);
   await p.locator('#tgPick input[name="talkgroup"][value="1001"]').click();
-  await p.click("#searchStatus"); await p.waitForTimeout(2500);
+  await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(2500);
   const rows = await p.$$eval("#results tr[data-i]", (trs) => trs.map((tr) => [...tr.querySelectorAll("td")].map((x) => x.textContent.trim()).filter((t) => t && !/^[▶■]$/.test(t))));
   ok("ticking a talkgroup finds its calls", rows.length > 0 && rows.every((r) => r[1] === "1001"), `${rows.length} rows`);
   ok("FILTER counts the talkgroup only", (await filterCount(p)) === 1);

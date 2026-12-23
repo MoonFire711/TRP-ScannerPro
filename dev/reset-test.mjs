@@ -7,7 +7,7 @@ const errs=[]; p.on("pageerror", e=>errs.push(e.message));
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(800);
 const state = () => p.evaluate(() => { const f = document.getElementById("searchForm");
   return { from: f.from.value, to: f.to.value, system: f.system.value, unit: f.unit.value, minLen: f.minLen.value, sort: f.sort.value,
-    emergency: f.emergency.checked, encrypted: f.encrypted.checked, download: f.download.checked,
+    emergency: f.emergency.checked, bookmarks: f.bookmarks.checked, download: f.download.checked,
     ticked: [...f.querySelectorAll('input[name="talkgroup"]:checked, input[name="tag"]:checked, input[name="group"]:checked')].map(c => c.name + ":" + c.value),
     labels: ["tgPick","tagPick","groupPick"].map(id => document.querySelector(`#${id} summary`).textContent),
     options: { tags: f.querySelectorAll('input[name="tag"]').length, groups: f.querySelectorAll('input[name="group"]').length } }; });
@@ -19,12 +19,12 @@ const fill = async () => {
   await tick("tgPick", 2);
   await p.fill('[name="unit"]', "1234567"); await p.fill('[name="minLen"]', "3");
   await p.selectOption('[name="sort"]', "asc");
-  await p.check('[name="emergency"]'); await p.check('[name="encrypted"]'); await p.check('[name="download"]');
+  await p.check('[name="emergency"]'); await p.check('[name="bookmarks"]'); await p.check('[name="download"]');
   await p.waitForTimeout(400);
 };
 let bad = 0;
 const check = (when, s) => {
-  const ok = !s.from && !s.to && !s.system && !s.unit && !s.minLen && s.sort === "desc" && !s.emergency && !s.encrypted && !s.download && !s.ticked.length
+  const ok = !s.from && !s.to && !s.system && !s.unit && !s.minLen && s.sort === "desc" && !s.emergency && !s.bookmarks && !s.download && !s.ticked.length
     && s.labels[0] === "Pick a system first" && s.labels[1] === "All tags" && s.labels[2] === "All groups";
   if (!ok) bad++; console.log(when, ok ? "PASS" : "FAIL", JSON.stringify(s));
 };

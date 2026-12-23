@@ -4,9 +4,9 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (Interface API 1). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.5.3** · [Download and share recordings](#download-and-share-recordings), pause playback or toggle Live Feed from Search, and choose whether to hear patched calls in [Select Talkgroups](#select-talkgroups). See the [release notes](CHANGELOG.md).
+**New in v1.5.4** · Bookmark calls, check talkgroup activity and switch scan lists from the keypad. Search now works through gaps in site and tag matches. See the [release notes](CHANGELOG.md).
 
-![Default 12 key layout with a green Station 7 backlight and matching History highlight](trp-scannerpro/screenshots/main.png)
+![Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight](trp-scannerpro/screenshots/main.png)
 
 Its layout and feature set take their lead from [Rdio Scanner](https://github.com/chuot/rdio-scanner)
 by Chrystian Huot: live feed, hold, avoid, replay, talkgroup selection and search. TRP ScannerPro
@@ -14,7 +14,7 @@ shares no code with Rdio Scanner. It's a separate app written for Trunk Recorder
 
 ## Compatibility
 
-ScannerPro uses **Interface API 1** with listen-only access. The original integration targeted TRP v0.6.5. The v1.5.3 audio changes support TRP v0.8.1’s M4A and WAV handling. If a recorder update causes problems, please [open an issue](https://github.com/MoonFire711/TRP-ScannerPro/issues).
+ScannerPro uses **Interface API 1** with listen-only access. The original integration targeted TRP v0.6.5. Playback and downloads support TRP v0.8.1’s M4A and WAV handling. If a recorder update causes problems, please [open an issue](https://github.com/MoonFire711/TRP-ScannerPro/issues).
 
 ### On a computer
 
@@ -26,7 +26,7 @@ included. Drag the divider between the scanner and the right-hand
 panel to make the display and keys larger or smaller: never smaller than phone size, and never so
 large that the keys run off the screen. Double-click it for the automatic size; with it selected
 (Tab), the arrow keys work too. The size is saved, in the backup, and cleared by RESET APP. SEARCH, SELECT TG, Settings and its screens all open in that right-hand panel, so
-the display and keys stay in view and can be used. Desktop History and Search still lines each support all 17 fields
+the display and keys stay in view and can be used. Desktop History and Search still lines each support all 21 fields
 and keep their selections separate from the phone layout. A narrower window goes back to the phone layout. Phones and tablets always keep the phone
 layout. On a computer, double-click the clock to toggle the expanded display. Tapping ROTATE does not rotate the window.
 
@@ -67,7 +67,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   yellow or white. A small flag on a pole then sits before that talkgroup's or radio's name in the
   history and in Search's lines (in its color), and on the display (in the display's own ink), so
   flagged calls stand out at a glance.
-- Search by date, system, talkgroups, tags, groups, unit, length, emergency and encrypted. Tick as
+- Search by date, system, talkgroups, tags, groups, unit, site, length, emergency and bookmarks. Tick as
   many talkgroups, tags and groups as you like. Results update as you change the filters, and
   playback runs on through newer results, then the queue, then live. Download mode lets you save or share selected recordings. Hold a result line to add its talkgroup to the filters, or find a talkgroup by name
   or ID at the top of the Talkgroups list. ⚙ COLUMNS picks and orders the fields on each line and
@@ -87,7 +87,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 - **Queue management** shows waiting calls and their age. Set a maximum age or leave it unlimited.
 - **Sleep timer** counts down in HH:MM:SS, then stops playback and disconnects.
 - **Blotter** opens a saved web address. Swap the Blotter and Codes shortcuts in Settings.
-- **Settings backup**: BACKUP SETTINGS / RESTORE SETTINGS in Settings, as a small .json file.
+- **Settings backup** saves preferences and bookmarks in a JSON file. Audio stays on the recorder.
 - **Reset**: RESET APP in Settings puts everything back to a first install, after asking.
 - Keeps playing with the screen off on Android (Chrome and Firefox), with next/previous and
   pause/play on the lock screen. What's playing shows as the talkgroup (title), the radio talking
@@ -268,6 +268,10 @@ While it runs:
 - **SPD +** and **SPD −** change playback speed by 0.2× per tap, from 0.6× to 2.0×.
 - **SIGNALS** opens signal settings. **EDIT UNITS** opens Unit Names/Flags. **USER'S GUIDE** opens the guide with one tap.
 - **KEY BEEP** toggles key sounds. Hold it to mute or restore alert tones.
+- **SLEEP** opens the timer. Hold to cancel it. When no signal name is showing, **Sleep HH:MM:SS** takes the second description line until the timer ends.
+- **SCAN LISTS** opens the saved lists. Tap one to load it and close the picker. Hold the key to cycle through lists. Manage lists in **SELECT TG → LISTS**.
+- **MARK** bookmarks the displayed call and changes to **UNMARK**. Hold either to open bookmarks in Search, newest first.
+- **TG STATS** shows the displayed talkgroup’s last 24 hours of recordings and your listening activity. Without a call store, recorder totals cover recent calls only. Hold for **Today’s Stats** across all talkgroups since local midnight. History replays add listening time without increasing the call count.
 
 ### Keys
 
@@ -310,7 +314,9 @@ When the **LIVE FEED** light is red, active **HOLD SYS**, **HOLD TG** and **SELE
 
 <img src="docs/group-edit.png" width="310" alt="Setting a shared alert tone, flag and backlight for two talkgroups">
 
-- **LISTS** saves the talkgroups that are on as a **scan list** with a name (**SAVE AS**), and loads one with a tap. The loaded list's name shows at the top; a * means you've changed it since loading (**UPDATE** saves the change). While a list is loaded, talkgroups heard for the first time come in **off**. **No list** keeps what's on and lets new talkgroups come in on again, as does holding SELECT TG. RENAME and DELETE are there too.
+- Open **LISTS** and use **SAVE AS** to name the talkgroups currently on. Tap a saved list to load it. Newly heard talkgroups start off while a list is active.
+- Changing which talkgroups are on switches to **No list**. Your current choices stay in place and newly heard talkgroups start on. Saved lists stay unchanged. To replace one with your current choices, tap **UPDATE** beside its name. This also loads it. Use **RENAME** or **DELETE** to manage lists.
+- Hold a **tag** to edit every talkgroup under it. Choose an alert tone, flag or backlight and tap **SAVE**. Each choice replaces existing values across the tag. Untouched fields and names stay unchanged. **CLEAR** followed by **SAVE** removes all three settings.
 - **Tags and groups** keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.
 - Groups appear when the recorder’s talkgroups.csv includes group names.
 - Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.
@@ -338,6 +344,12 @@ talkgroup with both a tag and a group is changed by either key.
 - Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.
 - Missing a signal? Turn on **Show signal diagnostics** in **Settings → SIGNALS**, then reopen Call Details and scroll to the bottom. Look for missing patterns, a talkgroup filter or a different pattern type. For a frequency miss, compare the saved and expected tones with the allowed difference. Diagnostics are off by default.
 
+### Bookmarks
+
+- Tap **MARK** in Call Details or use the optional **MARK** key. Tap **UNMARK** to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Holding the rest of the row filters by talkgroup.
+- A bookmark appears beside the recording time. Marked Search rows have green outlines and green action buttons. History uses a green outline unless the Bookmark column is on.
+- Hold **MARK** or choose **Search → FILTER → Bookmarks only** to play marked calls. Bookmarks store call details on this device. The audio stays on the recorder. ScannerPro checks daily when connected and removes confirmed missing recordings.
+
 ### Search
 
 #### Search controls
@@ -347,11 +359,14 @@ talkgroup with both a tag and a group is changed by either key.
   the display until you close them.
 - **SAVED** lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.
 - Tap **FILTER** to show or hide filters. The yellow number counts active filters. Hold **FILTER** to reset them even when hidden.
-- **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 17 fields.
+- Active filter values appear green. Checkboxes show their own state. With filters open, playback controls and progress move below **SAVE SEARCH** and **RESET**.
+- **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 21 fields.
+- **Quality** shows the percentage of clean voice frames. **Bad Frames** (Err) counts damaged frames. **Audio Size** shows the file size when available. **Emergency** (Emerg) replaces Status and shows a red beacon for emergency calls. **Bookmark** (Mark) identifies saved calls. These fields are also available in History.
 - To see signal names, tick **Signal** on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.
 - **AUTOPLAY** plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.
 - **⟳** refreshes results while playback continues. Results also update when you change filters or reopen Search. During a run, reopening keeps the playing list in view.
 - Tap **PAUSE** or **RESUME** to control playback just like the main PAUSE key. Tap **Q** to manage the queue.
+- After playing a result, tap **LAST** for the previous older call or **SKIP** for the next newer call in the loaded results. Hold LAST to go back 10 or SKIP to go forward 5. These work in either sort order. With **AUTOPLAY** off, only the selected call plays.
 - Tap **Live Feed On** or **Live Feed Off** to switch live collection without interrupting Search. Turning it off clears the waiting queue, even while paused. Turn it on to collect new calls for playback after Search.
 - The main **LIVE FEED** key ends Search playback and jumps to the queue or live calls.
 
@@ -359,6 +374,7 @@ talkgroup with both a tag and a group is changed by either key.
 
 - Choose **Time range** below **From** and **To**. Presets fill both fields in gray using local time. **Today** starts at midnight. **Yesterday** runs from the previous midnight to today’s midnight. The other presets cover the last 15 minutes, 1, 6 or 24 hours, or 7 days.
 - Choose **Custom / all dates** to clear and edit **From** and **To**. Leave both blank for all dates. Saved presets recalculate when you run them.
+- If you move **From** past an existing **To**, ScannerPro sets To to the following day at the same local time.
 - **System** determines which talkgroups you can select. A single system is selected automatically.
 - **Site** filters calls by recording site. The list includes configured sites and old names found on loaded calls.
 - Choose a **System** to see its **Talkgroups**. Tick any number of them. ScannerPro combines their calls in the selected order.
@@ -376,7 +392,8 @@ talkgroup with both a tag and a group is changed by either key.
   search up to 20 radios.
 - **Groups** lets you select one or more groups. A call can match any selected tag or group. Other filters narrow the results.
 - **Min length (s)** sets the shortest call to show. **Sort** sets the direction. With both dates blank, **Oldest first** starts at the earliest available match and **Newest first** starts at the latest.
-- **Emergency only** limits results to emergency calls. **Include encrypted** shows encrypted recordings even when their audio cannot be played.
+- **Emergency only** limits results to emergency calls. Search excludes encrypted calls without decoded audio.
+- Check **Bookmarks only** to filter marked calls by date, system or other criteria. Use **Download mode** to save selected files before the recorder deletes them.
 - Talkgroups, tags and groups only list what TRP records, as in Select Talkgroups. Patch
   supergroups the app has seen are listed too, as **Patch (number)** when they have no name, even
   with TRP's `recordUnknown` off (TRP records a supergroup while a listed talkgroup is patched in).
@@ -400,7 +417,7 @@ talkgroup with both a tag and a group is changed by either key.
 - If prompted, tap **SHARE** again when the files are ready. If SHARE is missing or blocked, use **DOWNLOAD** and share the saved file from your device’s file manager.
 - After a download or successful share, the checks clear and Download mode stays on. Canceling a share keeps your selection. Folding **FILTER** or leaving Search turns Download mode off.
 
-<img src="docs/search-downloads.png" width="310" alt="Two recordings selected in Search with DOWNLOAD (2) and SHARE">
+<img src="docs/search-downloads.png" width="310" alt="Two recordings selected for download or sharing and one bookmarked result outlined in green">
 
 **Browser support.** Use HTTPS for direct sharing. Chrome on Android supports audio attachments. Firefox on Android users can download and share through Files. On iPhone, Safari shows SHARE when it reports file support. Available destinations depend on the device and file type.
 
@@ -419,6 +436,7 @@ talkgroup with both a tag and a group is changed by either key.
   that system. Picking a different system clears the other system's talkgroups. Sliding the list
   isn't a hold.
 - **LOAD MORE** continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.
+- If a batch has no matches, Search keeps checking and shows the number of calls examined. A site filter skips calls without that site name. A narrower date range can speed up **Oldest first** on large archives.
 - Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold **SKIP NEXT** to jump ahead five results or to the last one. To return early, tap **S** or close Search and tap **LIVE FEED**.
 
 ### Search playback
@@ -456,9 +474,10 @@ ScannerPro fetches audio one recording at a time. Pausing keeps the current audi
 - Enter a web address under **BLOTTER URL**. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows **OPEN BLOTTER**, tap it within five seconds.
 - **Swap Codes and Blotter shortcuts** exchanges the long-press labels and actions on **LIVE FEED** (Codes) and **ROTATE** (Blotter). Adding the dedicated **CODES** key disables both holds. The checkbox then swaps tap and hold on that key.
 - **USER'S GUIDE** opens the in-app guide. Tap a section in the contents to jump to it.
-- **BACKUP SETTINGS** saves a JSON file with your preferences, including columns and their priorities, key layouts, shortcuts, colors, names, scan lists and saved searches. Keep a copy somewhere safe.
-- **RESTORE SETTINGS** loads a backup on this device or another one. Review the contents and confirm to restart the app with those settings. Nothing is sent anywhere.
-- **RESET APP** clears settings, saved searches, names, scan lists and usage stats on this device. Back up first. Confirm **RESET** to restart or tap **CANCEL**. Recordings stay on the recorder.
+- **BACKUP SETTINGS** saves preferences, columns, layouts, colors, names, scan lists, saved searches and bookmarks in a JSON file. Audio and listening stats are excluded. Keep the file private because it contains call details and any saved Blotter URL.
+- **RESTORE SETTINGS** accepts backups up to 20 MB. Check the bookmark count before confirming. The app replaces settings and merges bookmarks by recording path, keeping existing copies. Older backups leave bookmarks untouched. Connect to the same recorder so paths match.
+- Use **CLEAR BOOKMARKS** above RESET APP to remove all bookmarks from this device after confirmation. Recordings and other settings stay intact.
+- **RESET APP** clears this device’s settings, saved searches, names, lists, bookmarks and listening stats. Back up first. Confirm **RESET** to restart with defaults. Recordings on the server stay intact.
 - **REPORT AN ISSUE** opens [GitHub Issues](https://github.com/MoonFire711/TRP-ScannerPro/issues).
 - The information at the bottom shows the app and recorder versions, connection, access level, call store status and number of avoided talkgroups.
 
@@ -544,6 +563,9 @@ Other things to know:
 
 Tap **CODES** or hold **BLOTTER** if the shortcuts are swapped. Without the dedicated key, hold **LIVE FEED** for Codes, or hold **ROTATE** if the shortcuts are swapped.
 Unlock the keys first. The app ships without a codes file.
+
+With two or more named sections, check **Show one section at a time** and tap a heading at the top to switch sections. With the box clear, tap a heading to jump there or hold it to hide that section. Hold a red heading to restore it. ScannerPro remembers your choices. Desktop Codes uses two columns.
+
 Create a plain text file named `radio-codes.txt` in the app's folder in the
 recorder's interfaces directory, next to `index.html`. With no file, the screen explains how to
 add one. One item per line, with a Tab between the two columns:

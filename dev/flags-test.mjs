@@ -10,7 +10,7 @@ import fs from "node:fs";
 //   flag, a flagged radio with no name shown by its ID. Rows aren't rewritten on every redraw.
 // - Search: the still line and the playing line's scrolling strip carry the colored flags; the text
 //   of the cells is unchanged.
-// - The EMERG / ENC column is now Status; tgFlags is in the backup.
+// - The former Status column shows emergencies only; tgFlags is in the backup.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, acceptDownloads: true, deviceScaleFactor: 2 });
 const p = await ctx.newPage();
@@ -111,10 +111,10 @@ const strip = await p.$eval("#results tr.now .strip-run span", (s) => ({ text: s
 ok("scrolling line: talkgroup and unit flags", strip.flags.join() === "tflag f-red,tflag f-blue,tflag f-yellow" && /  Metro PD Dispatch  metro  /.test(strip.text), JSON.stringify(strip));
 await shot("search");
 await p.click("#columnsBtn"); await p.waitForTimeout(200);
-ok("COLUMNS: Flags renamed Status", (await p.textContent('#stillCols .col-row[data-id="flags"] span')) === "Status");
-await p.click('#stillCols .col-row[data-id="date"] input'); await p.click('#stillCols .col-row[data-id="flags"] input');
+ok("COLUMNS: Emergency", (await p.textContent('#stillCols .col-row[data-id="emergency"] span')) === "Emergency");
+await p.click('#stillCols .col-row[data-id="date"] input'); await p.click('#stillCols .col-row[data-id="emergency"] input');
 await p.click('[data-close="columnsPanel"]'); await p.waitForTimeout(400);
-ok("Search heading: Status", (await p.$$eval("#resultsHead th", (t) => t.map((x) => x.textContent))).includes("Status"));
+ok("Search heading: Emerg", (await p.$$eval("#resultsHead th", (t) => t.map((x) => x.textContent))).includes("Emerg"));
 await p.click('[data-close="searchPanel"]').catch(() => {}); await p.waitForTimeout(300);
 
 // ---- backup ----

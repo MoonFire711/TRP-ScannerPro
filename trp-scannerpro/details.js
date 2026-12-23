@@ -2,18 +2,18 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { recordingFile } from "./recording.js?v=1.5.3-9";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.3-9";
+import { recordingFile } from "./recording.js?v=1.5.4-26";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.4-26";
 import { escapeHtml as esc } from "/api/client.js";
 import {
-  $, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo,
+  $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.5.3-9";
-import { signalDetails } from "./signals.js?v=1.5.3-9";
-import { tgKey } from "./engine.js?v=1.5.3-9";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.3-9";
-import { searchFor } from "./search.js?v=1.5.3-9";
+} from "./app.js?v=1.5.4-26";
+import { signalDetails } from "./signals.js?v=1.5.4-26";
+import { tgKey } from "./engine.js?v=1.5.4-26";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.4-26";
+import { searchFor } from "./search.js?v=1.5.4-26";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
@@ -35,7 +35,7 @@ function talkers(r) {
 }
 
 // Use the recorded site's copy, even when another site ranked first.
-function quality(r) {
+export function quality(r) {
   const copies = Array.isArray(r.copies) ? r.copies : [];
   const only = copies.length === 1 ? copies[0] : null;
   const copy = copies.find(c => r.site_id != null && c.site_id === r.site_id)
@@ -70,14 +70,19 @@ function radioSource(id) {
   return configured?.name?.trim() || active?.label?.trim() || "Unknown";
 }
 
-function qualityHtml(r) {
-  const { copy, snr, clean, grade } = quality(r);
-  const measure = (n, unit) => Number.isFinite(n) ? n.toFixed(1) + " " + unit : "";
+export function frameTotals(r, copy = quality(r).copy) {
   // Prefer the saved audio's intervals. Analog copies use zero placeholders.
   const intervals = Array.isArray(r.errorList) ? r.errorList.filter(x => x.frames > 0) : [];
   const frames = intervals.length ? intervals : copy?.frames > 0 ? [copy] : [];
   const total = key => frames.length && frames.every(x => Number.isFinite(x[key]))
     ? frames.reduce((sum, x) => sum + x[key], 0) : "";
+  return { frames: total("frames"), bad: total("bad_frames"), errors: total("error_count") };
+}
+
+function qualityHtml(r) {
+  const { copy, snr, clean, grade } = quality(r);
+  const totals = frameTotals(r, copy);
+  const measure = (n, unit) => Number.isFinite(n) ? n.toFixed(1) + " " + unit : "";
   const rows = [
     row("Voice quality", grade),
     row("Clean voice", clean == null ? "" : clean.toFixed(1) + "%"),
@@ -85,9 +90,9 @@ function qualityHtml(r) {
     row("Noise floor", measure(r.noise, "dBFS")),
     row("Signal-to-noise", measure(snr, "dB")),
     row("Frequency error", r.freq_error ? measure(r.freq_error, "Hz") : ""),
-    row("Voice frames", total("frames")),
-    row("Bad frames", total("bad_frames")),
-    row("Corrected bit errors", total("error_count"))
+    row("Voice frames", totals.frames),
+    row("Bad frames", totals.bad),
+    row("Corrected bit errors", totals.errors)
   ].join("");
   return (rows || '<p class="dt-dim">No reception measurements for this recording.</p>')
     + row("Recording site", esc(r.site || copy?.site || ""))
@@ -164,6 +169,7 @@ function detailsHtml(e) {
     ${signalDetails(r)}
     <div class="row-btns">
       <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
+      <button type="button" class="small-key" data-bookmark="${esc(e.path)}">${bookmarks.has(e.path) ? "UNMARK" : "MARK"}</button>
       <button type="button" class="small-key" data-download>DOWNLOAD</button>
       ${canShareAudio() ? '<button type="button" class="small-key" data-share>SHARE</button>' : ""}
       <button type="button" class="small-key" data-close-details>CLOSE</button>
@@ -193,6 +199,9 @@ function openDetails(e) {
     } else if (b.dataset.searchTg !== undefined) {
       beep();
       thenSearch({ system: r.short_name, talkgroup: r.talkgroup });
+    } else if (b.hasAttribute("data-bookmark")) {
+      beep();
+      toggleBookmark(e);
     } else if (b.matches("[data-download], [data-share]")) {
       beep();
       b.disabled = true;

@@ -61,9 +61,11 @@ await useLayout(12);
 await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
 await style("unlit");
 await p.evaluate(async () => {
-  const {scanner, rec} = await import(document.querySelector('script[src*="app.js"]').src);
+  const {scanner, rec, toggleBookmark} = await import(document.querySelector('script[src*="app.js"]').src);
   const e = rec.history.find(e => e.record.short_name === "metro" && e.record.talkgroup === 2001);
   const record = {...e.record, tone_patterns:[{pattern:"two_tone",tones:[781.25,875],origin:"frame",pos:0}]};
+  toggleBookmark({...e, record});
+  await new Promise(resolve => setTimeout(resolve, 4000));
   scanner.playSearchFrom([{...e, record}],0,{autoplay:false});
 });
 await p.waitForSelector('#lcd[data-backlight="green"]');
@@ -133,9 +135,12 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#tgPick .multi-select");
   await p.waitForTimeout(900);
   await p.screenshot({path:process.env.DOC_SHOTS+"/search-talkgroups.png"});
-  await p.tap("#searchStatus");
+  await p.tap("#searchPanel .panel-head h2");
   await p.tap("#searchReset");
   await p.waitForSelector('#results tr[data-i="4"]');
+  await p.locator("#results .play-btn").nth(1).click({delay:800});
+  await p.waitForSelector("#results tr.marked");
+  await p.waitForTimeout(2300);
   await p.check('#searchForm [name="download"]');
   await p.locator(".download-pick").nth(0).tap();
   await p.locator(".download-pick").nth(2).tap();
@@ -173,7 +178,7 @@ await d.click('[data-act="search"]'); await d.waitForSelector('#results tr[data-
 await d.click("#filterToggle"); await d.waitForTimeout(200);
 await d.selectOption('select[name="system"]', "metro");
 await d.waitForTimeout(800);
-await d.click("#tgPick summary"); await d.click('#tgPick input[name="talkgroup"][value="1001"]'); await d.click("#searchStatus"); await d.waitForTimeout(3000);
+await d.click("#tgPick summary"); await d.click('#tgPick input[name="talkgroup"][value="1001"]'); await d.click("#searchPanel .panel-head h2"); await d.waitForTimeout(3000);
 await d.click("#filterToggle"); await d.waitForTimeout(800);
 await d.locator("#results tr[data-i]", { hasText: "Patch:" }).first().locator("button.play-btn").click(); await d.waitForTimeout(400);
 for (let i = 0; i < 200 && !/0:01\s*\/\s*0:04/.test(await d.evaluate(() => document.querySelector(".face")?.textContent ?? "")); i++) await d.waitForTimeout(50);

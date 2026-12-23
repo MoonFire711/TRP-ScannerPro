@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; }
 /* drawDesc fits whole words into two fixed rows, reserving room for TGID. */
 .lcd-row > .tgdesc { font-size: 13px; opacity: .85; flex: 1; min-width: 0; text-overflow: clip; }
 #descRow.single-line .tgdesc { text-overflow: ellipsis; }
-#signalLine { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
+#signalLine, #sleepLine { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
 #signalLine svg, #signalMore { flex: none; }
 #signalNames { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .talk { font-size: 18px; font-weight: 800; }
@@ -158,7 +158,9 @@ tr.now .outlined-name { box-shadow: 0 0 0 1px #15171a99; }
 /* Column widths by field (Settings > HISTORY COLUMNS); the name and other text fields share the rest. */
 .history .c-time, .history .c-date { width: 4.6em; }
 .history .c-timeSec { width: 6.4em; }
-.history .c-tg, .history .c-type, .history .c-flags { width: 4.2em; }
+.history .c-tg, .history .c-type { width: 4.2em; }
+.history .c-emergency { width: 51px; }
+.emergency-icon { display: inline-block; width: 16px; height: 16px; vertical-align: middle; fill: #ed2939; }
 .history .c-len { width: 4.2em; text-align: right; }
 .history .c-freq { width: 6.6em; }
 .history tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
@@ -323,6 +325,10 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
   opacity: 1;
 }
 .search-form .check input { width: auto; }
+.search-form > .filter-active,
+.search-form > .filter-active > :is(input, select),
+.search-form > .filter-active summary { color: #53e79b; }
+.search-form select option { color: #e8e8e8; background: #1d2025; }
 /* Keep the outer keys fixed as the download count appears and grows. */
 .search-buttons { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 4px; }
 #saveFilters, #searchReset { flex: none; align-self: center; }
@@ -339,7 +345,8 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .search-form[hidden] { display: none; }
 #searchPanel { container-type: inline-size; }
 .search-bar { display: flex; align-items: center; gap: 10px; }
-#searchPause { flex: none; padding: 6px 8px; font-size: 11px; }
+.search-transport { display: flex; flex: none; gap: 5px; }
+.search-transport .small-key { padding: 6px 8px; font-size: 11px; -webkit-touch-callout: none; }
 #searchPause[aria-pressed="true"] { color: #4cdc6a; }
 /* FILTER: folds the search filters away; a count shows how many are set */
 .filter-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #e8e8e8; padding: 7px 12px; }
@@ -348,22 +355,35 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .filter-btn b[hidden] { display: none; }
 .filter-btn .chev-s { font-style: normal; font-size: 11px; transition: transform .15s; }
 .filter-btn.open .chev-s { transform: rotate(180deg); }
-.search-bar .panel-note { flex: 1; min-width: 0; }
+/* Wrap the count below the controls only when their combined widths exceed the row. */
+.search-summary {
+  flex: 1; min-width: 0; display: flex; flex-wrap: wrap-reverse;
+  align-items: center; column-gap: 6px;
+}
+#searchPanel > .search-summary { flex: none; margin-block: 6px; }
+.search-summary .panel-note { flex: 1 1 auto; min-width: 0; margin: 3px 0; overflow-wrap: anywhere; }
+.search-controls {
+  display: flex; align-items: center; gap: 7px; margin-left: auto;
+  flex-wrap: wrap; justify-content: flex-end;
+}
 /* AUTOPLAY: on, a search line plays and then the newer results; off, only the line picked */
 .autoplay-check { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #e8e8e8; cursor: pointer; user-select: none; }
 .autoplay-check input { width: 16px; height: 16px; margin: 0; accent-color: #ffd21f; }
 /* ⟳: refresh the results */
 .refresh-btn { padding: 5px 10px; font-size: 16px; line-height: 1; }
-.search-bar .bar-break { display: none; } /* phones: starts the status line (below) */
-/* On a phone the bar has no room for the status beside AUTOPLAY: it takes its own line below, with Q: staying at the right. */
-@container (max-width: 690px) {
-  .search-bar { flex-wrap: wrap; row-gap: 0; gap: 7px; }
+@container (max-width: 815px) {
+  .search-bar { flex-wrap: wrap; gap: 7px; }
   .search-bar .filter-btn { padding: 7px 9px; }
   .search-bar .refresh-btn { padding: 5px 9px; }
-  .search-bar .bar-break { display: block; order: 8; flex-basis: 100%; height: 0; }
-  .search-bar .panel-note { order: 9; flex: 1 1 0; min-width: 0; margin: 4px 0 0; }
-  .search-bar :is(.search-live, #searchPause) { order: 10; margin: 4px 0 0; }
-  .search-bar .search-q { order: 11; margin: 4px 0 0; }
+  .search-summary { flex-basis: 100%; }
+}
+@container (max-width: 405px) {
+  .search-controls { gap: 5px; }
+  .search-transport .small-key { padding-inline: 6px; }
+}
+@container (max-width: 320px) {
+  .search-transport .small-key { padding-inline: 4px; font-size: 10px; }
+  .search-summary .search-live, .search-summary .search-q { font-size: 11px; }
 }
 /* Narrow phones (360px and less): a little tighter still, so the four keys stay on one line. */
 @container (max-width: 365px) {
@@ -770,7 +790,7 @@ body:not(.desktop) .sheet:has(.sheet-tg) { max-height: 100%; }
 .sheet .choice { padding: 10px; border-radius: 10px; border: 1px solid #343840; background: #23272d; text-align: left; cursor: pointer; }
 .sheet .choice.on, .sheet .choice[aria-pressed="true"] { border-color: #ffd21f; box-shadow: inset 0 0 0 1px #ffd21f; }
 .sheet .row-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
-.sheet input[type="text"] { width: 100%; box-sizing: border-box; padding: 9px 10px; font-size: 15px; color: #e8e8e8; background: #121417; border: 1px solid #343840; border-radius: 8px; }
+.sheet input:is([type="text"], [type="number"]) { width: 100%; box-sizing: border-box; padding: 9px 10px; font-size: 15px; color: #e8e8e8; background: #121417; border: 1px solid #343840; border-radius: 8px; }
 .sheet label.field { display: block; font-size: 12px; color: #8b9099; margin: 8px 0 4px; letter-spacing: .05em; }
 .list-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #2a2e34; }
 .list-row .pick { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px 2px; cursor: pointer; }
@@ -850,8 +870,16 @@ body.landscape .tgflag { font-size: 22px; }
 .sheet .flag-choices .choice { padding: 8px; }
 .codes { color: #c9ced6; font-size: 14px; }
 .codes h3 { margin: 16px 0 6px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #cfd3d9; border-bottom: 1px solid #2c3036; padding-bottom: 4px; }
+.codes .cd-mode { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.codes .cd-mode input { width: 18px; height: 18px; margin: 0; accent-color: #9fc3ff; }
+.codes.cd-single { display: flex; flex-direction: column; overflow: hidden; }
+.codes.cd-single .cd-toc { flex: none; max-height: 35%; overflow: auto; }
+.codes.cd-single .cd-pages { flex: 1; overflow: auto; }
+.codes .cd-toc a[aria-current] { background: #9fc3ff; color: #101820; font-weight: 700; }
 .codes .cd-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
-.codes .cd-toc a { color: #9fc3ff; text-decoration: none; font-size: 13px; padding: 4px 10px; border: 1px solid #343840; border-radius: 999px; }
+.codes .cd-toc a { overflow-wrap: anywhere; color: #9fc3ff; text-decoration: none; font-size: 13px; padding: 4px 10px; border: 1px solid #343840; border-radius: 999px; }
+.codes:not(.cd-single) .cd-toc a { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
+.codes .cd-toc a.cd-hidden { color: #ff9292; border-color: #db6060; background: #401e22; }
 .codes .cd-row { display: grid; grid-template-columns: 4.2em 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px solid #1f2328; }
 .codes .cd-row b { color: #e8e8e8; white-space: nowrap; }
 .codes .cd-sub { display: block; margin-top: 3px; color: #8b9099; font-size: 13px; }
@@ -859,6 +887,16 @@ body.landscape .tgflag { font-size: 22px; }
 .codes .cd-wide .cd-row { grid-template-columns: minmax(4.2em, 7.5em) 1fr; }
 .codes .cd-wide .cd-row b { white-space: normal; overflow-wrap: anywhere; }
 .codes .cd-head b, .codes .cd-head span { color: #9aa1ab; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+/* Balance each list independently so section links and reading order stay intact. */
+body.desktop .cd-pages .cd-sec {
+  column-count: 2;
+  column-gap: 28px;
+  column-rule: 1px solid #343840;
+  overflow-wrap: anywhere;
+}
+body.desktop .cd-pages h3 { column-span: all; }
+body.desktop .cd-pages :is(.cd-row, .panel-note) { break-inside: avoid; }
+body.desktop .cd-pages .cd-head { break-after: avoid; }
 .codes .cd-help p { margin: 8px 0; line-height: 1.4; }
 .codes .cd-example { margin: 6px 0 10px; padding: 8px 10px; background: #15181c; border: 1px solid #2c3036; border-radius: 6px; font-size: 13px; tab-size: 8; white-space: pre-wrap; overflow-wrap: anywhere; color: #e8e8e8; }
 /* A history line held (1.2.3): the recording's details. */
@@ -1054,3 +1092,29 @@ label.tg-btn { padding-right: 32px; }
 }
 .tg-btn:has(input:checked) { background: #333128; }
 .tg-btn:focus-within { outline: 2px solid #9bc8ff; }
+
+/* Bookmarks use the LCD ink on the display and green in the lists. */
+#when.bookmarked::before, .bookmark-icon {
+  content: ""; display: inline-block; width: .68em; height: 1em;
+  vertical-align: -.08em; background: currentColor;
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 73%,0 100%);
+}
+#when.bookmarked::before { margin-right: .4em; }
+.bookmark-icon { color: #53e79b; }
+.now .bookmark-icon { color: currentColor; }
+#history tr.marked, #results tr.marked { outline: 1.5px solid #43d396; outline-offset: -2px; }
+#results tr.marked .play-btn { background: #167a4a; }
+#results tr.marked .download-pick[aria-pressed="true"] { background: #64e398; }
+#results .play-btn { touch-action: manipulation; -webkit-touch-callout: none; }
+
+/* Keep both lines centered together, even on a compact five-row keypad. */
+:is(#app,#layoutEditor) :is(.keys,#extraKeys) .key:is([data-act="scanLists"],[data-act="stats"],[data-act="mark"],[data-act="sleep"]) {
+  padding-block: 0; gap: 3px; line-height: 1; letter-spacing: 0;
+}
+.key:is([data-act="scanLists"],[data-act="stats"],[data-act="mark"],[data-act="sleep"]) small.hold {
+  position: static; white-space: nowrap; letter-spacing: 0;
+}
+@media (orientation: landscape) and (max-width: 800px) {
+  body.landscape #app .keys.wide-keys [data-act="scanLists"] { font-size: 8px; }
+  body.landscape #app .keys.wide-keys :is([data-act="stats"],[data-act="mark"]) small.hold { font-size: 7px; }
+}

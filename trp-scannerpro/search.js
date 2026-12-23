@@ -1,17 +1,19 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { tgKey } from "./engine.js?v=1.5.3-9";
-import { callSignals } from "./signals.js?v=1.5.3-9";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.5.3-9";
-import { openSheet, closeSheet, onHold } from "./lists.js?v=1.5.3-9";
+import { watchSizes, refreshRowSize } from "./recording.js?v=1.5.4-26";
+import { quality, frameTotals } from "./details.js?v=1.5.4-26";
+import { tgKey } from "./engine.js?v=1.5.4-26";
+import { callSignals } from "./signals.js?v=1.5.4-26";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.5.4-26";
+import { openSheet, closeSheet, onHold } from "./lists.js?v=1.5.4-26";
 import { escapeHtml as esc } from "/api/client.js";
 import {
-  $, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
-  isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, saveUnitDir, scanner, SCROLL_FAST_MS,
+  $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
+  isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, SYSTYPE, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.5.3-9";
+} from "./app.js?v=1.5.4-26";
 
 // Set in initSearch().
 let form, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -138,6 +140,7 @@ function summarizeChecks(box, noun, empty = "") {
 }
 
 function openSearch() {
+  if (form.bookmarks.checked) checkBookmarks();
   showFilters(false); // Search opens with its filters folded away, so more lines fit
   fillSearchSelects();
   countFilters();
@@ -155,7 +158,8 @@ function openSearch() {
 // radio, the other filters as RESET leaves them; Search then loads afresh when it opens. False
 // (with a toast) when the talkgroup isn't in Search's Talkgroups list.
 let fresh = false;
-function searchFor({ system, talkgroup = null, unit = "" }) {
+function searchFor({ system, talkgroup = null, unit = "", bookmarks = false }) {
+  clearTimeout(searchTimer);
   form.reset();
   syncDates();
   for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
@@ -172,6 +176,7 @@ function searchFor({ system, talkgroup = null, unit = "" }) {
     c.checked = true;
     summarizeChecks($("tgPick"), "talkgroup");
   }
+  if (bookmarks) form.bookmarks.checked = true;
   if (unit) form.unit.value = String(unit);
   countFilters();
   fresh = true;
@@ -227,7 +232,8 @@ function restoreFields(fields) {
   syncDates();
   countFilters();
   const restored = new FormData(form);
-  return fields.every(([key, value]) => key === "download" || !value || restored.getAll(key).includes(value));
+  // Older presets may contain the retired Include encrypted checkbox.
+  return fields.every(([key, value]) => key === "download" || key === "encrypted" || !value || restored.getAll(key).includes(value));
 }
 
 function writeSaved(rows) {
@@ -306,8 +312,8 @@ function readFilters() {
     tags: fd.getAll("tag"),
     groups: fd.getAll("group"),
     minLen: f.minLen ? Number(f.minLen) : 0,
+    bookmarks: !!f.bookmarks,
     emergency: !!f.emergency,
-    encrypted: !!f.encrypted,
     // Include patched calls (1.2.0, ticked at first): a ticked talkgroup's calls made while it was
     // patched into another talkgroup (recorded on that supergroup) are found too.
     patched: !!f.patched,
@@ -327,9 +333,9 @@ function matches(f, e) {
   if (f.site && (r.short_name !== f.site[0] || (r.site ?? "") !== f.site[1])) return false;
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
-  if (!f.encrypted && r.encrypted && !r.decrypted) return false;
-  // Without a call store, the recent list is filtered here for everything.
-  if (!rec.capabilities.includes("calls")) {
+  if (r.encrypted && !r.decrypted) return false;
+  // Bookmarks and recent calls are filtered on this device.
+  if (f.bookmarks || !rec.capabilities.includes("calls")) {
     if (f.system && r.short_name !== f.system) return false;
     if (f.unit != null && !(r.srcList ?? []).some((s) => s.src === f.unit)) return false;
     if (f.unitName && !unitNameHit(f, r)) return false;
@@ -431,7 +437,7 @@ const unitScans = new Set();
 const patchScans = new Set();
 // TRP queues requests while offline, and a response to a lost socket may never
 // arrive. Release the caller on disconnect and remove the listener after each query.
-async function queryCalls(q) {
+export async function queryCalls(q) {
   if (!rec.connected) throw new Error("Recorder disconnected");
   let off;
   const disconnected = new Promise((_, reject) => {
@@ -557,7 +563,33 @@ async function storePage(q, cursor, asc, owner) {
   }
 }
 
+function matchingBookmarks(f) {
+  const rows = [...bookmarks.values()].filter(e => matches(f, e));
+  rows.sort((a,b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
+  return f.asc ? rows : rows.reverse();
+}
+export function refreshBookmarks(expired) {
+  if (!search) return;
+  if (search.f.bookmarks) {
+    search.rows = matchingBookmarks(search.f);
+    showResultCount(search);
+  }
+  for (const path of selectedCalls.keys()) {
+    if (expired.includes(path) || (search.f.bookmarks && !bookmarks.has(path))) {
+      selectedCalls.delete(path);
+      preparedFiles = null;
+    }
+  }
+  updateDownloadButton();
+  drawResults();
+}
+function showResultCount(s) {
+  const noun = s.f.bookmarks ? "bookmark" : "result";
+  $("searchStatus").textContent = `${s.rows.length} ${noun}${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " (recent calls only: the recorder's call store isn't open)" : ""}${s.note}`;
+}
+
 async function fetchMatches(f, state, maxPages) {
+  if (f.bookmarks) return { rows: matchingBookmarks(f) };
   if (!rec.capabilities.includes("calls")) {
     const rows = rec.history.filter(e => matches(f, e));
     return { rows: f.asc ? rows.reverse() : rows, local: true };
@@ -583,7 +615,7 @@ async function fetchMatches(f, state, maxPages) {
     if (!cursor) break;
   }
   const pending = rows.splice(STORE_PAGE);
-  return { rows, next: cursor || pending.length ? { cursor, pending } : undefined };
+  return { rows, checked: STORE_PAGE * maxPages - remaining, next: cursor || pending.length ? { cursor, pending } : undefined };
 }
 
 // Several talkgroups ticked, or a unit name matching radios: the call store is asked for each
@@ -598,7 +630,7 @@ async function fetchMulti(f, state, want, maxPages) {
   const us = f.units ?? [undefined];
   const st = state ?? { seen: new Set(), lanes: tgs.flatMap((tg) => us.map((u) => ({ tg, u, buf: [], cursor: undefined, done: false }))) };
   const out = [];
-  let pages = 0;
+  let pages = 0, checked = 0;
   const budget = maxPages * st.lanes.length; // as many pages for each talkgroup as one would get
   // Reserve pages before awaiting a response. Workers share the budget and stop
   // taking new work when the filters change or a sibling request fails.
@@ -614,6 +646,7 @@ async function fetchMulti(f, state, want, maxPages) {
       if (q.system == null && f.site) q.system = f.site[0]; // Site (1.2.1): its system
       if (lane.u) Object.assign(q, lane.u.sys ? { system: lane.u.sys, unit: lane.u.uid } : { unit: lane.u.uid });
       const res = await storePage(q, lane.cursor, f.asc, owner);
+      checked += res.entries.length;
       for (const e of res.entries) if (matches(f, e)) lane.buf.push(e);
       lane.cursor = res.next;
       if (!res.next) lane.done = true;
@@ -652,7 +685,7 @@ async function fetchMulti(f, state, want, maxPages) {
     out.push(e);
   }
   const more = st.lanes.some((l) => l.buf.length || !l.done);
-  return { rows: out, next: more ? st : undefined };
+  return { rows: out, checked, next: more ? st : undefined };
 }
 
 async function runSearch(more = false) {
@@ -662,10 +695,12 @@ async function runSearch(more = false) {
     if (!more) {
       clearDownloads();
       const f = readFilters();
+      if (f.bookmarks) checkBookmarks();
       search = { f, note: "", cursor: undefined, rows: [], done: false };
       s0 = search;
       $("results").innerHTML = "";
-      const store = rec.capabilities.includes("calls");
+      $("searchMore").hidden = true;
+      const store = !f.bookmarks && rec.capabilities.includes("calls");
       if (f.unitName) {
         // Unit names: the radios they match, at most UNIT_NAME_MAX in all (fewer with several
         // talkgroups ticked, as each radio is asked for in each talkgroup). Several names
@@ -709,7 +744,15 @@ async function runSearch(more = false) {
     status.textContent = "Searching…";
     $("searchMore").disabled = true;
     const s = search;
-    const got = await fetchMatches(s.f, s.cursor, 10);
+    // Site, tags and other local filters can reject a whole batch. Keep
+    // paging through empty batches until we can display a match or reach the end.
+    let got = await fetchMatches(s.f, s.cursor, 10);
+    let checked = 0;
+    while (s === search && !got.rows.length && got.next && !$("searchPanel").hidden) {
+      checked += got.checked;
+      status.textContent = `Searching… ${checked.toLocaleString()} calls checked`;
+      got = await fetchMatches(s.f, got.next, 10);
+    }
     if (s !== search) return;
     s.rows.push(...got.rows);
     learnUnits(got.rows);
@@ -718,7 +761,7 @@ async function runSearch(more = false) {
     s.done = !got.next;
     s.local = got.local;
     drawResults();
-    status.textContent = `${s.rows.length} recording${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " (recent calls only: the recorder's call store isn't open)" : ""}${s.note}`;
+    showResultCount(s);
   } catch (err) {
     if (s0 === search) status.textContent = `Search failed: ${err.message}`;
   } finally {
@@ -789,23 +832,24 @@ function drawResults() {
       const r = e.record;
       const d = startOf(r);
       const btn = dl
-        ? `<button type="button" class="play-btn download-pick" data-i="${i}" aria-label="Select recording" aria-pressed="${selectedCalls.has(e.path)}">${selectedCalls.has(e.path) ? "✓" : "⬇︎"}</button>`
-        : `<button class="play-btn" data-i="${i}" aria-label="Play">▶</button>`;
+        ? `<button type="button" class="play-btn download-pick" title="Hold to mark or unmark" data-i="${i}" aria-label="Select recording" aria-pressed="${selectedCalls.has(e.path)}">${selectedCalls.has(e.path) ? "✓" : "⬇︎"}</button>`
+        : `<button class="play-btn" title="Hold to mark or unmark" data-i="${i}" aria-label="Play">▶</button>`;
       // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
       // The strip is HTML since 1.2.2 (its flags); each field escaped.
       const strip = cols.strip
         .map((id) => COL[id])
-        .map((c) => (c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d)))
+        .map((c) => (c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d, e)))
         .filter((v) => v !== "")
         .join("  "); // two spaces between fields; the wider gap before it repeats is the strip's own padding
-      const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d)}</td>`).join("");
-      return `<tr data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
+      const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d, e)}</td>`).join("");
+      return `<tr class="${bookmarks.has(e.path) ? "marked" : ""}" data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
     })
     .join("");
   $("resultsHead").innerHTML = `<tr><th></th>${cols.still.map((id) => `<th>${esc(COL[id].head)}</th>`).join("")}</tr>`;
   sizeColumns("still");
-  $("searchMore").hidden = search.done;
+  $("searchMore").hidden = !search.cursor;
   markSearchPlaying();
+  watchSizes($("results"), search.rows, recordingUrl, cols.still.includes("size") || cols.strip.includes("size"));
 }
 let lastMarked = null;
 let searchStarted = false; // set when a line is started by hand, until it's been scrolled to
@@ -813,6 +857,7 @@ function markSearchPlaying() {
   const now = scanner.current?.from === "search" ? scanner.current.entry.path : null;
   for (const tr of $("results").rows) {
     const on = tr.dataset.path === now;
+    if (on) search.lastPlayed = now;
     // Each search call that starts is scrolled to the middle of the results, as the history does.
     // Quickly when playback starts on a line (▶ or a double-tap), more slowly as the run moves on.
     if (on && now !== lastMarked) centerRow($("searchPanel").querySelector(".panel-body"), tr, searchStarted ? SCROLL_FAST_MS : SCROLL_NEXT_MS);
@@ -857,6 +902,7 @@ function startRowScroll(tr) {
   box.append(run);
   td.append(box, "\u00a0"); // the space keeps the row height
   tr.append(td);
+  refreshRowSize(tr);
   const dist = a.offsetWidth;
   if (dist) {
     tr._scrollAnim = run.animate(
@@ -870,6 +916,7 @@ function stopRowScroll(tr) {
   tr._scrollAnim?.cancel();
   tr.querySelector(".strip-cell")?.remove();
   tr.append(...tr._scrollCells);
+  refreshRowSize(tr);
   tr._scrollCells = null;
   tr._scrollAnim = null;
 }
@@ -882,25 +929,44 @@ export function returnToSearch() {
     clearTimeout(searchTimer);
     restoreFields(saved.fields);
     search = saved.results;
-    $("searchStatus").textContent = saved.status;
+    if (search.f.bookmarks) {
+      search.rows = matchingBookmarks(search.f);
+      showResultCount(search);
+    } else $("searchStatus").textContent = saved.status;
     $("searchMore").disabled = false;
   }
   openPanel("searchPanel");
 }
 
-function playSearchRow(i) {
+// Always navigate in playback order, independent of the displayed sort order.
+// Keep the last result on this search so single-play can step again after it ends.
+function stepSearch(delta) {
+  const path = scanner.current?.from === "search" ? scanner.current.entry.path : search?.lastPlayed;
+  const index = search?.rows.findIndex(e => e.path === path) ?? -1;
+  if (index < 0) {
+    beep(false);
+    toast("Play a result in this list first");
+    return;
+  }
+  playSearchRow(index, delta);
+}
+
+function playSearchRow(i, delta = 0) {
   const e = search.rows[i];
   if (!e) return;
-  // An encrypted call that wasn't decrypted has no audio to hear: it isn't started (a run through
-  // the results passes over these too).
-  if (e.record.encrypted && !e.record.decrypted) {
+  const list = [...search.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
+  const here = list.indexOf(e);
+  const start = Math.max(0, Math.min(list.length - 1, here + delta));
+  if (delta && start === here) {
+    beep(false);
+    toast(delta < 0 ? "Already at the oldest loaded result" : "Already at the newest loaded result");
+    return;
+  }
+  if (list[start].record.encrypted && !list[start].record.decrypted) {
     beep(false);
     toast("Encrypted call: there's no audio to play");
     return;
   }
-  // Oldest first, so playback runs forward in time from the line picked to the newest result.
-  const list = [...search.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
-  const start = list.indexOf(e);
   searchStarted = true;
   scanner.playSearchFrom(list, start, { autoplay });
   const saved = {results:search, fields:[...new FormData(form)], status:$("searchStatus").textContent};
@@ -946,6 +1012,10 @@ function showFilters(open) {
   $("searchPanel").scrollTop = 0;
   if (!open) exitDownloadMode();
   form.hidden = !open;
+  // Keep the same controls and live progress between the filters and results.
+  const summary = $("searchStatus").closest(".search-summary");
+  if (open) form.after(summary);
+  else $("filterToggle").closest(".search-bar").append(summary);
   dockSearch();
   $("filterToggle").setAttribute("aria-expanded", String(open));
   $("filterToggle").classList.toggle("open", open);
@@ -955,6 +1025,12 @@ function countFilters() {
   const onlySystem = form.system.options.length === 1; // picked by itself: not a filter you set (1.2.1)
   for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && k !== "patched" && !(k === "system" && onlySystem)) set.add(k);
   if (!form.patched.checked) set.add("patched"); // ticked at first: unticked is the filter
+  for (const label of form.querySelectorAll(":scope > label:not(.check)")) {
+    label.classList.toggle("filter-active", set.has(label.control.name));
+  }
+  for (const [id, name] of [["tgPick", "talkgroup"], ["tagPick", "tag"], ["groupPick", "group"]]) {
+    $(id).parentElement.classList.toggle("filter-active", set.has(name));
+  }
   const n = set.size;
   $("filterCount").hidden = !n;
   $("filterCount").textContent = n;
@@ -1016,7 +1092,22 @@ const COLUMNS = [
   { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
   { id: "signal", label: "Signal", head: "Signal", html: signalNamesHtml },
   { id: "freq", label: "Frequency (MHz)", head: "MHz", get: (r) => (r.freq ? mhz(r.freq) : ""), strip: (r) => (r.freq ? `${mhz(r.freq)} MHz` : "") },
-  { id: "flags", label: "Status", head: "Status", get: (r) => [r.emergency && "EMERG", r.encrypted && "ENC"].filter(Boolean).join(" ") },
+  { id: "emergency", label: "Emergency", head: "Emerg", html: r => r.emergency
+    ? '<svg class="emergency-icon" role="img" aria-label="Emergency" viewBox="0 0 24 24"><path d="M5 19v-6a7 7 0 0 1 14 0v6zM2 20h20v3H2z"/><path stroke="#ed2939" stroke-width="2.3" stroke-linecap="round" d="M12 1v2M3 4l2 2M21 4l-2 2M1 12h1M22 12h1"/><path d="M8 16v-3q0-3 3-4" stroke="white" stroke-width="2" fill="none"/></svg>'
+    : "" },
+  { id: "quality", label: "Quality", head: "Quality", get: r => {
+    const { clean } = quality(r);
+    return clean == null ? "—" : Number(clean.toFixed(1)) + "%";
+  } },
+  { id: "badFrames", label: "Bad Frames", head: "Err", get: r => {
+    const n = frameTotals(r).bad;
+    return n === "" ? "—" : n;
+  }, strip: r => {
+    const n = frameTotals(r).bad;
+    return n === "" ? "" : n + " bad frames";
+  } },
+  { id: "size", label: "Audio Size", head: "Size", html: () => '<span class="audio-size">—</span>' },
+  { id: "bookmark", label: "Bookmark", head: "Mark", html: (r,d,e) => bookmarks.has(e.path) ? '<span class="bookmark-icon" role="img" aria-label="Bookmarked"></span>' : "" },
   { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
 ];
 const columnIds = COLUMNS.map(c => c.id);
@@ -1024,12 +1115,12 @@ const defaultFields = ["date", "time", "name", "unitNames", "len"];
 const COL_DEFAULTS = { still: defaultFields, strip: columnIds.slice(0, 6), history: defaultFields };
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
 // A cell's HTML: html() where a field has one (flags), else its text, escaped.
-const cellHtml = (c, r, d) => (c.html ? c.html(r, d) : esc(String(c.get(r, d) ?? "")));
+const cellHtml = (c, r, d, e) => (c.html ? c.html(r, d, e) : esc(String(c.get(r, d, e) ?? "")));
 // A computer keeps its own history and still-line choices (ts.cols.desk.*), apart from the phone's,
 // so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
 const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
 // Keep compact fields and the playback button readable. Text fields share the rest.
-const fixedWidths = { date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 47, tg: 47, flags: 47 };
+const fixedWidths = { bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 47, tg: 47 };
 const priorities = {};
 const priorityKey = list => colKey(list) + ".priority";
 function loadPriority(list) {
@@ -1070,6 +1161,8 @@ function sizeColumns(list) {
   table.classList.toggle("weighted", active);
   if (!active) {
     for (const th of heads) th.style.removeProperty("width");
+    const errors = ids.indexOf("badFrames");
+    if (errors >= 0) heads[errors + offset].style.width = fixedWidths.badFrames + "px";
     return;
   }
   let available = table.parentElement.clientWidth;
@@ -1119,7 +1212,9 @@ function sizeColumns(list) {
 
 function savedCols(list) {
   const v = pref.get(colKey(list), null);
-  let ids = Array.isArray(v) ? [...new Set(v.filter((id) => COL[id]))] : [];
+  // Status and Emergency used to be separate choices. Keep the first saved position.
+  const saved = Array.isArray(v) ? v.map(id => id === "flags" ? "emergency" : id) : [];
+  let ids = [...new Set(saved.filter(id => Object.hasOwn(COL, id)))];
   ids = ids.slice(0, COL_MAX[list]);
   return ids.length ? ids : [...COL_DEFAULTS[list]];
 }
@@ -1229,6 +1324,11 @@ function initSearch() {
   }).observe($("searchPanel"), { attributes: true, attributeFilter: ["hidden"] });
   $("downloadCalls").onclick = () => saveCalls(false);
   $("shareCalls").onclick = () => saveCalls(true);
+  for (const [id, step, jump] of [["searchLast", -1, -10], ["searchSkip", 1, 5]]) {
+    const button = $(id);
+    button.onclick = () => stepSearch(step);
+    onHold(button, "#" + id, () => stepSearch(jump), $("searchPanel"));
+  }
   $("searchPause").onclick = () => {
     scanner.togglePause();
     beep();
@@ -1241,6 +1341,13 @@ function initSearch() {
     $("searchReset").click();
     toast("Search filters reset");
   });
+  function adjustToAfterFrom() {
+    // datetime-local numbers represent wall time, so a calendar day keeps the same hour across DST.
+    const from = form.from.valueAsNumber;
+    if (!form.period.value && from > form.to.valueAsNumber) form.to.valueAsNumber = from + 86400000;
+  }
+  form.from.addEventListener("input", adjustToAfterFrom);
+  form.from.addEventListener("change", adjustToAfterFrom);
   form.period.addEventListener("change", () => {
     if (!form.period.value) form.from.value = form.to.value = "";
     syncDates();
@@ -1385,6 +1492,9 @@ function initSearch() {
       ev.preventDefault();
     }, { capture: true });
   }
+  onHold($("results"), ".play-btn", b => {
+    if (b.isConnected && !downloading) toggleBookmark(search.rows[Number(b.dataset.i)]);
+  }, $("searchPanel").querySelector(".panel-body"));
   $("results").addEventListener("click", (ev) => {
     const b = ev.target.closest("button.play-btn");
     if (b) {

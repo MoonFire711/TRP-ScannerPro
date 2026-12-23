@@ -3,8 +3,8 @@ import fs from "node:fs";
 // 1.1.0 features in the browser, against the mock (EVERY=4000):
 // - Alert tones: a held Select TG line opens the alert box (the release toggles nothing), a tone
 //   shows a bell on the line and is kept; a flagged call shows ALERT; Settings > Alert Tones off ticked: none.
-// - Scan lists: LISTS, SAVE AS loads the list (name in the heading), a change adds *, UPDATE
-//   clears it, No list unloads, SELECT TG held leaves the list, DELETE.
+// - Scan lists: LISTS, SAVE AS loads the list (name in the heading), a change leaves it, UPDATE
+//   saves the new choices, No list unloads, SELECT TG held leaves the list, DELETE.
 // - Unit names: tapping the unit name opens the unit box; a saved name shows on the display (over the
 //   recording's own tag) and in Settings > UNIT NAMES; ADD by ID; DELETE; back closes only the box.
 // - Backup: BACKUP SETTINGS downloads ScannerPro-backup-YYYY-MM-DD_HHMM.json; RESTORE SETTINGS
@@ -106,16 +106,23 @@ ok("SAVE AS: loaded (new talkgroups off)", JSON.stringify(await ls("only")) === 
 await p.click("#sheet [data-done]"); await p.waitForTimeout(300);
 ok("heading shows the list", (await p.textContent("#listName")) === "Fire");
 await p.tap('.tg-btn[data-tg="county:501"]'); await p.waitForTimeout(200);
-ok("changed since loading: *", (await p.textContent("#listName")) === "Fire *");
+ok("editing leaves the list", (await p.textContent("#listName")) === "" && await ls("only") === null && await ls("scanListName") === null);
+ok("saved selection unchanged", (await ls("scanLists"))[0].on.length === 2);
 await p.tap("#tgLists"); await p.waitForTimeout(300);
+ok("No list selected without subtext", await p.textContent("#sheet .loaded [data-none]") === "No list");
 await p.click('#sheet [data-update="0"]'); await p.waitForTimeout(200);
-ok("UPDATE: saved, no *", (await ls("scanLists"))[0].on.length === 3 && (await p.textContent("#listName")) === "Fire");
+ok("UPDATE: saved and loaded", (await ls("scanLists"))[0].on.length === 3 && (await p.textContent("#listName")) === "Fire");
 await p.click('#sheet [data-rename="0"]'); await p.waitForTimeout(200);
 ok("RENAME", (await ls("scanLists"))[0].name === "Renamed" && (await ls("scanListName")) === "Renamed");
 await p.click("#sheet [data-none]"); await p.waitForTimeout(200);
 ok("No list: unloaded, choices kept, new ones on", (await ls("only")) === null && (await p.textContent("#listName")) === "" && (await dot("metro:2001")) === "dot on" && (await dot("metro:1001")) === "dot off");
 await p.click('#sheet [data-load="0"]'); await p.waitForTimeout(200);
 ok("load again", (await p.textContent("#listName")) === "Renamed" && (await ls("only")).length === 3);
+await p.click("#sheet [data-done]"); await p.waitForTimeout(200);
+await p.tap('.tg-btn[data-tg="metro:2001"]');
+ok("turning off leaves the list and preserves the other choices", await ls("only") === null && await dot("metro:2001") === "dot off" && await dot("metro:2002") === "dot on" && await dot("metro:1001") === "dot off");
+await p.tap("#tgLists");
+await p.click('#sheet [data-load="0"]');
 await p.click("#sheet [data-done]"); await p.waitForTimeout(200);
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
 ok("SELECT TG light: some off, live off", await p.evaluate(() => /\bsome\b/.test(document.querySelector('[data-act="select"] .led').className)));
@@ -150,7 +157,7 @@ ok("nothing drawn over the display by the hold", await p.evaluate(() => !documen
 await p.tap('[data-act="pause"]'); await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 const order = await p.$$eval(".settings-buttons > *", (x) => x.map((e) => e.id || e.className));
-ok("UNIT NAMES first in Settings; BACKUP and RESTORE after USER'S GUIDE", order[0] === "unitsBtn" && order.indexOf("backupBtn") === order.indexOf("guideBtn") + 1 && order.indexOf("restoreBtn") === order.indexOf("backupBtn") + 1, order.join());
+ok("SEARCH, SELECT TALKGROUPS and UNIT NAMES first in Settings; BACKUP and RESTORE after USER'S GUIDE", order.slice(0, 3).join() === "settingsSearchBtn,settingsSelectBtn,unitsBtn" && order.indexOf("backupBtn") === order.indexOf("guideBtn") + 1 && order.indexOf("restoreBtn") === order.indexOf("backupBtn") + 1, order.join());
 await p.click("#unitsBtn"); await p.waitForTimeout(300);
 ok("UNIT NAMES: listed", /Engine 7/.test(await p.textContent("#unitList")) && /1234567/.test(await p.textContent("#unitList")) && /Warble/.test(await p.textContent("#unitList")));
 await p.selectOption("#unitAddSys", "county"); await p.fill("#unitAddId", "4242"); await p.click("#unitAddBtn"); await p.waitForTimeout(300);

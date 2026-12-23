@@ -1,9 +1,9 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.5.3-9";
-import { entryKey } from "./engine.js?v=1.5.3-9";
-import { $, beep, dur, hms, keysLocked, pref, scanner, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.5.3-9";
-import { openSheet, closeSheet } from "./lists.js?v=1.5.3-9";
+import { returnToSearch } from "./search.js?v=1.5.4-26";
+import { entryKey } from "./engine.js?v=1.5.4-26";
+import { $, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.5.4-26";
+import { openSheet, closeSheet } from "./lists.js?v=1.5.4-26";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -149,7 +149,7 @@ export function showSearchProgress() {
   setText("searchCurrentTime", recordingTime(current));
   setText("searchLastTime", recordingTime(count ? playable[0] : current));
   setText("searchAuto", scanner.search ? "On" : "Off");
-  setText("searchPause", scanner.paused ? "RESUME" : "PAUSE");
+  setText("searchProgressPause", scanner.paused ? "RESUME" : "PAUSE");
   setText("searchJump", scanner.waitingCount ? "JUMP TO QUEUE" : "JUMP TO LIVE");
   if (groupedFor === scanner.current) return;
   groupedFor = scanner.current;
@@ -182,7 +182,7 @@ function openSearchProgress(event) {
     <div id="searchGroups" class="queue-groups"></div>
     </div>
     <div class="choices">
-      <button id="searchPause" class="small-key"></button>
+      <button id="searchProgressPause" class="small-key"></button>
       <button id="searchReturn" class="small-key">RETURN TO SEARCH</button>
       <button id="searchJump" class="small-key"></button>
       <button id="searchDismiss" class="small-key">CLOSE</button>
@@ -190,7 +190,7 @@ function openSearchProgress(event) {
     const id = ev.target.closest("button")?.id;
     if (!id) return;
     if (id === "searchDismiss" || scanner.current?.from !== "search") return closeSheet();
-    if (id === "searchPause") {
+    if (id === "searchProgressPause") {
       scanner.togglePause();
       showSearchProgress();
     } else if (id === "searchReturn") {
@@ -204,6 +204,7 @@ function openSearchProgress(event) {
   showSearchProgress();
 }
 
+export let showSleep, cancelSleep, sleepActive = false;
 export function initPlaybackControls(expire) {
   $("searchProgress").onclick = openSearchProgress;
   $("queueBtn").onclick = $("searchQueue").onclick = openQueue;
@@ -236,7 +237,10 @@ export function initPlaybackControls(expire) {
     if (deadline) {
       const seconds = Math.ceil(remaining / 1000);
       const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
-      setText("sleepLeft", parts.map(n => String(n).padStart(2, "0")).join(":") + " left");
+      const time = parts.map(n => String(n).padStart(2, "0")).join(":");
+      setText("sleepLeft", time + " left");
+      setText("sleepLine", "Sleep " + time);
+      if ($("quickSleepLeft")) setText("quickSleepLeft", $("sleepLeft").textContent);
     }
     scanner.pruneQueue();
     if (!document.hidden) showQueueAge();
@@ -247,16 +251,46 @@ export function initPlaybackControls(expire) {
     if (deadline) timer = setTimeout(tick, minutes * 60000);
     $("sleepCancel").hidden = !deadline;
     setText("sleepStart", deadline ? "RESTART" : "START");
-    if (!deadline) setText("sleepLeft", "Off");
+    sleepActive = !!deadline;
+    if (!deadline) {
+      setText("sleepLeft", "Off");
+      setText("sleepLine", "");
+    }
     tick();
+    scheduleDraw();
   }
-  $("sleepStart").onclick = () => {
-    const n = $("sleepMinutes").valueAsNumber;
-    if (!Number.isInteger(n) || n < 1 || n > 1440) return toast("Enter 1 to 1440 whole minutes");
+  function start(n) {
+    if (!Number.isInteger(n) || n < 1 || n > 1440) {
+      toast("Enter 1 to 1440 whole minutes");
+      return false;
+    }
+    $("sleepMinutes").value = n;
     arm(n);
     toast("Sleep timer started");
+    return true;
+  }
+  $("sleepStart").onclick = () => start($("sleepMinutes").valueAsNumber);
+  cancelSleep = () => {
+    if (!deadline) return toast("Sleep timer is off");
+    arm(0);
+    toast("Sleep timer canceled");
   };
-  $("sleepCancel").onclick = () => arm(0);
+  $("sleepCancel").onclick = cancelSleep;
+  showSleep = () => {
+    openSheet("Sleep timer", `<p id="quickSleepLeft">${esc($("sleepLeft").textContent)}</p>
+      <label class="field" for="quickMinutes">Minutes</label>
+      <input id="quickMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
+      <div class="row-btns"><button class="small-key" data-start>${deadline ? "RESTART" : "START"}</button>
+      ${deadline ? '<button class="small-key" data-cancel>CANCEL TIMER</button>' : ""}
+      <button class="small-key" data-close-sleep>CLOSE</button></div>`, ev => {
+      if (ev.target.closest("[data-start]")) {
+        if (!start($("quickMinutes").valueAsNumber)) return;
+      } else if (ev.target.closest("[data-cancel]")) cancelSleep();
+      else if (!ev.target.closest("[data-close-sleep]")) return;
+      closeSheet();
+    });
+    $("quickMinutes").value = $("sleepMinutes").value;
+  };
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("pageshow", tick);
   setInterval(tick, 1000);

@@ -119,6 +119,116 @@ try {
   await expect("on",false,null,0);
   await p.evaluate(()=>arrival("fresh"));
   await expect("on",false,"live",0);
+  await open();
+  for (const [width,height] of [[320,568],[390,844],[412,915],[430,932],[844,390],[1440,900]]) {
+    await p.setViewportSize({width,height});
+    await p.waitForTimeout(250);
+    assert(await p.evaluate(()=>{
+      const bar=document.querySelector(".search-bar");
+      const [last,skip,pause]=["searchLast","searchSkip","searchPause"].map(id=>document.getElementById(id).getBoundingClientRect());
+      const live=document.getElementById("searchLive").getBoundingClientRect();
+      const count=document.getElementById("searchStatus"), original=count.textContent;
+      const fits = text => {
+        count.textContent=text;
+        const rect=count.getBoundingClientRect();
+        const keys=bar.querySelector(".search-controls").getBoundingClientRect();
+        const space=bar.querySelector(".search-summary").getBoundingClientRect().width;
+        const range=document.createRange();
+        range.selectNodeContents(count);
+        const sameLine=rect.top<keys.bottom && rect.bottom>keys.top;
+        return range.getBoundingClientRect().width+keys.width+6<=space ? sameLine : rect.top>=keys.bottom;
+      };
+      const wrapped= fits("1 result") && fits("500 results so far") && fits("10000 results so far (recent calls only)");
+      count.textContent=original;
+      if (!wrapped) return false;
+      return live.left>=pause.right && live.left-pause.right<=12 && live.top<pause.bottom &&
+        last.right<=skip.left && skip.right<=pause.left && last.top===pause.top &&
+        bar.scrollWidth<=bar.clientWidth+1 && pause.right<=innerWidth;
+    }),"Search playback buttons at "+width);
+    await p.click("#filterToggle");
+    assert(await p.evaluate(()=>{
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const status = document.getElementById("searchStatus");
+      const original = status.textContent;
+      status.textContent = "Searching… 250,000 calls checked";
+      const summary = rect(".search-summary");
+      const inside = ["searchStatus","searchLast","searchSkip","searchPause","searchLive","searchQueue"].every(id=>{
+        const r = rect("#"+id);
+        return r.width>0 && r.height>0 && r.left>=summary.left-1 && r.right<=summary.right+1 &&
+          r.top>=summary.top-1 && r.bottom<=summary.bottom+1;
+      });
+      const positioned = summary.top>=rect(".search-buttons").bottom &&
+        summary.bottom<=rect("#searchPanel > .panel-body").top;
+      status.textContent = original;
+      return inside && positioned;
+    }),"Expanded controls below Save and Reset at "+width);
+    await p.click("#filterToggle");
+    assert(await p.isVisible(".search-bar .search-summary"));
+  }
+  await p.setViewportSize({width:390,height:844});
+  await p.waitForTimeout(300);
+  const hold = sel => p.locator(sel).click({delay:750});
+  await p.check("#autoplay");
+  await p.tap('#results tr[data-i="12"] .play-btn');
+  const current = () => p.evaluate(()=>app.scanner.current.entry.path);
+  const result = i => p.locator('#results tr[data-i="'+i+'"]').getAttribute("data-path");
+  await p.tap("#searchSkip");
+  assert.equal(await current(),await result(11));
+  await hold("#searchSkip");
+  assert.equal(await current(),await result(6));
+  const playing = async i => {
+    const path = await result(i);
+    await p.waitForFunction(path => document.querySelector("#results tr.now")?.dataset.path===path,path);
+    assert.equal(await current(),path);
+    assert.equal(await p.evaluate(()=>app.scanner.current.from),"search");
+  };
+  await p.tap("#searchLast");
+  await playing(7);
+  await finish();
+  await playing(6);
+  await hold("#searchLast");
+  await playing(16);
+  await p.uncheck("#autoplay");
+  await p.tap("#searchLast");
+  await playing(17);
+  assert(await p.evaluate(()=>!app.scanner.search));
+  await finish();
+  assert.notEqual(await p.evaluate(()=>app.scanner.current?.from),"search");
+  await p.tap("#searchSkip");
+  await playing(16);
+  assert(await p.evaluate(()=>!app.scanner.search));
+  await hold("#searchSkip");
+  await playing(11);
+  await p.tap("#filterToggle");
+  await p.selectOption('[name="sort"]',"asc");
+  await p.waitForFunction(()=>document.querySelector("#results tr.now")?.dataset.i!=="11" && document.querySelector("#results tr.now"));
+  await p.tap("#filterToggle");
+  await p.tap('#results tr[data-i="0"] .play-btn');
+  await p.tap("#searchLast");
+  await playing(0);
+  await p.tap("#searchSkip");
+  await playing(1);
+  await p.check("#autoplay");
+  await p.tap("#searchLast");
+  await playing(0);
+  await finish();
+  await playing(1);
+  assert(await p.isVisible("#searchPanel"));
+  console.log("PASS LAST and SKIP tap, hold and sizing");
   assert.deepEqual(errors,[]);
   console.log("PASS close/reopen playing and paused, Stop, single play, autoplay, resumed position, Live Feed lights and queue");
+
+  const desktop = await browser.newPage({viewport:{width:1440,height:900}});
+  desktop.setDefaultTimeout(6000);
+  await desktop.goto(p.url().split("#")[0]);
+  await desktop.click('body.desktop [data-act="search"]');
+  await desktop.waitForSelector("#results tr");
+  await desktop.click("#filterToggle");
+  const summary = await desktop.locator("#searchPanel > .search-summary").boundingBox();
+  const buttons = await desktop.locator(".search-buttons").boundingBox();
+  const results = await desktop.locator("#searchPanel > .panel-body").boundingBox();
+  assert(summary.y >= buttons.y + buttons.height - 1 && summary.y + summary.height <= results.y + 1);
+  await desktop.click("#filterToggle");
+  assert(await desktop.isVisible(".search-bar .search-summary"));
+  console.log("PASS desktop expanded and collapsed Search controls");
 } finally { await browser.close(); }
