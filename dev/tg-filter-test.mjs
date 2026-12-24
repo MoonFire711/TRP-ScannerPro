@@ -22,6 +22,13 @@ try {
     const labels = p.locator(".sys-results");
     await open();
     await tags.waitFor();
+    assert.deepEqual(await tags.locator("legend").allTextContents(),["Groups","Tags"]);
+    for (const [i,kind] of ["group","tag"].entries()) {
+      const section = tags.locator("fieldset").nth(i);
+      assert(await section.evaluate(el=>getComputedStyle(el).borderTopStyle==="solid" && el.scrollWidth<=el.clientWidth));
+      const keys = await section.locator("button").evaluateAll(nodes=>nodes.map(n=>n.dataset.set));
+      assert(keys.length && keys.every(k=>k.startsWith(kind+":")));
+    }
     const total = await p.locator('[data-tg^="metro:"]').count();
     await filter("dispatch");
     assert.equal(await tags.count(),0);
@@ -43,7 +50,7 @@ try {
     assert.equal(await metro.locator("small").textContent(),`${total-1}/${total} on`);
     assert(await metro.locator(".sys-led.some").isVisible());
     await filter("nothing-matches-this");
-    assert.equal(await p.textContent("#tgList"),"No matching talkgroups.");
+    assert.equal(await p.textContent("#tgSystems"),"No matching talkgroups.");
     await p.click('[data-close="selectPanel"]');
     await p.waitForSelector("#selectPanel",{state:"hidden"});
     await p.click("#menuBtn");

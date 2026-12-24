@@ -1,7 +1,7 @@
 {
   "id": "trp-scannerpro",
   "name": "TRP ScannerPro",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "Listen to live and recorded calls on a phone or computer. Switch scan lists, search and bookmark recordings, check talkgroup activity and recognize calls by signals, custom backlights, flags and alert tones.",
   "api": 1,
   "access": "listen",
@@ -15,7 +15,7 @@
     },
     {
       "path": "screenshots/select.png",
-      "caption": "Select Talkgroups with the Fire & EMS scan list and colored backlight outlines"
+      "caption": "Select Talkgroups with separate Groups and Tags, sorting and Search Enabled"
     },
     {
       "path": "screenshots/talkgroup.png",

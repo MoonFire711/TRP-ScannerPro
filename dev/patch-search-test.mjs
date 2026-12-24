@@ -36,7 +36,7 @@ try {
   await p.click('[data-act="search"]'); await p.waitForTimeout(1500);
   await p.click("#filterToggle"); await p.waitForTimeout(300);
   ok("Include patched calls is ticked at first and isn't counted as a filter", (await p.isChecked('#searchForm [name="patched"]')) && (await p.isHidden("#filterCount")));
-  await p.selectOption('#searchForm [name="system"]', "metro"); await p.waitForTimeout(1500);
+  await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2"); await p.waitForTimeout(1500);
   const labels = await p.$$eval("#tgPick label.check", (ls) => ls.map((l) => l.textContent.trim()));
   // Option 1: the supergroup heard in the history is listed though unknown talkgroups aren't recorded.
   ok("Talkgroups list has the heard supergroup as Patch (65012)", labels.includes("Patch (65012)"), labels.filter((l) => /Patch|650/.test(l)).join(","));
@@ -67,7 +67,7 @@ try {
 
   // A tag of a patched talkgroup finds the patch call (no talkgroup ticked).
   await tick(1001, false);
-  await p.click("#tagPick summary"); await p.waitForTimeout(200);
+  await p.click("#tagPick summary"); await p.click("#tagPick [data-tab=tag]"); await p.waitForTimeout(200);
   await p.click('#tagPick input[value="Fire Dispatch"]'); await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(2500);
   r = await rows();
   ok("tag Fire Dispatch: also the patches Metro Fire Dispatch was in", sgRows(r).length === 2 && sgRows(r).every((x) => x[0] === "65012"), JSON.stringify(sgRows(r)));

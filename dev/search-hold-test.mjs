@@ -1,6 +1,5 @@
 import { chromium } from "playwright";
-// Search: a result line held opens FILTER, picks the line's system and ticks its talkgroup (added to
-// any already ticked); the release isn't a tap. Sliding the list isn't a hold; double-tap still plays.
+// Holding a line opens the talkgroup choices. Sliding and playback are independent.
 // Talkgroups: the find box at the top of the list shows only matching lines, doesn't start a
 // search itself, keeps hidden ticks, and stays above an Android keyboard.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -20,7 +19,7 @@ const touchHold = async (loc, ms, slide = 0) => {
   await p.waitForTimeout(400);
 };
 const st = () => p.evaluate(() => ({
-  formOpen: !document.getElementById("searchForm").hidden, sys: document.querySelector('#searchForm [name="system"]').value,
+  formOpen: !document.getElementById("searchForm").hidden, sys: new FormData(document.querySelector('#searchForm')).get("system") || "",
   ticked: [...document.querySelectorAll('#tgPick input:checked')].map((c) => c.value).sort().join(","),
   summary: document.querySelector("#tgPick summary").textContent, toast: document.getElementById("toast").textContent,
   count: document.getElementById("filterCount").hidden ? "" : document.getElementById("filterCount").textContent,
@@ -35,9 +34,29 @@ await touchHold(p.locator('#results tr[data-i="2"]'), 700, 60);
 ok("sliding the list isn't a hold", !(await st()).formOpen);
 
 // Hold line 2.
+// The next touch must work without tapping a non-button cell first.
+const firstPlay = async action => {
+  const button = '#results tr[data-i="0"] .play-btn';
+  await p.tap(button);
+  ok("first Play tap after " + action, (await st()).playing === "0");
+  if ((await st()).playing === "0") await p.tap(button);
+};
+for (const action of ["cancel","exclude"]) {
+  await touchHold(p.locator('#results tr[data-i="2"]'), 800);
+  await p.tap("#sheet [data-" + action + "]");
+  await p.waitForTimeout(500);
+  await firstPlay(action);
+}
+await p.tap("#filterToggle");
+await p.tap("#searchReset");
+await p.tap("#filterToggle");
+await p.waitForTimeout(600);
 await touchHold(p.locator('#results tr[data-i="2"]'), 800);
+ok("hold shows choices and leaves filters folded", await p.isVisible("#sheet [data-exclude]") && !(await st()).formOpen);
+await p.tap("#sheet [data-include]");
+await p.waitForTimeout(500);
 let s = await st();
-ok("line held: FILTER opens with its system and talkgroup", s.formOpen && s.sys !== "" && s.ticked.split(",").length === 1 && /Added to the filter/.test(s.toast), JSON.stringify(s));
+ok("line held: FILTER opens with its system and talkgroup", s.formOpen && s.sys !== "" && s.ticked.split(",").length === 1, JSON.stringify(s));
 ok("the release isn't a tap (nothing plays)", s.playing === null, s.playing);
 ok("filter count shows", Number(s.count) >= 2, s.count);
 const first = s.ticked;
@@ -46,25 +65,7 @@ await p.waitForTimeout(800);
 const tgCol = await p.evaluate(() => [...document.querySelectorAll("#results tr[data-i]")].length);
 ok("results narrowed", tgCol > 0, tgCol);
 
-// Clear and hold a line of another talkgroup in the same system: added.
-await p.click("#searchReset"); await p.waitForTimeout(1200);
-await p.click("#filterToggle"); await p.waitForTimeout(300); // fold
-// Line 0 is talkgroup A. Pick its system and tick another talkgroup B first (no search yet), then hold line 0.
-await touchHold(p.locator('#results tr[data-i="0"]'), 800);
-const a = await st(); // A ticked, its system picked
-const B = await p.evaluate((A) => { const c = [...document.querySelectorAll('#tgPick input[name="talkgroup"]')].find((x) => x.value !== A); c.checked = false; return c.value; }, a.ticked);
-await p.evaluate(([A, B]) => { for (const c of document.querySelectorAll('#tgPick input[name="talkgroup"]')) c.checked = c.value === B; }, [a.ticked, B]);
-await p.click("#filterToggle"); await p.waitForTimeout(300); // fold so the line shows (results not rerun)
-await touchHold(p.locator('#results tr[data-i="0"]'), 800);
-s = await st();
-ok("held with another talkgroup ticked: added to it", s.ticked === [a.ticked, B].sort().join(","), `${B} + ${a.ticked} -> ${s.ticked}`);
-ok("summary names them", /,|2 talkgroups/.test(s.summary), s.summary);
-
-// Holding the same one again: already there.
-await p.click("#filterToggle"); await p.waitForTimeout(300);
-await touchHold(p.locator('#results tr[data-i="0"]'), 800);
-s = await st();
-ok("same talkgroup again: already in the filter", /Already in the filter/.test(s.toast), s.toast);
+await firstPlay("include");
 
 // Double-tap still plays.
 await p.click("#searchReset"); await p.waitForTimeout(1200);
@@ -79,7 +80,7 @@ ok("▶ held doesn't add to the filter", !(await st()).formOpen);
 
 // Find box.
 await p.click("#filterToggle"); await p.waitForTimeout(300);
-await p.selectOption('#searchForm [name="system"]', { index: 1 }); await p.waitForTimeout(600);
+await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="county"]'); await p.click("#searchPanel h2"); await p.waitForTimeout(600);
 await p.click("#tgPick summary"); await p.waitForTimeout(300);
 const all = await p.$$eval("#tgPick label.check", (l) => l.length);
 ok("find box at the top of the list, CLEAR under it", await p.evaluate(() => { const h = document.querySelector("#tgPick .multi-list").firstElementChild; const f = h.querySelector(".multi-find"), c = h.querySelector(".multi-clear"); return h.classList.contains("multi-head") && f && c && c.getBoundingClientRect().top >= f.getBoundingClientRect().bottom; }));
@@ -92,9 +93,9 @@ await p.locator("#tgPick .multi-find").click();
 await p.keyboard.type(id, { delay: 30 }); await p.waitForTimeout(800);
 let vis = await p.$$eval("#tgPick label.check", (l) => l.filter((x) => !x.hidden).map((x) => x.textContent.trim()));
 ok("by ID: only matching lines", vis.includes(target) && vis.length < all && vis.every((v) => v.includes(id)), `${vis.length}/${all}`);
-await p.locator("#tgPick .multi-find").fill(""); await p.keyboard.type(target.split(" ")[0].toUpperCase().slice(0, 4), { delay: 30 }); await p.waitForTimeout(400);
+await p.locator("#tgPick .multi-find").fill(""); await p.keyboard.type("oPs", { delay: 30 }); await p.waitForTimeout(400);
 vis = await p.$$eval("#tgPick label.check", (l) => l.filter((x) => !x.hidden).map((x) => x.textContent.trim()));
-ok("by name, any case", vis.includes(target) && vis.every((v) => v.toLowerCase().includes(target.split(" ")[0].toLowerCase().slice(0, 4))), vis.length);
+ok("by name, any case", vis.includes(target) && vis.every((v) => v.toLowerCase().includes("ops")), vis.length);
 ok("typing isn't a filter (no count, list still open)", (await st()).count === "" || (await st()).count === "1", (await st()).count);
 ok("list stays open while typing", await p.evaluate(() => document.getElementById("tgPick").open));
 await p.locator("#tgPick label.check", { hasText: target }).click(); await p.waitForTimeout(300);
@@ -105,7 +106,7 @@ ok("hidden tick kept", (await st()).ticked === id);
 await p.keyboard.press("Enter"); await p.waitForTimeout(300);
 ok("Enter: no page change, list stays", await p.evaluate(() => document.getElementById("tgPick").open && !document.getElementById("searchPanel").hidden));
 // closing clears the find
-await p.click("#searchPanel .panel-head h2"); await p.waitForTimeout(300);
+await p.click("#tgPick [data-done]"); await p.waitForTimeout(300);
 await p.click("#tgPick summary"); await p.waitForTimeout(300);
 ok("closed and opened: whole list again", (await p.$$eval("#tgPick label.check", (l) => l.filter((x) => !x.hidden).length)) === all && (await p.inputValue("#tgPick .multi-find")) === "");
 
@@ -134,5 +135,8 @@ await p.evaluate(() => {
 await p.waitForTimeout(500);
 const k = await p.evaluate(() => { const l = document.querySelector("#tgPick .multi-list").getBoundingClientRect(); const f = document.querySelector("#tgPick .multi-find").getBoundingClientRect(); return { bottom: l.bottom, find: f.bottom, kb: visualViewport.height }; });
 ok("keyboard up: find box and list above it", k.find < k.kb && k.bottom <= k.kb + 1, JSON.stringify(k));
+await p.goBack();
+await p.waitForTimeout(300);
+ok("Back closes the picker and keeps Search open",await p.isVisible("#searchForm") && !(await p.isVisible("#tgPick .multi-list")));
 ok("no page errors", !errs.length, errs.join("; "));
 await b.close();

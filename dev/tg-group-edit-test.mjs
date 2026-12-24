@@ -74,6 +74,8 @@ try {
     const tag = p.locator('[data-set="tag:Operations"]');
     const hold = async locator => {
       await locator.scrollIntoViewIfNeeded();
+      // Let the scroll event finish before starting the hold, since scrolling cancels a press.
+      await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
       if (touch) {
         await locator.dispatchEvent("touchstart", {touches:[{identifier:1,clientX:20,clientY:20}]});
         await p.waitForTimeout(700);
@@ -128,7 +130,7 @@ try {
     await p.goBack();
     await p.waitForSelector("#selectPanel",{state:"hidden"});
     await tap('[data-act="search"]');await tap("#filterToggle");
-    await p.selectOption('[name="system"]',"metro");
+    await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2");
     await tap("#tgPick summary");
     const find="#tgPick .multi-find", all="#tgPick .multi-select", clear="#tgPick .multi-clear";
     assert(await p.isHidden(all));
@@ -137,7 +139,7 @@ try {
     await p.fill(find,"ops 1");
     const shown=await p.locator("#tgPick label.check:not([hidden])").count();
     assert(shown>1);
-    assert(await p.locator(".multi-actions").evaluate(e=>e.scrollWidth<=e.clientWidth));
+    assert(await p.locator("#tgPick .multi-actions").evaluate(e=>e.scrollWidth<=e.clientWidth));
     await tap(all);
     assert.equal(await p.locator("#tgPick input:checked").count(),shown+1);
     assert.equal(await p.locator("#tgPick label:not([hidden]) input:checked").count(),shown);

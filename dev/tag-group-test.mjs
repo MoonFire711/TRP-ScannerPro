@@ -1,5 +1,5 @@
 import { chromium } from "playwright"; // npm install playwright
-// Tag and group keys in Select Talkgroups (lights, toggling, avoids) and the multi-select Tags/Groups filters in Search.
+// Tag and group keys in Select Talkgroups (lights, toggling, avoids) and the multi-select Groups/Tags filters in Search.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:true, hasTouch:true, deviceScaleFactor:2 })).newPage();
 const errs=[]; p.on("pageerror", e=>errs.push(e.message)); p.on("console", m=>m.type()==="error"&&errs.push(m.text()));
@@ -27,19 +27,17 @@ await p.click('[data-act="search"]'); await p.waitForTimeout(2000); await p.clic
 const st = () => p.textContent("#searchStatus");
 const tagsCol = () => p.$$eval('#results tr[data-i]', r=>[...new Set(r.map(x=>x.cells[5]?.textContent))].join(", "));
 console.log("open:", await st());
-await p.click("#tagPick summary"); await p.waitForTimeout(200);
+await p.click("#tagPick summary"); await p.click("#tagPick [data-tab=tag]"); await p.waitForTimeout(200);
 console.log("tag options:", await p.$$eval("#tagPick input", i=>i.map(x=>x.value)));
 await p.check('#tagPick input[value="Fire Dispatch"]'); await p.check('#tagPick input[value="Law Dispatch"]'); await p.waitForTimeout(1200);
 console.log("2 tags:", await p.textContent("#tagPick summary"), "|", await st(), "|", await tagsCol());
 
-// 1.2.1: Groups sits right under Tags now, so the open Tags list covers it; tap elsewhere to close it.
-await p.click("#searchPanel h2"); await p.waitForTimeout(200);
-await p.click("#groupPick summary"); await p.waitForTimeout(200);
-console.log("tag list closed?", !(await p.$eval("#tagPick", d=>d.open)));
-await p.check('#groupPick input[value="Services"]'); await p.waitForTimeout(1200);
-console.log("+group Services:", await p.textContent("#groupPick summary"), "|", await st(), "|", await tagsCol());
+await p.click('#tagPick [data-tab="group"]'); await p.waitForTimeout(200);
+
+await p.check('#tagPick input[value="Services"]'); await p.waitForTimeout(1200);
+console.log("+group Services:", await p.textContent("#tagPick summary"), "|", await st(), "|", await tagsCol());
 await p.click("#searchPanel h2"); await p.waitForTimeout(200);
 
 await p.click("#searchReset"); await p.waitForTimeout(1200);
-console.log("reset:", await p.textContent("#tagPick summary"), await p.textContent("#groupPick summary"), await st());
+console.log("reset:", await p.textContent("#tagPick summary"), await st());
 console.log(errs); await b.close();

@@ -5,28 +5,28 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.4-26";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.4-26";
-import { RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.4-26";
-import { StreamPlayer } from "./player.js?v=1.5.4-26";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.5-19";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.5-19";
+import { RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.5-19";
+import { StreamPlayer } from "./player.js?v=1.5.5-19";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.4-26";
+} from "./search.js?v=1.5.5-19";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.4-26";
+} from "./layout.js?v=1.5.5-19";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.4-26";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.4-26";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.4-26";
-import { initCodes, openCodes } from "./codes.js?v=1.5.4-26";
+} from "./lists.js?v=1.5.5-19";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.5-19";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.5-19";
+import { initCodes, openCodes } from "./codes.js?v=1.5.5-19";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.4-26";
+} from "./settings.js?v=1.5.5-19";
 
-const VERSION = "1.5.4";
+const VERSION = "1.5.5";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -775,7 +775,7 @@ function draw() {
     setText("system", systemLabel(r.short_name));
     $("system").classList.remove("app-name");
     setText("systype", SYSTYPE[r.system_type] ?? "");
-    setText("tag", tgTag(r) || " ");
+    drawGroupTag(r);
     setText("tgname", tgName(r));
     $("tgflag").hidden = !tgFlag(r.short_name, r.talkgroup);
     setText("tgid", String(r.talkgroup));
@@ -788,7 +788,7 @@ function draw() {
     setText("system", `TRP ScannerPro v${VERSION}`);
     $("system").classList.add("app-name"); // the app's name keeps its own capitals
     setText("systype", "");
-    setText("tag", "TAG");
+    drawGroupTag(null);
     setText("tgname", "TALKGROUP");
     $("tgflag").hidden = true;
     drawDesc("");
@@ -1387,6 +1387,31 @@ function fitSignalNames() {
     count--;
   }
 }
+// Keep the status and speed fixed while a long group/tag pair scrolls.
+let tagScroll;
+function fitGroupTag() {
+  tagScroll?.cancel();
+  const label = $("tag");
+  const distance = label.offsetWidth - label.parentElement.clientWidth;
+  if (distance <= 0 || !label.parentElement.clientWidth) return;
+  const duration = Math.max(1600, distance * 32) + 2000;
+  const pause = 1000 / duration;
+  tagScroll = label.animate([
+    { transform: "translateX(0)", offset: pause },
+    { transform: `translateX(-${distance}px)`, offset: 1 - pause },
+    { transform: `translateX(-${distance}px)`, offset: 1 }
+  ], { duration, iterations: Infinity, direction: "alternate" });
+}
+function drawGroupTag(record) {
+  const group = record ? tgGroup(record).trim() : "GROUP";
+  const tag = record ? tgTag(record).trim() : "TAG";
+  const text = group && tag && group.toUpperCase() !== tag.toUpperCase()
+    ? group + " · " + tag : group || tag;
+  if ($("tag").textContent === text) return;
+  setText("tag", text);
+  fitGroupTag();
+}
+
 const descMeasure = document.createElement("canvas").getContext("2d");
 function drawDesc(text) {
   const first = $("tgdesc"), second = $("descNext");
@@ -1428,6 +1453,9 @@ function drawDesc(text) {
   second.textContent = tail;
 }
 if ("ResizeObserver" in window) {
+  const resizeTag = new ResizeObserver(fitGroupTag);
+  resizeTag.observe($("tag"));
+  resizeTag.observe($("tag").parentElement);
   const resizeDesc = new ResizeObserver(() => drawDesc(descShown ?? ""));
   resizeDesc.observe($("tgdesc"));
   resizeDesc.observe($("descNext"));
@@ -2278,11 +2306,11 @@ function* systemTalkgroups(sys, recordedOnly, withPatched = false) {
   }
 }
 
-function allTalkgroups(recordedOnly = false, withPatched = false) {
+function allTalkgroups(recordedOnly = false, withPatched = false, systems = systemShortNames()) {
   // alphaTag: the name shown (yours, when set); recorderTag: the recorder's own name.
   const out = new Map(); // system → [{ key, talkgroup, alphaTag, recorderTag, tag, group }]
   const named = (o) => ({ ...o, recorderTag: o.alphaTag, alphaTag: myTgName(o.key) || o.alphaTag });
-  for (const sys of systemShortNames()) {
+  for (const sys of systems) {
     const list = [];
     for (const t of systemTalkgroups(sys, recordedOnly, withPatched)) {
       list.push(named({ key: tgKey(sys, t.talkgroup), talkgroup: t.talkgroup, alphaTag: t.alphaTag, tag: t.tag, group: t.group,
@@ -2305,7 +2333,7 @@ function visibleTalkgroups(full = allTalkgroups(true)) {
   }
   return all;
 }
-// The tag and group keys above the systems: one per tag (talkgroup_group_tag) and per group
+// The group and tag keys above the systems: one per tag (talkgroup_group_tag) and per group
 // (Category) used by a recorded talkgroup, across every system. Same lights as a system.
 function tagGroupSets(full) {
   const sets = new Map(); // "tag:Fire" / "group:EMS" → { kind, name, keys[] }
@@ -2320,23 +2348,28 @@ function tagGroupSets(full) {
       }
     }
   }
-  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-  const all = [...sets.entries()];
-  return [...all.filter(([, v]) => v.kind === "tag").sort((a, b) => byName(a[1], b[1])), ...all.filter(([, v]) => v.kind === "group").sort((a, b) => byName(a[1], b[1]))];
+  return sets;
 }
 function talkgroupSet(button) {
-  return new Map(tagGroupSets(allTalkgroups(true))).get(button.dataset.set);
+  return tagGroupSets(allTalkgroups(true)).get(button.dataset.set);
 }
 function drawTagGroupKeys(full) {
   const sets = tagGroupSets(full);
-  if (!sets.length) return "";
-  let html = `<div class="tg-sets"><div class="tag-head">Tags${sets.some(([, v]) => v.kind === "group") ? " and groups" : ""}</div><div class="set-grid">`;
-  for (const [id, v] of sets) {
-    const on = v.keys.filter((k) => scanner.isEnabled(k) && !scanner.avoided.has(k)).length;
-    const light = on === v.keys.length ? "on" : on === 0 ? "off" : "some";
-    html += `<button class="set-btn" data-set="${esc(id)}" title="${on} of ${v.keys.length} on"><i class="sys-led ${light}"></i><b>${esc(v.name)}</b><span>${v.kind === "group" ? "Group · " : ""}${on}/${v.keys.length} on</span></button>`;
+  if (!sets.size) return "";
+  let html = '<div class="tg-sets">';
+  for (const [kind, title] of [["group", "Groups"], ["tag", "Tags"]]) {
+    const items = [...sets.values()].filter(v => v.kind === kind);
+    if (!items.length) continue;
+    items.sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    html += `<fieldset><legend>${title}</legend><div class="set-grid">`;
+    for (const {name, keys} of items) {
+      const on = keys.filter(k => scanner.isEnabled(k) && !scanner.avoided.has(k)).length;
+      const light = on === keys.length ? "on" : on === 0 ? "off" : "some";
+      html += `<button class="set-btn" data-set="${kind}:${esc(name)}" title="${on} of ${keys.length} on"><i class="sys-led ${light}"></i><b>${esc(name)}</b><span>${on}/${keys.length} on</span></button>`;
+    }
+    html += "</div></fieldset>";
   }
-  return html + `</div></div>`;
+  return html + "</div>";
 }
 // A separate selection, keyed by system and talkgroup, survives filtering and folding.
 let editingTgs = null;
@@ -2383,16 +2416,35 @@ $("tgList").addEventListener("change", ev => {
 
 // Systems folded away in Select Talkgroups (remembered on this phone).
 const collapsed = new Set(pref.get("tgCollapsed", []));
+// Sort only the rendered list. Selection, scan lists and playback are independent.
+const tgCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const tgSort = $("tgSort");
+const savedSort = pref.get("tgSort", "az");
+let tgOrder = ["group", "tag"].includes(savedSort) ? savedSort : "az";
+const tgCategory = t => tgOrder === "az" ? "" : (t[tgOrder] ?? "").trim();
+function compareTalkgroups(a, b) {
+  const left = tgCategory(a), right = tgCategory(b);
+  if (left !== right) {
+    if (!left || !right) return left ? -1 : 1;
+    return tgCollator.compare(left, right) || left.localeCompare(right);
+  }
+  return tgCollator.compare(a.alphaTag || `TG ${a.talkgroup}`, b.alphaTag || `TG ${b.talkgroup}`) ||
+    a.talkgroup - b.talkgroup;
+}
 function drawTalkgroups() {
   const filtering = !!$("tgFilter").value.trim();
   const full = allTalkgroups(true);
   const all = visibleTalkgroups(full);
+  for (const button of tgSort.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", button.value === tgOrder);
+  }
+  $("tgCategories").innerHTML = filtering || editingTgs ? "" : drawTagGroupKeys(all);
   if (!all.size) {
     const message = filtering ? "No matching talkgroups." : "No talkgroups yet. They appear here from the recorder's talkgroup files and as calls are heard.";
-    $("tgList").innerHTML = `<p class="panel-note">${message}</p>`;
+    $("tgSystems").innerHTML = `<p class="panel-note">${message}</p>`;
     return;
   }
-  let html = filtering || editingTgs ? "" : drawTagGroupKeys(all);
+  let html = "";
   for (const [sys, list] of all) {
     // The light and count always cover the whole system, even when ON/OFF targets matches.
     const system = full.get(sys);
@@ -2407,12 +2459,17 @@ function drawTalkgroups() {
       html += `</div>`;
       continue;
     }
-    let lastTag = null;
-    for (const t of list) {
-      if (t.tag !== lastTag) {
-        if (lastTag !== null) html += `</div>`;
-        html += `<div class="tag-head">${esc(t.tag || "No tag")}</div><div class="tg-grid">`;
-        lastTag = t.tag;
+    let lastCategory = null;
+    for (const t of list.sort(compareTalkgroups)) {
+      const category = tgCategory(t);
+      if (category !== lastCategory) {
+        if (lastCategory !== null) html += "</div>";
+        if (tgOrder !== "az") {
+          const title = category || (tgOrder === "group" ? "No Group" : "No Tag");
+          html += `<div class="tag-head">${esc(title)}</div>`;
+        }
+        html += '<div class="tg-grid">';
+        lastCategory = category;
       }
       const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
       const tint = tgBacklight(t.key);
@@ -2423,7 +2480,7 @@ function drawTalkgroups() {
     }
     html += `</div></div>`;
   }
-  $("tgList").innerHTML = html;
+  $("tgSystems").innerHTML = html;
   drawListName();
 }
 $("tgList").addEventListener("click", (ev) => {
@@ -2431,7 +2488,11 @@ $("tgList").addEventListener("click", (ev) => {
   const head = ev.target.closest(".sys-head");
   const b = head && !ev.target.closest("[data-sys-on], [data-sys-off]") ? head.querySelector(".chev") : ev.target.closest("button");
   if (!b) return;
-  if (b.dataset.chev) {
+  if (tgSort.contains(b)) {
+    if (tgOrder === b.value) return;
+    tgOrder = b.value;
+    pref.set("tgSort", tgOrder);
+  } else if (b.dataset.chev) {
     const sys = b.dataset.chev;
     if (collapsed.has(sys)) collapsed.delete(sys);
     else collapsed.add(sys);

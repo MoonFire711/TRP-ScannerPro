@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.4-26";
+import { drawResults, search } from "./search.js?v=1.5.5-19";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.4-26";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.4-26";
+} from "./layout.js?v=1.5.5-19";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.5-19";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.4-26";
+} from "./app.js?v=1.5.5-19";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -52,7 +52,7 @@ const BACKUP_KEYS = {
   codesSingle: "boolean", codesSection: "number", codesHidden: "array",
   playPatched: "boolean", maxAge: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
-  keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
+  keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", tgSort: "string", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   "cols.history.priority": "array", "cols.still.priority": "array",
   "cols.desk.history.priority": "array", "cols.desk.still.priority": "array",
   heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",

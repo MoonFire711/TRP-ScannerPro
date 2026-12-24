@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.5]
+
+- **Include or exclude talkgroups across systems.** Hold a Search result to search for that talkgroup or exclude it. Exclusions also block patches containing the excluded talkgroup. Play responds on the first tap after closing the dialog.
+- **Search what you listen to.** Tap SEARCH ENABLED in Select Talkgroups or USE ENABLED under Search → Talkgroups → Include. Both copy the current selection once, keep other filters and leave Scan Lists unchanged.
+- **More room for results.** System / Site and Groups / Tags share a row. Select multiple sites across systems. Search uses configured systems when available, so removed systems no longer linger in the filters.
+- **Review selections faster.** Find talkgroups by system, name, ID or description. On phones, typing expands the picker. Use Show selected only, SELECT ALL and CLEAR in Talkgroups and Groups / Tags. Checked items stay in place.
+- **Sort Select Talkgroups** by A–Z (default), Groups or Tags within each system. The choice survives restarts and is included in backups. Groups and Tags have separate bordered sections.
+- **See more about each call.** The main display shows Group · Tag and scrolls long names. Call Details shows the recorder’s audio filename and file size when available.
+
 ## [1.5.4]
 
 - **Bookmark recordings** with MARK, Call Details or a long press on a Search play, stop or download button. Hold MARK to open bookmarks newest first. Search and History highlight marked calls. Expired recordings are removed from bookmarks automatically.

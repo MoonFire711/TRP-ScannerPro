@@ -24,7 +24,7 @@ const open = async (port) => {
   await p.click("#filterToggle"); await p.waitForTimeout(300);
   return p;
 };
-const sys = (p) => p.evaluate(() => { const s = document.querySelector('#searchForm [name="system"]'); return { value: s.value, options: [...s.options].map((o) => o.value) }; });
+const sys = p => p.$$eval("#locationPick [name=system]", nodes=>({value:nodes.find(n=>n.checked)?.value || "",options:nodes.map(n=>n.value)}));
 const tgCount = (p) => p.$$eval('#tgPick input[name="talkgroup"]', (l) => l.length);
 const filterCount = async (p) => ((await p.isHidden("#filterCount")) ? 0 : Number(await p.textContent("#filterCount")));
 try {
@@ -45,9 +45,9 @@ try {
 
   const q = await open(8091);
   s = await sys(q);
-  ok("several systems: as before, All systems first and picked", s.value === "" && s.options[0] === "" && s.options.length > 2, JSON.stringify(s));
-  ok("several systems: no talkgroups until a system is picked", (await tgCount(q)) === 0);
-  await q.selectOption('#searchForm [name="system"]', "metro"); await q.waitForTimeout(800);
+  ok("several systems: as before, All systems first and picked", s.value === "" && s.options.length > 1, JSON.stringify(s));
+  ok("several systems: all systems show talkgroups", (await tgCount(q)) > 0 && await q.locator("#tgPick .tg-system").count() === 2);
+  await q.click("#locationPick summary"); await q.check('#locationPick [name="system"][value="metro"]'); await q.click("#searchPanel h2"); await q.waitForTimeout(800);
   ok("several systems: picking one is counted by FILTER, as before", (await filterCount(q)) === 1);
   ok("no page errors", !errs.length, errs.join("; "));
 } finally {

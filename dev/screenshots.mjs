@@ -90,8 +90,6 @@ await p.evaluate(() => {
 await p.reload(); await p.waitForTimeout(1200);
 await p.tap(".face"); await p.waitForTimeout(300);
 await p.tap('[data-act="select"]'); await p.waitForTimeout(800);
-await p.evaluate(() => document.querySelector('.tg-btn[data-tg="metro:2001"]')?.closest(".sys-block")?.scrollIntoView({ block: "start" }));
-await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/select.png` }); console.log("wrote select.png");
 if (process.env.DOC_SHOTS) {
   await p.tap("#tgGroupEdit");
@@ -129,11 +127,10 @@ if (process.env.DOC_SHOTS) {
   await p.waitForFunction(()=>!history.state?.panel);
   await p.tap('[data-act="search"]');
   await p.tap("#filterToggle");
-  await p.selectOption('#searchForm [name="system"]',"metro");
   await p.tap("#tgPick summary");
-  await p.fill("#tgPick .multi-find","Fire");
-  await p.tap("#tgPick .multi-select");
-  await p.waitForTimeout(900);
+  await p.tap("#useEnabled");
+  await p.tap("#tgPick .only-selected");
+  await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
   await p.screenshot({path:process.env.DOC_SHOTS+"/search-talkgroups.png"});
   await p.tap("#searchPanel .panel-head h2");
   await p.tap("#searchReset");
@@ -176,7 +173,7 @@ await d.click(".face .lcd"); await d.waitForTimeout(300);
 await d.click('[data-act="live"]'); await d.waitForTimeout(Number(process.env.WAIT ?? 30000) / 2);
 await d.click('[data-act="search"]'); await d.waitForSelector('#results tr[data-i="4"]', { state: "attached", timeout: 15000 });
 await d.click("#filterToggle"); await d.waitForTimeout(200);
-await d.selectOption('select[name="system"]', "metro");
+await d.click("#locationPick summary"); await d.check('#locationPick [name="system"][value="metro"]'); await d.click("#searchPanel h2");
 await d.waitForTimeout(800);
 await d.click("#tgPick summary"); await d.click('#tgPick input[name="talkgroup"][value="1001"]'); await d.click("#searchPanel .panel-head h2"); await d.waitForTimeout(3000);
 await d.click("#filterToggle"); await d.waitForTimeout(800);

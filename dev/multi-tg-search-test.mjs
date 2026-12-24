@@ -23,7 +23,7 @@ try {
   await p.reload(); await p.waitForTimeout(1200);
   await p.click('[data-act="search"]'); await p.waitForTimeout(1500);
   await p.click("#filterToggle"); await p.waitForTimeout(300);
-  await p.selectOption('#searchForm [name="system"]', "metro"); await p.waitForTimeout(1500);
+  await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2"); await p.waitForTimeout(1500);
   const tick = async (tg, on = true) => {
     await p.click("#tgPick summary"); await p.waitForTimeout(200);
     const c = p.locator(`#tgPick input[name="talkgroup"][value="${tg}"]`);

@@ -65,3 +65,28 @@ test("expiry needs two explicit missing responses, never a failed request or mis
   await assert.rejects(decodeRecording({decodeAudioData(){throw Error("codec");}},url,signal),
     e=>!(e instanceof RecordingMissing));
 });
+
+test("Call Details shares metadata with playback and makes only header requests for unplayed calls", async t => {
+  const { recordingMetadata, readRecording } = await import("../trp-scannerpro/recording.js");
+  const played = "https://example.test/calls/played.m4a";
+  const request = t.mock.method(globalThis, "fetch", async () => response("wav"));
+  await readRecording(played);
+  assert.deepEqual(await recordingMetadata(played), {size:"1 KB",format:"wav"});
+  assert.equal(request.mock.callCount(),1);
+  request.mock.mockImplementation(async (u, options) => {
+    assert.equal(options.method,"HEAD");
+    if (u.endsWith("fallback.m4a")) return new Response(null,{status:404});
+    if (u.endsWith("gone.m4a")) return new Response(null,{status:403});
+    return new Response(null,{headers:{
+      "Content-Type":u.endsWith(".wav") ? "audio/wav" : "audio/mp4",
+      "Content-Length":"125000"
+    }});
+  });
+  const path = "https://example.test/calls/";
+  for (const name of ["standard","fallback"]) {
+    const info = await recordingMetadata(path+name+".m4a");
+    assert.deepEqual(info, {size:"125 KB",format:name==="standard" ? "m4a" : "wav"});
+  }
+  assert.deepEqual(await recordingMetadata(path+"gone.m4a"), {size:"—"});
+  assert.equal(request.mock.callCount(),5);
+});

@@ -19,7 +19,22 @@ try {
     await p.waitForFunction(() => !history.state?.sheet);
   };
   assert.ok(await p.isDisabled("#tgname"));
+  const groupTag = (group,tag) => p.evaluate(async ([group,tag])=>{
+    const {scanner,draw} = await import(document.querySelector('script[src*="app.js"]').src);
+    scanner.display = {path:"label",record:{short_name:"metro",talkgroup:98001,start_time:1770000000,
+      call_length:5,talkgroup_group:group,talkgroup_group_tag:tag}};
+    draw();
+    return document.querySelector("#tag").textContent;
+  },[group,tag]);
+  assert.equal(await groupTag("Police","Law Dispatch"),"Police · Law Dispatch");
+  assert.equal(await groupTag("Police",""),"Police");
+  assert.equal(await groupTag("","Law Dispatch"),"Law Dispatch");
+  assert.equal(await groupTag("Police"," police "),"Police");
+  assert.equal(await groupTag("",""),"");
+  await groupTag("County Emergency Communications","North District Fire Dispatch");
+  await p.waitForFunction(()=>document.querySelector("#tag").getAnimations().length===1);
   await show(1001,321,"Radio");
+  assert.equal(await p.locator("#tag").evaluate(el=>el.getAnimations().length),0);
   await p.tap("#tgname");
   assert.equal(await p.getAttribute(".sheet-tg","data-tg"),"metro:1001");
   await p.fill("#tgNameBox","City Dispatch");

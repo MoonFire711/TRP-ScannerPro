@@ -53,6 +53,10 @@ const heads = await p.$$eval("#sheetBody .dt-head", (x) => x.map((h) => h.textCo
 ok("sections in order: Call, Talkgroup, Units, System, Recording Quality", heads === "CALL,TALKGROUP,UNITS,SYSTEM,RECORDING QUALITY", heads);
 const labels = await p.$$eval("#sheetBody .dt-row > span", (x) => x.map((s) => s.textContent));
 for (const l of ["Date", "Start", "End", "Length", "Frequency", "Emergency", "Encrypted", "Number", "Alpha tag", "Tag", "Group", "Name", "Short name", "Site", "Type"]) ok(`shows ${l}`, labels.includes(l), labels.join("|"));
+const source = await p.getAttribute("#sheetBody [data-bookmark]", "data-bookmark");
+ok("recorder filename with actual WAV extension", await p.textContent("#callFilename") === source.split("/").pop()+".wav");
+ok("file size at end of CALL", labels.slice(labels.indexOf("Number")-2,labels.indexOf("Number")).join() === "Audio file,File size" &&
+  /^\d+(?:\.\d+)? (KB|MB)$/.test(await p.textContent("#callFilesize")));
 ok("recording source in call details", /Radio sourceNorth antennaReceiver ID12/.test(await p.textContent("#sheetBody")));
 ok("number with hex", /\(hex [0-9A-F]+\)/.test(await p.textContent("#sheetBody")));
 const units = await p.$$eval("#sheetBody .dt-unit", (x) => x.map((u) => u.textContent.replace(/\s+/g, " ").trim()));

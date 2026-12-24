@@ -20,12 +20,12 @@ const t2 = await top();
 ok("reopened: newer calls at the top", t2 && t2 !== t1, `${t1} -> ${t2}`);
 // With a filter: system set, then closed and reopened later: still filtered, and fresh.
 await p.click("#filterToggle"); await p.waitForTimeout(200);
-await p.selectOption('#searchForm [name="system"]', 'metro'); await p.waitForTimeout(1500);
-const sys = await p.inputValue('#searchForm [name="system"]');
+await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2"); await p.waitForTimeout(1500);
+const sys = await p.evaluate(()=>new FormData(document.querySelector("#searchForm")).get("system") || "");
 const before = await top();
 await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(12000);
 await p.tap('[data-act="search"]'); await p.waitForTimeout(2000);
-ok("filter kept after reopening", (await p.inputValue('#searchForm [name="system"]')) === sys && !(await p.evaluate(() => document.getElementById("filterCount").hidden)));
+ok("filter kept after reopening", (await p.evaluate(()=>new FormData(document.querySelector("#searchForm")).get("system") || "")) === sys && !(await p.evaluate(() => document.getElementById("filterCount").hidden)));
 const rowsSys = await p.$$eval("#results tr[data-i]", (r) => r.map((x) => x.dataset.path));
 ok("reopened with a filter: still only that system", rowsSys.length > 0 && rowsSys.every((x) => x.includes(sys)), `${sys} ${rowsSys.slice(0, 3)}`);
 ok("reopened with a filter: fresh", (await top()) !== before, `${before} -> ${await top()}`);

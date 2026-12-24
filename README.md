@@ -4,7 +4,7 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (Interface API 1). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.5.4** · Bookmark calls, check talkgroup activity and switch scan lists from the keypad. Search now works through gaps in site and tag matches. See the [release notes](CHANGELOG.md).
+**New in v1.5.5** · Search your enabled talkgroups, exclude unwanted calls across systems and sort Select Talkgroups by name, group or tag. See the [release notes](CHANGELOG.md).
 
 ![Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight](trp-scannerpro/screenshots/main.png)
 
@@ -43,11 +43,13 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 
 ## Features
 
-- An LCD-style display: 24-hour clock, system, tag, talkgroup name, its two-line description,
+- An LCD-style display: 24-hour clock, system, talkgroup name, its two-line description,
   TGID on the right, the bold unit name beside a larger UID directly below TGID,
   frequency (FREQ, or F where the line is narrow), talk time and a Q:count of waiting calls. It lights up during a call and stays lit for
   3 seconds after the last one when nothing else is waiting (Settings > Backlight timeout: 0, 1, 3, 5,
   10 seconds or Always on).
+- Above the talkgroup name, **Group · Tag** scrolls if needed. A single name appears without a dot. Identical names appear once.
+- At the bottom of **CALL**, **Audio file** shows the recorder’s filename with the extension when known. **File size** shows KB or MB, or a dash if unavailable.
 - A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call. **Hold** a
   line to see everything about the recording: the call, the talkgroup, the radios that talked (with
@@ -58,8 +60,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   shows KEYS LOCKED, until PAUSE is held again.
 - **Scan lists**: save the talkgroups that are on under a name and switch between lists from
   Select Talkgroups > LISTS. New talkgroups come in off while a list is loaded.
-- Select Talkgroups has a key for every tag and group in use, with a green/yellow/red light, to
-  turn all of their talkgroups on or off at once.
+- **Select Talkgroups** has separate Groups and Tags sections. Sort within each system and tap **SEARCH ENABLED** to search a snapshot of what’s on.
 - **Alert tones and talkgroup names**: tap the talkgroup name on the display or hold it in Select Talkgroups to give it your own
   name (shown everywhere in place of the recorder's) or a chirp that plays just before its calls,
   like a scanner's priority alert. Tap the unit name to set a radio alert.
@@ -67,11 +68,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   yellow or white. A small flag on a pole then sits before that talkgroup's or radio's name in the
   history and in Search's lines (in its color), and on the display (in the display's own ink), so
   flagged calls stand out at a glance.
-- Search by date, system, talkgroups, tags, groups, unit, site, length, emergency and bookmarks. Tick as
-  many talkgroups, tags and groups as you like. Results update as you change the filters, and
-  playback runs on through newer results, then the queue, then live. Download mode lets you save or share selected recordings. Hold a result line to add its talkgroup to the filters, or find a talkgroup by name
-  or ID at the top of the Talkgroups list. ⚙ COLUMNS picks and orders the fields on each line and
-  sets how fast the playing line scrolls.
+- **Search** across systems and sites. Include or exclude individual talkgroups, combine groups and tags, and filter by date, unit, length, emergency or bookmarks. Hold a result to search for its talkgroup or exclude it. Download or share selected recordings.
 - **Patches** (Harris dynamic patches, Motorola patches): a talkgroup's calls made while it was
   patched are found when you search for it, though TRP files them under the patch's supergroup,
   and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
@@ -305,9 +302,11 @@ The **Default 12 key** layout starts with these keys.
 When the **LIVE FEED** light is red, active **HOLD SYS**, **HOLD TG** and **SELECT TG** lights turn solid yellow. Red lights stay red. Normal colors and blinking return when Live Feed resumes. Your selections stay in place.
 
 - Leave **Patched Talkgroups Included** checked to hear patched calls. Uncheck it to stop a live patch, remove queued patches and skip future ones. Search keeps its own **Include patched calls** filter. History replay is unchanged.
-- **Filter** by name, number, tag, group, system or description. Matching talkgroups appear even in folded systems. Tags and groups hide while you type.
+- **Filter** by name, number, group, tag, system or description. Matching talkgroups appear even in folded systems. Groups and tags hide while you type.
+- Use **Sort by** below the Groups and Tags sections. **A–Z** (default) sorts displayed names within each system. **GROUPS** and **TAGS** add headings, with **No Group** or **No Tag** last. Sorting also works while filtering and editing. Settings backups include this preference.
+- Tap **SEARCH ENABLED** beside GROUP EDIT to open Search with the enabled talkgroups. It uses the full listening selection, including an active Scan List, even if you typed a filter here. Temporary HOLD and AVOID settings have no effect.
 - Beside **Search results**, **ON** and **OFF** affect only matches in that system. Its count and light still cover the whole system. **ALL ON** and **ALL OFF** affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.
-- Tap **GROUP EDIT** to hide Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap **EDIT** to open the shared settings.
+- Tap **GROUP EDIT** to hide Groups and Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap **EDIT** to open the shared settings.
 - Choose an alert tone, flag or backlight, then tap **SAVE**. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.
 - **CLEAR** resets tones, flags and backlights when you tap **SAVE**. **CANCEL** or Back closes the editor without saving.
 - While selecting talkgroups in **GROUP EDIT**, tap **CANCEL** or use Back to leave Group Edit. Back again closes Select Talkgroups.
@@ -317,7 +316,7 @@ When the **LIVE FEED** light is red, active **HOLD SYS**, **HOLD TG** and **SELE
 - Open **LISTS** and use **SAVE AS** to name the talkgroups currently on. Tap a saved list to load it. Newly heard talkgroups start off while a list is active.
 - Changing which talkgroups are on switches to **No list**. Your current choices stay in place and newly heard talkgroups start on. Saved lists stay unchanged. To replace one with your current choices, tap **UPDATE** beside its name. This also loads it. Use **RENAME** or **DELETE** to manage lists.
 - Hold a **tag** to edit every talkgroup under it. Choose an alert tone, flag or backlight and tap **SAVE**. Each choice replaces existing values across the tag. Untouched fields and names stay unchanged. **CLEAR** followed by **SAVE** removes all three settings.
-- **Tags and groups** keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.
+- **Groups and tags** keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.
 - Groups appear when the recorder’s talkgroups.csv includes group names.
 - Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.
 - Tap a talkgroup to turn it on or off. If one is missing, check for a negative priority in the recorder’s talkgroups.csv.
@@ -346,7 +345,7 @@ talkgroup with both a tag and a group is changed by either key.
 
 ### Bookmarks
 
-- Tap **MARK** in Call Details or use the optional **MARK** key. Tap **UNMARK** to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Holding the rest of the row filters by talkgroup.
+- Tap **MARK** in Call Details or use the optional **MARK** key. Tap **UNMARK** to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Hold elsewhere on the row to search for or exclude its talkgroup.
 - A bookmark appears beside the recording time. Marked Search rows have green outlines and green action buttons. History uses a green outline unless the Bookmark column is on.
 - Hold **MARK** or choose **Search → FILTER → Bookmarks only** to play marked calls. Bookmarks store call details on this device. The audio stays on the recorder. ScannerPro checks daily when connected and removes confirmed missing recordings.
 
@@ -375,14 +374,15 @@ talkgroup with both a tag and a group is changed by either key.
 - Choose **Time range** below **From** and **To**. Presets fill both fields in gray using local time. **Today** starts at midnight. **Yesterday** runs from the previous midnight to today’s midnight. The other presets cover the last 15 minutes, 1, 6 or 24 hours, or 7 days.
 - Choose **Custom / all dates** to clear and edit **From** and **To**. Leave both blank for all dates. Saved presets recalculate when you run them.
 - If you move **From** past an existing **To**, ScannerPro sets To to the following day at the same local time.
-- **System** determines which talkgroups you can select. A single system is selected automatically.
-- **Site** filters calls by recording site. The list includes configured sites and old names found on loaded calls.
-- Choose a **System** to see its **Talkgroups**. Tick any number of them. ScannerPro combines their calls in the selected order.
-- Type a talkgroup name, ID or description. Tap **SELECT ALL** to add every match without losing earlier selections. **CLEAR** unticks all talkgroups, including hidden ones. Closing the list clears the typed text.
+- **System / Site** lists the recorder’s configured systems. Choose whole systems or individual sites across systems. **All sites** includes calls with no site name. **All systems** clears the restriction. A lone system is selected automatically. Site names can include older names found on loaded calls.
+- **Groups / Tags** opens on Groups. Choose either tab to find names. A call can match any selected group or tag. Other filters narrow the results.
+- In **Talkgroups**, choose **INCLUDE** or **EXCLUDE**. Find a talkgroup by system, name, TGID or description. No system selection is required. The same TGID on another system remains independent.
+- Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. An excluded talkgroup blocks the entire call, even as a patch member and even when **Include patched calls** is off.
+- In either picker, type to narrow the list. **SELECT ALL** adds matching choices. **CLEAR** clears the active tab, including hidden matches in the selected systems. **Show selected only** hides unchecked items until you uncheck it or close the picker. On phones, typing expands the picker. Tap **DONE** or use Back to return.
+- With the find box empty, tap **INCLUDE → USE ENABLED** to copy your listening selection. Like **SEARCH ENABLED**, this replaces both talkgroup tabs, respects System / Site and keeps other filters. If none are enabled in those systems, the search stays unchanged. Later Scan List changes do not update the copy. Neither shortcut creates a saved search.
 
-<img src="docs/search-talkgroups.png" width="310" alt="SELECT ALL and CLEAR in the recording Search talkgroup filter">
+<img src="docs/search-talkgroups.png" width="310" alt="Use Enabled shows the three selected talkgroups from the Fire &amp; EMS list">
 
-- **Tags** lets you select one or more tags.
 - **Unit ID or name**: a radio's ID (numbers only), or part of its name (yours, the recorder's, or
   the one on its calls). A name searches every radio that matches it, up to 20. The phone remembers
   radio names seen in calls, and reads the newest 5,000 calls in the store once when a name isn't
@@ -390,7 +390,6 @@ talkgroup with both a tag and a group is changed by either key.
   any of them; in a list, numbers only are a unit ID. A name with a comma in it goes in quotes
   (`"Smith, J"`); quotes only keep the comma in, and part of a name still matches. All together
   search up to 20 radios.
-- **Groups** lets you select one or more groups. A call can match any selected tag or group. Other filters narrow the results.
 - **Min length (s)** sets the shortest call to show. **Sort** sets the direction. With both dates blank, **Oldest first** starts at the earliest available match and **Newest first** starts at the latest.
 - **Emergency only** limits results to emergency calls. Search excludes encrypted calls without decoded audio.
 - Check **Bookmarks only** to filter marked calls by date, system or other criteria. Use **Download mode** to save selected files before the recorder deletes them.
@@ -405,7 +404,7 @@ talkgroup with both a tag and a group is changed by either key.
   learn more. A patch older than that, on a supergroup this phone never saw, isn't found. Ticked
   tags and groups also match the talkgroups in a patch. Unticked, only calls on the ticked
   talkgroups themselves show, as before 1.2.0; FILTER counts it as a filter then.
-- **SAVE SEARCH** stores your filters under a name. Use the same name to replace a search. Settings backups include saved searches.
+- **SAVE SEARCH** stores the filters, including exclusions, under a name. Use the same name to replace a search. If a saved filter is unavailable, the current search stays unchanged. Settings backups include saved searches.
 - **RESET** clears the filters and keeps the system selected if there is only one.
 
 #### Download and share recordings
@@ -428,13 +427,10 @@ talkgroup with both a tag and a group is changed by either key.
 - History and Search’s still line default to Date, Time, **TG Name**, Unit Names and Length (Dur). The scrolling line also includes System. Choose **TGID** to show talkgroup numbers.
 - In **HISTORY COLUMNS** or Search’s **COLUMNS → Still line**, tap ☆ to prioritize a text field or ★ to remove priority. **TG Name** starts starred. You can star several fields. When space is tight, each gets twice the weight of an unstarred text field. Short fields give unused space back.
 - Clear all stars for ordinary sizing. **DEFAULTS** resets the selected list. History and Search keep separate choices, with separate desktop settings. Backups include these choices.
-- Tap **▶** or **double-tap** a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Encrypted calls that weren't decrypted can't be played.
+- Tap **▶** or **double-tap** a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Live Feed, the queue and Search skip calls marked encrypted unless TRP marks them decrypted. If a listed recording has expired, its details can still appear even though playback fails.
 - The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows **Live Feed Off** in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.
 - Tap **■** to stop. With LIVE FEED on, that also turns **PAUSE** on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.
-- **Hold a result line** (about half a second) to filter by its talkgroup: the filters open, the
-  line's system is picked and its talkgroup is ticked, added to any talkgroups already ticked in
-  that system. Picking a different system clears the other system's talkgroups. Sliding the list
-  isn't a hold.
+- **Hold a result row** away from its action button. Check the name, system and TGID. **SEARCH THIS TALKGROUP** selects that system and replaces the included talkgroups with this one. **EXCLUDE THIS TALKGROUP** adds an exclusion without narrowing the system selection. **CANCEL** leaves the search unchanged.
 - **LOAD MORE** continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.
 - If a batch has no matches, Search keeps checking and shows the number of calls examined. A site filter skips calls without that site name. A narrower date range can speed up **Oldest first** on large archives.
 - Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold **SKIP NEXT** to jump ahead five results or to the last one. To return early, tap **S** or close Search and tap **LIVE FEED**.
@@ -536,8 +532,8 @@ from RadioReference). The app never changes that file. These are the columns it 
 |---|---|
 | `Decimal` | The TGID on the display, in the history and on each talkgroup in Select Talkgroups. |
 | `Alpha Tag` | The talkgroup's name: the large line on the display, the TG Name column in History and Search, and the name on its Select Talkgroups key and in the Talkgroups filter. Without one, the app shows `TG <number>`, or for a patched call the names of the talkgroups patched into it (`Patch: Fire Dispatch + EMS Tac`). |
-| `Tag` | The line above the name on the display, the headings that talkgroups are sorted under in Select Talkgroups, the **tag keys** at the top of Select Talkgroups, and the **Tags** filter in Search. |
-| `Category` | The app calls this **Group**: the **group keys** at the top of Select Talkgroups and the **Groups** filter in Search. A RadioReference paste or a CSV with a `Group` header is read by TRP as `Category`, so either works. |
+| `Category` | **Group** on the display, in Select Talkgroups and in the Groups / Tags filter. TRP also accepts a CSV header of `Group`. |
+| `Tag` | **Tag** follows Group on the display. Select Talkgroups and the Groups / Tags filter use it for tag choices. |
 | `Priority` | `-1` (or any negative number) means TRP ignores the talkgroup, so the app leaves it out of Select Talkgroups, the tag and group keys and the Search lists. |
 | `Ignore` | TRP's own column (`x`, `yes`, `1`…): same as `Priority -1`. |
 | `Mode` | A mode with a capital `E` (`E`, `DE`, `TE`) is encrypted, which TRP doesn't record unless `recordEncrypted` is on. Unless it is, the app leaves those talkgroups out too. `De` and `Te` (encrypted only sometimes) are recorded and listed. In Search, encrypted calls are hidden unless **Include encrypted** is ticked. |
@@ -545,9 +541,7 @@ from RadioReference). The app never changes that file. These are the columns it 
 
 Other things to know:
 
-- Empty Tag or Category cells just mean no key for that talkgroup. Talkgroups without a tag are
-  listed under **No tag**. If no talkgroup has a Category, no group keys appear and the Groups
-  filter says "No groups in use".
+- Empty Category or Tag cells add no key. When sorting by that field, unclassified talkgroups appear last.
 - The same tag or group name on more than one system makes one key that covers all of them.
 - Tag and group names must match exactly (letters, spaces and punctuation) to be counted as the
   same, though upper and lower case only change the sort order.

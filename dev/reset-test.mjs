@@ -6,16 +6,17 @@ const p = await (await b.newContext({ viewport:{width:412,height:915}, isMobile:
 const errs=[]; p.on("pageerror", e=>errs.push(e.message));
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(800);
 const state = () => p.evaluate(() => { const f = document.getElementById("searchForm");
-  return { from: f.from.value, to: f.to.value, system: f.system.value, unit: f.unit.value, minLen: f.minLen.value, sort: f.sort.value,
+  return { from: f.from.value, to: f.to.value, system: new FormData(f).get("system"), unit: f.unit.value, minLen: f.minLen.value, sort: f.sort.value,
     emergency: f.emergency.checked, bookmarks: f.bookmarks.checked, download: f.download.checked,
     ticked: [...f.querySelectorAll('input[name="talkgroup"]:checked, input[name="tag"]:checked, input[name="group"]:checked')].map(c => c.name + ":" + c.value),
-    labels: ["tgPick","tagPick","groupPick"].map(id => document.querySelector(`#${id} summary`).textContent),
+    labels: ["tgPick","tagPick","locationPick"].map(id => document.querySelector(`#${id} summary`).textContent),
     options: { tags: f.querySelectorAll('input[name="tag"]').length, groups: f.querySelectorAll('input[name="group"]').length } }; });
-const tick = async (id, n) => { await p.click(`#${id} summary`); for (let i = 0; i < n; i++) await p.locator(`#${id} input[type="checkbox"]`).nth(i).check(); await p.click("#searchPanel .panel-head h2"); };
+const tick = async (id, n) => { await p.click(`#${id} summary`); for (let i = 0; i < n; i++) await p.locator(`#${id} .tg-options input[type="checkbox"]:visible`).nth(i).check(); await p.click("#searchPanel .panel-head h2"); };
 const fill = async () => {
   await p.fill('[name="from"]', "2026-12-01T00:00"); await p.fill('[name="to"]', "2026-12-31T00:00");
-  await tick("tagPick", 2); await tick("groupPick", 2);
-  await p.selectOption('[name="system"]', { index: 1 }); await p.waitForTimeout(300); // redraws the tag and group lists
+  await tick("tagPick", 2); await p.click("#tagPick summary"); await p.click('[data-tab="tag"]');
+  await p.locator('[name="tag"]').first().check(); await p.click("#searchPanel h2");
+  await p.click("#locationPick summary"); await p.check('#locationPick [value="county"]'); await p.click("#searchPanel h2"); await p.waitForTimeout(300); // redraws the tag and group lists
   await tick("tgPick", 2);
   await p.fill('[name="unit"]', "1234567"); await p.fill('[name="minLen"]', "3");
   await p.selectOption('[name="sort"]', "asc");
@@ -25,7 +26,7 @@ const fill = async () => {
 let bad = 0;
 const check = (when, s) => {
   const ok = !s.from && !s.to && !s.system && !s.unit && !s.minLen && s.sort === "desc" && !s.emergency && !s.bookmarks && !s.download && !s.ticked.length
-    && s.labels[0] === "Pick a system first" && s.labels[1] === "All tags" && s.labels[2] === "All groups";
+    && s.labels[0] === "All talkgroups" && s.labels[1] === "All groups/tags" && s.labels[2] === "All systems";
   if (!ok) bad++; console.log(when, ok ? "PASS" : "FAIL", JSON.stringify(s));
 };
 await p.tap('[data-act="search"]'); await p.waitForTimeout(1200); await p.click("#filterToggle"); await p.waitForTimeout(200); // open the folded filters

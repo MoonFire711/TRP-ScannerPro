@@ -2,18 +2,18 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { recordingFile } from "./recording.js?v=1.5.4-26";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.4-26";
+import { recordingFile, recordingMetadata } from "./recording.js?v=1.5.5-19";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.5-19";
 import { escapeHtml as esc } from "/api/client.js";
 import {
-  $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo,
+  $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.5.4-26";
-import { signalDetails } from "./signals.js?v=1.5.4-26";
-import { tgKey } from "./engine.js?v=1.5.4-26";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.4-26";
-import { searchFor } from "./search.js?v=1.5.4-26";
+} from "./app.js?v=1.5.5-19";
+import { signalDetails } from "./signals.js?v=1.5.5-19";
+import { tgKey } from "./engine.js?v=1.5.5-19";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.5-19";
+import { searchFor } from "./search.js?v=1.5.5-19";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
@@ -147,6 +147,8 @@ function detailsHtml(e) {
     ${row("Frequency", r.freq ? esc(mhz(r.freq)) : "")}
     ${row("Emergency", yesNo(r.emergency))}
     ${row("Encrypted", yesNo(r.encrypted))}
+    ${row("Audio file", '<span id="callFilename">…</span>')}
+    ${row("File size", '<span id="callFilesize">…</span>')}
     <h4 class="dt-head">TALKGROUP</h4>
     ${row("Number", `${esc(String(r.talkgroup))} <span class="dt-dim">(hex ${Number(r.talkgroup).toString(16).toUpperCase()})</span>`)}
     ${row("Alpha tag", esc(r.talkgroup_tag || tgInfo(sys, r.talkgroup)?.alphaTag || ""))}
@@ -221,6 +223,18 @@ function openDetails(e) {
       beep(false);
       closeSheet();
     }
+  });
+  const filename = $("callFilename"), filesize = $("callFilesize");
+  const base = e.path?.split("/").pop();
+  filename.textContent = base || "—";
+  if (!base) {
+    filesize.textContent = "—";
+    return;
+  }
+  recordingMetadata(recordingUrl(e)).then(({format, size}) => {
+    if (!filename.isConnected) return;
+    filename.textContent = format ? base + "." + format : base;
+    filesize.textContent = size;
   });
 }
 

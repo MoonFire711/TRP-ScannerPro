@@ -47,7 +47,7 @@ try {
   assert(await p.isHidden("#searchMore"));
   console.log("PASS all 8005 calls in order, 500 at a time and final five");
   await p.click("#filterToggle");
-  await p.selectOption('#searchForm [name="system"]',"metro");
+  await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2");
   await p.uncheck('[name="patched"]');
   await p.click("#tgPick summary");
   for(const tg of [1001,1002]) await p.check('#tgPick [value="'+tg+'"]');
@@ -78,8 +78,7 @@ try {
     await p.evaluate(sort=>{
       const f=document.querySelector("#searchForm");
       f.reset();
-      f.system.value="metro";
-      f.site.value=JSON.stringify(["metro","Site 1"]);
+      f.querySelector('[data-system="metro"] [data-site="Site 1"]').click();
       document.querySelector('#tagPick [value="Law Dispatch"]').checked=true;
       f.sort.value=sort;
       f.requestSubmit();

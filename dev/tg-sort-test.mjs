@@ -1,0 +1,69 @@
+// Run against the mock recorder with a small, deliberately unsorted catalog.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "playwright";
+const browser = await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {});
+try {
+  const p=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+  p.setDefaultTimeout(6000);
+  const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  const ready=()=>p.waitForFunction(async()=>{
+    window.app=await import(document.querySelector('script[src*="app.js"]').src);
+    return app.rec.connected && app.rec.history.length;
+  });
+  const open=()=>p.tap('[data-act="select"]');
+  const sort=mode=>p.tap('#tgSort [value="'+mode+'"]');
+  const mode=()=>p.getAttribute('#tgSort [aria-pressed="true"]',"value");
+  await p.goto(process.env.URL ?? "http://localhost:8099/");
+  await ready();
+  await p.evaluate(()=>{
+    const original=app.rec.talkgroups.bind(app.rec);
+    app.rec.talkgroups=sys=>sys!=="metro" ? original(sys) : new Map([
+      [1,{talkgroup:1,alphaTag:"Zulu",group:"North",tag:"Law"}],
+      [2,{talkgroup:2,alphaTag:"Dispatch 10",group:"South",tag:"Fire"}],
+      [3,{talkgroup:3,alphaTag:"Alpha",group:"",tag:""}],
+      [4,{talkgroup:4,alphaTag:"Dispatch 2",group:"South",tag:"Fire"}]
+    ]);
+    app.scanner.setSelection(["metro:2","county:501"]);
+  });
+  await open();
+  const metro=p.locator('.sys-block:has([data-chev="metro"])');
+  const names=()=>metro.locator(".tg-btn b").allTextContents();
+  const headings=()=>metro.locator(".tag-head").allTextContents();
+  assert.equal(await mode(),"az");
+  assert.deepEqual(await headings(),[]);
+  assert.deepEqual(await names(),["Alpha","Dispatch 2","Dispatch 10","Zulu"]);
+  await sort("group");
+  assert.deepEqual(await headings(),["North","South","No Group"]);
+  assert.deepEqual(await names(),["Zulu","Dispatch 2","Dispatch 10","Alpha"]);
+  await p.tap("#tgGroupEdit");
+  await p.tap('[data-tg="metro:2"]');
+  await sort("tag");
+  assert.deepEqual(await headings(),["Fire","Law","No Tag"]);
+  assert.deepEqual(await names(),["Dispatch 2","Dispatch 10","Zulu","Alpha"]);
+  assert(await p.isChecked('[data-tg="metro:2"] input'));
+  await p.fill("#tgFilter","dispatch");
+  await sort("az");
+  assert.deepEqual(await names(),["Dispatch 2","Dispatch 10"]);
+  assert(await p.isChecked('[data-tg="metro:2"] input'));
+  await sort("group");
+  assert.deepEqual(await p.evaluate(()=>[...app.scanner.only]),["metro:2","county:501"]);
+  await p.reload();
+  await ready();
+  await open();
+  assert.equal(await mode(),"group");
+  await p.tap('[data-close="selectPanel"]');
+  await p.click("#menuBtn");
+  const [download]=await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  const file=fs.readFileSync(await download.path());
+  assert.equal(JSON.parse(file).settings.tgSort,"group");
+  await p.evaluate(()=>localStorage.setItem("ts.tgSort",'"tag"'));
+  p.on("dialog",d=>d.accept());
+  await Promise.all([p.waitForEvent("load"),p.setInputFiles("#restoreFile",{name:"test.json",mimeType:"application/json",buffer:file})]);
+  await ready();
+  await open();
+  assert.equal(await mode(),"group");
+  assert.deepEqual(errors,[]);
+  console.log("PASS A–Z, Groups, Tags, uncategorized last, Group Edit, filtering, live selection, reload, backup and restore");
+} finally {await browser.close();}

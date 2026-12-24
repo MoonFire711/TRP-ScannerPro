@@ -22,9 +22,9 @@ try {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const range = rect(".period-label");
     return ["from","to"].every(name => rect('[name="'+name+'"]').bottom <= range.top)
-      && ["[name=system]","[name=site]","#tgPick"].every(sel => rect(sel).top >= range.bottom);
+      && ["#locationPick","#tagPick","#tgPick"].every(sel => rect(sel).top >= range.bottom);
   }));
-  await p.selectOption('[name="system"]', "metro");
+  await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2");
   await p.tap("#tgPick summary");
   await p.check('#tgPick input[value="1001"]');
   await p.check('#tgPick input[value="1002"]');
@@ -73,7 +73,8 @@ try {
     rec.queryCalls = q => { window.lastQuery = q; return query(q); };
   });
   await p.tap("#filterToggle");
-  for (const field of ["period","system","unit"]) assert.equal(await color('[name="'+field+'"]'),green);
+  for (const field of ["period","unit"]) assert.equal(await color('[name="'+field+'"]'),green);
+  assert.equal(await color("#locationPick summary"),green);
   assert.equal(await color("#tgPick summary"),green);
   assert.notEqual(await color('[name="sort"]'),green);
   assert.notEqual(await color('label:has(> [name="emergency"])'),green);

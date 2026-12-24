@@ -6,7 +6,7 @@ await p.goto((process.env.URL ?? "http://localhost:8099/")); await p.waitForTime
 await p.click('[data-act="search"]'); await p.waitForTimeout(2000); await p.click("#filterToggle"); await p.waitForTimeout(200); // open the folded filters
 const st = () => p.textContent("#searchStatus");
 console.log("open:", await st(), "| submit btn:", await p.locator('#searchForm button[type=submit]').count());
-await p.selectOption('#searchForm [name=system]', 'metro'); await p.waitForTimeout(1200);
+await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2"); await p.waitForTimeout(1200);
 console.log("metro:", await st(), "| tg options:", await p.$$eval('#tgPick label', o=>o.map(x=>x.textContent.trim())));
 await p.click('#tgPick summary'); await p.check('#tgPick input[value="2001"]'); await p.waitForTimeout(1200);
 console.log("tg 2001:", await st(), await p.$$eval('#results tr', r=>[...new Set(r.map(x=>x.dataset.strip?.split("   ").at(-1)))]));

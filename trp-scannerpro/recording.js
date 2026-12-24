@@ -39,7 +39,7 @@ export async function readRecording(url, signal) {
   if (res.status !== 200) throw new Error("HTTP " + res.status);
   const data = await res.arrayBuffer();
   const format = formatOf(data);
-  rememberSize(url, data.byteLength);
+  rememberMetadata(url, data.byteLength, format);
   return { data, format };
 }
 
@@ -65,37 +65,45 @@ export async function recordingFile({ url, name }) {
   });
 }
 
-// Size is optional. Only visible rows ask for headers, never a second audio download.
-const sizes = new Map();
+// Share playback and header metadata between Call Details and visible Size cells.
+const metadata = new Map();
 const pending = new Map();
 const visible = new Map();
 
-function rememberSize(url, bytes) {
-  if (!(bytes > 0)) return "—";
-  const label = bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.ceil(bytes / 1000) + " KB";
-  if (sizes.size >= 1500) sizes.delete(sizes.keys().next().value);
-  sizes.set(url, label);
-  return label;
+function rememberMetadata(url, bytes, format) {
+  if (!(bytes > 0)) return { size: "—", format };
+  const size = bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.ceil(bytes / 1000) + " KB";
+  if (metadata.size >= 1500) metadata.delete(metadata.keys().next().value);
+  const info = { size, format };
+  metadata.set(url, info);
+  return info;
 }
-async function lookupSize(url) {
+async function lookupMetadata(url) {
   const options = { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) };
   const res = await fetchRecording(url, options);
-  if (!res.ok || /text\/html/i.test(res.headers.get("content-type") ?? "")) return "—";
-  return rememberSize(url, Number(res.headers.get("content-length")));
+  const type = res.headers.get("content-type") || "";
+  if (!res.ok || /text\/html/i.test(type)) return { size: "—" };
+  const format = /wav/i.test(type) ? "wav" : /mp4|m4a/i.test(type) ? "m4a" : undefined;
+  // A playback that finished during this request has identified the actual bytes.
+  return metadata.get(url) ?? rememberMetadata(url, Number(res.headers.get("content-length")), format);
+}
+export async function recordingMetadata(url) {
+  if (metadata.has(url)) return metadata.get(url);
+  if (!pending.has(url)) {
+    pending.set(url, lookupMetadata(url).catch(() => ({ size: "—" })).finally(() => {
+      pending.delete(url);
+      loadVisible();
+    }));
+  }
+  return pending.get(url);
 }
 function loadVisible() {
   for (const [row, url] of visible) {
     if (pending.size >= 3) break;
     visible.delete(row);
     if (!row.isConnected) continue;
-    if (!sizes.has(url) && !pending.has(url)) {
-      pending.set(url, lookupSize(url).catch(() => "—").finally(() => {
-        pending.delete(url);
-        loadVisible();
-      }));
-    }
-    Promise.resolve(sizes.get(url) ?? pending.get(url)).then(label => {
-      if (row.isConnected) row.querySelectorAll(".audio-size").forEach(el => el.textContent = label);
+    recordingMetadata(url).then(({size}) => {
+      if (row.isConnected) row.querySelectorAll(".audio-size").forEach(el => el.textContent = size);
     });
   }
 }
