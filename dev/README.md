@@ -25,7 +25,7 @@ Not needed on the server. These let you try the app without a real recorder.
   Set `CHROME=/path/to/chrome` to use an installed Chrome, or `URL=` to point at another address.
 - `screenshots.mjs` (run the mock with `PATCHES=1` too since 1.2.0, for desktop.png's patched calls): retakes `main.png`, `signals.png`, `night-mode.png`, `desktop.png`, `select.png` and `talkgroup.png`
   against the mock (run it with `EVERY=1000 CYCLE=1` so a queue builds):
-  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`. The main and night images show 12 and 20 keys. The docs folder gets the 16-key editor, group editing, Search selection, downloads and landscape display.
+  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`. The main and night images show 12 and 20 keys. The docs folder gets the 16-key editor, group editing, Search selection, downloads, landscape display, the voice mode picker and the silence scan warning.
 - `make_icons.py`: draws the app icons (needs Python with Pillow).
 - `queue-cap-engine-test.mjs`: the queue cap in the playback engine alone, no browser or mock:
   `node dev/queue-cap-engine-test.mjs`.
@@ -126,3 +126,18 @@ Run the mock with `EVERY=9999999` and a fresh browser profile per check.
 - `combined-filters-test.mjs`, `search-exclusions-test.mjs` and `search-hold-test.mjs` cover multi-system selections, patched calls, picker controls and the first Play tap after closing Talkgroup search.
 - `search-enabled-test.mjs` checks both snapshot shortcuts with Scan Lists, no matches and large selections. `tg-sort-test.mjs` checks sorting, editing and backup restoration. `tg-filter-test.mjs` checks both bordered sections.
 - `display-names-test.mjs` covers Group · Tag. Run `node --test dev/recording-test.mjs` for file metadata and format fallback. For `details-test.mjs`, restart the mock with `CYCLE=1 EVERY=2300`.
+
+### Checks for 1.5.6
+
+Run the local checks from the repository root.
+
+```sh
+node --test dev/recording-test.mjs dev/signal-matches-test.mjs dev/silence-engine-test.mjs dev/search-playback-engine-test.mjs
+```
+
+Start the mock with `EVERY=9999999` and use a fresh browser context per test.
+
+- `voice-mode-test.mjs` exercises simulated trunked and conventional records on phone and desktop layouts. It covers the LCD, Call Details, optional columns, combined filters and saved searches.
+- `signal-diagnostics-test.mjs` opens Call Details from Search, checks the report and exercises clipboard and manual copy. `signals-test.mjs` checks signal display, color priority and restore.
+- `silence-test.mjs` checks automatic skipping, manual playback and backup. `silent-scan-test.mjs` checks the warning, paging, quick and full scans, unavailable files and cancellation. Both use mock audio by default. Use the local mock only.
+- `search-playback-test.mjs` and `search-progress-test.mjs` cover live collection during Search and the queue handoff. Run `guide-test.mjs` and `column-priority-test.mjs` for navigation and column preferences.

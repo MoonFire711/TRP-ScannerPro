@@ -249,7 +249,7 @@ try {
   };
   await checkDetails(/No saved tone patterns/);
   await oldCall([775,880],"audio");
-  await checkDetails(/Station 7.*Difference 13.50 Hz, allowed 11.83 Hz/);
+  await checkDetails(/Station 7.*Difference -13.50 Hz.*Total tolerance ±11.83 Hz/);
   await p.evaluate(() => localStorage.clear());
   await p.tap("#menuBtn");
   p.once("dialog",dialog=>dialog.accept());

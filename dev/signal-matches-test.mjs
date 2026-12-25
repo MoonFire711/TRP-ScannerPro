@@ -63,21 +63,52 @@ test("recorded IDs survive, new matches follow time order, and occurrences stay 
   assert.deepEqual([...signalMatches({signals:["b","a"]},[]).keys()],["b","a"]);
 });
 
+const report = (pattern, defs=[page]) =>
+  signalDiagnostics({talkgroup:2001, tone_patterns:[pattern]}, defs).patterns[0];
+
 test("diagnostics separate missing data, configuration and talkgroup filters", () => {
-  const record = {talkgroup:2001, tone_patterns:[heard]};
-  assert.match(signalDiagnostics({},[page])[0], /No saved tone patterns/);
-  assert.match(signalDiagnostics({tones:[{}]},[page])[0], /Individual tones/);
-  assert.match(signalDiagnostics(record,[])[0], /No signal definitions/);
-  assert.match(signalDiagnostics(record,[{...page,pattern:"beep"}])[0], /No signal of this type/);
-  assert.match(signalDiagnostics(record,[{...page,talkgroups:["2002"]}])[0], /Talkgroup 2001 excluded/);
-  assert.match(signalDiagnostics(record,[page])[0], /Matched EMS/);
+  assert.match(signalDiagnostics({},[page]).message, /No saved tone patterns/);
+  assert.match(signalDiagnostics({tones:[{}]},[page]).message, /Individual tones/);
+  assert.match(report(heard,[]).message, /No signal definitions/);
+  assert.match(report(heard,[{...page,pattern:"beep"}]).message, /No signal of this type/);
+  assert.match(report(heard,[{...page,talkgroups:["2002"]}]).message, /Talkgroup 2001 excluded.*EMS/);
+  assert.deepEqual(report(heard).names, ["EMS"]);
+  assert.match(report({...heard,tones:[788]}).message,/Tone count/);
+  assert.match(report({...heard,tones:[788,null]}).message,/Invalid/);
 });
 
-test("diagnostics report the closest eligible signal using the same tolerance as playback", () => {
-  const record = {tone_patterns:[{...heard,origin:"audio",tones:[775,880]}]};
+test("closest eligible signal uses playback tolerances", () => {
+  const p = {...heard,origin:"audio",tones:[775,880]};
   const far = {...page,id:"Fire",tonesHz:[780,1200]};
-  assert.match(signalDiagnostics(record,[far,page])[0], /EMS, tone 1.*775 Hz.*788.5 Hz.*13.50 Hz, allowed 11.83 Hz/);
-  assert.match(signalDiagnostics(record,[{...page,extraTolerancePct:1}])[0], /Matched EMS/);
-  record.tone_patterns[0].origin = "frame";
-  assert.match(signalDiagnostics(record,[page])[0], /Matched EMS/);
+  const near = report(p,[far,page]);
+  assert.equal(near.state,"near");
+  const [c] = near.comparisons;
+  assert.equal(c.name,"EMS");
+  assert.equal(c.tones[0].delta,13.5);
+  assert.equal(c.tones[0].limit.toFixed(2),"11.83");
+  assert.equal(c.required,0.22);
+  assert.deepEqual(report(p,[{...page,extraTolerancePct:1}]).names,["EMS"]);
+  assert.deepEqual(report({...p,origin:"frame"}).names,["EMS"]);
+  assert.equal(report(p,[far]).state,"miss");
+});
+
+test("minimum is the total extra setting rounded up for both tones", () => {
+  const p = {...heard,origin:"audio",tones:[781.25,895]};
+  const [c] = report(p,[{...page,extraTolerancePct:0.1}]).comparisons;
+  assert.deepEqual(c.tones.map(t=>t.pass),[true,false]);
+  assert.equal(c.required,0.33);
+  assert.ok(!match({...page,extraTolerancePct:0.32},p));
+  assert.ok(match({...page,extraTolerancePct:c.required},p));
+  assert.match(report({...heard,tones:[879,788.5]}).message,/reversed/);
+});
+
+test("recorded and current IDs remain separate and overlapping definitions are flagged", () => {
+  const defs = [1000,999].map((hz,i)=>({...page,id:"S"+i,tonesHz:[1000,hz]}));
+  const p = {...heard,origin:"audio",tones:[1020,1000],signals:["Old"]};
+  const result = report(p,defs);
+  assert.deepEqual(result.recorded,["Old"]);
+  assert.deepEqual(result.shared,["S1"]);
+  assert.deepEqual(result.overlap,["S1"]);
+  assert.deepEqual(report({...p,tones:[1000,1000]},defs).names,["S0","S1"]);
+  assert.deepEqual(p.tones,[1020,1000]);
 });

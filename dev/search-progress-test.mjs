@@ -13,7 +13,10 @@ try {
   });
   await p.evaluate(() => {
     const {scanner,rec} = app;
-    scanner.player.play = (url,at) => { scanner.player.lastPos = at; };
+    scanner.player.play = (url,at) => {
+      scanner.player.lastPos = at;
+      scanner.player.dispatchEvent(new Event("playing"));
+    };
     scanner.player.stop = () => scanner.player.lastPos;
     window.arrival = path => scanner.offer({...rec.history[0],path});
     window.run = () => {

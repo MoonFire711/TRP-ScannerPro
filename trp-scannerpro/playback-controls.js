@@ -1,9 +1,9 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.5.5-19";
-import { entryKey } from "./engine.js?v=1.5.5-19";
-import { $, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.5.5-19";
-import { openSheet, closeSheet } from "./lists.js?v=1.5.5-19";
+import { returnToSearch } from "./search.js?v=1.5.6-6";
+import { entryKey } from "./engine.js?v=1.5.6-6";
+import { $, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.5.6-6";
+import { openSheet, closeSheet } from "./lists.js?v=1.5.6-6";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -198,7 +198,7 @@ function openSearchProgress(event) {
     } else if (id === "searchJump") {
       // Live Feed from Search always resumes waiting calls before new arrivals.
       closeSheet();
-      scanner.toggleLiveFeed();
+      scanner.jumpFromPlayback();
     }
   });
   showSearchProgress();

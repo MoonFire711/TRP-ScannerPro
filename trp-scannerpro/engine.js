@@ -49,6 +49,8 @@ export class Scanner {
     this.blocked = false; // a call is waiting for the first tap to start sound
     this.liveFeed = false;
     this.playPatched = true;
+    this.skipSilent = false;
+    this.silentCalls = new Map(); // Local metadata only. No audio buffers.
     this.paused = false;
     this._pauseCollectionOff = false;
     this.holdSys = null; // a system's short name
@@ -78,9 +80,25 @@ export class Scanner {
     this.history = false; // playing on through `played` toward the newest (after going back with REPLAY LAST or a history line)
 
     player.addEventListener("ended", () => this._finished());
-    player.addEventListener("playing", () => {
-      if (this.blocked) {
+    player.addEventListener("silent", () => {
+      const cur = this.current;
+      if (!cur?.pending || this.paused) return;
+      this._rememberSilence(cur.entry);
+      this.current = null;
+      this.blocked = false;
+      this.onSilentSkip?.(cur.entry);
+      this._kick();
+      this.onChange();
+    });
+    player.addEventListener("playing", event => {
+      const cur = this.current;
+      if (cur) {
+        if (event.silent === true) this._rememberSilence(cur.entry);
+        if (event.silent === false) this.forgetSilence(cur.entry.path);
+      }
+      if (cur?.pending || this.blocked) {
         this.blocked = false;
+        if (cur?.pending) this._present(cur);
         this.onChange();
       }
     });
@@ -125,7 +143,7 @@ export class Scanner {
 
   /** The call the hold / avoid keys act on: the one playing, else the one on screen. */
   get target() {
-    return this.current?.entry ?? this.display;
+    return this.display;
   }
 
   get playing() {
@@ -294,12 +312,19 @@ export class Scanner {
     return true;
   }
 
+  // The Search progress menu's explicit jump always takes effect immediately.
+  jumpFromPlayback() {
+    this.liveFeed = true;
+    this.catchUpQueue();
+  }
+
   toggleLiveFeed() {
-    // Return directly to live playback from replay or an active Search run.
+    // First enable collection without restarting a playing or paused result.
+    // Once collecting, the next tap leaves Search for the oldest waiting call.
+    if (!this.liveFeed && this.current?.from === "search") return this.toggleSearchLive();
     if (this.current?.from === "replay" || this.history ||
         this.current?.from === "search" || this.search) {
-      this.liveFeed = true;
-      this.catchUpQueue();
+      this.jumpFromPlayback();
     } else if (this.liveFeed) {
       this.stopListening();
     } else {
@@ -411,12 +436,15 @@ export class Scanner {
   playHistory(idx, { run = true } = {}) {
     const e = this.played[idx];
     if (!e) return false;
+    // During the silence check the call isn't in history yet. Resume it
+    // after replay, or return to that search result when the run continues.
+    if (this.current?.pending && this.current.from === "live") this._requeueLive();
     // A live call cut short needn't be queued again: it's the newest in the history, so a run
     // comes back to it (and idx 0 is that call itself, restarted).
     // A search call cut short is the newest in the history (played[0]), so a run comes back to it.
     // Only a single older call replayed (run: false) needs it played again afterward. Before 1.2.0
     // it was always played again, so REPLAY LAST on a search call played it twice.
-    if (idx > 0 && !run && this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
+    if ((this.current?.pending || (idx > 0 && !run)) && this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
     this._resume();
     this.history = run && idx > 0;
     this._replayIdx = idx;
@@ -426,7 +454,7 @@ export class Scanner {
 
   /** Where the call on screen is, in seconds. */
   get position() {
-    if (this.current) return this.current.resumeAt ?? this.player.position;
+    if (this.current && !this.current.pending) return this.current.resumeAt ?? this.player.position;
     return this.endedAt ?? 0;
   }
 
@@ -566,18 +594,7 @@ export class Scanner {
   playSearchFrom(list, start, { autoplay = true } = {}) {
     this._resume(); // starting a line ends a PAUSE (such as the one ■ turns on)
     this.history = false;
-    if (this.current?.from === "live" && this.current.entry.path !== list[start].path) {
-      this.queue.unshift(this.current.entry);
-      if (this.queue.length > QUEUE_MAX) {
-        // Resume the interrupted live call first without exceeding the buffer.
-        const pending = this._overflow;
-        const oldest = this._oldestOverflow;
-        this._overflow = new Map();
-        this._defer(this.queue.pop());
-        for (const [path, e] of pending) this._overflow.set(path, e);
-        if (pending.size) this._oldestOverflow = oldest === Infinity ? Infinity : Math.min(oldest, this._oldestOverflow);
-      }
-    }
+    if (this.current?.from === "live" && this.current.entry.path !== list[start].path) this._requeueLive();
     this.search = autoplay ? { list, next: start + 1 } : null;
     this._start(list[start], "search");
     return true;
@@ -627,7 +644,7 @@ export class Scanner {
       this.search.next = next + 1;
       const r = list[next].record;
       if (r.encrypted && !r.decrypted) continue;
-      this._start(list[next], "search");
+      this._start(list[next], "search", true);
       return;
     }
     if (!this.liveFeed) return;
@@ -635,7 +652,7 @@ export class Scanner {
       const e = this.queue.shift();
       if (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000) continue;
       if (this.allowed(e)) {
-        this._start(e, "live");
+        this._start(e, "live", true);
         this._refill();
         return;
       }
@@ -702,7 +719,41 @@ export class Scanner {
     this.onChange();
   }
 
-  _start(e, from) {
+  _requeueLive() {
+    this.queue.unshift(this.current.entry);
+    if (this.queue.length > QUEUE_MAX) {
+      // Resume the interrupted live call first without exceeding the buffer.
+      const pending = this._overflow;
+      const oldest = this._oldestOverflow;
+      this._overflow = new Map();
+      this._defer(this.queue.pop());
+      for (const [path, e] of pending) this._overflow.set(path, e);
+      if (pending.size) this._oldestOverflow = oldest === Infinity ? Infinity : Math.min(oldest, this._oldestOverflow);
+    }
+  }
+
+  _rememberSilence({path, record}) {
+    this.silentCalls.delete(path);
+    this.silentCalls.set(path, {path, record});
+    if (this.silentCalls.size > PLAYED_KEEP) this.silentCalls.delete(this.silentCalls.keys().next().value);
+    this.silenceDirty = true;
+  }
+
+  rememberScan(found) {
+    this.lastSilentScan = found;
+    if (!found.size) return;
+    // Pages arrive newest first. Keep the newest calls when saving locally.
+    const merged = new Map([...this.silentCalls, ...found]);
+    this.silentCalls = new Map([...merged].sort((a,b) => startMs(a[1])-startMs(b[1])).slice(-PLAYED_KEEP));
+    this.silenceDirty = true;
+  }
+
+  forgetSilence(path) {
+    this.lastSilentScan?.delete(path);
+    if (this.silentCalls.delete(path)) this.silenceDirty = true;
+  }
+
+  _start(e, from, automatic = false) {
     // A result in the list may never play (single play, stop, skip or a new
     // selection). Only remove the call whose playback actually starts.
     if (from === "search") {
@@ -712,17 +763,25 @@ export class Scanner {
       if (i >= 0) this.queue.splice(i, 1);
       this._remember(e.path);
     }
-    this.current = { entry: e, from };
+    // Only automatically advanced calls wait for the silence decision. A tap
+    // always plays, including the first Search selection with AUTOPLAY on.
+    this.current = { entry: e, from, pending: automatic && this.skipSilent };
     if (from === "live") this.current.queued = !this._fresh.delete(e);
+    if (!this.current.pending) this._present(this.current);
+    this._play(this.current);
+    if (from === "search") this._refill();
+    this.onChange();
+  }
+
+  _present(cur) {
+    cur.pending = false;
+    const { entry: e, from } = cur;
     this.display = e;
     this.endedAt = null;
     if (from !== "replay") {
       this.played = [e, ...this.played.filter((p) => p.path !== e.path)].slice(0, PLAYED_KEEP);
       this._replayIdx = 0;
     }
-    this._play(this.current);
-    if (from === "search") this._refill();
-    this.onChange();
   }
 
   _play(cur) {
@@ -732,18 +791,19 @@ export class Scanner {
     // An alert tone (flagged talkgroup or unit) plays just before a call that starts from the top.
     const lead = at === 0 && this.leadFor ? this.leadFor(cur.entry) : null;
     if (lead) cur.alert = true;
-    this.player.play(this.urlFor(cur.entry), at, lead);
+    this.player.play(this.urlFor(cur.entry), at, lead, cur.pending);
   }
 
   _stop() {
     if (!this.current) return;
-    this.endedAt = this.player.stop();
+    const at = this.player.stop();
+    if (!this.current.pending) this.endedAt = at;
     this.current = null;
   }
 
   _finished() {
     if (!this.current || this.paused) return;
-    this.endedAt = this.player.duration || this.player.position;
+    if (!this.current.pending) this.endedAt = this.player.duration || this.player.position;
     this.current = null;
     this._kick();
     this.onChange();

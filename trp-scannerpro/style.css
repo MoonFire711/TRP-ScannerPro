@@ -159,7 +159,9 @@ tr.now .outlined-name { box-shadow: 0 0 0 1px #15171a99; }
 /* Column widths by field (Settings > HISTORY COLUMNS); the name and other text fields share the rest. */
 .history .c-time, .history .c-date { width: 4.6em; }
 .history .c-timeSec { width: 6.4em; }
-.history .c-tg, .history .c-type { width: 4.2em; }
+.history .c-tg { width: 4.2em; }
+.history .c-type, .results .c-type { width: 58px; }
+.history .c-voice, .results .c-voice { width: 72px; }
 .history .c-emergency { width: 51px; }
 .emergency-icon { display: inline-block; width: 16px; height: 16px; vertical-align: middle; fill: #ed2939; }
 .history .c-len { width: 4.2em; text-align: right; }
@@ -1179,3 +1181,35 @@ label.tg-btn { padding-right: 32px; }
 #locationPick .all-systems { padding-left: 8px; color: #badeff; }
 #locationPick .tg-system { display: flex; justify-content: flex-start; gap: 5px; }
 #locationPick .tg-system small { margin-left: auto; color: #75e8a9; }
+
+/* Readable on narrow screens. Only the measurements for the first pattern start open. */
+.signal-report { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.diag-card { background: #151a20; border: 1px solid #394655; border-radius: 10px; margin: 8px 0; padding: 0 10px; }
+.diag-card summary { padding: 10px 0; cursor: pointer; color: #badeff; }
+.diag-card[open] { padding-bottom: 8px; }
+.diag-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.diag-row span { color: #a6b4c3; }
+.diag-row b { text-align: right; font-weight: 600; }
+.diag-tone { padding: 6px 0; margin-top: 5px; border-top: 1px solid #35414f; }
+.diag-note { color: #cbd5df; margin-top: 3px; }
+.signal-report .pass, .signal-report .pass span { color: #81efb5; }
+.signal-report .match { color: #87c6ff; }
+.signal-report .near { color: #ffd377; }
+.signal-report .miss, .signal-report .miss span { color: #ff9292; }
+.signal-report [data-copy-diag] { margin: 8px 0 4px; }
+.signal-report textarea { display: block; width: 100%; height: 130px; color: inherit; background: #101419; }
+
+.silent-setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.silent-setting .small-key { padding: 8px 10px; font-size: 12px; }
+#silentFilter { grid-column: 1 / -1; color: #badeff; }
+#silentFilter[hidden] { display: none; }
+
+#locationPick .voice-mode { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 6px; color: #badeff; white-space: nowrap; }
+#locationPick .voice-mode select { flex: 1; padding: 5px; font-size: 13px; }
+
+#silentTools { padding: 6px 4px; }
+#silentTools .panel-note { margin: 6px 0; line-height: 1.35; }
+.scan-warning { color: #ffd377; line-height: 1.4; margin-top: 0; }
+.scan-actions { display: grid; gap: 6px; }
+.scan-actions .small-key { min-height: 38px; }
+#scanProgress { font-variant-numeric: tabular-nums; line-height: 1.5; }

@@ -1,7 +1,8 @@
 // Search choices are independent of the scanner's live selection. System names
 // can contain colons, so only the final colon separates the numeric TGID.
 import { escapeHtml as esc } from "/api/client.js";
-import { tgKey } from "./engine.js?v=1.5.5-19";
+import { voiceModes } from "./recording.js?v=1.5.6-6";
+import { tgKey } from "./engine.js?v=1.5.6-6";
 
 export function splitTalkgroup(key) {
   const i = key.lastIndexOf(":");
@@ -329,6 +330,16 @@ export function createLocations(box, desktop, systemLabel, changed) {
   all.className = "check all-systems";
   all.innerHTML = '<input type="checkbox"> All systems';
   options.before(all);
+  const mode = document.createElement("label");
+  mode.className = "voice-mode";
+  mode.innerHTML = `Voice mode <select name="voiceMode">
+    <option value="">All voice modes</option>
+  </select>`;
+  clear.before(mode);
+  const voice = mode.querySelector("select");
+  for (const {label} of voiceModes.values()) {
+    voice.add(new Option(label.replace("P25-", "P25 Phase "), label));
+  }
   let previous = "";
   function sync() {
     let whole = 0, sites = 0;
@@ -340,8 +351,9 @@ export function createLocations(box, desktop, systemLabel, changed) {
     summary.textContent = !scope.size ? "All systems" : only && whole ? systemLabel(only)
       : only && sites === 1 ? [...scope.get(only)][0] + " · " + systemLabel(only)
       : [whole && whole + (whole === 1 ? " system" : " systems"), sites && sites + (sites === 1 ? " site" : " sites")].filter(Boolean).join(" · ");
+    if (voice.value) summary.textContent = voice.value + " · " + summary.textContent;
     all.firstChild.checked = !scope.size;
-    clear.disabled = !scope.size;
+    clear.disabled = !scope.size && !voice.value;
     for (const section of options.children) {
       const sys = section.dataset.system, chosen = scope.get(sys);
       section.querySelector("small").textContent = chosen === null ? "All" : chosen?.size || "";
@@ -370,8 +382,10 @@ export function createLocations(box, desktop, systemLabel, changed) {
     }
     sync();
   }
-  function reset() { scope.clear(); sync(); }
-  clear.onclick = all.firstChild.onchange = () => { reset(); changed(); };
+  function reset() { scope.clear(); voice.value = ""; sync(); }
+  clear.onclick = () => { reset(); changed(); };
+  all.firstChild.onchange = () => { scope.clear(); sync(); changed(); };
+  voice.onchange = sync;
   options.onclick = ev => {
     const heading = ev.target.closest(".tg-system");
     if (!heading) return;

@@ -32,8 +32,8 @@ function allows(def, tg) {
   return Array.isArray(rules) && (!rules.length || (Number.isInteger(tg) && rules.some(rule => includesTalkgroup(rule, tg))));
 }
 
-// Only Call Details needs the largest out-of-tolerance difference.
-function matches(def, p, miss) {
+// Playback takes the fast boolean path. Only Call Details collects measurements.
+function matches(def, p, measurements) {
   if (p.pattern === "digits" || p.pattern === "morse") {
     const want = typeof def.digits === "string" && def.digits.trim();
     if (!want || typeof p.digits !== "string") return false;
@@ -55,11 +55,10 @@ function matches(def, p, miss) {
     const tolerance = p.origin === "frame" ? frameTolerance : 0.015 * hz;
     const limit = tolerance + hz * extra / 100;
     const delta = Math.abs(hz - heard);
+    if (measurements) measurements.push({hz, heard, delta, base:tolerance, limit, pass:delta <= limit});
     if (delta > limit) {
-      if (!miss) return false;
+      if (!measurements) return false;
       matched = false;
-      if (delta - limit > (miss.excess ?? 0))
-        Object.assign(miss, {i, hz, heard, delta, limit, excess:delta - limit});
     }
   }
   return matched;
@@ -91,36 +90,97 @@ export function signalMatches(record, defs) {
   return results;
 }
 
+const definitionName = d => d.name?.trim() || d.id;
+
+// Extra tolerance is one setting shared by all tones, not an increment to add
+// to the current setting. Round up and check the actual matcher at the boundary.
+function minimumExtra(rows) {
+  let required = 0;
+  for (const {hz,delta,base} of rows) required = Math.max(required, (delta - base) * 100 / hz);
+  const rounded = Math.floor(required * 100);
+  return (rounded + Number(rows.some(t => t.delta > t.base + t.hz * (rounded / 100) / 100))) / 100;
+}
+
+function compare(def, p) {
+  const tones = [];
+  const pass = matches(def, p, tones);
+  if (!tones.length || tones.length !== p.tones.length) return null;
+  const extra = def.extraTolerancePct ?? 0;
+  const required = minimumExtra(tones);
+  const reversed = !pass && p.pattern === "two_tone" && matches(def, {...p, tones:[...p.tones].reverse()});
+  // Rank by the largest miss in Hz, breaking ties by total distance.
+  let excess = 0, distance = 0;
+  for (const t of tones) {
+    excess = Math.max(excess, t.delta - t.limit);
+    distance += t.delta;
+  }
+  return {def, name:definitionName(def), tones, extra, required, pass, reversed, excess, distance};
+}
+
+function diagnose(p, defs, tg) {
+  const fail = message => ({state:"miss", message, comparisons:[]});
+  if (!defs.length) return fail("No signal definitions available for this system.");
+  const same = defs.filter(d => d.pattern === p.pattern);
+  if (!same.length) return fail("No signal of this type configured. Check the pattern type.");
+  const eligible = same.filter(d => allows(d, tg));
+  const blocked = same.filter(d => !allows(d, tg) && matches(d, p)).map(definitionName);
+  if (!eligible.length) {
+    const excluded = "Talkgroup " + (tg ?? "unknown") + " excluded by signal filters.";
+    return fail(excluded + (blocked.length ? " Otherwise matches " + blocked.join(", ") + "." : ""));
+  }
+  const result = diagnoseEligible(p, eligible);
+  if (blocked.length) result.filtered = "Talkgroup " + tg + " excluded by signal filters for " + blocked.join(", ") + ".";
+  return result;
+}
+
+function diagnoseEligible(p, eligible) {
+  const fail = message => ({state:"miss", message, comparisons:[]});
+  if (p.pattern === "digits" || p.pattern === "morse") {
+    const names = eligible.filter(d => matches(d,p)).map(definitionName);
+    return names.length ? {state:"match", names, comparisons:[]} : fail("Code or format does not match.");
+  }
+  if (!Array.isArray(p.tones) || !p.tones.length) return fail("No frequencies saved for this pattern.");
+  if (!eligible.some(d => d.tonesHz?.length === p.tones.length)) return fail("Tone count does not match.");
+  const candidates = eligible.map(d => compare(d,p)).filter(Boolean);
+  if (!candidates.length) return fail("Invalid or unsupported tone data.");
+  const matched = candidates.filter(c => c.pass);
+  if (matched.length) return {state:"match", names:matched.map(c => c.name), comparisons:matched};
+  candidates.sort((a,b) => a.excess - b.excess || a.distance - b.distance);
+  const closest = candidates[0];
+  const reversed = candidates.filter(c => c.reversed);
+  if (reversed.length) return {
+    state:"miss", message:"Tone A and B appear reversed for " + reversed.map(c => c.name).join(", ") + ". Check the order before changing tolerance.",
+    comparisons:reversed
+  };
+  // A near match is a diagnostic hint, never a signal match. Avoid treating
+  // unrelated, far-away frequencies as close just because no other rule exists.
+  const near = closest.tones.every(t => t.delta <= t.limit + t.base);
+  const result = {state:near ? "near" : "miss", comparisons:[closest],
+    message:near ? "Outside frequency tolerance." : "Outside frequency tolerance. Check the signal and pattern before widening tolerance."};
+  // Check the actual sample separately from a potential overlap of two
+  // acceptance windows. Changing one definition never edits the others.
+  const others = candidates.slice(1);
+  result.shared = others.filter(c => matches({...c.def, extraTolerancePct:closest.required},p)).map(c=>c.name);
+  result.overlap = others.filter(c => closest.tones.every((t,i) =>
+    Math.abs(t.hz - c.tones[i].hz) <= t.base + t.hz * closest.required / 100 + c.tones[i].limit)).map(c=>c.name);
+  return result;
+}
+
 export function signalDiagnostics(record, defs) {
   const patterns = Array.isArray(record.tone_patterns) ? record.tone_patterns.filter(Boolean) : [];
-  if (!patterns.length) return [record.tones?.length
-    ? "Individual tones were saved, but no tone patterns. Current signals cannot be checked."
-    : "No saved tone patterns. Current signals cannot be checked."];
   const configured = defs.filter(validId);
-  if (!configured.length) return ["No signal definitions available for this system."];
-  return patterns.map(p => {
-    const label = [Number.isFinite(p.pos) ? p.pos + " s" : "", p.pattern?.replace?.(/_/g, " ") || "Unknown pattern",
-      toneKinds.has(p.pattern) ? (p.origin === "frame" ? "frame" : "audio tolerance") : ""].filter(Boolean).join(" · ");
-    const same = configured.filter(d => d.pattern === p.pattern);
-    if (!same.length) return label + " — No signal of this type configured.";
-    const eligible = same.filter(d => allows(d, record.talkgroup));
-    if (!eligible.length) return label + " — Talkgroup " + (record.talkgroup ?? "unknown") + " excluded by signal filters.";
-    const found = [];
-    let closest;
-    for (const d of eligible) {
-      const miss = {name:d.name?.trim() || d.id};
-      if (matches(d, p, miss)) found.push(miss.name);
-      else if (miss.excess && (!closest || miss.excess < closest.excess)) closest = miss;
-    }
-    if (found.length) return label + " — Matched " + found.join(", ") + ".";
-    if (closest) {
-      const {name, i, heard, hz, delta, limit} = closest;
-      return label + " — Closest signal " + name + ", tone " + (i + 1) + ". Saved " + heard +
-        " Hz, expected " + hz + " Hz. Difference " + delta.toFixed(2) + " Hz, allowed " + limit.toFixed(2) + " Hz.";
-    }
-    if (p.pattern === "digits" || p.pattern === "morse") return label + " — Code or format does not match.";
-    if (!Array.isArray(p.tones) || !p.tones.length) return label + " — No frequencies saved for this pattern.";
-    if (!eligible.some(d => d.tonesHz?.length === p.tones.length)) return label + " — Tone count does not match.";
-    return label + " — Invalid or unsupported tone data.";
-  });
+  const name = id => {
+    const def = configured.find(d => d.id === id);
+    return def ? definitionName(def) : id;
+  };
+  const timed = new Set(patterns.flatMap(idsOf));
+  const recorded = idsOf(record).filter(id=>!timed.has(id)).map(name);
+  const individual = Array.isArray(record.tones) ? record.tones.filter(t=>t != null) : [];
+  const message = patterns.length ? "" : individual.length
+    ? "Individual tones were saved, but no tone patterns. Current signals cannot be checked."
+    : "No saved tone patterns. Current signals cannot be checked.";
+  patterns.sort((a,b) => (a.pos ?? Infinity) - (b.pos ?? Infinity));
+  return {recorded, message, individual, patterns:patterns.map(pattern => ({
+    pattern, recorded:idsOf(pattern).map(name), ...diagnose(pattern, configured, record.talkgroup)
+  }))};
 }

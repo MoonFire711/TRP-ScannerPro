@@ -1,3 +1,64 @@
+// The system that routed the call and the voice on it are separate fields.
+// Keep the existing P25 filter values so saved searches continue to work.
+export const voiceModes = new Map([
+  ["p25", { label:"P25-I", mode:"Phase I (FDMA)", vocoder:"IMBE" }],
+  ["p25_phase2", { label:"P25-II", mode:"Phase II (TDMA)", vocoder:"AMBE+2", slots:2 }],
+  ["dmr", { label:"DMR", mode:"DMR", slots:2 }],
+  ["nxdn48", { label:"NXDN48", mode:"NXDN 4800" }],
+  ["nxdn96", { label:"NXDN96", mode:"NXDN 9600" }],
+  ["provoice", { label:"ProVoice", mode:"ProVoice" }],
+  ["fm", { label:"FM", mode:"Analog FM" }],
+  ["am", { label:"AM", mode:"Analog AM" }],
+  ["tetra", { label:"TETRA", mode:"TETRA", slots:4 }]
+]);
+
+export function recordedVoice(r) {
+  if (r.voice_mode) return voiceModes.get(r.voice_mode) ?? null;
+  if (r.system_type === "dmr" || r.system_type === "tetra") return voiceModes.get(r.system_type);
+  if (r.system_type !== "p25") return null;
+  switch (r.phase2_tdma) {
+    case 1: case "1": case true: return voiceModes.get("p25_phase2");
+    case 0: case "0": case false: return voiceModes.get("p25");
+    default: return null;
+  }
+}
+
+// Preserve zero codes and zero-based recorder slots. Ignore missing, negative
+// and out-of-range values, including placeholder slots on non-TDMA calls.
+function code(value, max) {
+  if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
+  return Number.isInteger(value) && value >= 0 && value <= max ? value : null;
+}
+
+export function radioFields(r) {
+  const voice = recordedVoice(r);
+  const fields = [];
+  const add = (key, value) => {
+    if (value != null && value !== "") fields.push([key, String(value)]);
+  };
+  add("Voice mode", voice?.mode ?? r.voice_mode);
+  add("Audio type", r.audio_type);
+  if (voice?.slots) {
+    const slot = code(r.tdma_slot, voice.slots - 1);
+    add("TDMA slot", slot);
+    if (slot != null && (voice.label === "DMR" || voice.label === "TETRA")) add("Radio slot", slot + 1);
+  }
+  add("Vocoder", voice?.vocoder);
+  if (/^[a-f0-9]{1,3}$/i.test(r.nac ?? "")) add("NAC", String(r.nac).toUpperCase());
+  add("Color code", code(r.color_code, 15));
+  add("RAN", code(r.ran, 63));
+  if (r.system_type === "conventional") add("Over-the-air TGID", code(r.talkgroup_ota, Number.MAX_SAFE_INTEGER));
+  if (r.tone_detected && ["ctcss","dcs","search"].includes(r.tone_mode)) {
+    const tone = String(r.tone_detected);
+    if (/^D[0-7]{3}[NI]?$/i.test(tone)) add("DCS", tone);
+    else if (/^\d+(\.\d+)?$/.test(tone)) add("CTCSS", tone + " Hz");
+    else add("Detected tone", tone);
+    const fraction = r.tone_confidence;
+    if (Number.isFinite(fraction) && fraction >= 0 && fraction <= 1) add("Tone coverage", Math.round(fraction * 100) + "%");
+  }
+  return fields;
+}
+
 // TRP can serve either format from the same URL. Inspect the bytes before
 // naming a download, including when a proxy supplies a generic content type.
 function formatOf(data) {
@@ -34,17 +95,18 @@ export async function recordingExpired(url) {
   }
 }
 
-export async function readRecording(url, signal) {
+export async function readRecording(url, signal, onBytes) {
   const res = await fetchRecording(url, { cache: "no-store", signal });
   if (res.status !== 200) throw new Error("HTTP " + res.status);
   const data = await res.arrayBuffer();
+  onBytes?.(data.byteLength);
   const format = formatOf(data);
   rememberMetadata(url, data.byteLength, format);
   return { data, format };
 }
 
-export async function decodeRecording(ctx, url, signal) {
-  const { data, format } = await readRecording(url, signal);
+export async function decodeRecording(ctx, url, signal, onBytes) {
+  const { data, format } = await readRecording(url, signal, onBytes);
   if (signal.aborted) return;
   try {
     return await ctx.decodeAudioData(data);
@@ -52,7 +114,7 @@ export async function decodeRecording(ctx, url, signal) {
     // Some browsers cannot decode AAC. Try a retained WAV once, without
     // restarting playback if the user has skipped or stopped this call.
     if (signal.aborted || format !== "m4a" || wavUrl(url) === url) throw err;
-    const fallback = await readRecording(wavUrl(url), signal);
+    const fallback = await readRecording(wavUrl(url), signal, onBytes);
     if (signal.aborted || fallback.format !== "wav") throw err;
     return ctx.decodeAudioData(fallback.data);
   }
@@ -63,6 +125,13 @@ export async function recordingFile({ url, name }) {
   return new File([data], name + "." + format, {
     type: format === "m4a" ? "audio/mp4" : "audio/wav"
   });
+}
+
+// Scan probes belong to their own abort controller, independent of visible cells.
+export async function scanFileSize(url, signal) {
+  const res = await fetchRecording(url, { method: "HEAD", cache: "no-store", signal });
+  if (!res.ok || /text\/html/i.test(res.headers.get("content-type"))) throw new Error("No audio header");
+  return Number(res.headers.get("content-length")) || 0;
 }
 
 // Share playback and header metadata between Call Details and visible Size cells.

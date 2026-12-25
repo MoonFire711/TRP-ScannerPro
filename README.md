@@ -4,7 +4,7 @@ A handheld-scanner style player for phones, made for [Trunk Recorder Pro](https:
 (Interface API 1). It runs as an **Interface** inside Trunk Recorder Pro, so there's nothing
 extra to install on the server and no ads or outside services.
 
-**New in v1.5.5** · Search your enabled talkgroups, exclude unwanted calls across systems and sort Select Talkgroups by name, group or tag. See the [release notes](CHANGELOG.md).
+**New in v1.5.6** · Filter calls by voice mode, inspect signal tones and scan for silent recordings. See the [release notes](CHANGELOG.md).
 
 ![Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight](trp-scannerpro/screenshots/main.png)
 
@@ -26,7 +26,7 @@ included. Drag the divider between the scanner and the right-hand
 panel to make the display and keys larger or smaller: never smaller than phone size, and never so
 large that the keys run off the screen. Double-click it for the automatic size; with it selected
 (Tab), the arrow keys work too. The size is saved, in the backup, and cleared by RESET APP. SEARCH, SELECT TG, Settings and its screens all open in that right-hand panel, so
-the display and keys stay in view and can be used. Desktop History and Search still lines each support all 21 fields
+the display and keys stay in view and can be used. Desktop History and Search still lines each support all 22 fields
 and keep their selections separate from the phone layout. A narrower window goes back to the phone layout. Phones and tablets always keep the phone
 layout. On a computer, double-click the clock to toggle the expanded display. Tapping ROTATE does not rotate the window.
 
@@ -50,6 +50,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   10 seconds or Always on).
 - Above the talkgroup name, **Group · Tag** scrolls if needed. A single name appears without a dot. Identical names appear once.
 - At the bottom of **CALL**, **Audio file** shows the recorder’s filename with the extension when known. **File size** shows KB or MB, or a dash if unavailable.
+- Under **SYSTEM**, check the voice mode, audio type and available radio details. These can include P25 NAC, DMR color code, NXDN RAN, analog CTCSS or DCS and the over-the-air TGID on conventional channels. Recorder TDMA slots start at 0. DMR and TETRA radio slots start at 1. Analog calls have no clean voice percentage.
 - A history of the last 100 calls. Double-tap a line to play from there on through the newer calls,
   then the queue, then live. With LIVE FEED off, a double-tap plays just that one call. **Hold** a
   line to see everything about the recording: the call, the talkgroup, the radios that talked (with
@@ -68,7 +69,7 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
   yellow or white. A small flag on a pole then sits before that talkgroup's or radio's name in the
   history and in Search's lines (in its color), and on the display (in the display's own ink), so
   flagged calls stand out at a glance.
-- **Search** across systems and sites. Include or exclude individual talkgroups, combine groups and tags, and filter by date, unit, length, emergency or bookmarks. Hold a result to search for its talkgroup or exclude it. Download or share selected recordings.
+- **Search** across systems and sites. Include or exclude individual talkgroups, combine groups and tags, and filter by date, unit, length, emergency or bookmarks. Hold a result to open Call Details, search for its talkgroup or exclude it. Download or share selected recordings.
 - **Patches** (Harris dynamic patches, Motorola patches): a talkgroup's calls made while it was
   patched are found when you search for it, though TRP files them under the patch's supergroup,
   and a supergroup without a name is shown as the talkgroups in it ("Patch: Fire Dispatch + EMS Tac").
@@ -102,6 +103,10 @@ Built and tested on Android (Chrome and Firefox). On an iPhone or iPad, use Safa
 | On a computer: the desktop layout, with Search on the right finding a talkgroup's patched calls |
 |---|
 | ![Desktop layout](trp-scannerpro/screenshots/desktop.png) |
+
+| Search → System / Site | Settings → Skip Silent Recordings → Search |
+| --- | --- |
+| ![Voice mode beside Clear](docs/voice-mode.png) | ![24-hour scan choices and data warning](docs/silent-scan.png) |
 
 ## Install
 
@@ -283,7 +288,7 @@ The **Default 12 key** layout starts with these keys.
 
 | Key | What it does |
 |---|---|
-| LIVE FEED (light) | Tap to toggle Live Feed. Turning it off clears the queue. During Search or replay, tap to resume the oldest waiting call and turn on Live Feed. Blinking yellow means Search playback, even with Live Feed off. Solid yellow means Live Feed is on but busy or paused. Green means caught up. Red means off. Hold for Codes, or Blotter if swapped in Settings. Adding CODES disables this hold. |
+| LIVE FEED (light) | Tap to toggle Live Feed. Turning it off clears the queue. During Search playback, tap once if Live Feed is off to start collecting calls. Tap while Live Feed is on to leave Search for the queue or live audio. During history replay, tap to catch up immediately. Blinking yellow means Search playback, even with Live Feed off. Solid yellow means Live Feed is on but busy or paused. Green means caught up. Red means off. Hold for Codes, or Blotter if swapped in Settings. Adding CODES disables this hold. |
 | HOLD SYS (light) | Keep only calls on the displayed system. Tap again to release. Hold to toggle Screen backlight off unless DAY/NIGHT is active. |
 | HOLD TG (light) | Keep only calls on the displayed talkgroup. Tap again to release. Hold to toggle Night mode unless DAY/NIGHT is active. |
 | PAUSE (light) | Green means paused. Red means PAUSE is off, even when nothing is playing. Pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged. **Hold** (about half a second) to **lock the keys**, so a pocket or a stray finger can't change anything: all keys still move when pressed but do nothing, tapped or held, and give a low error beep. The display shows **KEYS LOCKED** and PAUSE reads **Unlock Keys**. Hold PAUSE again to unlock. Settings, the history (double-tap) and the phone's own media controls still work. The lock is kept if the app is closed and opened again. |
@@ -341,11 +346,12 @@ talkgroup with both a tag and a group is changed by either key.
 - To skip custom colors and signal flicker, check **Settings → Disable Custom Backlights** just below **Screen backlight off**. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.
 - For a brief alert, check **Flicker signal color for 3 seconds**. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.
 - Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.
-- Missing a signal? Turn on **Show signal diagnostics** in **Settings → SIGNALS**, then reopen Call Details and scroll to the bottom. Look for missing patterns, a talkgroup filter or a different pattern type. For a frequency miss, compare the saved and expected tones with the allowed difference. Diagnostics are off by default.
+- Turn on **Settings → SIGNALS → Show signal diagnostics** (off by default). Open **Call Details** and scroll to **Signals**. Compare detected and configured frequencies, durations and allowed differences. Expand individual tones when available. Without a saved pattern, ScannerPro cannot check current signal rules against that call.
+- Check how much extra tolerance a missed tone would need and watch for overlap with other signals. **COPY DIAGNOSTICS** includes the system, talkgroup, TGID and time. Review the text before sharing.
 
 ### Bookmarks
 
-- Tap **MARK** in Call Details or use the optional **MARK** key. Tap **UNMARK** to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Hold elsewhere on the row to search for or exclude its talkgroup.
+- Tap **MARK** in Call Details or use the optional **MARK** key. Tap **UNMARK** to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Hold elsewhere on the row for Call Details or talkgroup filters.
 - A bookmark appears beside the recording time. Marked Search rows have green outlines and green action buttons. History uses a green outline unless the Bookmark column is on.
 - Hold **MARK** or choose **Search → FILTER → Bookmarks only** to play marked calls. Bookmarks store call details on this device. The audio stays on the recorder. ScannerPro checks daily when connected and removes confirmed missing recordings.
 
@@ -359,7 +365,8 @@ talkgroup with both a tag and a group is changed by either key.
 - **SAVED** lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.
 - Tap **FILTER** to show or hide filters. The yellow number counts active filters. Hold **FILTER** to reset them even when hidden.
 - Active filter values appear green. Checkboxes show their own state. With filters open, playback controls and progress move below **SAVE SEARCH** and **RESET**.
-- **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 21 fields.
+- **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 22 fields.
+- Enable **Voice mode** in History or Search columns to see how each call was transmitted. It is off by default and can appear alongside **System type**.
 - **Quality** shows the percentage of clean voice frames. **Bad Frames** (Err) counts damaged frames. **Audio Size** shows the file size when available. **Emergency** (Emerg) replaces Status and shows a red beacon for emergency calls. **Bookmark** (Mark) identifies saved calls. These fields are also available in History.
 - To see signal names, tick **Signal** on the still line, scrolling line or both. It starts off. If the still line is full on your phone, untick a field first. Calls without signals leave the field blank.
 - **AUTOPLAY** plays newer results after the selected call. Untick it to play one call or to end a run after the current call. It starts on and remembers your choice.
@@ -367,7 +374,7 @@ talkgroup with both a tag and a group is changed by either key.
 - Tap **PAUSE** or **RESUME** to control playback just like the main PAUSE key. Tap **Q** to manage the queue.
 - After playing a result, tap **LAST** for the previous older call or **SKIP** for the next newer call in the loaded results. Hold LAST to go back 10 or SKIP to go forward 5. These work in either sort order. With **AUTOPLAY** off, only the selected call plays.
 - Tap **Live Feed On** or **Live Feed Off** to switch live collection without interrupting Search. Turning it off clears the waiting queue, even while paused. Turn it on to collect new calls for playback after Search.
-- The main **LIVE FEED** key ends Search playback and jumps to the queue or live calls.
+- During Search playback, tap the main **LIVE FEED** key once if Live Feed is off to collect new calls without interrupting Search. If Live Feed is already on, tapping the key ends Search playback and plays the queue, then live calls.
 
 #### Filters
 
@@ -375,6 +382,7 @@ talkgroup with both a tag and a group is changed by either key.
 - Choose **Custom / all dates** to clear and edit **From** and **To**. Leave both blank for all dates. Saved presets recalculate when you run them.
 - If you move **From** past an existing **To**, ScannerPro sets To to the following day at the same local time.
 - **System / Site** lists the recorder’s configured systems. Choose whole systems or individual sites across systems. **All sites** includes calls with no site name. **All systems** clears the restriction. A lone system is selected automatically. Site names can include older names found on loaded calls.
+- Tap the field under **System / Site**. Below the find box, open **Voice mode** next to **CLEAR**. Choose P25 Phase I or II, DMR, NXDN48, NXDN96, ProVoice, FM, AM or TETRA. Choose **All voice modes** to include unidentified calls. The filter uses the recorded voice, so a Phase II system can return Phase I calls.
 - **Groups / Tags** opens on Groups. Choose either tab to find names. A call can match any selected group or tag. Other filters narrow the results.
 - In **Talkgroups**, choose **INCLUDE** or **EXCLUDE**. Find a talkgroup by system, name, TGID or description. No system selection is required. The same TGID on another system remains independent.
 - Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. An excluded talkgroup blocks the entire call, even as a patch member and even when **Include patched calls** is off.
@@ -430,10 +438,10 @@ talkgroup with both a tag and a group is changed by either key.
 - Tap **▶** or **double-tap** a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Live Feed, the queue and Search skip calls marked encrypted unless TRP marks them decrypted. If a listed recording has expired, its details can still appear even though playback fails.
 - The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows **Live Feed Off** in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.
 - Tap **■** to stop. With LIVE FEED on, that also turns **PAUSE** on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.
-- **Hold a result row** away from its action button. Check the name, system and TGID. **SEARCH THIS TALKGROUP** selects that system and replaces the included talkgroups with this one. **EXCLUDE THIS TALKGROUP** adds an exclusion without narrowing the system selection. **CANCEL** leaves the search unchanged.
+- **Hold a result row** away from its action button. Choose **CALL DETAILS** to inspect the recording without playing it or changing filters. Check the name, system and TGID before changing the search. **SEARCH THIS TALKGROUP** selects that system and replaces the included talkgroups with this one. **EXCLUDE THIS TALKGROUP** adds an exclusion without narrowing the system selection. **CANCEL** leaves the search unchanged.
 - **LOAD MORE** continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.
 - If a batch has no matches, Search keeps checking and shows the number of calls examined. A site filter skips calls without that site name. A narrower date range can speed up **Oldest first** on large archives.
-- Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold **SKIP NEXT** to jump ahead five results or to the last one. To return early, tap **S** or close Search and tap **LIVE FEED**.
+- Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold **SKIP NEXT** to jump ahead five results or to the last one. To return early, tap **S** and choose **JUMP TO QUEUE** or **JUMP TO LIVE**.
 
 ### Search playback
 
@@ -462,6 +470,10 @@ ScannerPro fetches audio one recording at a time. Pausing keeps the current audi
 - **SEARCH** and **SELECT TALKGROUPS** open the same screens as the keypad, even if you remove those keys.
 - **UNIT NAMES/FLAGS**: every radio name, unit alert and flag you've set, by system and ID, with EDIT and DELETE. **ADD** names or flags a unit by its ID, even one that isn't on the display.
 - **SIGNALS** sets signal colors, flicker and diagnostics. See Signals and backlights above.
+- **Skip Silent Recordings** is on by default. Live Feed, the queue and Search autoplay skip recordings with completely silent audio. Quiet speech still plays. Tap any result to play it manually. Call Details labels confirmed silence as **Digital Silence**.
+- Tap **SEARCH** beside **Skip Silent Recordings** for up to 100 recent detections on this device. Detection works even with skipping off. With skipping on, autoplay is disabled for these results. Backups include the setting and omit the detection list.
+- For calls missed while the app was closed, tap **SCAN LAST 24 HOURS**. Set Search filters first to narrow the scan. **QUICK SCAN** checks unusually small files and can miss WAV files or unknown sizes. **FULL SCAN** downloads every matching recording and can use hundreds of MB or more. Use Wi-Fi and keep ScannerPro open.
+- The scan shows progress and audio downloaded. **CANCEL** keeps matches found so far. **RECENT** returns to recent detections. ScannerPro checks audio without playing it and keeps only recording information.
 - Open **HISTORY COLUMNS** to pick up to five fields on a phone or any number on a computer. Tick **Signal** to show signal names. Use ▲▼ to reorder fields and **DEFAULTS** to restore the original columns.
 - **EDIT KEYS** opens the keypad editor. You can also hold **KEY COLORS**. Switch saved layouts with **Active layout**.
 - **Maximum queue age** defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.

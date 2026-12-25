@@ -5,28 +5,28 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.5-19";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.5-19";
-import { RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.5-19";
-import { StreamPlayer } from "./player.js?v=1.5.5-19";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.6-6";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.6-6";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.6-6";
+import { StreamPlayer } from "./player.js?v=1.5.6-6";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.5-19";
+} from "./search.js?v=1.5.6-6";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.5-19";
+} from "./layout.js?v=1.5.6-6";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.5-19";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.5-19";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.5-19";
-import { initCodes, openCodes } from "./codes.js?v=1.5.5-19";
+} from "./lists.js?v=1.5.6-6";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.6-6";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.6-6";
+import { initCodes, openCodes } from "./codes.js?v=1.5.6-6";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.5-19";
+} from "./settings.js?v=1.5.6-6";
 
-const VERSION = "1.5.5";
+const VERSION = "1.5.6";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -147,12 +147,12 @@ let alertTgs = objPref("alertTgs"); // tgKey → tone
 let historyRevision = 0;
 // Bookmarks keep the recorder path and call metadata only. Resolve the audio URL
 // with the current connection when the user plays or downloads the call.
-function readBookmarks() {
-  const saved = pref.get("bookmarks", []);
+function readStoredCalls(key) {
+  const saved = pref.get(key, []);
   return new Map((Array.isArray(saved) ? saved : [])
     .filter(e => e?.record && typeof e.path === "string").map(e => [e.path, e]));
 }
-export let bookmarks = readBookmarks();
+export let bookmarks = readStoredCalls("bookmarks");
 function saveBookmarks(next, expired = []) {
   try {
     localStorage.setItem("ts.bookmarks", JSON.stringify([...next.values()]));
@@ -173,7 +173,7 @@ function updateBookmarks(next, expired) {
 }
 // If another tab changes the list, its newer choices supersede an in-flight scan.
 window.addEventListener("storage", ev => {
-  if (ev.key === "ts.bookmarks" || ev.key === null) updateBookmarks(readBookmarks(), []);
+  if (ev.key === "ts.bookmarks" || ev.key === null) updateBookmarks(readStoredCalls("bookmarks"), []);
 });
 export function clearBookmarks() {
   return saveBookmarks(new Map());
@@ -367,8 +367,17 @@ const scanner = new Scanner({
   },
 });
 
+scanner.silentCalls = readStoredCalls("silentCalls");
+scanner.skipSilent = pref.get("skipSilent", true) !== false;
+scanner.onSilentSkip = e => {
+  const minute = listeningMinute(e.record);
+  minute.skipped = (minute.skipped ?? 0) + 1;
+  statsDirty = true;
+};
+
 player.addEventListener("error", ev => {
   if (!(ev.detail instanceof RecordingMissing) || !rec.connected) return;
+  scanner.forgetSilence(scanner.current?.entry.path);
   const mark = bookmarks.get(scanner.current?.entry.path);
   if (mark) removeExpired([mark]);
 });
@@ -538,6 +547,12 @@ function tgGroup(r) {
 }
 const SYSTYPE = { p25: "P25", smartnet: "SmartNet", dmr: "DMR", nxdn: "NXDN", edacs: "EDACS", ltr: "LTR", tetra: "TETRA", conventional: "CONV" };
 
+export function displayType(r) {
+  const voice = recordedVoice(r);
+  if (voice?.label.startsWith("P25-")) return voice.label;
+  return SYSTYPE[r.system_type] ?? (r.system_type || voice?.label || "");
+}
+
 // ---------- formatting ----------
 const pad = (n) => String(n).padStart(2, "0");
 const hms = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -585,7 +600,7 @@ let wasPlaying = false;
 let afterglowUntil = 0;
 let afterglowTimer = null;
 function backlightOn() {
-  const playing = !!scanner.current;
+  const playing = !!scanner.current && !scanner.current.pending;
   if (backlightTimeout === "always") {
     wasPlaying = playing;
     return true;
@@ -774,7 +789,7 @@ function draw() {
   if (r) {
     setText("system", systemLabel(r.short_name));
     $("system").classList.remove("app-name");
-    setText("systype", SYSTYPE[r.system_type] ?? "");
+    setText("systype", displayType(r));
     drawGroupTag(r);
     setText("tgname", tgName(r));
     $("tgflag").hidden = !tgFlag(r.short_name, r.talkgroup);
@@ -856,7 +871,7 @@ function drawFlags() {
   if (scanner.current?.from === "replay") f.push(["REPLAY"]);
   if (scanner.current?.from === "search") f.push(["SEARCH"]);
   if (scanner.current?.queued) f.push(["QUEUE"]);
-  if (scanner.current?.alert) f.push(["ALERT", "alert"]);
+  if (scanner.current?.alert && !scanner.current.pending) f.push(["ALERT", "alert"]);
   if (r?.emergency) f.push(["EMERGENCY", "alert"]);
   if (r?.encrypted) f.push(["ENC"]);
   if (r?.patched_talkgroups?.length) f.push(["PATCH"]);
@@ -931,7 +946,7 @@ function syncHistoryRows(body, ids) {
 let followed = { path: null, from: null, run: false };
 function followHistory() {
   const cur = scanner.current;
-  if (!cur || (cur.entry.path === followed.path && cur.from === followed.from)) return;
+  if (!cur || cur.pending || (cur.entry.path === followed.path && cur.from === followed.from)) return;
   // Only a run through the history moves the list: a single call replayed (a double-tap with
   // LIVE FEED off, or REPLAY LAST restarting the last call) leaves it where it is.
   const wasRun = followed.run;
@@ -1036,9 +1051,11 @@ function showListening(r) {
   const since = r ? now - DAY : new Date(now).setHours(0,0,0,0);
   const key = r && tgKey(r.short_name, r.talkgroup);
   const totals = new Map(), systems = new Set();
-  let calls = 0, secs = 0, emerg = 0, longest = 0;
+  let calls = 0, secs = 0, emerg = 0, longest = 0, skipped = 0;
   for (const item of listening) {
     if (item.at < since || (r && item.key !== key)) continue;
+    skipped += item.skipped ?? 0;
+    if (!item.calls && !item.secs) continue;
     calls += item.calls;
     secs += item.secs;
     emerg += item.emerg;
@@ -1053,7 +1070,7 @@ function showListening(r) {
   if (!r) {
     const busiest = [...totals.values()].sort((a,b) => b.calls - a.calls)[0];
     rows.unshift(["Date", ymd(new Date(now))]);
-    rows.push(["Systems", systems.size], ["Talkgroups", totals.size],
+    rows.push(["Silent Calls Skipped", skipped], ["Systems", systems.size], ["Talkgroups", totals.size],
       ["Most heard", busiest?.calls ? busiest.name + " (" + busiest.calls + ")" : "—"]);
   }
   const heading = r ? `<h4 class="dt-head">${esc(tgName(r))}</h4>
@@ -1105,7 +1122,7 @@ let statsCounted = null;
 let statsDirty = false;
 function countStats() {
   const c = scanner.current;
-  if (!c || c.entry.path === statsCounted) return;
+  if (!c || c.pending || c.entry.path === statsCounted) return;
   statsCounted = c.entry.path;
   if (c.from === "replay") return;
   const r = c.entry.record;
@@ -1125,6 +1142,10 @@ function countStats() {
   statsDirty = true;
 }
 function saveStats() {
+  if (scanner.silenceDirty) {
+    pref.set("silentCalls", [...scanner.silentCalls.values()]);
+    scanner.silenceDirty = false;
+  }
   if (!statsDirty) return;
   statsDirty = false;
   pref.set("stats", stats);
@@ -1706,7 +1727,12 @@ const actions = {
   mark: () => toggleBookmark(scanner.display),
   stats: showTalkgroupStats,
   settings: () => openPanel("menuPanel"),
-  live: () => scanner.toggleLiveFeed(),
+  live: () => {
+    const collecting = !scanner.liveFeed && scanner.current?.from === "search";
+    const changed = scanner.toggleLiveFeed();
+    if (collecting) toast("Live Feed on · Search continues");
+    return changed;
+  },
   holdSys: () => scanner.holdSystem(),
   holdTg: () => scanner.holdTalkgroup(),
   replay: () => scanner.replay(),
@@ -2249,7 +2275,10 @@ document.addEventListener("click", (ev) => {
 });
 $("menuBtn").onclick = () => (beep(), openPanel("menuPanel"));
 
-for (const [id, action] of [["settingsSearchBtn", actions.search], ["settingsSelectBtn", actions.select]]) {
+for (const [id, action] of [
+  ["settingsSearchBtn", actions.search], ["settingsSelectBtn", actions.select],
+  ["silentSearchBtn", () => searchFor({ silent: true }) && actions.search()]
+]) {
   $(id).onclick = () => {
     beep();
     action();
@@ -3008,7 +3037,7 @@ function setAlertsOn(v) {
 
 // For the files split out of app.js, which can't assign to its variables.
 function discardPendingSaves() {
-  unitDirDirty = statsDirty = false;
+  scanner.silenceDirty = unitDirDirty = statsDirty = false;
 }
 function setBeeps(v) {
   beeps = v;

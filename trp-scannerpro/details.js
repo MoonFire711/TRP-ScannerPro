@@ -2,18 +2,19 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { recordingFile, recordingMetadata } from "./recording.js?v=1.5.5-19";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.5-19";
+import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.5.6-6";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.6-6";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.5.5-19";
-import { signalDetails } from "./signals.js?v=1.5.5-19";
-import { tgKey } from "./engine.js?v=1.5.5-19";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.5-19";
-import { searchFor } from "./search.js?v=1.5.5-19";
+} from "./app.js?v=1.5.6-6";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.5.6-6";
+import { signalDetails } from "./signals.js?v=1.5.6-6";
+import { tgKey } from "./engine.js?v=1.5.6-6";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.6-6";
+import { searchFor } from "./search.js?v=1.5.6-6";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
@@ -147,6 +148,7 @@ function detailsHtml(e) {
     ${row("Frequency", r.freq ? esc(mhz(r.freq)) : "")}
     ${row("Emergency", yesNo(r.emergency))}
     ${row("Encrypted", yesNo(r.encrypted))}
+    ${(scanner.silentCalls.has(e.path) || scanner.lastSilentScan?.has(e.path)) ? row("Audio", "Digital Silence") : ""}
     ${row("Audio file", '<span id="callFilename">…</span>')}
     ${row("File size", '<span id="callFilesize">…</span>')}
     <h4 class="dt-head">TALKGROUP</h4>
@@ -166,6 +168,7 @@ function detailsHtml(e) {
     ${row("Short name", esc(sys ?? ""))}
     ${row("Site", esc(site))}
     ${row("Type", esc(type))}
+    ${radioFields(r).map(([label,value]) => row(label, esc(value))).join("")}
     <h4 class="dt-head">RECORDING QUALITY</h4>
     ${qualityHtml(r)}
     ${signalDetails(r)}
@@ -195,7 +198,12 @@ function openDetails(e) {
     const b = ev.target.closest("button");
     if (!b) return;
     const r = e.record;
-    if (b.dataset.unit) {
+    if (b.matches("[data-copy-diag]")) {
+      const context = [systemLabel(r.short_name), tgName(r), "TGID " + r.talkgroup,
+        ymd(startOf(r)), hms(startOf(r))].join(" · ");
+      const copied = await copyDiagnostics(b, context);
+      if (b.isConnected) toast(copied ? "Diagnostics copied" : "Use Copy on the selected text");
+    } else if (b.dataset.unit) {
       beep();
       thenSearch({ system: r.short_name, unit: b.dataset.unit });
     } else if (b.dataset.searchTg !== undefined) {
@@ -224,6 +232,7 @@ function openDetails(e) {
       closeSheet();
     }
   });
+  $("sheetBody").closest(".sheet").scrollTop = 0;
   const filename = $("callFilename"), filesize = $("callFilesize");
   const base = e.path?.split("/").pop();
   filename.textContent = base || "—";

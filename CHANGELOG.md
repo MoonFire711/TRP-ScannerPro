@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.6]
+
+- **Skip silent recordings.** On by default for Live Feed, the queue and Search autoplay. You can still play any recording manually.
+- **Find silent calls.** Tap SEARCH next to Skip Silent Recordings in Settings to review recent detections or scan the last 24 hours. Quick Scan checks unusually small files. Full Scan may download substantial audio. Both show progress and let you cancel.
+- **Filter by voice mode** in Search → FILTER → System / Site. Add the optional Voice mode column to History and Search. Call Details shows P25 phase, slots, access codes, analog tones and over-the-air talkgroup IDs when available. Longer TGIDs now get more space.
+- **Inspect a result without playing it.** Hold a Search row and choose CALL DETAILS. Signal diagnostics now compare detected frequencies, durations and tolerances with configured signals and let you copy the report.
+- **Keep Search playing.** When Live Feed is off, tap LIVE FEED once to collect new calls during Search. Tap again to move to the queue or live calls.
+
 ## [1.5.5]
 
 - **Include or exclude talkgroups across systems.** Hold a Search result to search for that talkgroup or exclude it. Exclusions also block patches containing the excluded talkgroup. Play responds on the first tap after closing the dialog.

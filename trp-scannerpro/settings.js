@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.5-19";
+import { drawResults, search } from "./search.js?v=1.5.6-6";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.5-19";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.5-19";
+} from "./layout.js?v=1.5.6-6";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.6-6";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.5-19";
+} from "./app.js?v=1.5.6-6";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -25,6 +25,7 @@ function drawMenu() {
   rangeFill($("speedSlider"));
   $("beepsOpt").checked = !beeps; // "Key Beeps off": ticked means no beeps
   $("alertsOpt").checked = !alertsOn; // the box is "Alert Tones off"
+  $("skipSilentOpt").checked = scanner.skipSilent;
   $("awakeOpt").checked = awake;
   $("backlightOffOpt").checked = backlightOff;
   $("backlightTimeoutOpt").value = backlightTimeout;
@@ -47,7 +48,7 @@ function drawMenu() {
 // One .json file with every setting kept in this browser (the ts.* entries), except the usage
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
-  awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
+  awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
   codesSingle: "boolean", codesSection: "number", codesHidden: "array",
   playPatched: "boolean", maxAge: "number", savedSearches: "array",
@@ -483,6 +484,10 @@ function initMenu() {
     applyKeyStyle(v);
   });
   $("beepsOpt").addEventListener("change", (e) => setBeeps(!e.target.checked));
+  $("skipSilentOpt").addEventListener("change", e => {
+    scanner.skipSilent = e.target.checked;
+    pref.set("skipSilent", scanner.skipSilent);
+  });
   $("awakeOpt").addEventListener("change", (e) => (setAwake(e.target.checked), pref.set("awake", awake), updateWakeLock()));
   $("backlightOffOpt").checked = backlightOff;
   $("backlightTimeoutOpt").disabled = backlightOff;
@@ -562,7 +567,7 @@ function restoreBackup(take, incoming) {
 function initBackup() {
   $("backupBtn").onclick = () => {
     beep();
-    const settings = { bookmarks: [...bookmarks.values()] };
+    const settings = { skipSilent: scanner.skipSilent, bookmarks: [...bookmarks.values()] };
     for (const k of Object.keys(BACKUP_KEYS)) {
       try {
         const raw = localStorage.getItem(`ts.${k}`);

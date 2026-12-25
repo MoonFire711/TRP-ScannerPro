@@ -15,7 +15,10 @@ try {
   await p.evaluate(() => {
     const {scanner,rec} = app;
     window.starts = [];
-    scanner.player.play = (url,at) => starts.push([scanner.current.entry.path,at]);
+    scanner.player.play = (url,at) => {
+      starts.push([scanner.current.entry.path,at]);
+      scanner.player.dispatchEvent(new Event("playing"));
+    };
     scanner.player.stop = () => 1;
     window.arrival = path => scanner.offer({...rec.history[0],path});
   });
@@ -62,6 +65,10 @@ try {
   await p.check("#autoplay");
   await p.tap(row);
   await close();
+  const beforeLive = await p.evaluate(()=>[app.scanner.current.entry.path,app.scanner.search.next,starts.length]);
+  await key("live");
+  await expect("some",false,"search",0);
+  assert.deepEqual(await p.evaluate(()=>[app.scanner.current.entry.path,app.scanner.search.next,starts.length]),beforeLive);
   await key("live");
   await expect("on",false,null,0);
   await open();

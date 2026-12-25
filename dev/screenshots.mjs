@@ -127,6 +127,10 @@ if (process.env.DOC_SHOTS) {
   await p.waitForFunction(()=>!history.state?.panel);
   await p.tap('[data-act="search"]');
   await p.tap("#filterToggle");
+  await p.tap("#locationPick summary");
+  await p.waitForSelector("#locationPick .voice-mode");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/voice-mode.png"});
+  await p.tap("#searchPanel .panel-head h2");
   await p.tap("#tgPick summary");
   await p.tap("#useEnabled");
   await p.tap("#tgPick .only-selected");
@@ -143,6 +147,13 @@ if (process.env.DOC_SHOTS) {
   await p.locator(".download-pick").nth(2).tap();
   await p.waitForFunction(() => document.getElementById("downloadCalls").textContent === "DOWNLOAD (2)");
   await p.screenshot({path:process.env.DOC_SHOTS+"/search-downloads.png"});
+  await p.evaluate(()=>history.replaceState(null, ""));
+  await p.reload();
+  await p.tap("#menuBtn");
+  await p.tap("#silentSearchBtn");
+  await p.tap("#scanDay");
+  await p.waitForSelector(".scan-warning");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/silent-scan.png"});
   await p.evaluate(()=>history.replaceState(null, ""));
   await p.setViewportSize({width:915,height:412});
   await p.reload();

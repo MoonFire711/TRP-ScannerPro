@@ -121,8 +121,14 @@ for (const jump of [false, true]) {
     s.offer(call(1));
     s.offer(call(2));
     assert.equal(s.liveFeed, false);
-    if (jump) s.toggleLiveFeed();
-    else {
+    if (jump) {
+      s.toggleLiveFeed();
+      assert.equal(s.liveFeed,true);
+      assert.equal(s.paused,true);
+      assert.equal(s.current.entry.path,"8");
+      assert.deepEqual(paths(s),["1","2"]);
+      s.toggleLiveFeed();
+    } else {
       s.togglePause();
       end(s);
       assert.equal(s.current.entry.path, "9");
@@ -199,4 +205,35 @@ test("patch switch filters current live, waiting and overflow calls, but leaves 
   s.setPlayPatched(true);
   s.offer(patch(108));
   assert.deepEqual(paths(s),["108"]);
+});
+
+for (const autoplay of [true,false]) {
+  test("main Live Feed key collects first, then jumps in queue order, autoplay " + autoplay, () => {
+    const s = scanner();
+    s.playSearchFrom([call(1),call(2)],0,{autoplay});
+    const current=s.current, run=s.search;
+    s.toggleLiveFeed();
+    assert.equal(s.current,current);
+    assert.equal(s.search,run);
+    assert.equal(s.liveFeed,true);
+    s.offer(call(3));
+    s.offer(call(4));
+    assert.deepEqual(paths(s),["3","4"]);
+    s.toggleLiveFeed();
+    assert.equal(s.search,null);
+    assert.equal(s.current.entry.path,"3");
+    assert.deepEqual(paths(s),["4"]);
+    assert.equal(s.liveFeed,true);
+  });
+}
+
+test("first main Live Feed tap lets Search finish before playing new arrivals", () => {
+  const s=scanner();
+  s.playSearchFrom([call(1),call(2)],0);
+  s.toggleLiveFeed();
+  s.offer(call(3));
+  end(s);
+  assert.equal(s.current.entry.path,"2");
+  end(s);
+  assert.equal(s.current.entry.path,"3");
 });

@@ -1,7 +1,7 @@
 // Format selection and fallback without a recorder or browser codec.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { recordingFile, decodeRecording } from "../trp-scannerpro/recording.js";
+import { recordingFile, decodeRecording, radioFields, recordedVoice } from "../trp-scannerpro/recording.js";
 
 const url = "https://example.test/calls/recording.1.m4a?key=example.m4a";
 const wav = "https://example.test/calls/recording.1.wav?key=example.m4a";
@@ -89,4 +89,38 @@ test("Call Details shares metadata with playback and makes only header requests 
   }
   assert.deepEqual(await recordingMetadata(path+"gone.m4a"), {size:"—"});
   assert.equal(request.mock.callCount(),5);
+});
+
+test("recorded voice mode takes priority and slots alone never identify P25 phase",()=>{
+  const base = {system_type:"p25",tdma_slot:0};
+  assert.equal(recordedVoice({...base,voice_mode:"p25_phase2",phase2_tdma:0}).label,"P25-II");
+  assert.equal(recordedVoice({...base,voice_mode:"p25",phase2_tdma:1}).label,"P25-I");
+  assert.equal(recordedVoice({...base,phase2_tdma:0}).label,"P25-I");
+  assert.equal(recordedVoice({...base,phase2_tdma:1}).label,"P25-II");
+  for (const phase2_tdma of [undefined,null,"",2]) assert.equal(recordedVoice({...base,phase2_tdma}),null);
+  assert.equal(recordedVoice({system_type:"dmr",phase2_tdma:0,tdma_slot:1}).label,"DMR");
+  assert.equal(recordedVoice({system_type:"conventional",voice_mode:"p25"}).label,"P25-I");
+});
+
+test("radio identifiers preserve valid zeros and omit placeholders",()=>{
+  const fields = r => Object.fromEntries(radioFields(r));
+  assert.deepEqual(fields({system_type:"conventional",voice_mode:"dmr",tdma_slot:"0",color_code:0,
+    ran:-1,nac:"",talkgroup_ota:19}),{"Voice mode":"DMR","TDMA slot":"0","Radio slot":"1","Color code":"0","Over-the-air TGID":"19"});
+  assert.deepEqual(fields({system_type:"nxdn",voice_mode:"nxdn96",ran:0,tdma_slot:0}),
+    {"Voice mode":"NXDN 9600",RAN:"0"});
+  assert.deepEqual(fields({system_type:"tetra",tdma_slot:3}),{"Voice mode":"TETRA","TDMA slot":"3","Radio slot":"4"});
+  assert.deepEqual(fields({system_type:"conventional",phase2_tdma:0,tdma_slot:0,ran:-1,color_code:-1,nac:""}),{});
+  assert.deepEqual(fields({system_type:"p25",voice_mode:"p25",tdma_slot:0,nac:"00a"}),
+    {"Voice mode":"Phase I (FDMA)",Vocoder:"IMBE",NAC:"00A"});
+  assert.deepEqual(fields({voice_mode:"dmr",tdma_slot:2,color_code:16,ran:64}),{"Voice mode":"DMR"});
+  assert.deepEqual(fields({voice_mode:"future",system_type:"p25",phase2_tdma:1}),{"Voice mode":"future"});
+});
+
+test("analog tone search distinguishes CTCSS and DCS without inferring modulation from analog",()=>{
+  const r={system_type:"conventional",audio_type:"analog",tone_mode:"search",tone_confidence:0.875};
+  assert.deepEqual(Object.fromEntries(radioFields({...r,tone_detected:"D023N"})),
+    {"Audio type":"analog",DCS:"D023N","Tone coverage":"88%"});
+  assert.deepEqual(Object.fromEntries(radioFields({...r,voice_mode:"fm",tone_detected:"151.4"})),
+    {"Voice mode":"Analog FM","Audio type":"analog",CTCSS:"151.4 Hz","Tone coverage":"88%"});
+  assert.equal(recordedVoice({...r,phase2_tdma:0}),null);
 });

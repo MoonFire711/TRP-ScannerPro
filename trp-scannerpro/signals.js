@@ -1,7 +1,8 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { signalMatches, signalDiagnostics } from "./signal-matches.js?v=1.5.5-19";
+import { diagnosticHtml } from "./signal-diagnostics.js?v=1.5.6-6";
+import { signalMatches } from "./signal-matches.js?v=1.5.6-6";
 import { escapeHtml as esc } from "/api/client.js";
-import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig } from "./app.js?v=1.5.5-19";
+import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, unitLabel } from "./app.js?v=1.5.6-6";
 
 let colors, flashOnly;
 const key = (sys, id) => JSON.stringify([sys, id]);
@@ -32,9 +33,12 @@ export function callSignals(record) {
 export function signalDetails(record) {
   const signals = callSignals(record);
   const diagnostics = $("signalDiagnostics").checked
-    ? '<h4 class="dt-head">SIGNAL DIAGNOSTICS</h4>' + signalDiagnostics(record, systemConfig(record.short_name)?.signals ?? [])
-      .map(line => `<div class="dt-signal">${esc(line)}</div>`).join("")
-    : "";
+    ? diagnosticHtml(record, systemConfig(record.short_name)?.signals ?? [], src => {
+      if (!(src > 0)) return "";
+      const unit = record.srcList?.find(u => u.src === src) ?? {src};
+      const name = unitLabel(record.short_name, unit);
+      return name ? name + " (" + src + ")" : "UID " + src;
+    }) : "";
   if (!signals.length) return diagnostics;
   return '<h4 class="dt-head">SIGNALS</h4>' + signals.map(({name, patterns}) => {
     const matches = patterns.map(p => {
@@ -75,7 +79,7 @@ function playbackStarted() {
 }
 
 export function playbackTint(signals, talkgroupColor) {
-  const current = scanner.current;
+  const current = scanner.current?.pending ? null : scanner.current;
   const flash = !!current && current === flashing && flashOnly;
   // A short recording can finish before the initial flicker hands off to the talkgroup.
   if (current) showFlashColor = flash;

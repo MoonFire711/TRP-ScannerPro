@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.5.5-19";
+import { decodeRecording } from "./recording.js?v=1.5.6-6";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -27,6 +27,17 @@ import { decodeRecording } from "./recording.js?v=1.5.5-19";
 
 const KEEP_HZ = 20;
 const KEEP_LEVEL = 0.002; // peak: about -54 dBFS, -57 dBFS RMS (Chrome's line is -72)
+
+// Inspect decoded samples before volume, speed changes or any alert. No threshold:
+// even a single nonzero sample in the last channel must preserve the recording.
+export function digitallySilent(buf) {
+  if (!buf.length || !buf.numberOfChannels) return false;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const data = buf.getChannelData(c);
+    for (let i = 0; i < data.length; i++) if (data[i] !== 0) return false;
+  }
+  return true;
+}
 
 export class StreamPlayer extends EventTarget {
   constructor(element, anchorSrc) {
@@ -245,10 +256,10 @@ export class StreamPlayer extends EventTarget {
   }
 
   /**
-   * Fetch, decode and play `url` from `at` seconds. Fires "ended" or "error". `lead`: an alert
+   * Fetch, decode and play `url` from `at` seconds. Fires "ended", "silent" or "error". `lead`: an alert
    * tone (AudioBuffer) played first, at the same volume; the call starts as it ends.
    */
-  async play(url, at = 0, lead = null) {
+  async play(url, at = 0, lead = null, skipSilent = false) {
     if (this.asleep) this.wake(); // before any wait, so it's still inside the tap that asked
     this.stop({ keepAudio: this.audio?.url === url });
     const token = ++this.token;
@@ -265,6 +276,13 @@ export class StreamPlayer extends EventTarget {
       }
       const buf = await this.audio.ready;
       if (token !== this.token) return;
+      // Search also indexes manual plays and calls heard with skipping off.
+      this.audio.silent ??= digitallySilent(buf);
+      if (skipSilent && this.audio.silent) {
+        this._releaseAudio();
+        this.dispatchEvent(new Event("silent"));
+        return;
+      }
       this.resume();
       this.buf = buf;
       this.duration = buf.duration;
@@ -278,7 +296,7 @@ export class StreamPlayer extends EventTarget {
         delay = lead.duration;
       }
       this._start(token, at, delay);
-      this.dispatchEvent(new Event("playing"));
+      this.dispatchEvent(Object.assign(new Event("playing"), { silent: this.audio.silent }));
     } catch (err) {
       if (token !== this.token) return;
       this.playing = false;
