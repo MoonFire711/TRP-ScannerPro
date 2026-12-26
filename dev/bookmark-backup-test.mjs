@@ -36,12 +36,12 @@ try {
   };
   await p.evaluate(() => {
     const record = app.rec.history[0].record;
-    for (const path of ["metro/one","metro/two","metro/gone"]) app.toggleBookmark({path,record});
+    for (const path of ["metro/one","metro/two","metro/gone","Dispatch #1-call_27"]) app.toggleBookmark({path,record});
     localStorage.setItem("ts.vol","8");
   });
   await p.click("#menuBtn");
   const file = await save();
-  assert.equal(file.settings.bookmarks.length,3);
+  assert.equal(file.settings.bookmarks.length,4);
   assert.deepEqual(Object.keys(file.settings.bookmarks[0]).sort(),["path","record"]);
   assert(!("bookmarksChecked" in file.settings));
   await p.evaluate(() => {
@@ -50,21 +50,25 @@ try {
     for (const path of ["metro/two","metro/three"]) app.toggleBookmark({path,record});
     localStorage.setItem("ts.bookmarksChecked",Date.now());
   });
-  file.settings.bookmarks.push(file.settings.bookmarks[0],{path:"../invalid",record:file.settings.bookmarks[0].record},null);
+  const invalid = ["", ".", "..", "../invalid", "/absolute", "a//b", "a/../b", "a?query", "a\\b", "https://other"];
+  file.settings.bookmarks.push(file.settings.bookmarks[0],null,
+    ...invalid.map(path=>({path,record:file.settings.bookmarks[0].record})));
   cancel = true;
   await restore(file);
-  assert.match(message,/3 bookmarks/);
+  assert.match(message,/4 bookmarks/);
   assert.deepEqual(await paths(),["metro/two","metro/three"]);
   cancel = false;
   await restore(file);
   await p.waitForFunction(() => !app.bookmarks.has("metro/gone") && localStorage.getItem("ts.bookmarksChecked"));
-  assert.deepEqual(await paths(),["metro/two","metro/three","metro/one"]);
+  assert.deepEqual(await paths(),["metro/two","metro/three","metro/one","Dispatch #1-call_27"]);
   assert.equal(await p.evaluate(() => app.bookmarks.get("metro/two").record.talkgroup_tag),"Local");
+  const url = await p.evaluate(()=>app.recordingUrl(app.bookmarks.get("Dispatch #1-call_27")));
+  assert.ok(url.endsWith("/calls/Dispatch%20%231-call_27.m4a"));
   assert(requests.length && requests.every(method => method === "HEAD"));
   console.log("PASS backup, confirmation, cancel, merge, duplicates, invalid entries and expiry without audio");
   delete file.settings.bookmarks;
   await restore(file);
-  assert.deepEqual(await paths(),["metro/two","metro/three","metro/one"]);
+  assert.deepEqual(await paths(),["metro/two","metro/three","metro/one","Dispatch #1-call_27"]);
   console.log("PASS older backup preserves bookmarks");
   await p.evaluate(() => {
     const record = {...app.rec.history[0].record, talkgroup_description:"x".repeat(2100000)};
@@ -91,7 +95,7 @@ try {
   await p.evaluate(() => window.restoreStorage());
   console.log("PASS storage failure preserves previous settings and bookmarks");
   await restore(large);
-  assert.equal((await paths()).length,4);
+  assert.equal((await paths()).length,5);
   assert.deepEqual(errors,[]);
   console.log("PASS restore above 2 MB");
 } finally {

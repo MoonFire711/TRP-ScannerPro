@@ -127,6 +127,15 @@ Run the mock with `EVERY=9999999` and a fresh browser profile per check.
 - `search-enabled-test.mjs` checks both snapshot shortcuts with Scan Lists, no matches and large selections. `tg-sort-test.mjs` checks sorting, editing and backup restoration. `tg-filter-test.mjs` checks both bordered sections.
 - `display-names-test.mjs` covers Group · Tag. Run `node --test dev/recording-test.mjs` for file metadata and format fallback. For `details-test.mjs`, restart the mock with `CYCLE=1 EVERY=2300`.
 
+### Checks for 1.5.7
+
+Use the same mock setup below. Run `node --test dev/search-playback-engine-test.mjs dev/signal-matches-test.mjs` for replay eligibility and tone matching.
+
+- `signal-search-test.mjs`, `signals-test.mjs` and `combined-filters-test.mjs` cover color swatches, scoped signal matches and Back navigation. `saved-searches-test.mjs` includes the rolling 30-day range.
+- `bookmark-backup-test.mjs` covers custom paths. `search-download-test.mjs` checks the action row. `guide-test.mjs` checks guide navigation.
+- `app-fullscreen-test.mjs` simulates Android system bars after leaving Search, Settings and Select TG. Confirm actual gesture behavior on a phone.
+- Keep [the searchable guide](../docs/Users-Guide.md) in sync with the guide in `index.html`. Set `DOC_SHOTS=./docs` for the additional documentation captures.
+
 ### Checks for 1.5.6
 
 Run the local checks from the repository root.

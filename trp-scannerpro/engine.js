@@ -135,7 +135,9 @@ export class Scanner {
     const r = e.record;
     if (r.encrypted && !r.decrypted) return false;
     const k = entryKey(e);
-    if (!this.isEnabled(k) || this.avoided.has(k)) return false;
+    // History may include calls heard through Search outside the live selection.
+    if (live && !this.isEnabled(k)) return false;
+    if (this.avoided.has(k)) return false;
     if (this.holdSys && r.short_name !== this.holdSys) return false;
     if (this.holdTg && k !== this.holdTg) return false;
     return true;
@@ -630,7 +632,7 @@ export class Scanner {
       }
       this._replayIdx = next;
       const e = this.played[next];
-      if (!this.allowed(e, false)) continue; // avoided, turned off or outside a hold since
+      if (!this.allowed(e, false)) continue; // avoided, encrypted or outside a hold
       this._start(e, "replay");
       return;
     }

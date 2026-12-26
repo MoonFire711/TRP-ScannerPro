@@ -47,6 +47,9 @@ try {
     buttons.map(b => [b.offsetLeft, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]));
   await mode.check();
   const original = await outerKeys();
+  assert.deepEqual(await p.locator(".search-buttons > *").evaluateAll(nodes => nodes.map(n => n.id)),
+    ["searchReset", "recordingActions", "saveFilters"]);
+  assert.ok(original[0][0] < original[1][0]);
   assert(await save.isHidden());
   await pick.first().tap();
   assert.equal(await pick.first().textContent(),"✓");

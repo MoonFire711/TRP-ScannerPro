@@ -45,6 +45,72 @@ is("app: note under Fullscreen shown", await p.isVisible("#fullscreenNote"), tru
 await p.tap("#fullscreenOptRow"); await p.waitForTimeout(300); // off
 await p.tap("#fullscreenOptRow"); await p.waitForTimeout(400); // on again
 is("app: turning Fullscreen on asks for no fullscreen", (await st(p)).fs, 0);
+// Simulate Android showing the bars around Back, then a lasting resize and rotation.
+const height = () => p.locator("#app").evaluate(el => el.offsetHeight);
+const resize = async (width, height) => {
+  await p.setViewportSize({width,height});
+  await p.waitForTimeout(100);
+};
+await p.evaluate(() => {
+  // Playwright normally resizes screen and viewport together. Only the
+  // viewport changes when Android displays its bars.
+  Object.defineProperty(screen, "height", {configurable:true, value:915});
+  window.heights = [];
+  window.scannerObserver = new ResizeObserver(([entry]) => heights.push(entry.target.offsetHeight));
+  scannerObserver.observe(document.querySelector("#app"));
+});
+await p.goBack();
+await p.waitForSelector("#menuPanel", {state:"hidden"});
+await p.tap('[data-act="search"]');
+await p.tap("#filterToggle");
+await p.tap("#locationPick summary");
+await resize(412, 839);
+await p.goBack();
+await p.waitForSelector("#locationPick[open]",{state:"detached"});
+is("app: Back leaves Search open", await p.isVisible("#searchForm"), true);
+await p.goBack();
+await p.waitForSelector("#searchPanel",{state:"hidden"});
+const keysVisible = () => p.evaluate(() => {
+  const keys = [...document.querySelectorAll("#app .keys .key")].filter(k => k.offsetHeight);
+  return keys.length >= 12 && keys.every(k => k.getBoundingClientRect().bottom <= visualViewport.height);
+});
+is("app: keys clear Android bars after second Back", await keysVisible(), true);
+is("app: Back keeps scanner height during the system bar flash", await height(), 915);
+await p.waitForTimeout(4300);
+is("app: no delayed shrink while bars remain", await height(), 915);
+await resize(412, 880);
+await resize(412, 915);
+await p.waitForTimeout(550);
+is("app: no intermediate resize as bars disappear", await p.evaluate(() => {
+  scannerObserver.disconnect();
+  return [...new Set(heights)].join(",");
+}), "915");
+is("app: transient height was discarded", await height(), 915);
+const keypadBottom = () => p.locator("#app .keys").evaluate(el => el.getBoundingClientRect().bottom);
+const originalBottom = await keypadBottom();
+for (const [key, panel] of [["#menuBtn", "#menuPanel"], ['[data-act="select"]', "#selectPanel"]]) {
+  await p.tap(key);
+  await p.waitForSelector(panel);
+  await resize(412, 839);
+  await p.goBack();
+  await p.waitForSelector(panel, {state:"hidden"});
+  is("app: keys clear Android bars after leaving " + panel, await keysVisible(), true);
+  await resize(412, 915);
+  is("app: keys return to original position after leaving " + panel, await keypadBottom(), originalBottom);
+}
+await resize(412, 600);
+is("app: smaller split window refits immediately", await height(), 600);
+await resize(412, 915);
+await p.evaluate(() => { delete screen.height; });
+await resize(412, 839);
+is("app: lasting resize accepted", await height(), 839);
+await resize(412, 790);
+await resize(915, 412);
+is("app: rotation takes effect immediately", await height(), 412);
+await p.evaluate(() => { Object.defineProperty(screen, "height", {configurable:true,value:412}); });
+await resize(915,336);
+is("app: landscape keys clear Android bars", await keysVisible(), true);
+is("app: Back requested no browser fullscreen", (await st(p)).fs, 0);
 is("app: no page errors", p.errs.join("; "), "");
 await p.context().close();
 

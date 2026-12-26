@@ -114,6 +114,31 @@ try {
       await p.waitForFunction(id=>!document.querySelector(id+" .only-selected input").checked,box);
       await p.click("#searchReset");
     }
+    if (mobile) {
+      const pickers = ["locationPick","tagPick","tgPick"];
+      await p.tap("#tgPick summary");
+      await p.tap("#searchPanel h2");
+      await p.goBack();
+      await p.waitForSelector("#searchPanel",{state:"hidden"});
+      await p.tap('[data-act="search"]');
+      await p.tap("#filterToggle");
+      for (const id of pickers) {
+        await p.tap("#"+id+" summary");
+        await p.waitForSelector("#"+id+"[open]");
+        assert.equal(await p.isVisible("#searchPanel.tg-expanded"),false);
+        await p.goBack();
+        await p.waitForSelector("#"+id+"[open]",{state:"detached"});
+        assert.ok(await p.isVisible("#searchForm"));
+      }
+      await p.tap("#tagPick summary");
+      await p.tap("#tagPick .multi-find");
+      await p.waitForSelector("#searchPanel.tg-expanded");
+      await p.goBack();
+      await p.waitForSelector("#tagPick[open]",{state:"detached"});
+      assert.ok(await p.isVisible("#searchForm"));
+      await p.goBack();
+      await p.waitForSelector("#searchPanel",{state:"hidden"});
+    }
     assert.deepEqual(errors,[]);
     console.log("PASS combined filters",mobile ? "phone" : "desktop");
     await p.close();

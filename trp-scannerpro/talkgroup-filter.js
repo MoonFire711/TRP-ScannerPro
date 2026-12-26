@@ -1,8 +1,8 @@
 // Search choices are independent of the scanner's live selection. System names
 // can contain colons, so only the final colon separates the numeric TGID.
 import { escapeHtml as esc } from "/api/client.js";
-import { voiceModes } from "./recording.js?v=1.5.6-6";
-import { tgKey } from "./engine.js?v=1.5.6-6";
+import { voiceModes } from "./recording.js?v=1.5.7-10";
+import { tgKey } from "./engine.js?v=1.5.7-10";
 
 export function splitTalkgroup(key) {
   const i = key.lastIndexOf(":");
@@ -298,7 +298,7 @@ function picker(box, desktop, title, placeholder, tabs = "") {
       const folded = header?.getAttribute("aria-expanded") === "false";
       let hits = 0;
       for (const row of section.querySelectorAll("label")) {
-        const text = (row.textContent + " " + (section.dataset.find || "")).toLowerCase();
+        const text = (row.textContent + " " + (section.dataset.find || row.closest("[data-find]")?.dataset.find || "")).toLowerCase();
         const hit = (!selected?.checked || row.firstElementChild.checked) && words.every(w => text.includes(w));
         row.hidden = !hit || folded;
         if (hit) hits++;
@@ -433,8 +433,8 @@ export function createLocations(box, desktop, systemLabel, changed) {
 }
 
 export function createCategories(box, desktop, changed) {
-  const {options, filter, clear, select, summary, find} = picker(box, desktop, "GROUPS / TAGS", "Find a group or tag",
-    '<div class="tg-tabs"><button type="button" data-tab="group">GROUPS</button><button type="button" data-tab="tag">TAGS</button></div>');
+  const {options, filter, clear, select, summary, find} = picker(box, desktop, "GROUPS / TAGS / SIGNALS", "Find a group, tag or signal",
+    '<div class="tg-tabs"><button type="button" data-tab="group">GROUPS</button><button type="button" data-tab="tag">TAGS</button><button type="button" data-tab="signal">SIGNALS</button></div>');
   const tabs = box.querySelectorAll("[data-tab]");
   let current = "group";
   function sync() {
@@ -444,19 +444,21 @@ export function createCategories(box, desktop, changed) {
       const section = options.querySelector('[data-kind="'+name+'"]');
       const checked = section.querySelectorAll("input:checked");
       const n = checked.length;
-      if (n) titles.push(n+" "+name+(n===1?"":"s"));
+      if (n) titles.push(name === "signal" && n === 1 ? checked[0].parentElement.textContent.trim() : n+" "+name+(n===1?"":"s"));
       section.hidden = name !== current;
       tab.setAttribute("aria-pressed", name === current);
       tab.textContent = name.toUpperCase()+"S ("+n+")";
       if (name === current) clear.disabled = !n;
     }
-    summary.textContent = titles.join(" · ") || "All groups/tags";
+    summary.textContent = titles.join(" · ") || "All";
     filter();
   }
-  function render(tags, groups) {
+  function render(tags, groups, signals) {
     const previous = new Set([...options.querySelectorAll("input:checked")].map(c=>JSON.stringify([c.name,c.value])));
     options.innerHTML = [["group",groups],["tag",tags]].map(([name,values]) =>
-      `<section data-kind="${name}">${values.map(v=>check(name,v,v)).join("")}</section>`).join("");
+      `<section data-kind="${name}">${values.map(v=>check(name,v,v)).join("")}</section>`).join("") +
+      '<section data-kind="signal">' + signals.map(({label,choices}) =>
+        `<div class="signal-system" data-find="${esc(label)}"><h4>${esc(label)}</h4>${choices.map(c=>check("signal",c.value,c.name)).join("")}</div>`).join("") + '</section>';
     for (const c of options.querySelectorAll("input")) c.checked = previous.has(JSON.stringify([c.name,c.value]));
     sync();
   }
@@ -474,5 +476,13 @@ export function createCategories(box, desktop, changed) {
     sync();
     changed();
   };
-  return {render, reset() { current = "group"; find.value = ""; }};
+  function chooseSignal(value) {
+    const input = [...options.querySelectorAll('[name="signal"]')].find(c => c.value === value);
+    if (!input) return false;
+    current = "signal";
+    input.checked = true;
+    sync();
+    return true;
+  }
+  return {render, chooseSignal, reset() { current = "group"; find.value = ""; }};
 }

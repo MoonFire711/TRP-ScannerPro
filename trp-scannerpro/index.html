@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.5.6-6">
+<link rel="stylesheet" href="style.css?v=1.5.7-10">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -210,9 +210,10 @@
       <option value="">Custom / all dates</option><option value="today">Today</option><option value="yesterday">Yesterday</option>
       <option value="15">Last 15 minutes</option><option value="60">Last hour</option><option value="360">Last 6 hours</option>
       <option value="1440">Last 24 hours</option><option value="10080">Last 7 days</option>
+      <option value="43200">Last 30 days</option>
     </select></label>
     <div class="multi-field">System / Site <details class="multi" id="locationPick"><summary>All systems</summary><div class="multi-list"></div></details></div>
-    <div class="multi-field">Groups / Tags <details class="multi" id="tagPick"><summary>All groups/tags</summary><div class="multi-list"></div></details></div>
+    <div class="multi-field">Groups/Tags/Signals <details class="multi" id="tagPick"><summary>All</summary><div class="multi-list"></div></details></div>
     <div class="multi-field">Talkgroups <details class="multi" id="tgPick"><summary>All talkgroups</summary><div class="multi-list"></div></details></div>
     <label>Unit ID or name <input type="text" name="unit" placeholder="separate with commas" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
     <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
@@ -223,12 +224,12 @@
     <label class="check"><input type="checkbox" name="download"> Download mode</label>
     <label class="check" id="silentFilter" hidden><input type="checkbox" name="silent"> Confirmed silent only</label>
     <div class="search-buttons">
-      <button type="button" id="saveFilters" class="small-key">SAVE SEARCH</button>
+      <button type="button" id="searchReset" class="small-key">RESET</button>
       <div id="recordingActions" hidden>
         <button type="button" id="downloadCalls" class="small-key">DOWNLOAD</button>
         <button type="button" id="shareCalls" class="small-key" hidden>SHARE</button>
       </div>
-      <button type="button" id="searchReset" class="small-key">RESET</button>
+      <button type="button" id="saveFilters" class="small-key">SAVE SEARCH</button>
     </div>
   </form>
   <div class="panel-body">
@@ -312,6 +313,7 @@
     <p class="panel-note">The first signal heard with a color wins. Default leaves the backlight unchanged.</p>
     <label class="signal-option"><input type="checkbox" id="signalDiagnostics"> Show signal diagnostics</label>
     <p class="panel-note">See detected frequencies, timing and tolerance comparisons in Call Details.</p>
+    <p id="signalHint" class="panel-note" hidden>Long press a signal name to search for its recordings.</p>
     <div id="signalList"></div>
   </div>
 </div>
@@ -388,7 +390,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.5.6</h2>
+    <h2>User's Guide v1.5.7</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="panel-body guide">
@@ -410,7 +412,7 @@
       <li>The display shows the system, talkgroup name and description, TGID, unit name and UID, frequency, talk time and recording time. <b>FREQ</b> shortens to <b>F</b> on narrow screens.</li>
       <li>Above the talkgroup name, <b>Group · Tag</b> scrolls if needed. A single name appears without a dot. Identical names appear once.</li>
       <li>Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.</li>
-      <li>The time to the left of <b>Q</b> is the age of the oldest waiting recording, measured from when it finished. Tap <b>Q</b> on the scanner or in Search for the waiting count, estimated playback time at your chosen speed, oldest finish time, time behind and counts by talkgroup. Totals include calls beyond the first 100. The scanner skips recordings that are no longer available and displays a notice.</li>
+      <li>The timer beside <b>Q</b> measures time since the oldest waiting call ended. Tap <b>Q</b> here or in Search for the count, estimated playback time at your speed, oldest finish, delay and totals by talkgroup, including calls beyond the first 100. ScannerPro skips unavailable calls and shows a notice.</li>
       <li><b>CATCH UP</b> ends replay or Search playback and resumes the queue at your selected speed.</li>
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
       <li><b>CLEAR QUEUE</b> drops waiting calls and leaves the current recording alone.</li>
@@ -418,12 +420,12 @@
       <li>Dotted lines mark shortcuts. Tap <b>Q</b> for the live queue, <b>S</b> for Search playback, the meter for Recording Quality, or a talkgroup or unit name to edit it.</li>
       <li>Under <b>Radio source</b>, look for the receiver that recorded the call. ScannerPro uses the current name or label for the saved receiver ID. <b>Unknown</b> means the ID or name is unavailable. <b>Bad frames</b> counts damaged voice frames. It cannot tell you how much speech was missing.</li>
       <li><b>Tap the talkgroup name</b> to edit its name, alert tone, flag and backlight. Holding a talkgroup in SELECT TG opens the same editor.</li>
-      <li>Under the talkgroup name, a smaller line shows the talkgroup's <b>description</b> from the recorder's talkgroups file (empty when it has none). The description wraps at word boundaries. If it needs more than two lines, the second line ends with ... before TGID. Hold the display to read the full description under Talkgroup in Call Details.</li>
+      <li>Up to two lines below the talkgroup name show the recorder’s <b>description</b>, if available. Hold the display for the full text in Call Details.</li>
       <li><b>Tap the bold unit name</b> to edit that radio’s name, alert tone and flag. An unnamed radio shows as <b>Unit</b> followed by its ID. You can also manage radios in Settings &gt; UNIT NAMES/FLAGS.</li>
       <li><b>Hold the display</b> for about half a second to open <b>Call Details</b> for the recording on screen. You can hold either name, too. Holding a history row opens the same details for that recording. A quick tap on the tower opens just Recording Quality.</li>
-      <li>The status labels along the bottom include KEYS LOCKED (hold PAUSE to unlock), LIVE, PAUSED, HOLD SYS, HOLD TG, AVOID (how many), REPLAY (playing from the history), SEARCH (playing search results), QUEUE (playing a call that waited in the queue), ALERT (an alert tone played before this call), EMERGENCY, ENC (encrypted) and PATCH (the call was on a patch).</li>
+      <li>The bottom line shows playback status, holds and the AVOID count. REPLAY means History, QUEUE means a waiting call and ALERT means an alert tone played. Watch for EMERGENCY, ENC (encrypted) and PATCH. Hold PAUSE to clear KEYS LOCKED.</li>
       <li>By default, the display stays lit during playback and for three seconds after the last call. Adjust <b>Backlight timeout</b> in Settings.</li>
-      <li><b>Patches:</b> a patched call is recorded on the patch's own talkgroup (its supergroup), which often isn't in the recorder's talkgroup list. When it has no name, the display, history and Search name it after the talkgroups patched into it, such as <b>Patch: Fire Dispatch + EMS Tac</b> (your names for them first; one without a name shows by number), and the TGID is the supergroup's.</li>
+      <li><b>Patches</b> use the supergroup’s TGID. For an unnamed supergroup, the display, History and Search show its members, such as <b>Patch: Fire Dispatch + EMS Tac</b>. Your names take priority. Unnamed members appear by number.</li>
       <li><b>Flags:</b> a talkgroup or radio you've flagged shows a small flag on a pole right before its name: on the display in the display's own ink, and in the history and Search in the color you picked (orange, green, blue, cyan, red, purple, yellow or white), so flagged calls stand out.</li>
     </ul>
     <p>If the recorder stops answering, the scanner waits between retries, up to 30 seconds. It tries again when the connection returns.</p>
@@ -431,7 +433,6 @@
     <h3 id="g-landscape">Full-screen landscape</h3>
     <ul>
       <li><b>Double-tap the clock or a blank area</b> of the main display in portrait or landscape. The display fills the screen in landscape, hiding the keypad and History. Playback continues.</li>
-      <li><b>Tap the clock or a blank area once</b> to light the display for seven seconds. This works in every layout, even with <b>Screen backlight off</b> checked, and leaves your settings unchanged.</li>
       <li>Tap the signal meter, talkgroup name, unit name, <b>Q</b> or <b>S</b> to use its usual shortcut. Hold the display for <b>Call Details</b>. Close the popup to return to the expanded display.</li>
       <li><b>Double-tap the clock or a blank area again</b> or use the Back button or back gesture to return to the previous layout. If a popup is open, Back closes it first. Your <b>ROTATE</b> setting stays the same.</li>
       <li>In standard landscape, the icon, app name and version sit above the keypad beside the recorder light and Settings. This leaves more room for History below the display.</li>
@@ -439,21 +440,21 @@
 
     <h3 id="g-history">History</h3>
     <ul>
-      <li>History lists the last 100 calls you heard, newest first. In <b>Settings → HISTORY COLUMNS</b>, tap ☆ to give a text field more space or tick <b>Signal</b> to show signals. On phones and tablets, untick a field first if all five slots are full.</li>
+      <li>History shows the last 100 calls heard, newest first. In <b>Settings → HISTORY COLUMNS</b>, star a text column for more space or enable <b>Signal</b>. On phones and tablets, free a slot first if all five are in use.</li>
       <li>Colored outlines show each talkgroup’s or signal’s assigned backlight color.</li>
-      <li><b>Double-tap</b> a line to play from that call on through the newer ones, then the queue, then live. With LIVE FEED off, a double-tap plays just that call.</li>
+      <li><b>Double-tap</b> a row to play that call. With Live Feed on, playback continues through newer History entries, the queue and live calls. With Live Feed off, only the selected call plays. History includes talkgroups switched off in <b>SELECT TG</b>, including calls heard in Search. Holds and AVOID still apply.</li>
       <li>Hold a row to open <b>Call Details</b>. Check timing, frequency, patches, talkgroup settings, radio IDs and when each radio keyed up. Below the system details, look for recording quality, radio source and any signals.</li>
       <li>At the bottom of <b>CALL</b>, <b>Audio file</b> shows the recorder’s filename with the extension when known. <b>File size</b> shows KB or MB, or a dash if unavailable.</li>
       <li>Under <b>SYSTEM</b>, check the voice mode, audio type and available radio details. These can include P25 NAC, DMR color code, NXDN RAN, analog CTCSS or DCS and the over-the-air TGID on conventional channels. Recorder TDMA slots start at 0. DMR and TETRA radio slots start at 1. Analog calls have no clean voice percentage.</li>
       <li>Tap a radio to find its calls, or choose <b>SEARCH THIS TALKGROUP</b>. <b>DOWNLOAD</b> saves the recording. On supported devices, <b>SHARE</b> opens the share menu with the audio attached. Tap <b>CLOSE</b>, Back or outside the box to dismiss it.</li>
-      <li>While the history plays back, SKIP NEXT goes to the next newer call (hold it to go 5 newer), AVOID leaves out that talkgroup's other calls, and the list glides to keep the call playing in the middle.</li>
-      <li>Going back with REPLAY LAST leaves LIVE FEED as it is: with it off, calls queue only while paused. Tapping LIVE FEED during the playback leaves the history and plays the queue, then live (turning LIVE FEED on if it was off). A second tap turns LIVE FEED off, which empties the queue. The history stays on the screen until the app is reopened.</li>
+      <li><b>SKIP NEXT</b> advances one entry. Hold it to advance five. <b>AVOID</b> skips further calls from that talkgroup. History keeps the playing row centered.</li>
+      <li><b>REPLAY LAST</b> leaves Live Feed unchanged. During replay, tap <b>LIVE FEED</b> to catch up through the queue. Tap again to turn it off and empty the queue. Reopening the app clears History.</li>
     </ul>
     <h3 id="g-bookmarks">Bookmarks</h3>
     <ul>
       <li>Tap <b>MARK</b> in Call Details or use the optional <b>MARK</b> key. Tap <b>UNMARK</b> to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Hold elsewhere on the row for Call Details or talkgroup filters.</li>
       <li>A bookmark appears beside the recording time. Marked Search rows have green outlines and green action buttons. History uses a green outline unless the Bookmark column is on.</li>
-      <li>Hold <b>MARK</b> or choose <b>Search → FILTER → Bookmarks only</b> to play marked calls. Bookmarks store call details on this device. The audio stays on the recorder. ScannerPro checks daily when connected and removes confirmed missing recordings.</li>
+      <li>Hold <b>MARK</b> or select <b>Search → FILTER → Bookmarks only</b>. Bookmarks store details on this device. Audio stays on the recorder. Daily checks remove confirmed missing recordings when connected. Backups support custom recorder filenames, including names containing #. Renaming or moving a file can break an existing bookmark.</li>
     </ul>
 
     <h3 id="g-keys">Keys</h3>
@@ -462,11 +463,11 @@
       <dt>LIVE FEED</dt><dd>Tap to toggle Live Feed. Turning it off clears the queue. During Search playback, tap once if Live Feed is off to start collecting calls. Tap while Live Feed is on to leave Search for the queue or live audio. During history replay, tap to catch up immediately.<br>Hold for Codes, or Blotter if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> toggle automatic lighting unless <b>DAY/NIGHT</b> is on the keypad.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> toggle Night mode unless <b>DAY/NIGHT</b> is on the keypad.</dd>
-      <dt>PAUSE</dt><dd><b>Tap:</b> pause or resume the current call, including Search and history. New calls queue while paused, even with LIVE FEED off. Resuming with calls waiting turns LIVE FEED on. If the queue is empty, resuming leaves LIVE FEED unchanged.<br><b>Hold:</b> lock the keys, so a pocket or a stray finger can't change anything. All keys still move when pressed but do nothing, tapped or held, and give a low error beep (it follows the volume, and Key beeps off silences it). The display shows <b>KEYS LOCKED</b> and PAUSE reads <b>Unlock Keys</b>. Hold PAUSE again to unlock. Settings, double-tapping the history and the phone's own media controls still work, and the lock is kept if the app is closed and opened again.</dd>
+      <dt>PAUSE</dt><dd>Tap to pause or resume any playback. Calls queue while paused, even with Live Feed off. Resuming with calls waiting turns Live Feed on. Hold <b>PAUSE</b> to lock or unlock the keys. Locked keys give a low beep unless muted. The lock survives reopening. Settings, History double-taps and phone media controls still work.</dd>
       <dt>AVOID</dt><dd><b>Tap:</b> skip the talkgroup on screen until the app is closed. Tap again to allow it if the same talkgroup is still on screen.  Multiple talkgroups can be avoided at a time.<br><b>Hold:</b> clear Avoid from every talkgroup.</dd>
       <dt>SELECT TG</dt><dd><b>Tap:</b> open Select Talkgroups screen to choose which talkgroups play. Choices are remembered.<br><b>Hold:</b> turn every talkgroup back on without opening the Select Talkgroup screen. This also leaves a loaded scan list.</dd>
-      <dt>REPLAY LAST</dt><dd><b>Tap:</b> replay the most recent call from the start: the call playing now, or the last call heard if nothing is playing. Tap again within about 1.5 seconds to step one call further back each time. LIVE FEED is left as it is: when it's off, playback stops after the newest call.<br><b>Hold:</b> go 10 calls back (10 more for each hold, stopping at the oldest). If playback history list is shorter than 10, it goes to the last call on the list. After going back, playback carries on through the history to the newest call.</dd>
-      <dt>SKIP NEXT</dt><dd><b>Tap:</b> end the call playing and go to the next one.<br><b>Hold:</b> while the history plays back, go 5 calls forward toward the newest (5 more for each hold). While search results play, go 5 results further on. If fewer than 5 are left, it goes to the newest call or the last result. Playback then carries on from there. With live or queued calls, a hold skips one call, like a tap.</dd>
+      <dt>REPLAY LAST</dt><dd>Tap to restart the current or last call. Tap again within 1.5 seconds to step back one more call. Each hold goes back ten calls or to the oldest available. Playback continues toward the newest call without changing Live Feed.</dd>
+      <dt>SKIP NEXT</dt><dd>Tap to advance one call. Hold to advance five in History or Search, stopping at the last available entry. For live or queued calls, a hold advances one.</dd>
       <dt>VOL +</dt><dd><b>Tap</b> to raise the volume one step. <b>Hold</b> to keep raising it up to 15 (<b>Vol Max</b>). The app starts at 15. Key beeps follow the volume.</dd>
       <dt>ROTATE</dt><dd><b>Tap:</b> lock the screen to PORTRAIT or LANDSCAPE, or AUTO (follows the phone) when browser fullscreen is off and the app is running in a tab. On iPhone, use Control Center.<br><b>Hold:</b> open Blotter, or <a href="#g-codes">Codes</a> if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
       <dt>SEARCH</dt><dd><b>Tap:</b> open Search Recordings to find and play recorded calls.</dd>
@@ -536,7 +537,7 @@
       <li>Groups appear when the recorder’s talkgroups.csv includes group names.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
       <li>Tap a talkgroup to turn it on or off. If one is missing, check for a negative priority in the recorder’s talkgroups.csv.</li>
-      <li>To change a talkgroup’s color, tap its name on the display or hold it in <b>SELECT TG</b>. Check the description under the name, choose one of eight <b>BACKLIGHT</b> colors and tap <b>SAVE</b>. A matching outline around the on/off button marks that choice in Select Talkgroups. Choose <b>Default</b> and save to remove just the color. The flag and alert tone are independent.</li>
+      <li>Tap the displayed talkgroup name or hold it in <b>SELECT TG</b>. Choose a <b>BACKLIGHT</b> color and tap <b>SAVE</b>. Its toggle gains a matching outline. Save <b>Default</b> to remove the color without changing the flag or tone.</li>
       <li><b>Hold a talkgroup</b> to edit its local name, alert tone, flag and backlight. Leave the name blank to use the recorder’s name. Choose Chirp, Double chirp or Warble to preview an alert. A bell marks the tone, which plays before calls you hear.</li>
       <li>Tap <b>SAVE</b> to keep your choices. <b>CLEAR</b> removes all four. <b>CANCEL</b>, Back or a tap outside discards unsaved changes.</li>
     </ul>
@@ -544,15 +545,16 @@
     <h3 id="g-signals">Signals and backlights</h3>
     <ul>
       <li>A bell beside the TGID shows up to two signal names. <b>+2</b> means two more are listed. Hold the display or a history row and scroll to <b>Signals</b> at the bottom of Call Details to see the full list, including times and tone frequencies when available. The bell is for display only.</li>
-      <li>Configure signals for each system in Trunk Recorder Pro. In ScannerPro, open <b>Settings → SIGNALS</b> below <b>UNIT NAMES/FLAGS</b>. Pick a color beside a signal to save it on this device. Choose <b>Default</b> to remove that override.</li>
-      <li>In History and Search, a colored outline around a talkgroup or signal name matches its own <b>Backlight</b> setting. Each signal keeps its own outline, even when another color lights the display. Choose <b>Default</b> to remove an outline. Flags are independent.</li>
+      <li>Configure signals in Trunk Recorder Pro. Open <b>Settings → SIGNALS</b> and tap the color dropdown beside a name. Choose a swatch to save the color locally or <b>Default</b> to clear it.</li>
+      <li>Hold a signal name to start a fresh Search for that signal on its system. This replaces the current filters. Identical names on other systems stay separate.</li>
+      <li>History and Search outline each signal and talkgroup in its own color, regardless of which lights the display. Flags are independent.</li>
       <li><b>Backlight priority</b> starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. <b>Screen backlight off</b> keeps the display dim until you tap it.</li>
       <li>The playing row in History follows the custom display color. When a signal flickers, the row stays steady. If the display switches to a talkgroup color, the row follows.</li>
       <li>After a call ends, the display keeps its last custom color as it dims. Tap the clock to relight it in that color. The next recording sets its own color using the same priority.</li>
       <li>To skip custom colors and signal flicker, check <b>Settings → Disable Custom Backlights</b> just below <b>Screen backlight off</b>. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.</li>
-      <li>For a brief alert, check <b>Flicker signal color for 3 seconds</b>. The backlight pulses four times per second at the start of playback, then fades to the talkgroup or normal color. Leave it unchecked for a steady signal color throughout the call.</li>
-      <li>Older calls can show newly configured signals when the recorder saved matching tone patterns. ScannerPro keeps recorded signal IDs and checks saved patterns against the current definitions for that system. It does not rescan audio or change the recording.</li>
-      <li>Turn on <b>Settings → SIGNALS → Show signal diagnostics</b> (off by default). Open <b>Call Details</b> and scroll to <b>Signals</b>. Compare detected and configured frequencies, durations and allowed differences. Expand individual tones when available. Without a saved pattern, ScannerPro cannot check current signal rules against that call.</li>
+      <li><b>Flicker signal color for 3 seconds</b> pulses four times per second, then fades to the talkgroup or normal color. Leave it off for a steady signal color.</li>
+      <li>Older calls can match new rules if TRP saved tone patterns. ScannerPro checks those patterns alongside recorded signal IDs. It does not analyze the audio for tones.</li>
+      <li>Enable <b>Settings → SIGNALS → Show signal diagnostics</b> (off by default). In <b>Call Details → Signals</b>, compare frequencies, durations and tolerances. Expand tones for details. Current rules require saved patterns.</li>
       <li>Check how much extra tolerance a missed tone would need and watch for overlap with other signals. <b>COPY DIAGNOSTICS</b> includes the system, talkgroup, TGID and time. Review the text before sharing.</li>
     </ul>
     <h3 id="g-search">Search</h3>
@@ -561,7 +563,7 @@
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them.</li>
       <li><b>SAVED</b> lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.</li>
       <li>Tap <b>FILTER</b> to show or hide filters. The yellow number counts active filters. Hold <b>FILTER</b> to reset them even when hidden.</li>
-      <li>Active filter values appear green. Checkboxes show their own state. With filters open, playback controls and progress move below <b>SAVE SEARCH</b> and <b>RESET</b>.</li>
+      <li>Active filter values turn green. Checkboxes show their own state. Expand filters to move playback controls and progress below <b>RESET</b> on the left and <b>SAVE SEARCH</b> on the right.</li>
       <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Use ▲▼ to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 22 fields.</li>
       <li>Enable <b>Voice mode</b> in History or Search columns to see how each call was transmitted. It is off by default and can appear alongside <b>System type</b>.</li>
       <li><b>Quality</b> shows the percentage of clean voice frames. <b>Bad Frames</b> (Err) counts damaged frames. <b>Audio Size</b> shows the file size when available. <b>Emergency</b> (Emerg) replaces Status and shows a red beacon for emergency calls. <b>Bookmark</b> (Mark) identifies saved calls. These fields are also available in History.</li>
@@ -578,16 +580,17 @@
     </ul>
     <p><b>Filters</b></p>
     <ul>
-      <li>Choose <b>Time range</b> below <b>From</b> and <b>To</b>. Presets fill both fields in gray using local time. <b>Today</b> starts at midnight. <b>Yesterday</b> runs from the previous midnight to today’s midnight. The other presets cover the last 15 minutes, 1, 6 or 24 hours, or 7 days.</li>
+      <li><b>Time range</b> fills <b>From</b> and <b>To</b> in gray using local time. <b>Today</b> starts at midnight. <b>Yesterday</b> covers the previous calendar day. Rolling ranges cover 15 minutes, 1, 6 or 24 hours, 7 days or <b>Last 30 days</b>.</li>
       <li>Choose <b>Custom / all dates</b> to clear and edit <b>From</b> and <b>To</b>. Leave both blank for all dates. Saved presets recalculate when you run them.</li>
       <li>If you move <b>From</b> past an existing <b>To</b>, ScannerPro sets To to the following day at the same local time.</li>
-      <li><b>System / Site</b> lists the recorder’s configured systems. Choose whole systems or individual sites across systems. <b>All sites</b> includes calls with no site name. <b>All systems</b> clears the restriction. A lone system is selected automatically. Site names can include older names found on loaded calls.</li>
-      <li>Tap the field under <b>System / Site</b>. Below the find box, open <b>Voice mode</b> next to <b>CLEAR</b>. Choose P25 Phase I or II, DMR, NXDN48, NXDN96, ProVoice, FM, AM or TETRA. Choose <b>All voice modes</b> to include unidentified calls. The filter uses the recorded voice, so a Phase II system can return Phase I calls.</li>
-      <li><b>Groups / Tags</b> opens on Groups. Choose either tab to find names. A call can match any selected group or tag. Other filters narrow the results.</li>
+      <li>In <b>System / Site</b>, choose systems or individual sites. <b>All sites</b> includes unnamed sites. <b>All systems</b> removes the restriction. A lone system is selected automatically. Loaded calls can supply older site names.</li>
+      <li>Open <b>System / Site → Voice mode</b> beside <b>CLEAR</b> to filter by the recorded voice. A Phase II system can carry Phase I calls. <b>All voice modes</b> includes unidentified calls.</li>
+      <li>In <b>Groups/Tags/Signals</b>, calls can match any selected group or tag. Open <b>SIGNALS</b> to find names grouped by system. Select one or more signals to require a match to at least one of them in addition to your other filters. <b>CLEAR</b> removes choices on the current tab.</li>
       <li>In <b>Talkgroups</b>, choose <b>INCLUDE</b> or <b>EXCLUDE</b>. Find a talkgroup by system, name, TGID or description. No system selection is required. The same TGID on another system remains independent.</li>
       <li>Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. An excluded talkgroup blocks the entire call, even as a patch member and even when <b>Include patched calls</b> is off.</li>
-      <li>In either picker, type to narrow the list. <b>SELECT ALL</b> adds matching choices. <b>CLEAR</b> clears the active tab, including hidden matches in the selected systems. <b>Show selected only</b> hides unchecked items until you uncheck it or close the picker. On phones, typing expands the picker. Tap <b>DONE</b> or use Back to return.</li>
-      <li>With the find box empty, tap <b>INCLUDE → USE ENABLED</b> to copy your listening selection. Like <b>SEARCH ENABLED</b>, this replaces both talkgroup tabs, respects System / Site and keeps other filters. If none are enabled in those systems, the search stays unchanged. Later Scan List changes do not update the copy. Neither shortcut creates a saved search.</li>
+      <li>In Talkgroups or Groups/Tags/Signals, type to narrow the list. <b>SELECT ALL</b> adds matches. <b>CLEAR</b> includes hidden selections on that tab. <b>Show selected only</b> hides unchecked items until you close the list.</li>
+      <li>Tap an open filter again to close it. On phones, typing expands the list and adds <b>DONE</b>. Android Back closes an open filter before leaving Search.</li>
+      <li>With the find box empty, <b>INCLUDE → USE ENABLED</b> copies your listening selection. Like <b>SEARCH ENABLED</b>, it replaces both talkgroup tabs within System / Site and keeps other filters. Empty selections change nothing. This snapshot neither follows later edits nor saves a search.</li>
       <li>In <b>Unit ID or name</b>, enter an ID or part of a local or recorded name. Separate entries with commas, such as <i>Medic 1, 1234567</i>. Use quotes around names containing commas, such as <i>"Smith, J"</i>. Digits alone mean an ID. Names can match up to 20 radios.</li>
       <li><b>Min length (s)</b> sets the shortest call to show. <b>Sort</b> sets the direction. With both dates blank, <b>Oldest first</b> starts at the earliest available match and <b>Newest first</b> starts at the latest.</li>
       <li><b>Emergency only</b> limits results to emergency calls. Search excludes encrypted calls without decoded audio.</li>
@@ -607,10 +610,10 @@
     </ul>
     <p><b>Results</b></p>
     <ul>
-      <li>Tap <b>▶</b> or <b>double-tap</b> a line to play it. With Live Feed on, new calls queue during Search. With it off and no calls waiting, playback ends after Search. Live Feed, the queue and Search skip calls marked encrypted unless TRP marks them decrypted. If a listed recording has expired, its details can still appear even though playback fails.</li>
-      <li>The Search screen shows whether Live Feed is on. While a result plays, the LIVE FEED key blinks yellow even if Search shows <b>Live Feed Off</b> in red. Pause the result and the PAUSE light turns green. The LIVE FEED light stops blinking and stays yellow if Live Feed is on or red if it’s off. Resume the result and the yellow light blinks again.</li>
-      <li>Tap <b>■</b> to stop. With LIVE FEED on, that also turns <b>PAUSE</b> on, so nothing else plays and new calls keep stacking in the queue; tap PAUSE to play them. If you paused with LIVE FEED off and calls accumulated, Stop keeps them paused too. Starting another line releases PAUSE. Each line that starts playing is moved to the middle of the list. The playing line scrolls through your selected fields.</li>
-      <li><b>Hold a result row</b> away from its action button. Choose <b>CALL DETAILS</b> to inspect the recording without playing it or changing filters. Check the name, system and TGID before changing the search. <b>SEARCH THIS TALKGROUP</b> selects that system and replaces the included talkgroups with this one. <b>EXCLUDE THIS TALKGROUP</b> adds an exclusion without narrowing the system selection. <b>CANCEL</b> leaves the search unchanged.</li>
+      <li>Tap <b>▶</b> or double-tap a row to play. With Live Feed on, new calls queue. Live Feed, the queue and Search skip encrypted calls unless TRP marks them decrypted. Expired calls can still show details.</li>
+      <li>During Search playback, LIVE FEED blinks yellow even if collection is off. When paused, PAUSE turns green and LIVE FEED shows solid yellow (on) or red (off).</li>
+      <li>Tap <b>■</b> to stop. Live Feed stays paused so calls queue. An already paused queue stays paused with Live Feed off. Tap PAUSE or play another row to resume. The active row centers and scrolls through your chosen fields.</li>
+      <li>Hold a row away from its action button. <b>CALL DETAILS</b> leaves playback and filters alone. <b>SEARCH THIS TALKGROUP</b> sets the system and replaces included talkgroups. <b>EXCLUDE THIS TALKGROUP</b> adds an exclusion without narrowing systems. Check the system and TGID before choosing.</li>
       <li><b>LOAD MORE</b> continues in the selected order. Both directions show up to 500 results per page, or 50 when combining multiple searches, such as several talkgroups. Narrow filters can return shorter pages.</li>
       <li>If a batch has no matches, Search keeps checking and shows the number of calls examined. A site filter skips calls without that site name. A narrower date range can speed up <b>Oldest first</b> on large archives.</li>
       <li>Closing Search or changing filters keeps your playback position. Only results that start playing leave the live queue. Hold <b>SKIP NEXT</b> to jump ahead five results or to the last one. To return early, tap <b>S</b> and choose <b>JUMP TO QUEUE</b> or <b>JUMP TO LIVE</b>.</li>
@@ -629,7 +632,7 @@
     <h3 id="g-settings">Settings</h3>
     <ul>
       <li><b>Volume</b> adjusts the sound from 0 (mute) to 15 (full volume).</li>
-      <li><b>PLAYBACK SPEED</b> and the <b>SPD +</b> and <b>SPD −</b> keys adjust speed from 0.6× to 2.0× in 0.2× steps. Normal speed is 1.0×. Older saved speeds round to the nearest step. The current call continues at the new speed with the same voice pitch. The TAG line shows speeds other than normal, such as <b>SPD 1.6x</b>. Your choice is saved.</li>
+      <li><b>PLAYBACK SPEED</b> and <b>SPD + / SPD −</b> adjust playback from 0.6× to 2.0× in 0.2× steps without changing pitch. The display shows speeds other than 1.0×. Older settings round to the nearest step.</li>
       <li><b>Key style</b> starts unlit. Choose a style here or tap <b>KEY COLORS</b>.</li>
       <li><b>Backlight timeout</b> keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.</li>
       <li><b>Screen backlight off</b> disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold <b>DAY/NIGHT</b> or, without that key, <b>HOLD SYS</b> to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.</li>
@@ -677,20 +680,20 @@
 
     <h3 id="g-tips">Tips</h3>
     <ul>
-      <li>The Android back button or back swipe closes Search, Select Talkgroups, Settings and this guide.</li>
-      <li>On Android, the back button or back swipe on the main screen closes the app and stops playback, even with LIVE FEED on. To keep ScannerPro playing in the background, use the Home button or switch to another app instead.</li>
-      <li>While a call plays, the lock screen and anywhere else your phone shows what's playing list the <b>talkgroup</b> as the title, the <b>radio talking</b> as the artist (its name, yours or the recorder's; the talkgroup's tag when the radio has no name) and the <b>system</b> as the album. The artist changes as different radios talk.</li>
+      <li>Android Back closes the current filter or screen. Android may briefly show system bars. The installed app makes room for the keys while the bars are visible.</li>
+      <li>Back on the main screen exits and stops playback, even with Live Feed on. Use Home or switch apps to keep listening.</li>
+      <li>The media card shows the talkgroup as title, current radio as artist and system as album. The talkgroup tag substitutes for an unnamed radio.</li>
       <li>Lock-screen and headset next/previous buttons work as SKIP NEXT and REPLAY LAST, while the app is playing or LIVE FEED is on.</li>
-      <li>The lock-screen <b>pause</b> button works as <b>PAUSE</b>: the call pauses and new calls queue even with LIVE FEED off, and the button turns to <b>play</b>; press it to carry on. A headset's play/pause button does the same, and unplugging earphones, a Bluetooth headset dropping off or another app starting to play also pause ScannerPro.</li>
+      <li>Lock-screen and headset play/pause follow <b>PAUSE</b>, including queueing with Live Feed off. Disconnecting headphones or Bluetooth, or starting other audio, can pause playback.</li>
       <li>With the screen off or another app in front, ScannerPro keeps playing new calls as they come in while LIVE FEED is on.</li>
-      <li>For playback to keep going with the screen off on Android, set your browser's battery use to <b>Unrestricted</b> (Settings → Apps → your browser → Battery) otherwise your app may close.  This can cause higher battery usage.</li>
-      <li>Add the app to your home screen (Install app, or Add to Home screen, in the browser's menu) to open it like any other app.  On iPhone, use the share option to save the app to your home screen.</li>
+      <li>If Android stops playback, try <b>Settings → Apps → your browser → Battery → Unrestricted</b>. This can use more battery.</li>
+      <li>Use <b>Install app</b> or <b>Add to Home screen</b> in the browser menu. On iPhone use Safari’s Share menu.</li>
       <li>Your talkgroup choices, volume, playback speed, key style and settings are saved on this phone only.</li>
     </ul>
     <h3 id="g-computer">On a computer</h3>
     <ul>
-      <li>In a browser window 1000 pixels or wider, used with a mouse, the display and keys sit on the left and the history fills a wide panel on the right. The app fills the window's width (2400 pixels at most, centered on very wide screens) at its normal size. To make everything larger or smaller, text included, use the browser's zoom (Ctrl or ⌘ with + or −).</li>
-      <li><b>Resize the display and keys:</b> drag the divider between them and the right-hand panel. They start at phone size and can't get smaller, or so large that the keys run off the screen. Double-click the divider for the automatic size again. With the divider selected (Tab), the arrow keys resize too. The size is saved, included in BACKUP SETTINGS, and cleared by RESET APP.</li>
+      <li>With a mouse and a window at least 1000 pixels wide, the scanner sits beside History. The layout centers at up to 2400 pixels. Zoom with Ctrl or ⌘ and + or −.</li>
+      <li>Drag the divider to resize the scanner within the available space. Tab to it and use arrow keys for finer control. Double-click to reset. Backups include this size. RESET APP clears it.</li>
       <li><b>SEARCH</b>, <b>SELECT TG</b>, Settings and its screens all open in that right-hand panel, so the display and keys stay in view and can be used. Close the screen to see the history again.</li>
       <li>Desktop History and Search still lines have their own saved layouts. Pick up to 22 fields in each. With many columns and a narrow panel, long fields are shortened with …; drag the divider left for more room.</li>
       <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.</li>
@@ -715,6 +718,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.5.6-6"></script>
+<script type="module" src="app.js?v=1.5.7-10"></script>
 </body>
 </html>

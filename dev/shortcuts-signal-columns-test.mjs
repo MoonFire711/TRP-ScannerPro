@@ -95,9 +95,11 @@ try {
   const colors = async (first, second) => {
     await p.tap("#menuBtn");
     await p.tap("#signalsBtn");
-    const selects = p.locator("#signalList select");
-    await selects.nth(0).selectOption(first);
-    await selects.nth(1).selectOption(second);
+    const selects = p.locator("#signalList .signal-color");
+    await selects.nth(0).click();
+    await p.click(`.signal-palette [data-backlight="${first}"]`);
+    await selects.nth(1).click();
+    await p.click(`.signal-palette [data-backlight="${second}"]`);
     await close("signalsPanel");
     await close("menuPanel");
   };

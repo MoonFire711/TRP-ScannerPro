@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.6-6";
+import { drawResults, search } from "./search.js?v=1.5.7-10";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.6-6";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.6-6";
+} from "./layout.js?v=1.5.7-10";
+import { closeSheet, openSheet } from "./lists.js?v=1.5.7-10";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
-  blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
+  blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.6-6";
+} from "./app.js?v=1.5.7-10";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -532,7 +532,8 @@ function backupBookmarks(rows) {
   if (!Array.isArray(rows)) return unique;
   for (const row of rows) {
     const { path, record } = row ?? {};
-    if (typeof path !== "string" || !path.includes("/") || /[\\?#:\x00-\x1f]/.test(path)
+    // Custom formats can put a file at the root. callUrl encodes each segment, including #.
+    if (typeof path !== "string" || /[\\?:\x00-\x1f]/.test(path)
         || path.split("/").some(part => !part || part === "." || part === "..")) continue;
     try { encodeURIComponent(path); } catch { continue; }
     if (!typeOk(record, "object") || typeof record.short_name !== "string" || !record.short_name
@@ -782,6 +783,16 @@ function initButtonLayout() {
     if (egg) {
       closeEgg(true); // back closes the boot screen / stats, and nothing else
       return;
+    }
+    // Keyboard-expanded pickers handle Back in bindPicker. An ordinary
+    // dropdown shares Search's history entry, so restore it after Back.
+    if (!$("searchPanel").hidden && !DESKTOP_MQ.matches) {
+      const picker = $("searchForm").querySelector("details.multi[open]");
+      if (picker) {
+        picker.open = false;
+        history.pushState({ panel: "searchPanel" }, "");
+        return;
+      }
     }
     if (!history.state?.panel && cancelGroupEdit()) {
       history.pushState({ panel: "selectPanel" }, "");

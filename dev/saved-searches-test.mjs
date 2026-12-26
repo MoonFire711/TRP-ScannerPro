@@ -79,7 +79,7 @@ try {
   assert.notEqual(await color('[name="sort"]'),green);
   assert.notEqual(await color('label:has(> [name="emergency"])'),green);
   assert.deepEqual(await dateColors(), Array(2).fill("rgb(150, 157, 166)"));
-  for (const range of ["today","yesterday","15","60","360","1440","10080"]) {
+  for (const range of ["today","yesterday","15","60","360","1440","10080","43200"]) {
     await p.evaluate(() => { window.lastQuery = null; });
     await p.selectOption('[name="period"]', range);
     await p.waitForFunction(() => !!window.lastQuery);
@@ -118,7 +118,7 @@ try {
     assert.deepEqual(await dates(), [from, to]);
   }
   console.log("PASS From moves an earlier To to the next calendar day at the same time");
-  console.log("PASS saved filters survive reload, reset, multiple talkgroups and all seven relative dates");
+  console.log("PASS saved filters survive reload, reset, multiple talkgroups and all relative dates");
   await p.click('[data-close="searchPanel"]');
   await p.waitForTimeout(300);
   await p.tap("#menuBtn");

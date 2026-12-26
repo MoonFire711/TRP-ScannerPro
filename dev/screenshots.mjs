@@ -76,6 +76,7 @@ await p.screenshot({path:out+"/main.png"});
 await p.tap("#menuBtn");
 await p.tap("#signalsBtn");
 await p.check("#signalFlash");
+await p.locator(".signal-color").first().tap();
 await p.waitForTimeout(450);
 await p.screenshot({path:out+"/signals.png"});
 // Select Talkgroups with a scan list loaded and two talkgroups with alert tones.
@@ -131,6 +132,14 @@ if (process.env.DOC_SHOTS) {
   await p.waitForSelector("#locationPick .voice-mode");
   await p.screenshot({path:process.env.DOC_SHOTS+"/voice-mode.png"});
   await p.tap("#searchPanel .panel-head h2");
+  await p.selectOption('#searchForm [name="period"]', "43200");
+  await p.tap("#tagPick summary");
+  await p.tap("#tagPick [data-tab=signal]");
+  await p.locator('#tagPick [name="signal"]').last().check();
+  await p.waitForTimeout(800);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/search-signals.png"});
+  await p.tap("#searchPanel .panel-head h2");
+  await p.tap("#searchReset");
   await p.tap("#tgPick summary");
   await p.tap("#useEnabled");
   await p.tap("#tgPick .only-selected");

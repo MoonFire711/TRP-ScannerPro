@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.7]
+
+- **Search by signal.** Hold a signal name in Settings → SIGNALS for a fresh search on that system. In Search → FILTER → Groups/Tags/Signals, choose one or more signals by system and combine them with other filters. Older recordings can match through saved tone patterns.
+- **Choose signal colors** from a dropdown with swatches. Tapping the name no longer edits the color.
+- **Search the last 30 days** with a new Time range preset. RESET is now on the left and SAVE SEARCH on the right.
+- **Replay History** even when a talkgroup is off in SELECT TG. The live feed and queue still honor your selection.
+- **Restore bookmarks** for custom recorder filenames, including files in the recordings root and names containing a # character.
+- **Android navigation.** Back closes an open filter before leaving Search. The installed app makes room for the bottom keys while Android shows its system bars.
+
 ## [1.5.6]
 
 - **Skip silent recordings.** On by default for Live Feed, the queue and Search autoplay. You can still play any recording manually.

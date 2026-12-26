@@ -5,28 +5,28 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.6-6";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.6-6";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.6-6";
-import { StreamPlayer } from "./player.js?v=1.5.6-6";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.7-10";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.7-10";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.7-10";
+import { StreamPlayer } from "./player.js?v=1.5.7-10";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.6-6";
+} from "./search.js?v=1.5.7-10";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.6-6";
+} from "./layout.js?v=1.5.7-10";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.6-6";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.6-6";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.6-6";
-import { initCodes, openCodes } from "./codes.js?v=1.5.6-6";
+} from "./lists.js?v=1.5.7-10";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.7-10";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.7-10";
+import { initCodes, openCodes } from "./codes.js?v=1.5.7-10";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.6-6";
+} from "./settings.js?v=1.5.7-10";
 
-const VERSION = "1.5.6";
+const VERSION = "1.5.7";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history

@@ -1,16 +1,18 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { diagnosticHtml } from "./signal-diagnostics.js?v=1.5.6-6";
-import { signalMatches } from "./signal-matches.js?v=1.5.6-6";
+import { diagnosticHtml } from "./signal-diagnostics.js?v=1.5.7-10";
+import { signalMatches } from "./signal-matches.js?v=1.5.7-10";
 import { escapeHtml as esc } from "/api/client.js";
-import { $, beep, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, unitLabel } from "./app.js?v=1.5.6-6";
+import { onHold } from "./lists.js?v=1.5.7-10";
+import { searchFor } from "./search.js?v=1.5.7-10";
+import { $, beep, openPanel, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, unitLabel } from "./app.js?v=1.5.7-10";
 
 let colors, flashOnly;
-const key = (sys, id) => JSON.stringify([sys, id]);
+export const signalKey = (sys, id) => JSON.stringify([sys, id]);
 function colorFor(sys, id) {
-  const color = colors[key(sys, id)];
+  const color = colors[signalKey(sys, id)];
   return typeof color === "string" ? flagOf(color) : "";
 }
-const signalName = def => def.name?.trim() || def.id;
+export const signalName = def => def.name?.trim() || def.id;
 
 // TRP replaces the configuration on change. Reuse matches during screen redraws,
 // but read today's names and user colors independently of the match results.
@@ -89,6 +91,43 @@ export function playbackTint(signals, talkgroupColor) {
   return color || talkgroupColor;
 }
 
+// Native option styling varies across phones. Use the LCD palette for every choice.
+function closeColors() {
+  const palette = $("signalList").querySelector(".signal-palette");
+  if (!palette) return;
+  const trigger = palette.previousElementSibling.querySelector("button");
+  trigger.setAttribute("aria-expanded", "false");
+  palette.remove();
+  return trigger;
+}
+
+function toggleColors(row, trigger, id) {
+  if (closeColors() === trigger) return;
+  const palette = document.createElement("div");
+  palette.className = "signal-palette";
+  for (const [value, label] of Object.entries({"": "Default", ...FLAGS})) {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.dataset.backlight = value;
+    choice.textContent = label;
+    choice.setAttribute("aria-pressed", value === row.dataset.backlight);
+    choice.onclick = () => {
+      if (value) colors[id] = value;
+      else delete colors[id];
+      row.dataset.backlight = value;
+      trigger.textContent = label;
+      pref.set("signalBacklights", colors);
+      trigger.dispatchEvent(new Event("change", {bubbles:true}));
+      closeColors().focus({preventScroll:true});
+      scheduleDraw();
+    };
+    palette.append(choice);
+  }
+  trigger.setAttribute("aria-expanded", "true");
+  row.after(palette);
+  palette.scrollIntoView({block:"nearest"});
+}
+
 export function drawSignalSettings() {
   const systems = [...(rec.config?.systems ?? []), ...(rec.config?.conventional ?? [])];
   const list = $("signalList");
@@ -99,33 +138,41 @@ export function drawSignalSettings() {
     heading.textContent = sys.name || sys.shortName;
     list.append(heading);
     for (const def of sys.signals) {
-      const row = document.createElement("label");
+      const row = document.createElement("div");
       row.className = "list-row";
       const name = document.createElement("b");
       name.textContent = signalName(def);
-      const select = document.createElement("select");
-      select.add(new Option("Default", ""));
-      for (const [value, label] of Object.entries(FLAGS)) select.add(new Option(label, value));
-      select.value = colorFor(sys.shortName, def.id);
-      row.dataset.backlight = select.value;
-      select.onchange = () => {
-        const k = key(sys.shortName, def.id);
-        if (select.value) colors[k] = select.value;
-        else delete colors[k];
-        row.dataset.backlight = select.value;
-        pref.set("signalBacklights", colors);
-        scheduleDraw();
-      };
-      row.append(name, select);
+      name.dataset.system = sys.shortName;
+      name.dataset.signal = def.id;
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "signal-color";
+      trigger.setAttribute("aria-expanded", "false");
+      row.dataset.backlight = colorFor(sys.shortName, def.id);
+      trigger.textContent = FLAGS[row.dataset.backlight] || "Default";
+      trigger.onclick = () => toggleColors(row, trigger, signalKey(sys.shortName, def.id));
+      row.append(name, trigger);
       list.append(row);
     }
   }
+  $("signalHint").hidden = !list.childElementCount;
   if (!list.childElementCount) {
     list.textContent = rec.config ? "No signals configured. Add signals to a system in Trunk Recorder Pro." : "Waiting for the recorder’s signal list…";
   }
 }
 
 export function initSignals() {
+  const list = $("signalList");
+  onHold(list, "b", name => {
+    closeColors();
+    if (searchFor({system:name.dataset.system, signal:name.dataset.signal})) openPanel("searchPanel");
+  }, list.closest(".panel-body"));
+  $("signalsPanel").addEventListener("click", e => {
+    if (!e.target.closest(".signal-color, .signal-palette")) closeColors();
+  });
+  list.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeColors()?.focus();
+  });
   const saved = pref.get("signalBacklights", {});
   colors = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
   const disable = $("disableCustomBacklights");

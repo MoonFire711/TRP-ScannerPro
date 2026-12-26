@@ -1,9 +1,9 @@
 // TRP ScannerPro: rotation (ROTATE, the rotation lock, fullscreen), the desktop layout and its
 // divider, and fitting the app to the screen. Moved out of app.js with the code unchanged.
-import { form } from "./search.js?v=1.5.6-6";
+import { form } from "./search.js?v=1.5.7-10";
 import {
   $, DESKTOP_MQ, pref, scheduleDraw, toast
-} from "./app.js?v=1.5.6-6";
+} from "./app.js?v=1.5.7-10";
 
 // Set when app.js calls the init function below.
 let orient, IS_PHONE, IS_IOS, CAN_FULL, fullscreenOn, needsTapForLock, scanPref;
@@ -121,7 +121,8 @@ function layout() {
   // box open (the phone keyboard shrinks the visual viewport, not the window). Elsewhere they agree.
   const vv = window.visualViewport;
   const useVV = vv && Math.abs(vv.scale - 1) < 0.01 && vv.width > 0 && vv.height > 0 && !typing();
-  const w = useVV ? vv.width : innerWidth, h = useVV ? vv.height : innerHeight;
+  const w = useVV ? vv.width : innerWidth;
+  const h = heldHeight || (useVV ? vv.height : innerHeight);
   const expanded = !!history.state?.lcdOnly;
   const desktop = !expanded && DESKTOP_MQ.matches;
   const landscape = !desktop && w > h && Math.min(w, h) < 700;
@@ -305,6 +306,25 @@ function typing() {
   const a = document.activeElement;
   return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(a.type)));
 }
+// In installed Android fullscreen, Back can temporarily reserve space for
+// the system bars. Keep the measured fullscreen height while the screen
+// itself is unchanged. A different window, rotation or large resize refits.
+let installedAndroid = false, fullSize = null, heldHeight = 0;
+function stableHeight(h) {
+  heldHeight = 0;
+  if (!installedAndroid) return h;
+  const {width, height} = screen;
+  if (fullSize && fullSize.width === width && fullSize.height === height &&
+      fullSize.windowWidth === innerWidth && h < fullSize.appHeight && fullSize.appHeight - h <= 128) {
+    heldHeight = fullSize.appHeight;
+    return heldHeight;
+  }
+  // Never stretch a smaller window to the physical screen dimensions.
+  fullSize = Math.abs(innerWidth - width) <= 2 && Math.abs(h - height) <= 2
+    ? {width, height, windowWidth:innerWidth, appHeight:h} : null;
+  return h;
+}
+
 function fitHeight() {
   if (typing()) return;
   const vv = window.visualViewport;
@@ -312,7 +332,12 @@ function fitHeight() {
   // Not zoomed in: the visual viewport is the truest height, and it's never stale when innerHeight is.
   if (vv && Math.abs(vv.scale - 1) < 0.01 && vv.height > 0) h = Math.min(h, vv.height);
   h = Math.round(h);
-  if (h > 0) document.documentElement.style.setProperty("--app-h", `${h}px`);
+  if (h <= 0) return;
+  const visibleHeight = h;
+  h = stableHeight(h);
+  document.documentElement.style.setProperty("--bars-height", (h - visibleHeight) + "px");
+  document.documentElement.classList.toggle("system-bars-overlay", !!heldHeight);
+  document.documentElement.style.setProperty("--app-h", `${h}px`);
   // The page itself never scrolls; a scroll left over from the toolbars would push the keys down.
   if (scrollX || scrollY) scrollTo(0, 0);
 }
@@ -331,6 +356,7 @@ function remeasure() {
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 function initLayout() {
+  installedAndroid = /Android/i.test(navigator.userAgent) && appFull();
   // Portrait lock by default. ROTATE cycles PORTRAIT → LANDSCAPE → AUTO (follows the phone).
   // Browsers lock only in fullscreen, and fullscreen needs a tap: so the lock is made on the first
   // tap (and again after the app comes back, since leaving it ends fullscreen).

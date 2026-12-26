@@ -40,12 +40,15 @@ try {
   };
   await menu();
   assert.equal(await p.isChecked("#signalFlash"),false);
-  const pickers = p.locator("#signalList select");
+  const pickers = p.locator("#signalList .signal-color");
   assert.equal(await pickers.count(),4);
   assert.equal(await p.locator("#signalList b").last().textContent(),"West <Base>");
-  await pickers.nth(0).selectOption("red");
-  await pickers.nth(1).selectOption("purple");
-  await pickers.nth(3).selectOption("cyan");
+  await pickers.nth(0).click();
+  await p.click(`.signal-palette [data-backlight="red"]`);
+  await pickers.nth(1).click();
+  await p.click(`.signal-palette [data-backlight="purple"]`);
+  await pickers.nth(3).click();
+  await p.click(`.signal-palette [data-backlight="cyan"]`);
   await shot("signal-settings");
   await close("signalsPanel");
   await close("menuPanel");
@@ -258,7 +261,7 @@ try {
   await menu();
   assert.equal(await p.isChecked("#signalFlash"),true);
   assert.equal(await p.isChecked("#signalDiagnostics"),true);
-  assert.equal(await pickers.first().inputValue(),"red");
+  assert.equal(await pickers.first().textContent(),"Red");
   await close("signalsPanel");
   await close("menuPanel");
 

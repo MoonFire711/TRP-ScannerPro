@@ -1,21 +1,21 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.5.6-6";
-import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.5.6-6";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.5.6-6";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.5.6-6";
-import { tgKey } from "./engine.js?v=1.5.6-6";
-import { callSignals } from "./signals.js?v=1.5.6-6";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.5.6-6";
-import { openSheet, closeSheet, onHold } from "./lists.js?v=1.5.6-6";
+import { scanDay, scanState } from "./silent-scan.js?v=1.5.7-10";
+import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.5.7-10";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.5.7-10";
+import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.5.7-10";
+import { tgKey } from "./engine.js?v=1.5.7-10";
+import { callSignals, signalKey, signalName } from "./signals.js?v=1.5.7-10";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.5.7-10";
+import { openSheet, closeSheet, onHold } from "./lists.js?v=1.5.7-10";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
-  SCROLL_NEXT_MS, startOf, supergroupsOf, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
+  SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.5.6-6";
+} from "./app.js?v=1.5.7-10";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -51,7 +51,16 @@ function fillSearchSelects() {
     }
   }
   const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
-  categories.render([...tags].sort(byName), [...groups].sort(byName));
+  const signals = [];
+  for (const sys of systems) {
+    if (scope.size && !scope.has(sys)) continue;
+    const defs = systemConfig(sys)?.signals;
+    if (!defs?.length) continue;
+    const label = systemLabel(sys);
+    signals.push({label: label === sys ? sys : label + " (" + sys + ")",
+      choices: defs.map(d => ({value:signalKey(sys,d.id), name:signalName(d)})).sort((a,b) => byName(a.name,b.name))});
+  }
+  categories.render([...tags].sort(byName), [...groups].sort(byName), signals);
 }
 function fillSites(systems = searchSystems()) {
   locations.render(systems, searchSites());
@@ -89,7 +98,7 @@ function openSearch() {
 // From a history line's details box (1.2.3): Search set to one system and one talkgroup or one
 // radio. The other filters reset and Search loads afresh when it opens.
 let fresh = false;
-function searchFor({ system, talkgroup = null, unit = "", bookmarks = false, silent = false }) {
+function searchFor({ system, signal = null, talkgroup = null, unit = "", bookmarks = false, silent = false }) {
   if (system && !searchSystems().includes(system)) {
     toast("This system is no longer configured.");
     return false;
@@ -97,10 +106,14 @@ function searchFor({ system, talkgroup = null, unit = "", bookmarks = false, sil
   clearTimeout(searchTimer);
   form.reset();
   syncDates();
-  for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
+  for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"], input[name="signal"]')) c.checked = false;
   for (const d of document.querySelectorAll("details.multi")) d.open = false;
   if (system) locations.scope.set(system, null);
   fillSearchSelects();
+  if (signal != null && !categories.chooseSignal(signalKey(system, signal))) {
+    toast("This signal is no longer configured.");
+    return false;
+  }
   if (talkgroup != null) tgFilter.applyRow({short_name: system, talkgroup}, false);
   if (bookmarks) form.bookmarks.checked = true;
   if (silent) form.silent.checked = true;
@@ -274,6 +287,7 @@ function readFilters() {
     // goes in quotes. In a list, an entry of only digits is a unit ID (unitIds), the rest names.
     ...unitFilter(f.unit ?? ""),
     ...(f.period ? syncDates() : { from: ms(f.from), to: ms(f.to) }),
+    signals: new Set(fd.getAll("signal")),
     tags: fd.getAll("tag"),
     groups: fd.getAll("group"),
     voiceMode: f.voiceMode,
@@ -309,6 +323,7 @@ function matches(f, e) {
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
   if (r.encrypted && !r.decrypted) return false;
+  if (f.signals.size && !callSignals(r).some(s => f.signals.has(signalKey(r.short_name, s.id)))) return false;
   // Bookmarks and recent calls are filtered on this device.
   if (f.bookmarks || f.silent || !rec.capabilities.includes("calls")) {
     if (f.system && r.short_name !== f.system) return false;
@@ -1134,7 +1149,7 @@ function countFilters() {
   for (const label of form.querySelectorAll(":scope > label:not(.check)")) {
     label.classList.toggle("filter-active", set.has(label.control.name));
   }
-  for (const [id, ...keys] of [["tgPick","talkgroup","exclude"], ["tagPick","tag","group"], ["locationPick","system","site","voiceMode"]]) {
+  for (const [id, ...keys] of [["tgPick","talkgroup","exclude"], ["tagPick","tag","group","signal"], ["locationPick","system","site","voiceMode"]]) {
     $(id).parentElement.classList.toggle("filter-active", keys.some(k => set.has(k)));
   }
   const n = set.size;
@@ -1645,9 +1660,9 @@ function initSearch() {
   $("searchReset").onclick = () => {
     form.reset();
     syncDates();
-    // The Talkgroup, Tag and Group checkboxes are redrawn with ticks kept, so form.reset() alone
+    // The multi-select checkboxes are redrawn with ticks kept, so form.reset() alone
     // would put them back: untick them all here.
-    for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"]')) c.checked = false;
+    for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"], input[name="signal"]')) c.checked = false;
     fillSearchSelects();
     for (const d of document.querySelectorAll("details.multi")) d.open = false;
     countFilters();
@@ -1683,10 +1698,11 @@ function initSearch() {
   }
   rec.on("config", () => {
     if ($("searchPanel").hidden) return;
+    const filteringSignals = form.querySelector('input[name="signal"]:checked');
     const previous = displayedSystems;
     fillSearchSelects();
     countFilters();
-    if (previous.length !== displayedSystems.length || previous.some((sys,i) => sys !== displayedSystems[i])) {
+    if (filteringSignals || previous.length !== displayedSystems.length || previous.some((sys,i) => sys !== displayedSystems[i])) {
       searchSoon(0);
     } else refreshSignalResults();
   });

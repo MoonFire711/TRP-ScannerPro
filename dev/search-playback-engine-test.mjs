@@ -237,3 +237,31 @@ test("first main Live Feed tap lets Search finish before playing new arrivals", 
   end(s);
   assert.equal(s.current.entry.path,"3");
 });
+
+test("History continues through disabled Search calls, then applies Select TG to queued and live calls", () => {
+  for (const useList of [false, true]) {
+    const s = scanner();
+    const disabled = id => ({path:String(id), record:{...call(id).record, talkgroup:2}});
+    if (useList) s.setSelection(["m:1"]);
+    else s.setEnabled(["m:2"], false);
+    s.toggleLiveFeed();
+    s.playSearchFrom([call(1), disabled(2), call(3)], 0);
+    end(s); end(s); end(s);
+    assert.deepEqual(s.played.map(e => e.path), ["3","2","1"]);
+    s.playHistory(2);
+    s.offer(disabled(4));
+    s.offer(call(5));
+    assert.deepEqual(paths(s), ["5"]);
+    end(s);
+    assert.equal(s.current.entry.path, "2");
+    assert.equal(s.current.from, "replay");
+    end(s);
+    assert.equal(s.current.entry.path, "3");
+    end(s);
+    assert.equal(s.current.entry.path, "5");
+    end(s);
+    s.offer(disabled(6));
+    assert.equal(s.current, null);
+    assert.equal(s.isEnabled("m:2"), false);
+  }
+});

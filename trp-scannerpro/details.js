@@ -2,19 +2,19 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.5.6-6";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.6-6";
+import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.5.7-10";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.7-10";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.5.6-6";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.5.6-6";
-import { signalDetails } from "./signals.js?v=1.5.6-6";
-import { tgKey } from "./engine.js?v=1.5.6-6";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.6-6";
-import { searchFor } from "./search.js?v=1.5.6-6";
+} from "./app.js?v=1.5.7-10";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.5.7-10";
+import { signalDetails } from "./signals.js?v=1.5.7-10";
+import { tgKey } from "./engine.js?v=1.5.7-10";
+import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.7-10";
+import { searchFor } from "./search.js?v=1.5.7-10";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);

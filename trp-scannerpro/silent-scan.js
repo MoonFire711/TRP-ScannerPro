@@ -1,7 +1,7 @@
 // An explicit archive scan never enters the playback engine, triggers alerts,
 // or counts a call as heard/skipped. Keep only metadata for confirmed matches.
-import { decodeRecording, scanFileSize } from "./recording.js?v=1.5.6-6";
-import { digitallySilent } from "./player.js?v=1.5.6-6";
+import { decodeRecording, scanFileSize } from "./recording.js?v=1.5.7-10";
+import { digitallySilent } from "./player.js?v=1.5.7-10";
 
 export function scanState(to = Date.now()) {
   return { from: to - 86400000, to, found: new Map(), checked: 0, excluded: 0, failed: 0, bytes: 0 };
