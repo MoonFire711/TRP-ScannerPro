@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.6.0]
+
+- Hold a result to open **Search result options**. **MARK** and **UNMARK** save immediately and leave the dialog open. Closing it keeps the change.
+- **Saved searches** show names only. Hold a name to rename it in place with **SAVE** or **CANCEL**. **UPDATE** replaces the saved filters with your current filters after confirmation.
+- **Mixed key colors** let you color individual keys. In Arrange keys, additional keys stay unlit while dragging and when first added. Moving an active key preserves its color. The **Key colors** menu shows color previews, with Unlit first. Long-press labels have more consistent spacing.
+- **Signals** and Search share a custom order for each system. Drag signals to rearrange them or use **RESET ORDER** to restore TRP’s order. Backups include the order. Matching and backlight priority stay unchanged.
+- **Drag handles** reorder saved searches, scan lists, Unit Names/Flags, systems, custom layouts, Codes shortcuts and History and Search columns. Backups include these choices.
+- **SLEEP** offers eight presets from 5 minutes to 2 hours. Tap another preset to restart the countdown. The popup stays open.
+- The **AVOID** light stays green while any talkgroup is avoided and returns to red when none remain. **AVOID** strikes through talkgroups on the display, in History and in Select Talkgroups. Search still plays avoided calls. Use **CLEAR AVOID** in Call Details or the talkgroup editor. Group and tag headings are larger and shaded.
+- **Skip Silent Recordings** also hides confirmed silent calls from ordinary searches when enabled. The dedicated silent search still finds them.
+- **Call Details** shows recording identifiers, end reason, clock warnings and vocoder information when available. Expand Recording Copies to compare reception across sites.
+- **Signals** can match a single beep lasting at least 0.85 seconds to a long-tone rule when the frequency and talkgroup match. Recorder-supplied matches are preserved.
+- **Playback and reconnection.** Lock-screen Pause works during live and queued calls. When idle, ScannerPro releases the media controls even with the app open. On return, it checks the recorder connection, retries interrupted playback and can recover missed calls from the call store.
+- The display and History highlight stay steady while ScannerPro checks the next call for silence.
+- The installed Android app requests portrait orientation on startup. Browser tabs retain their rotation settings.
+
 ## [1.5.7]
 
 - **Search by signal.** Hold a signal name in Settings → SIGNALS for a fresh search on that system. In Search → FILTER → Groups/Tags/Signals, choose one or more signals by system and combine them with other filters. Older recordings can match through saved tone patterns.

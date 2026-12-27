@@ -1,16 +1,16 @@
-import { decodeRecording } from "./recording.js?v=1.5.7-10";
+import { decodeRecording } from "./recording.js?v=1.6.0-40";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
 // Firefox on Android (and sometimes Chrome) won't let a page start a *new* sound while the
 // screen is off: changing an <audio> element's file and pressing play counts as new.
 // So, from the first tap:
-//  - one <audio> element (the "anchor") loops an inaudible file and never changes or stops.
+//  - one <audio> element (the "anchor") loops an inaudible file while listening.
 //    It keeps the browser's media session alive: the lock-screen / always-on-display controls,
 //    and Android treating the page as playing media.
 //  - each call is fetched, decoded and played through Web Audio, which needs no new start.
 // While the app is idle (1.2.0: LIVE FEED off and nothing playing or waiting to play), sleep()
-// pauses the anchor and suspends Web Audio, so the phone no longer shows the app as playing media.
+// unloads the anchor and, when hidden, suspends Web Audio, so the phone no longer shows the app as playing media.
 // resume() then does nothing; wake() (from a tap, or a call starting) starts both again.
 //
 // Keep-alive tone (1.2.1): Chrome on Android freezes a page that's out of view and hasn't made a
@@ -59,24 +59,38 @@ export class StreamPlayer extends EventTarget {
     this.audio = null; // only the current call, including a download paused before playback
     this.buf = null; // the call as decoded (1x)
     this.stretched = new Map(); // speed -> the call time-stretched to it
-    this.asleep = false; // sleep(): the anchor paused and Web Audio suspended until wake()
-    this.anchorHeld = false; // holdAnchor(): the anchor paused for the app's PAUSE (1.2.1)
+    this.asleep = false; // sleep() unloads the anchor until wake()
+    this.anchorHeld = false; // the anchor is paused for the app's PAUSE
+    this.pauseLoop = null;
     this.keepGain = null; // the keep-alive tone's level (1.2.1): 0 when off
     this.keeping = false;
   }
 
-  /**
-   * The app's PAUSE (1.2.1): the anchor pauses too, as Chrome shows the lock screen's play/pause
-   * button from the media actually playing, so it shows ▶ and sends "play". Web Audio carries on
-   * (the keep-alive tone keeps Chrome from freezing the app). Let go, the anchor plays again.
-   */
-  holdAnchor(on) {
-    on = !!on;
-    if (on === this.anchorHeld) return;
-    this.anchorHeld = on;
+  // A playing <audio> can make Chrome show Pause even when Media Session
+  // requests Play. Run the silent loop separately while the scanner is paused.
+  // Never pause it while a call plays: Chrome ignores the lock screen's Pause
+  // when no <audio> is playing (Web Audio doesn't count).
+  syncAnchor(paused) {
     if (!this.ctx || this.asleep) return;
-    if (on) this.el.pause();
+    if (paused && !this.pauseLoop) {
+      const loop = this.ctx.createBufferSource();
+      loop.buffer = this.ctx.createBuffer(1, 8000 * 30, 8000);
+      loop.loop = true;
+      loop.connect(this.ctx.destination);
+      loop.start();
+      this.pauseLoop = loop;
+    } else if (!paused) this.stopPauseLoop();
+    if (paused === this.anchorHeld) return;
+    this.anchorHeld = paused;
+    if (paused) this.el.pause();
     else this.resume();
+  }
+
+  stopPauseLoop() {
+    if (!this.pauseLoop) return;
+    this.pauseLoop.stop();
+    this.pauseLoop.disconnect();
+    this.pauseLoop = null;
   }
 
   /** The keep-alive tone (1.2.1) on or off. Needs the stream started (a tap). */
@@ -98,8 +112,10 @@ export class StreamPlayer extends EventTarget {
     this.keepGain.gain.setTargetAtTime(on ? KEEP_LEVEL : 0, this.ctx.currentTime, 0.1);
   }
 
-  /** The app is idle: let go of the media session (the anchor) and suspend Web Audio. */
-  sleep() {
+  /** Release media while idle. Keep foreground key beeps and tone previews available. */
+  sleep(suspend = true) {
+    this.stopPauseLoop();
+    this.anchorHeld = false;
     if (!this.ctx) return;
     this.keepAlive(false);
     if (!this.asleep) {
@@ -113,7 +129,7 @@ export class StreamPlayer extends EventTarget {
       this.el.removeAttribute("src");
       this.el.load();
     }
-    if (this.ctx.state === "running") this.ctx.suspend().catch(() => {});
+    if (suspend && this.ctx.state === "running") this.ctx.suspend().catch(() => {});
   }
 
   /** Start the stream again after sleep() (inside a tap, so the browser allows it). */
@@ -137,7 +153,7 @@ export class StreamPlayer extends EventTarget {
   }
 
   /** Must run inside a tap: makes the stream and starts the element on it. */
-  unlock() {
+  unlock(idle = false) {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
@@ -145,7 +161,8 @@ export class StreamPlayer extends EventTarget {
       this.gain.gain.value = this._volume;
       this.gain.connect(this.ctx.destination);
       this.el.loop = true;
-      this.el.src = this.anchorSrc;
+      if (idle) this.sleep(false);
+      else this.el.src = this.anchorSrc;
     }
     return this.resume();
   }

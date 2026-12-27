@@ -1,10 +1,10 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { diagnosticHtml } from "./signal-diagnostics.js?v=1.5.7-10";
-import { signalMatches } from "./signal-matches.js?v=1.5.7-10";
+import { diagnosticHtml } from "./signal-diagnostics.js?v=1.6.0-40";
+import { signalMatches } from "./signal-matches.js?v=1.6.0-40";
 import { escapeHtml as esc } from "/api/client.js";
-import { onHold } from "./lists.js?v=1.5.7-10";
-import { searchFor } from "./search.js?v=1.5.7-10";
-import { $, beep, openPanel, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, unitLabel } from "./app.js?v=1.5.7-10";
+import { onHold, enableRowOrder, applySavedOrder } from "./lists.js?v=1.6.0-40";
+import { searchFor } from "./search.js?v=1.6.0-40";
+import { $, beep, openPanel, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, toast, unitLabel } from "./app.js?v=1.6.0-40";
 
 let colors, flashOnly;
 export const signalKey = (sys, id) => JSON.stringify([sys, id]);
@@ -95,7 +95,7 @@ export function playbackTint(signals, talkgroupColor) {
 function closeColors() {
   const palette = $("signalList").querySelector(".signal-palette");
   if (!palette) return;
-  const trigger = palette.previousElementSibling.querySelector("button");
+  const trigger = palette.previousElementSibling.querySelector(".signal-color");
   trigger.setAttribute("aria-expanded", "false");
   palette.remove();
   return trigger;
@@ -128,16 +128,53 @@ function toggleColors(row, trigger, id) {
   palette.scrollIntoView({block:"nearest"});
 }
 
+// Display only. Never reorder the recorder definitions used for matching and playback.
+function signalOrders() {
+  const saved = pref.get("signalOrder", {});
+  return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+}
+
+export function orderedSignals(sys, defs) {
+  const saved = signalOrders()[sys];
+  if (!Array.isArray(saved)) return defs;
+  const byId = new Map(defs.map(d => [d.id, d]));
+  return applySavedOrder(saved, byId.keys()).map(id => byId.get(id));
+}
+
+function saveSignalOrder(sys, ids) {
+  const next = { ...signalOrders(), [sys]: ids };
+  if (!ids) delete next[sys];
+  pref.set("signalOrder", next);
+  if (JSON.stringify(signalOrders()) === JSON.stringify(next)) return true;
+  toast("Could not save on this device");
+  return false;
+}
+
 export function drawSignalSettings() {
   const systems = [...(rec.config?.systems ?? []), ...(rec.config?.conventional ?? [])];
   const list = $("signalList");
   list.replaceChildren();
   for (const sys of systems) {
     if (!sys.signals?.length) continue;
+    const header = document.createElement("div");
+    header.className = "signal-heading";
     const heading = document.createElement("h3");
     heading.textContent = sys.name || sys.shortName;
-    list.append(heading);
-    for (const def of sys.signals) {
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "small-key";
+    reset.textContent = "RESET ORDER";
+    reset.setAttribute("aria-label", "Reset order for " + heading.textContent);
+    reset.hidden = !Array.isArray(signalOrders()[sys.shortName]);
+    reset.onclick = () => {
+      if (saveSignalOrder(sys.shortName, null)) drawSignalSettings();
+    };
+    header.append(heading, reset);
+    const group = document.createElement("div");
+    group.className = "signal-rows";
+    list.append(header, group);
+    const defs = orderedSignals(sys.shortName, sys.signals);
+    for (const def of defs) {
       const row = document.createElement("div");
       row.className = "list-row";
       const name = document.createElement("b");
@@ -152,8 +189,12 @@ export function drawSignalSettings() {
       trigger.textContent = FLAGS[row.dataset.backlight] || "Default";
       trigger.onclick = () => toggleColors(row, trigger, signalKey(sys.shortName, def.id));
       row.append(name, trigger);
-      list.append(row);
+      group.append(row);
     }
+    enableRowOrder(defs.slice(), next => {
+      if (!saveSignalOrder(sys.shortName, next.map(d => d.id))) return false;
+      reset.hidden = false;
+    }, group, signalName);
   }
   $("signalHint").hidden = !list.childElementCount;
   if (!list.childElementCount) {
@@ -163,6 +204,10 @@ export function drawSignalSettings() {
 
 export function initSignals() {
   const list = $("signalList");
+  // Close an expanded palette before measuring the rows for dragging.
+  for (const event of ["pointerdown", "keydown"]) list.addEventListener(event, ev => {
+    if (ev.target.closest(".order-handle")) closeColors();
+  }, true);
   onHold(list, "b", name => {
     closeColors();
     if (searchFor({system:name.dataset.system, signal:name.dataset.signal})) openPanel("searchPanel");

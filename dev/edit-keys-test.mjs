@@ -22,7 +22,7 @@ try {
       if (mobile) await session.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       else await p.mouse.up();
       assert.equal(await p.locator(".key.selected").count(),0);
-      assert.equal(await p.inputValue("#keyStyleOpt"),"orange");
+      assert.equal(await p.getAttribute("#keyStyleOpt","value"),"orange");
     };
     await p.goto(process.env.URL ?? "http://localhost:8099/");
     await click("#menuBtn");
@@ -54,7 +54,7 @@ try {
     await click("#layoutSave");
     await done();
     await click(colors);
-    assert.equal(await p.inputValue("#keyStyleOpt"),"green");
+    assert.equal(await p.getAttribute("#keyStyleOpt","value"),"green");
     assert.deepEqual(errors,[]);
     console.log("PASS",width,"Edit Keys via hold, Back, Cancel, Save and tap");
     await p.close();

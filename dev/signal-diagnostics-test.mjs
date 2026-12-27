@@ -16,14 +16,16 @@ try {
   await p.evaluate(()=>{
     const rec = app.rec;
     rec.config.systems.find(s=>s.shortName==="metro").signals = [
-      {id:"EMS",name:"EMS <East>",pattern:"two_tone",tonesHz:[788.5,879],extraTolerancePct:0.1}
+      {id:"EMS",name:"EMS <East>",pattern:"two_tone",tonesHz:[788.5,879],extraTolerancePct:0.1},
+      {id:"Pager",name:"Pager",pattern:"long",tonesHz:[660]}
     ];
     const pattern = {pattern:"two_tone",tones:[781.25,895],origin:"audio",pos:2.45,len:3.96,
       lengths:[0.98,2.98],format:"Quick Call II",src:1234567};
     const record = {...rec.history[0].record,short_name:"metro",talkgroup:2001,signals:["legacy"],
       tones:[{type:"tone",value:"781.25",origin:"frame",level:-12,src:1234567,len:0.98,pos:2.45}]};
     const entries = [
-      {path:"metro/page",record:{...record,tone_patterns:[pattern,{...pattern,origin:"frame",pos:10}]}},
+      {path:"metro/page",record:{...record,tone_patterns:[pattern,{...pattern,origin:"frame",pos:10},
+        {pattern:"beep",tones:[659.87],lengths:[0.98],len:0.98,pos:15,origin:"audio"}]}},
       {path:"metro/raw",record:{...record,tone_patterns:[]}}
     ];
     window.queries = [];
@@ -50,7 +52,7 @@ try {
   await p.evaluate(()=>document.querySelector("#signalDiagnostics").checked=true);
   await open("page");
   const cards = p.locator(".diag-card");
-  assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(n=>n.open)),[true,false,false]);
+  assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(n=>n.open)),[true,false,false,false]);
   assert.match(await cards.first().innerText(),/Near match/);
   assert.ok(await cards.first().evaluate(n=>n.scrollWidth<=n.clientWidth));
   await p.tap("[data-copy-diag]");
@@ -58,7 +60,7 @@ try {
   const text = await p.evaluate(()=>copied);
   for (const s of ["TGID 2001","Recorder match · legacy","00:02.45","Quick Call II","1234567",
       "781.25 Hz","895 Hz","Tone A ✓ Pass","Tone B ✕ Fail","Minimum extra needed 0.33%",
-      "Current match EMS <East>","Digital frame","-12 dBm0","2.98 s"]) assert.ok(text.includes(s),s);
+      "Current match EMS <East>","Current match Pager","at least 0.85 s","Digital frame","-12 dBm0","2.98 s"]) assert.ok(text.includes(s),s);
   await back(true);
   await open("raw");
   assert.match(await p.innerText(".signal-report"),/Individual tones were saved.*no tone patterns/);

@@ -30,14 +30,26 @@ const st = (p) => p.evaluate(() => ({ fs: window.__fsCalls, locks: window.__lock
 
 // Installed app (full screen by itself).
 let p = await page(true);
+is("app: manifest prefers portrait", await p.evaluate(async () => (await (await fetch("manifest.webmanifest")).json()).orientation), "portrait");
+is("app: portrait lock before any tap", (await st(p)).locks, "portrait");
+await p.evaluate(() => localStorage.setItem("ts.orient2", JSON.stringify("landscape")));
+await p.reload();
+await p.waitForFunction(() => window.__locks.length > 0, null, {timeout:5000});
+is("app: fresh launch ignores previous landscape", (await st(p)).locks, "portrait");
+is("app: portrait label before first tap", await p.textContent("#orientLabel"), "PORTRAIT");
 await p.tap('[data-act="live"]'); await p.waitForTimeout(400);
 let s = await st(p);
 is("app: first tap asks for no fullscreen", s.fs, 0);
-is("app: first tap still locks to portrait", s.locks, "portrait");
+is("app: first tap keeps launch lock", s.locks, "portrait");
 await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 s = await st(p);
 is("app: ROTATE asks for no fullscreen", s.fs, 0);
 is("app: ROTATE locks to landscape", s.locks.split(",").pop(), "landscape");
+await p.evaluate(() => {
+  window.__locks = [];
+  document.dispatchEvent(new Event("visibilitychange"));
+});
+is("app: resume keeps manual rotation", (await st(p)).locks, "landscape");
 await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 is("app: no AUTO, ROTATE goes back to portrait", (await st(p)).locks.split(",").pop() + " " + (await p.textContent("#orientLabel")), "portrait PORTRAIT");
 await p.tap("#menuBtn"); await p.waitForTimeout(300);

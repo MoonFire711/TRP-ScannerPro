@@ -1,9 +1,9 @@
 // TRP ScannerPro: rotation (ROTATE, the rotation lock, fullscreen), the desktop layout and its
 // divider, and fitting the app to the screen. Moved out of app.js with the code unchanged.
-import { form } from "./search.js?v=1.5.7-10";
+import { form } from "./search.js?v=1.6.0-40";
 import {
   $, DESKTOP_MQ, pref, scheduleDraw, toast
-} from "./app.js?v=1.5.7-10";
+} from "./app.js?v=1.6.0-40";
 
 // Set when app.js calls the init function below.
 let orient, IS_PHONE, IS_IOS, CAN_FULL, fullscreenOn, needsTapForLock, scanPref;
@@ -357,10 +357,10 @@ function remeasure() {
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 function initLayout() {
   installedAndroid = /Android/i.test(navigator.userAgent) && appFull();
-  // Portrait lock by default. ROTATE cycles PORTRAIT → LANDSCAPE → AUTO (follows the phone).
-  // Browsers lock only in fullscreen, and fullscreen needs a tap: so the lock is made on the first
-  // tap (and again after the app comes back, since leaving it ends fullscreen).
-  orient = pref.get("orient2", "portrait");
+  // Installed Android launches in portrait even if the previous session
+  // ended in landscape. Browser tabs keep their saved ROTATE preference.
+  orient = installedAndroid ? "portrait" : pref.get("orient2", "portrait");
+  if (installedAndroid && history.state?.lcdOnly) history.replaceState(null, "");
   // Fullscreen and the rotation lock are for phones only, never a desktop browser.
   IS_PHONE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
   // iPhone / iPad (an iPad's Safari says "Macintosh", but has a touch screen). iOS has no rotation lock
@@ -416,6 +416,18 @@ function initLayout() {
       ev.preventDefault();
     });
   }
+  // The manifest covers launch. Also request the lock directly for existing
+  // installations and when returning from the background. Never request
+  // browser fullscreen here. If denied, firstTouch retries on a user gesture.
+  function lockInstalled() {
+    if (!installedAndroid || document.hidden || !screen.orientation?.lock) return;
+    const mode = activeOrientation();
+    needsTapForLock = true;
+    screen.orientation.lock(mode).then(() => {
+      if (activeOrientation() === mode) needsTapForLock = false;
+    }).catch(() => {});
+  }
+  lockInstalled();
   screen.orientation?.addEventListener?.("change", keepLock);
   // Sheet close handlers consume popstate. Recheck the underlying view after they run.
   addEventListener("popstate", () => {
@@ -432,7 +444,10 @@ function initLayout() {
   addEventListener("focus", remeasure);
   addEventListener("pageshow", remeasure);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") remeasure();
+    if (document.visibilityState === "visible") {
+      lockInstalled();
+      remeasure();
+    }
   });
   document.addEventListener("fullscreenchange", () => {
     // Leaving fullscreen (back gesture, switching apps) ends the lock: make it again on the next tap.

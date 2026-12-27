@@ -4,7 +4,7 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.5.7** — Search by signal, choose a color from swatches, or look back 30 days. History replay now includes talkgroups disabled for live listening.
+**New in v1.6.0** — Mix key colors, rename and reorder saved searches, and compare reception across sites in Call Details.
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -21,10 +21,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For example, for v1.5.7:
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.0, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.5.7 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.0 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -38,15 +38,17 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting.
 - Open **SELECT TG** to choose talkgroups or save scan lists. Hold a talkgroup to edit its name, flag, tone or backlight.
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
-- In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a name in **Settings → SIGNALS** to start a fresh search on that system.
+- In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
 - Tap the clock for seven seconds of light. Double-tap it to toggle the expanded landscape display.
-- Use **Settings → EDIT KEYS** to customize the 12, 16 or 20 key layouts. Open **USER’S GUIDE** in Settings or [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
+- Use **Settings → EDIT KEYS** to arrange keys on a 12, 16 or 20 key layout. Pick a color under **Additional Keys**, tap the active keys to color, then **SAVE**. Open **USER’S GUIDE** in Settings or [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
 
 ### Background playback
 
 On Android use Home or switch apps to keep listening. Back on the main screen exits. If playback stops, try **Settings → Apps → your browser → Battery → Unrestricted**. This can increase battery use. In Firefox, allow audio and video autoplay for the site.
 
-Lock-screen and headset buttons pause, resume, skip and replay. While active in the background, ScannerPro uses a quiet keep-alive tone on supported browsers. When idle and out of view it releases audio, clears the media card and disconnects until you return.
+When you return, ScannerPro checks the recorder connection and retries interrupted downloads. With the call store enabled it can recover missed calls after a longer disconnect.
+
+Lock-screen and headset buttons pause, resume, skip and replay. While active in the background, ScannerPro uses a quiet keep-alive tone on supported browsers. When idle, ScannerPro stops its silent loop and clears the media controls. It stays connected while visible. In the background it can disconnect when idle on supported recorder versions.
 
 ## Screenshots
 
@@ -56,13 +58,17 @@ All examples use simulated calls.
 |---|---|
 | ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Talkgroup settings](trp-scannerpro/screenshots/talkgroup.png) |
 
-| Default 20 key layout in Night mode | Signal settings |
+| Mixed colors on the Default 20 key layout | Signal settings |
 |---|---|
-| ![Night mode with 20 orange keys](trp-scannerpro/screenshots/night-mode.png) | ![Signal settings](trp-scannerpro/screenshots/signals.png) |
+| ![Night mode with 20 mixed-color keys](trp-scannerpro/screenshots/night-mode.png) | ![Signal order and backlight swatches](trp-scannerpro/screenshots/signals.png) |
 
 | On a computer: the desktop layout, with Search on the right finding a talkgroup's patched calls |
 |---|
 | ![Desktop layout](trp-scannerpro/screenshots/desktop.png) |
+
+| Search result options | Saved searches |
+|---|---|
+| ![Mark a recording, open details or filter by talkgroup](docs/result-options.png) | ![Reorder saved searches and update filters](docs/saved-searches.png) |
 
 | Search → System / Site | Settings → Skip Silent Recordings → Search |
 | --- | --- |
@@ -115,7 +121,7 @@ Other things to know:
 Tap **CODES** or hold **BLOTTER** if the shortcuts are swapped. Without the dedicated key, hold **LIVE FEED** for Codes, or hold **ROTATE** if the shortcuts are swapped.
 Unlock the keys first. The app ships without a codes file.
 
-With two or more named sections, check **Show one section at a time** and tap a heading at the top to switch sections. With the box clear, tap a heading to jump there or hold it to hide that section. Hold a red heading to restore it. ScannerPro remembers your choices. Desktop Codes uses two columns.
+With two or more named sections, tap **REORDER** and drag the handles to arrange the shortcuts. Tap **DONE**. The file and section contents keep their original order. Check **Show one section at a time** to switch sections by tapping their shortcuts. With it unchecked, tap to jump, hold to hide, or hold a red shortcut to restore it. Desktop Codes uses two columns.
 
 Create a plain text file named `radio-codes.txt` in the app's folder in the
 recorder's interfaces directory, next to `index.html`. With no file, the screen explains how to
@@ -148,7 +154,7 @@ committed. Updating the app may remove it, so keep a copy.
 - Listen-only access: the app can't change TRP's settings or recording.
 - Everything from the recorder, and the codes file, is escaped before it's shown. No outside scripts, fonts, analytics
   or ads, and no third-party data collection. Opening a configured Blotter link visits that site in a new tab.
-- Preferences (volume, playback speed, key style, talkgroup choices) stay in the phone's browser storage.
+- Preferences (volume, playback speed, key colors, talkgroup choices) stay in the phone's browser storage.
 
 ## Releasing (for maintainers)
 

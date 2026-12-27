@@ -1,21 +1,21 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.5.7-10";
-import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.5.7-10";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.5.7-10";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.5.7-10";
-import { tgKey } from "./engine.js?v=1.5.7-10";
-import { callSignals, signalKey, signalName } from "./signals.js?v=1.5.7-10";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.5.7-10";
-import { openSheet, closeSheet, onHold } from "./lists.js?v=1.5.7-10";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.0-40";
+import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.0-40";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.0-40";
+import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.0-40";
+import { tgKey } from "./engine.js?v=1.6.0-40";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.0-40";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.0-40";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.0-40";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.5.7-10";
+} from "./app.js?v=1.6.0-40";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -58,7 +58,7 @@ function fillSearchSelects() {
     if (!defs?.length) continue;
     const label = systemLabel(sys);
     signals.push({label: label === sys ? sys : label + " (" + sys + ")",
-      choices: defs.map(d => ({value:signalKey(sys,d.id), name:signalName(d)})).sort((a,b) => byName(a.name,b.name))});
+      choices: orderedSignals(sys, defs).map(d => ({value:signalKey(sys,d.id), name:signalName(d)}))});
   }
   categories.render([...tags].sort(byName), [...groups].sort(byName), signals);
 }
@@ -214,42 +214,83 @@ function writeSaved(rows) {
   return false;
 }
 
+function editSavedName(row, editing) {
+  const load = row.querySelector("[data-load]");
+  const update = row.querySelector("[data-update]");
+  const remove = row.querySelector("[data-remove]");
+  load.hidden = editing;
+  update.textContent = editing ? "SAVE" : "UPDATE";
+  remove.textContent = editing ? "CANCEL" : "DELETE";
+  remove.classList.toggle("danger", !editing);
+  update.setAttribute("aria-label", editing ? "Save name" : "Update " + load.textContent);
+  remove.setAttribute("aria-label", editing ? "Cancel rename" : "Delete " + load.textContent);
+  if (!editing) {
+    row.querySelector("input").remove();
+    row.querySelector(".order-handle")?.setAttribute("aria-label", "Move " + load.textContent);
+    return;
+  }
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = 60;
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Saved search name");
+  input.value = load.textContent;
+  input.onkeydown = ev => {
+    if (ev.isComposing || !["Enter", "Escape"].includes(ev.key)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    (ev.key === "Enter" ? update : remove).click();
+  };
+  load.after(input);
+  input.select();
+  input.focus();
+}
+
 function showSaved() {
   const rows = savedSearches();
-  const options = [...form.period.options];
-  const list = rows.map(({ name, fields }, i) => {
-    const values = new URLSearchParams(fields);
-    const where = values.getAll("system").filter(Boolean).map(systemLabel);
-    for (const site of values.getAll("site").filter(Boolean)) {
-      try {
-        const [sys, name] = JSON.parse(site);
-        where.push(systemLabel(sys) + " / " + name);
-      } catch { /* malformed presets are rejected when opened */ }
-    }
-    const range = options.find((o) => o.value === values.get("period"))?.textContent || "Custom dates";
-    return `<div class="saved-row"><button class="choice" data-load="${i}">${esc(name)}
-      <small>${esc(where.join(", ") || "All systems")} · ${esc(range)}</small></button>
+  const list = rows.map(({ name }, i) => {
+    return `<div class="saved-row"><button class="choice" data-load="${i}">${esc(name)}</button>
+      <button class="small-key" data-update="${i}" aria-label="Update ${esc(name)}">UPDATE</button>
       <button class="small-key danger" data-remove="${i}" aria-label="Delete ${esc(name)}">DELETE</button></div>`;
   }).join("");
-  openSheet("Saved searches", `<p class="sub">Tap a name to run it. Save the same name again to update it.</p>
+  openSheet("Saved searches", `<p class="sub">Tap a name to run it or hold to rename. UPDATE replaces its filters with the current ones.</p>
     <label class="field" for="presetName">Save current filters as</label>
     <input id="presetName" type="text" maxlength="60" placeholder="Search name" autocomplete="off">
     <div class="row-btns"><button class="small-key" id="savePreset">SAVE</button>
     <button class="small-key" id="closeSaved">CLOSE</button></div>
-    <div class="dt-head">ON THIS DEVICE</div>${list || '<p class="panel-note">No saved searches yet.</p>'}`, (ev) => {
+    <div class="dt-head">ON THIS DEVICE</div><div id="sheetOrder">${list || '<p class="panel-note">No saved searches yet.</p>'}</div>`, (ev) => {
     const button = ev.target.closest("button");
     if (!button) return;
     if (button.id === "closeSaved") return closeSheet();
-    if (button.id === "savePreset") {
-      const name = $("presetName").value.trim();
+    const row = button.closest(".saved-row");
+    const input = row?.querySelector("input");
+    if (input && (button.hasAttribute("data-update") || button.hasAttribute("data-remove"))) {
+      if (button.hasAttribute("data-update")) {
+        const i = Number(button.dataset.update);
+        const name = input.value.trim();
+        if (!name || rows.some((r, j) => j !== i && r.name.toLowerCase() === name.toLowerCase())) {
+          toast(name ? "That search name is already in use" : "Enter a search name");
+          return input.focus();
+        }
+        const next = rows.slice();
+        next[i] = { ...rows[i], name };
+        if (!writeSaved(next)) return;
+        rows[i] = next[i];
+        row.querySelector("[data-load]").textContent = name;
+      }
+      return editSavedName(row, false);
+    }
+    if (button.id === "savePreset" || button.dataset.update != null) {
+      const update = button.dataset.update;
+      const name = update != null ? rows[update].name : $("presetName").value.trim();
       if (!name) return $("presetName").focus();
-      const i = rows.findIndex((r) => r.name.toLowerCase() === name.toLowerCase());
+      const i = update != null ? Number(update) : rows.findIndex((r) => r.name.toLowerCase() === name.toLowerCase());
       if (i >= 0 && !confirm("Replace the filters saved as " + rows[i].name + "?")) return;
       const next = rows.slice();
       next[i < 0 ? rows.length : i] = { name, fields: [...new FormData(form)] };
       if (writeSaved(next)) {
         closeSheet();
-        toast("Search saved");
+        toast(update != null ? "Search updated" : "Search saved");
       }
     } else if (button.dataset.remove != null) {
       const i = Number(button.dataset.remove);
@@ -268,6 +309,7 @@ function showSaved() {
       searchSoon(0);
     }
   });
+  enableRowOrder(rows, writeSaved);
 }
 
 function readFilters() {
@@ -302,7 +344,13 @@ function readFilters() {
     asc: f.sort === "asc",
   };
 }
+// Only use existing detections. Normal searches never fetch audio to test it.
+function hideSilent(f, path) {
+  return scanner.skipSilent && !f.silent &&
+    (scanner.silentCalls.has(path) || scanner.lastSilentScan?.has(path));
+}
 function matches(f, e) {
+  if (hideSilent(f, e.path)) return false;
   const r = e.record;
   if (f.voiceMode && recordedVoice(r)?.label !== f.voiceMode) return false;
   // Exclusion vetoes the entire call, even when patch expansion is off.
@@ -676,7 +724,7 @@ async function fetchMatches(f, state, maxPages) {
 
   // Keep surplus matches for LOAD MORE so a partial window or local filter
   // doesn't determine the number of results displayed.
-  const rows = state?.pending.slice() ?? [];
+  const rows = state?.pending.filter(e => !hideSilent(f, e.path)) ?? [];
   let cursor = state?.cursor;
   // Count calls, not windows: a long interval without traffic costs no scan budget.
   let remaining = STORE_PAGE * maxPages;
@@ -754,7 +802,7 @@ async function fetchMulti(f, state, want, maxPages) {
       return (f.asc ? delta < 0 : delta > 0) ? b : a;
     });
     const e = lane.buf.shift();
-    if (st.seen.has(e.path)) continue;
+    if (st.seen.has(e.path) || hideSilent(f, e.path)) continue;
     st.seen.add(e.path);
     out.push(e);
   }
@@ -907,7 +955,25 @@ async function saveCalls(share) {
 function silentReview() {
   return search?.f.silent && scanner.skipSilent;
 }
+// Playback can confirm silence after a page has loaded. The playback list
+// is a separate snapshot, so removing a row cannot advance its cursor.
+function pruneSilentRows() {
+  if (!search || search.f.silent || !scanner.skipSilent) return false;
+  const current = scanner.current?.from === "search" ? scanner.current.entry.path : null;
+  const rows = search.rows.filter(e => {
+    // Keep Stop available until a manually started call finishes.
+    if (e.path === current || !hideSilent(search.f, e.path)) return true;
+    if (selectedCalls.delete(e.path)) preparedFiles = null;
+    return false;
+  });
+  if (rows.length === search.rows.length) return false;
+  search.rows = rows;
+  updateDownloadButton();
+  showResultCount(search);
+  return true;
+}
 function drawResults() {
+  pruneSilentRows();
   $("silentTools").hidden = !search.f.silent;
   $("recentSilent").hidden = !search.f.scan;
   $("scanSummary").textContent = search.f.scan?.summary ?? "Last 100 confirmed on this device. Scan to check calls missed while the app was closed.";
@@ -943,8 +1009,13 @@ function drawResults() {
 }
 let lastMarked = null;
 let searchStarted = false; // set when a line is started by hand, until it's been scrolled to
+let checkSilence = false;
 function markSearchPlaying() {
   const now = scanner.current?.from === "search" && !scanner.current.pending ? scanner.current.entry.path : null;
+  if (checkSilence || (lastMarked && lastMarked !== now && search && hideSilent(search.f, lastMarked))) {
+    checkSilence = false;
+    if (pruneSilentRows()) return drawResults();
+  }
   for (const tr of $("results").rows) {
     const on = tr.dataset.path === now;
     if (on) search.lastPlayed = now;
@@ -1080,18 +1151,25 @@ function filterByRow(i) {
   const record = entry?.record;
   if (!record) return false;
   const name = tgName(record);
-  openSheet("Talkgroup search", `
+  openSheet("Search result options", `
     <h4 class="dt-head">${esc(name)}</h4>
     <p class="sub">${esc(systemLabel(record.short_name))} · TGID ${esc(String(record.talkgroup))}</p>
     <div class="tg-search-actions">
       <button type="button" class="small-key" data-include>SEARCH THIS TALKGROUP</button>
       <button type="button" class="small-key danger" data-exclude>EXCLUDE THIS TALKGROUP</button>
       <button type="button" class="small-key" data-call-details>CALL DETAILS</button>
+      <button type="button" class="small-key" data-bookmark="${esc(entry.path)}">${bookmarks.has(entry.path) ? "UNMARK" : "MARK"}</button>
       <button type="button" class="small-key" data-cancel>CANCEL</button>
     </div>`, ev => {
     const button = ev.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-cancel")) return closeSheet();
+    if (button.hasAttribute("data-bookmark")) {
+      beep();
+      // In a bookmarks-only search, unmarking removes the row and shifts its index.
+      toggleBookmark(entry);
+      return;
+    }
     if (button.hasAttribute("data-call-details")) {
       beep();
       openDetails(entry); // Replace the sheet and keep its Back entry over Search.
@@ -1357,7 +1435,7 @@ function saveCols(list) {
     try { localStorage.removeItem(`ts.${colKey(list)}`); } catch { /* private mode */ }
   } else pref.set(colKey(list), cols[list]);
 }
-// Each list: the ticked fields in their order (▲▼ move them), then the unticked ones.
+// Each list: the ticked fields in their order (drag the handles), then the unticked ones.
 function drawColumns(lists = ["still", "strip"]) {
   for (const list of lists) {
     const on = cols[list];
@@ -1371,10 +1449,14 @@ function drawColumns(lists = ["still", "strip"]) {
         return `<li class="col-row${ticked ? " on" : ""}" data-id="${id}">
           <label><input type="checkbox" ${ticked ? "checked" : ""} ${full || last ? "disabled" : ""}><span>${esc(COL[id].label)}</span></label>
           ${ticked ? priorityButton(list, id) : ""}
-          <button type="button" class="small-key arrow" data-move="-1" aria-label="Move up" ${!ticked || i === 0 ? "disabled" : ""}>▲</button><button type="button" class="small-key arrow" data-move="1" aria-label="Move down" ${!ticked || i === on.length - 1 ? "disabled" : ""}>▼</button>
         </li>`;
       })
       .join("");
+    enableRowOrder(on.slice(), next => {
+      cols[list] = next;
+      saveCols(list);
+      if (list === "history") drawHistory();
+    }, $(list + "Cols"), id => COL[id].label);
   }
   $("stillCount").textContent = `${cols.still.length} of ${COL_MAX.still}`;
   $("historyCount").textContent = `${cols.history.length} of ${COL_MAX.history}`;
@@ -1418,18 +1500,9 @@ function colsClick(ev) {
     beep();
     return;
   }
-  const mv = ev.target.closest("[data-move]");
   const def = ev.target.closest("[data-col-defaults]");
   const sp = ev.target.closest("[data-speed]");
-  if (mv) {
-    const list = mv.closest(".col-list").dataset.list;
-    const on = cols[list];
-    const i = on.indexOf(mv.closest(".col-row").dataset.id);
-    const j = i + Number(mv.dataset.move);
-    if (i < 0 || j < 0 || j >= on.length) return;
-    [on[i], on[j]] = [on[j], on[i]];
-    saveCols(list);
-  } else if (def) {
+  if (def) {
     const list = def.dataset.colDefaults;
     if (list !== "strip") {
       priorities[list] = new Set(["name"]);
@@ -1443,12 +1516,15 @@ function colsClick(ev) {
     pref.set("scrollSpeed", scrollSpeed);
   } else return;
   beep();
-  redrawCols(mv?.closest(".col-list").dataset.list ?? def?.dataset.colDefaults ?? "still");
+  redrawCols(def?.dataset.colDefaults ?? "still");
 }
 
 // What ran as app.js loaded, in order.
 function initSearch() {
   form = $("searchForm");
+  scanner.player.addEventListener("silent", () => { checkSilence = true; });
+  scanner.player.addEventListener("playing", ev => { if (ev.silent) checkSilence = true; });
+  $("skipSilentOpt").addEventListener("change", () => { fresh = true; });
   const changed = () => { countFilters(); searchSoon(150); };
   locations = createLocations($("locationPick"), DESKTOP_MQ, systemLabel, () => {
     fillSearchSelects();
@@ -1489,6 +1565,9 @@ function initSearch() {
     scanner.toggleSearchLive();
     beep();
   };
+  onHold($("sheetBody"), ".saved-row [data-load]", button => {
+    if (button.isConnected && !button.hidden) editSavedName(button.closest(".saved-row"), true);
+  });
   onHold($("filterToggle"), "#filterToggle", () => {
     $("searchReset").click();
     toast("Search filters reset");

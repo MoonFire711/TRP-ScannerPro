@@ -92,9 +92,9 @@ try {
   assert.notEqual((await read())[0],initial[0]);
   await press("live");
   await press("keyColors");
-  assert.equal(await p.inputValue("#keyStyleOpt"),"orange");
+  assert.equal(await p.getAttribute("#keyStyleOpt","value"),"orange");
   await press("keyColors");
-  assert.equal(await p.inputValue("#keyStyleOpt"),"green");
+  assert.equal(await p.getAttribute("#keyStyleOpt","value"),"green");
   await p.tap("#menuBtn");
   await p.fill("#blotterUrl","");
   await p.locator("#blotterUrl").blur();
@@ -126,7 +126,7 @@ try {
   await labels(true,true);
   await hold("live");
   await p.waitForSelector("#codesPanel");
-  assert.equal(await p.inputValue("#keyStyleOpt"),"green");
+  assert.equal(await p.getAttribute("#keyStyleOpt","value"),"green");
   await p.tap('[data-close="codesPanel"]');
   await finish();
   await hold("holdSys");

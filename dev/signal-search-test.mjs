@@ -15,19 +15,44 @@ try {
   await p.evaluate(() => {
     const {rec} = app;
     for (const sys of rec.config.systems) {
-      sys.signals = !["metro","county"].includes(sys.shortName) ? [] : [{id:"a",name:"Fire <7>"},{id:"b",name:"Medic"}];
+      sys.signals = !["metro","county"].includes(sys.shortName) ? [] : [{id:"a",name:"Fire <7>",pattern:"long",tonesHz:[660]},{id:"b",name:"Medic"}];
     }
     const entries = ["metro","county","metro"].map((short_name,i) => ({path:String(i),record:{
       ...rec.history[0].record,short_name,signals:[i === 2 ? "b" : "a"]
     }}));
+    // Retrospective matching for a pre-0.8.4 recording with no saved signal.
+    entries[0].record.signals=[];
+    entries[0].record.tone_patterns=[{pattern:"beep",tones:[659.87],lengths:[0.98],len:0.98,origin:"audio"}];
     rec.queryCalls = async () => ({entries});
   });
   await p.tap("#menuBtn");
   await p.tap("#signalsBtn");
-  const name = p.locator("#signalList b").first();
+  const name = p.locator('#signalList b[data-system="metro"][data-signal="a"]');
+  const order = sys => p.locator('#signalList b[data-system="'+sys+'"]').evaluateAll(rows=>rows.map(r=>r.dataset.signal));
+  const handles = p.locator(".signal-rows").first().locator(".order-handle");
+  const cdp = await p.context().newCDPSession(p);
+  await handles.last().scrollIntoViewIfNeeded();
+  const [a,b] = await Promise.all([handles.first().boundingBox(),handles.last().boundingBox()]);
+  const point = rect => [{x:rect.x+16,y:rect.y+18}];
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:point(b)});
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:point(a)});
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  assert.deepEqual(await order("metro"),["b","a"]);
+  assert.deepEqual(await order("county"),["a","b"]);
+  await p.locator(".signal-rows").last().locator(".order-handle").first().press("ArrowDown");
+  await p.locator(".signal-heading button").last().tap();
+  assert.deepEqual(await order("metro"),["b","a"]);
+  assert.deepEqual(await order("county"),["a","b"]);
+  await p.evaluate(() => app.rec.config.systems[0].signals.unshift({id:"c",name:"Alpha"}));
+  await p.tap('[data-close="signalsPanel"]');
+  await p.tap("#signalsBtn");
+  assert.deepEqual(await order("metro"),["b","a","c"]);
+  assert.deepEqual(await p.evaluate(()=>app.rec.config.systems[0].signals.map(d=>d.id)),["c","a","b"]);
+  assert(await p.locator("#signalList").evaluate(el=>el.scrollWidth<=el.clientWidth));
+  console.log("PASS touch reorder, system isolation, reset and new signals");
   await name.tap();
   assert.equal(await p.locator(".signal-palette").count(),0);
-  await p.locator(".signal-color").first().tap();
+  await name.locator("..").locator(".signal-color").tap();
   assert.equal(await p.locator(".signal-palette button").evaluateAll(buttons =>
     new Set(buttons.map(b=>getComputedStyle(b,"::before").backgroundColor)).size),9);
   await p.locator(".signal-palette [data-backlight=red]").tap();
@@ -43,6 +68,8 @@ try {
   await p.tap("#tagPick summary");
   assert.equal(await p.getAttribute("#tagPick [data-tab=signal]","aria-pressed"),"true");
   assert.ok(await p.locator("#tagPick .tg-tabs").evaluate(el=>el.scrollWidth<=el.clientWidth));
+  const searchOrder = () => p.locator('#tagPick input[name="signal"]').evaluateAll(inputs=>inputs.map(i=>JSON.parse(i.value)).filter(([sys])=>sys==="metro").map(([,id])=>id));
+  assert.deepEqual(await searchOrder(),["b","a","c"]);
   await p.tap("#tagPick .multi-find");
   await p.tap("#tagPick [data-done]");
   await p.waitForSelector("#tagPick[open]",{state:"hidden"});

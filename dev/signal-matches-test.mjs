@@ -112,3 +112,22 @@ test("recorded and current IDs remain separate and overlapping definitions are f
   assert.deepEqual(report({...p,tones:[1000,1000]},defs).names,["S0","S1"]);
   assert.deepEqual(p.tones,[1020,1000]);
 });
+
+test("TRP long signals also accept individual beeps from 0.85 s, in one direction only",()=>{
+  const long={id:"Long",pattern:"long",talkgroups:["2001"],tonesHz:[660]};
+  const beep={...long,id:"Beep",pattern:"beep"};
+  for(const seconds of [0.5,0.84,0.85,0.86,0.98]) {
+    const p={pattern:"beep",origin:"audio",tones:[659.87],lengths:[seconds],len:seconds};
+    assert.equal(match(long,p,2001),seconds>=0.85);
+    assert.equal(report(p,[long]).state,seconds>=0.85?"match":"miss");
+    assert(match(beep,p,2001));
+    assert(!match(long,p,2002));
+    assert(!match(long,{...p,tones:[710]},2001));
+    assert(!match(long,{...p,pattern:"pulsed",len:3},2001));
+    assert(!match(beep,{...p,pattern:"long"},2001));
+  }
+  const p={pattern:"beep",tones:[660],len:2};
+  assert(!match(long,p,2001));
+  assert(!match(long,{...p,lengths:[0.4,0.4,0.4]},2001));
+  assert.deepEqual(report({...p,lengths:[0.98]},[long,beep]).names,["Long","Beep"]);
+});

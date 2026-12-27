@@ -58,8 +58,15 @@ try {
   await p.tap("#sleepStart");
   // Model a suspended browser returning after the deadline. Simulate a refused close.
   await p.evaluate(() => {
+    let disconnected = false;
+    const closeSocket = WebSocket.prototype.close;
+    WebSocket.prototype.close = function (...args) {
+      const result = closeSocket.apply(this, args);
+      disconnected = this.readyState >= WebSocket.CLOSING;
+      return result;
+    };
     window.close = () => sessionStorage.setItem("atClose", JSON.stringify({
-      idle: app.scanner.idle, active: app.scanner.liveFeed, parked: app.rec._closed, asleep: app.scanner.player.asleep
+      idle: app.scanner.idle, active: app.scanner.liveFeed, disconnected, asleep: app.scanner.player.asleep
     }));
     const now = Date.now();
     Date.now = () => now + 61000;
@@ -67,7 +74,7 @@ try {
   });
   await p.waitForURL("**/sleep.html");
   assert.deepEqual(await p.evaluate(() => JSON.parse(sessionStorage.atClose)),
-    { idle:true, active:false, parked:true, asleep:true });
+    { idle:true, active:false, disconnected:true, asleep:true });
   assert.equal(await p.locator("script").count(), 0);
   await p.click("a");
   await p.waitForSelector("#menuBtn");

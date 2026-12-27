@@ -5,28 +5,28 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.5.7-10";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.5.7-10";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.5.7-10";
-import { StreamPlayer } from "./player.js?v=1.5.7-10";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.0-40";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.0-40";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.0-40";
+import { StreamPlayer } from "./player.js?v=1.6.0-40";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.5.7-10";
+} from "./search.js?v=1.6.0-40";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.5.7-10";
+} from "./layout.js?v=1.6.0-40";
 import {
-  pickScanList, cycleLists, openSheet, closeSheet, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.5.7-10";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.5.7-10";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.5.7-10";
-import { initCodes, openCodes } from "./codes.js?v=1.5.7-10";
+  pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
+} from "./lists.js?v=1.6.0-40";
+import { drawQuality, initDetails, openDetails } from "./details.js?v=1.6.0-40";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.0-40";
+import { initCodes, openCodes } from "./codes.js?v=1.6.0-40";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.5.7-10";
+} from "./settings.js?v=1.6.0-40";
 
-const VERSION = "1.5.7";
+const VERSION = "1.6.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -34,7 +34,8 @@ const VERSION = "1.5.7";
 // installed Android app never match (no fine pointer that hovers), so they keep their layout.
 const DESKTOP_MQ = matchMedia("(min-width: 1000px) and (hover: hover) and (pointer: fine)");
 DESKTOP_MQ.addEventListener?.("change", () => remeasure());
-const KEY_STYLES = ["orange", "green", "blue", "cyan", "red", "purple", "yellow", "unlit"];
+// Shared order for KEY COLORS, Key colors and the Edit Keys color picker.
+const KEY_STYLES = ["unlit", "orange", "green", "blue", "cyan", "red", "purple", "yellow", "mixed"];
 // New installs start with Backlight off keys (1.1.0; it was glowing orange). Someone who already used
 // the app without ever picking a style had orange by default: they keep it (saved just below).
 const DEFAULT_KEY_STYLE = "unlit";
@@ -45,9 +46,22 @@ function keyStyleOf(v) {
   if (v === "classic") return "unlit";
   return KEY_STYLES.includes(v) ? v : DEFAULT_KEY_STYLE;
 }
-function applyKeyStyle(v) {
+export function keyStyleLabel(style) {
+  return style === "unlit" ? "Unlit" : style === "mixed" ? "Mixed" : "Glowing " + style;
+}
+function applyKeyStyle(v, mix = pref.get("keyMix", {})) {
   v = keyStyleOf(v);
+  const control = $("keyStyleOpt");
+  control.value = v;
+  control.firstElementChild.dataset.keyColor = v;
+  control.firstElementChild.textContent = keyStyleLabel(v);
   for (const c of KEY_STYLES) document.body.classList.toggle(`keys-${c}`, v === c);
+  for (const key of document.querySelectorAll(".key[data-act]")) {
+    if (v === "mixed") {
+      const color = keyStyleOf(mix?.[key.dataset.act]);
+      key.dataset.keyColor = color === "mixed" ? DEFAULT_KEY_STYLE : color;
+    } else delete key.dataset.keyColor;
+  }
 }
 const $ = (id) => document.getElementById(id);
 // Settings sliders (Volume, PLAYBACK SPEED) are drawn by the app, not the browser: the blue fill
@@ -261,8 +275,11 @@ function setUnit(sys, uid, { name = "", alert = "", flag = "" }) {
   name = String(name).trim().slice(0, 40);
   if (!TONES[alert]) alert = "";
   flag = flagOf(flag);
-  if (!name && !alert && !flag) delete units[k];
-  else units[k] = { ...(name ? { name } : {}), ...(alert ? { alert } : {}), ...(flag ? { flag } : {}) };
+  if (!name && !alert && !flag) {
+    delete units[k];
+    const order = pref.get("unitOrder", []);
+    if (Array.isArray(order) && order.includes(k)) pref.set("unitOrder", order.filter(id => id !== k));
+  } else units[k] = { ...(name ? { name } : {}), ...(alert ? { alert } : {}), ...(flag ? { flag } : {}) };
   historyRevision++;
   pref.set("unitNames", units);
   scheduleDraw();
@@ -356,11 +373,11 @@ const scanner = new Scanner({
   onChange: () => {
     scheduleDraw();
     syncMsState(); // the lock screen's play/pause (1.2.1), drawn or not
-    // In the background, drawing waits; letting go when the last call ends (1.2.0) doesn't.
-    if (document.visibilityState === "hidden") checkIdle();
+    if (scanner.idle || document.visibilityState === "hidden") checkIdle();
   },
   onError: (m) => toast(m),
   fetchBatch: queuedCalls,
+  linked: () => rec.connected,
   leadFor: (e) => {
     const t = alertToneFor(e);
     return t ? toneBuffer(t) : null;
@@ -383,17 +400,62 @@ player.addEventListener("error", ev => {
 });
 
 let primed = false;
+// On connecting, the recorder lists only its latest calls (300). After a longer time away, the ones
+// between the last call known here and that list are asked for too, so the queue has no gap.
+const GAP_PAGES = 10; // of 500 calls, newest first
+let newestAt = 0; // start of the newest call known here
+let gapFrom = 0; // where a gap not filled yet starts
+const noteNewest = entries => {
+  for (const e of entries) newestAt = Math.max(newestAt, +startOf(e.record) || 0);
+};
+async function fillGap(entries) {
+  let older = [];
+  try {
+    const from = gapFrom - 120000; // calls can end, and arrive, out of order
+    const to = Math.min(...entries.map(e => +startOf(e.record) || Infinity)) + 1;
+    let cursor;
+    for (let i = 0; i < GAP_PAGES && from < to; i++) {
+      const res = await queryCalls({ from, to, limit: 500, ...(cursor ? { cursor } : {}) });
+      if (res.error) throw new Error(res.error);
+      older = older.concat(res.entries);
+      cursor = res.next;
+      if (!cursor) break;
+    }
+    gapFrom = 0;
+  } catch {
+    // Disconnected again: the next connection asks again.
+  }
+  scanner.catchUp([...entries, ...older]);
+}
+let listed = null; // the latest list, waiting for the connection to be ready for questions
+rec.on("connection", (up) => {
+  const entries = listed;
+  listed = null;
+  if (!up || !entries) return;
+  if (rec.capabilities.includes("calls")) fillGap(entries);
+  else {
+    gapFrom = 0;
+    scanner.catchUp(entries);
+  }
+});
 rec.on("history", (m) => {
+  listed = null;
   if (!primed) {
     scanner.prime(m.entries);
     primed = true;
-  } else scanner.catchUp(m.entries);
+  } else {
+    if (newestAt && scanner.allNew(m.entries) && (scanner.liveFeed || scanner.paused)) gapFrom ||= newestAt;
+    if (gapFrom && m.entries.length && !rec.connected) listed = m.entries;
+    else scanner.catchUp(m.entries);
+  }
+  noteNewest(m.entries);
   for (const e of m.entries) learnTalkgroup(e);
   learnUnits(m.entries);
   learnPatches(m.entries);
   if (!$("searchPanel").hidden) fillSites(); // their sites (1.2.1)
 });
 rec.on("concluded", (m) => {
+  noteNewest([m.entry]);
   learnTalkgroup(m.entry);
   learnUnits([m.entry]);
   learnPatches([m.entry]);
@@ -599,12 +661,17 @@ let backlightTimeout = BACKLIGHT_TIMEOUTS.includes(pref.get("backlightTimeout", 
 let wasPlaying = false;
 let afterglowUntil = 0;
 let afterglowTimer = null;
+let lightOn = false; // what backlightOn() last answered
 function backlightOn() {
   const playing = !!scanner.current && !scanner.current.pending;
   if (backlightTimeout === "always") {
     wasPlaying = playing;
-    return true;
+    return lightOn = true;
   }
+  // Skip Silent Recordings checks the next call before it starts. A lit display stays lit through
+  // that check, so it doesn't blink between calls. A dark one waits until the call can be heard.
+  // wasPlaying keeps its value, so the timeout still runs if every call left is skipped.
+  if (scanner.current?.pending && lightOn) return true;
   const ms = Number(backlightTimeout) * 1000;
   if (wasPlaying && !playing && !scanner.waitingCount && ms > 0) {
     afterglowUntil = Date.now() + ms;
@@ -616,7 +683,7 @@ function backlightOn() {
   }
   if (playing) afterglowUntil = 0;
   wasPlaying = playing;
-  return playing || Date.now() < afterglowUntil || Date.now() < nightMsgUntil;
+  return lightOn = playing || Date.now() < afterglowUntil || Date.now() < nightMsgUntil;
 }
 function setBacklightTimeout(v) {
   backlightTimeout = BACKLIGHT_TIMEOUTS.includes(v) ? v : "3";
@@ -737,6 +804,12 @@ function draw() {
   setText("markLabel", marked ? "UNMARK" : "MARK");
   $("startupMessage").hidden = !!r || sleepActive;
   $("tgidLine").hidden = !r;
+  $("tgname").classList.toggle("avoided", !!e && scanner.avoided.has(entryKey(e)));
+  const clearAvoid = $("sheetClearAvoid");
+  if (clearAvoid) {
+    clearAvoid.hidden = !scanner.avoided.has(clearAvoid.dataset.key);
+    if ($("dtAvoid")) setText("dtAvoid", clearAvoid.hidden ? "" : "AVOIDED");
+  }
   $("tgname").disabled = r?.talkgroup == null;
   const lcd = $("lcd");
   // Settings > Screen backlight off: the display stays unlit while calls play (day and Night mode).
@@ -881,7 +954,8 @@ function drawFlags() {
 
 // The engine replaces played on insertion. Metadata and column edits also change cell text.
 // On replay only the highlighted row changes. Keep the other DOM nodes (and scroll) intact.
-let historyView, historyEntries, historyRows;
+let historyView, historyEntries, historyRows, historyAvoids = new Set();
+let playingPath = null; // the highlighted call
 function drawHistory() {
   const inputs = [cols.history.join(","), historyRevision, rec.talkgroupRows,
     rec.talkgroupEdits, rec.unitNameRows, cols.history.includes("signal") && rec.config];
@@ -891,14 +965,18 @@ function drawHistory() {
     historyEntries = null;
   }
   const body = $("history");
-  if (historyEntries !== scanner.played) {
+  // AVOID can change without a new call. Reuse the rows and update their classes.
+  if (historyEntries !== scanner.played || historyAvoids.size !== scanner.avoided.size ||
+      [...historyAvoids].some(key => !scanner.avoided.has(key))) {
+    historyAvoids = new Set(scanner.avoided);
     syncHistoryRows(body, cols.history);
     sizeColumns("history");
     watchSizes(body, scanner.played, recordingUrl, cols.history.includes("size"));
     historyEntries = scanner.played;
   }
-  const path = scanner.current?.entry.path;
-  const index = path == null ? -1 : scanner.played.findIndex((e) => e.path === path);
+  // Like the backlight, the highlight stays put while the next call is checked for silence.
+  if (!scanner.current?.pending) playingPath = scanner.current?.entry.path ?? null;
+  const index = playingPath == null ? -1 : scanner.played.findIndex((e) => e.path === playingPath);
   const old = body.querySelector("tr.now");
   const next = index < 0 ? null : body.children[index];
   if (old !== next) {
@@ -925,6 +1003,7 @@ function syncHistoryRows(body, ids) {
       row.innerHTML = ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], e.record, d, e)}</td>`).join("");
       historyRows.set(e, row);
     }
+    row.classList.toggle("avoided", scanner.avoided.has(entryKey(e)));
     row.dataset.i = i;
     return row;
   });
@@ -1009,8 +1088,7 @@ function drawKeys() {
   led("holdSys", scanner.holdSys && activeColor);
   led("holdTg", scanner.holdTg && activeColor);
   led("pause", scanner.paused);
-  const t = scanner.target;
-  led("avoid", !!t && scanner.avoided.has(entryKey(t)));
+  led("avoid", scanner.avoided.size > 0);
   drawSelectLight(standby);
   setText("orientLabel", { auto: "AUTO", portrait: "PORTRAIT", landscape: "LANDSCAPE" }[orient]);
 }
@@ -1823,11 +1901,12 @@ const holdActions = {
 };
 function cycleKeyStyle() {
   const cur = pref.get("keyStyle", DEFAULT_KEY_STYLE);
-  const v = KEY_STYLES[(KEY_STYLES.indexOf(keyStyleOf(cur)) + 1) % KEY_STYLES.length];
+  // Keep the original cycle until a custom mix exists.
+  const styles = pref.get("keyMix", null) || cur === "mixed" ? KEY_STYLES : KEY_STYLES.filter(c => c !== "mixed");
+  const v = styles[(styles.indexOf(keyStyleOf(cur)) + 1) % styles.length];
   pref.set("keyStyle", v);
   applyKeyStyle(v);
-  $("keyStyleOpt").value = v;
-  toast(`Keys: ${$("keyStyleOpt").selectedOptions[0]?.textContent ?? v}`);
+  toast(`Keys: ${keyStyleLabel(v)}`);
   return true;
 }
 // ---------- Lock Keys ----------
@@ -2463,7 +2542,13 @@ function compareTalkgroups(a, b) {
 function drawTalkgroups() {
   const filtering = !!$("tgFilter").value.trim();
   const full = allTalkgroups(true);
-  const all = visibleTalkgroups(full);
+  const systems = savedOrder("tgSystemOrder", full.keys());
+  $("systemOrder").hidden = systems.length < 2;
+  $("systemOrder").onclick = () => orderSheet("System order", systems, systemLabel, next => {
+    pref.set("tgSystemOrder", next);
+    drawTalkgroups();
+  });
+  const all = visibleTalkgroups(new Map(systems.map(sys => [sys, full.get(sys)])));
   for (const button of tgSort.querySelectorAll("button")) {
     button.setAttribute("aria-pressed", button.value === tgOrder);
   }
@@ -2517,6 +2602,7 @@ $("tgList").addEventListener("click", (ev) => {
   const head = ev.target.closest(".sys-head");
   const b = head && !ev.target.closest("[data-sys-on], [data-sys-off]") ? head.querySelector(".chev") : ev.target.closest("button");
   if (!b) return;
+  if (b.id === "systemOrder") return;
   if (tgSort.contains(b)) {
     if (tgOrder === b.value) return;
     tgOrder = b.value;
@@ -2568,7 +2654,7 @@ initPlaybackControls(expireSleepTimer);
 // ---------- orientation (layout.js) ----------
 initLayout();
 // ---------- background, lock screen, screen on ----------
-// The anchor started on the first tap holds the lock-screen controls (player.js). If Android
+// The anchor started when listening holds the lock-screen controls (player.js). If Android
 // pauses it (screen off, another app's sound), it's started again at once.
 function anchorWav() {
   // 30 s at 8 kHz, 16-bit mono, alternating ±1: about -90 dB, nothing anyone can hear, but not
@@ -2618,7 +2704,7 @@ if ("mediaSession" in navigator) {
   // the screen is taken as that, and the player just carries on, as every pause did before.
   // A pause from a headset, another app taking the sound, or unplugged earphones does pause.
   // One at a time, so an action a browser doesn't know (Safari) doesn't stop the others.
-  // A pause while already paused carries on, as play does, in case a lock screen still shows ⏸.
+  // Some lock screens keep sending Pause for both presses of their toggle.
   const msPause = () => {
     if (Date.now() - hiddenAt < 2000) return scanner.nudge();
     scanner.togglePause();
@@ -2647,7 +2733,7 @@ try {
 }
 let lastMeta = null;
 function updateMediaSession() {
-  if (!("mediaSession" in navigator) || player.asleep) return; // idle: the card stays cleared (1.2.0)
+  if (!("mediaSession" in navigator) || !player.unlocked || player.asleep) return; // idle: the card stays cleared (1.2.0)
   const r = scanner.display?.record;
   // Artist: the name of the radio talking, as the display shows it, following it through the call;
   // a radio with no name gives the talkgroup's tag. Album: the system.
@@ -2665,11 +2751,14 @@ function updateMediaSession() {
   });
 }
 // The lock screen's play/pause button follows the app's PAUSE (1.2.1): paused shows ▶.
+// Wait for actual playback, including when a paused call resumes asynchronously.
+// Only PAUSE pauses the anchor: with it paused during a call, Chrome drops the lock screen's Pause.
+player.addEventListener("playing", syncMsState);
 function syncMsState() {
-  if (!("mediaSession" in navigator) || player.asleep) return;
+  if (!scanner.idle) player.syncAnchor(scanner.paused);
+  if (!("mediaSession" in navigator) || !player.unlocked || player.asleep) return;
   const want = scanner.paused ? "paused" : "playing";
   if (navigator.mediaSession.playbackState !== want) navigator.mediaSession.playbackState = want;
-  player.holdAnchor(scanner.paused); // so Android's lock screen shows ▶ while paused
 }
 let lastPos = 0;
 function updatePosition(t, total) {
@@ -2862,13 +2951,12 @@ initCodes();
 initBackup();
 // ---------- opening ----------
 // The app opens straight into the scanner with LIVE FEED off. The first tap (on LIVE FEED or
-// anything else) is what browsers need before they allow sound and the portrait lock.
+// anything else) enables audio and requests the orientation lock if still needed.
 function firstTouch(ev) {
   // Fullscreen first: it must be the first thing a tap asks for.
   if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"], #fullscreenOptRow, #shareCalls, [data-share]')) applyOrientation(); // Sharing needs the tap for its own dialog.
   if (!player.unlocked) scanner.start();
   actx = player.ctx; // key beeps share the stream's audio context
-  lastTouch = Date.now();
   if (player.asleep) player.wakeBeeps(); // idle: Web Audio alone, for the key beep
   scanner.nudge();
   updateWakeLock();
@@ -2878,19 +2966,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") scanner.nudge();
 });
 
-// ---------- idle (1.2.0) ----------
-// With LIVE FEED off and nothing playing or waiting to play (scanner.idle), the app lets go of its
-// audio while it's out of view (another app, Home, Back, the screen off): at once when it goes, or
-// as soon as the last call ends if it was still playing there. The stream sleeps (the silent anchor
-// unloaded, Web Audio suspended), the lock-screen card and its buttons are cleared and the app
-// disconnects from the recorder, so the phone no longer shows it as playing. Back in view, it
-// reconnects (the recorder sends its recent calls again, so the history and Search catch up; with
-// LIVE FEED off nothing is queued from them, as before) and the stream starts again, so while the
-// app is open everything is as it was before 1.2.0. A tap that plays something, or turns LIVE FEED
-// or PAUSE on, also wakes it (the engine does, inside that tap).
-// (A first build let go after 5 s idle with the app open too; pausing and restarting the stream
-// while open made Android close the Home Screen app on Back with LIVE FEED on afterwards.)
-let lastTouch = 0;
+// Release the media session whenever idle. Only disconnect the recorder and
+// suspend Web Audio when hidden, so visible controls and alerts keep working.
 // Disconnecting uses client.js's own reconnecting: _closed stops it, _connect() starts it again.
 // A client.js without them (a different recorder version) just stays connected.
 const canPark = typeof rec._connect === "function" && "_closed" in rec;
@@ -2915,16 +2992,66 @@ rec.on("connection", (up) => {
     checkBookmarks();
   }
 });
+// Back in view (the phone unlocked): connect again at once if the link is gone, and leave a working
+// one alone. Android can cut the link while the phone is locked, and the browser may still call it
+// open, so an open link is asked for one call. Only one that stays silent is replaced.
+// client.js keeps its socket on itself, or on `_conn` from TRP 0.8.2.
+const link = rec._conn ?? rec;
+const canRelink = typeof link._connect === "function" && "_ws" in link && "_retryMs" in link;
+const LINK_WAIT_MS = 5000;
+let heardAt = 0; // when the recorder last sent anything
+let linkTimer;
+rec.on("message", () => (heardAt = Date.now()));
+if (canRelink) {
+  // A retry already on its way must not open a second link beside a new one.
+  const connect = link._connect;
+  link._connect = function () {
+    if (!this._ws) connect.call(this);
+  };
+}
+function checkLink(wait = LINK_WAIT_MS) {
+  clearTimeout(linkTimer);
+  if (!canRelink || link._closed || document.visibilityState === "hidden") return;
+  const ws = link._ws;
+  if (!ws) {
+    // Waiting to try again: try now.
+    link._retryMs = 500;
+    link._connect();
+    linkTimer = setTimeout(checkLink, wait, Math.min(20000, wait * 2));
+    return;
+  }
+  const asked = Date.now();
+  const open = ws.readyState === WebSocket.OPEN;
+  const canAsk = open && rec.connected && rec.capabilities.includes("calls");
+  let answered = false;
+  if (canAsk) rec.queryCalls({ limit: 1 }).then(() => (answered = true));
+  linkTimer = setTimeout(() => {
+    if (link._ws !== ws) return link._ws || checkLink(wait);
+    // Messages in the first second may be old ones, delivered late.
+    if (answered || heardAt > asked + 1000) return;
+    // Opened meanwhile, or the page itself was stopped: that says nothing yet, so ask again.
+    if ((!open && ws.readyState === WebSocket.OPEN) || Date.now() - asked > wait + 2000) return checkLink(wait);
+    if (open && !canAsk && rec.connected) return; // no way to ask this recorder: leave it alone
+    dropLink(ws);
+    linkTimer = setTimeout(checkLink, 1000, Math.min(20000, wait * 2));
+  }, wait);
+}
+// Closed the way client.js would see it, without waiting for a dead link to say so.
+function dropLink(ws) {
+  const closed = ws.onclose;
+  ws.onopen = ws.onmessage = ws.onclose = null;
+  ws.close();
+  link._retryMs = 500;
+  closed?.call(ws, {});
+  link._connect();
+}
 function checkIdle() {
   if (!player.unlocked) return;
   const hidden = document.visibilityState === "hidden";
-  if (hidden && scanner.idle) {
-    player.sleep();
-    park();
-  } else if (!hidden || !scanner.idle) {
-    unpark();
-    if (player.asleep && (!hidden || !scanner.idle)) player.wake();
-  }
+  if (hidden && scanner.idle) park();
+  else unpark();
+  if (scanner.idle) player.sleep(hidden);
+  else if (player.asleep) player.wake();
   // Out of view and not idle (LIVE FEED on, or something playing or waiting): the keep-alive tone,
   // so Chrome on Android doesn't freeze the app between calls (1.2.1). Not on iPhone, which has no
   // such freezing (it pauses web apps out of view whatever they play).
@@ -2979,6 +3106,7 @@ $("lcd").addEventListener("click", () => {
   if (nightTimers.length) endNight();
 });
 document.addEventListener("visibilitychange", checkIdle);
+document.addEventListener("visibilitychange", () => checkLink());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBookmarks(); });
 setInterval(checkBookmarks, 60000);
 player.addEventListener("sleep", () => {
@@ -3067,7 +3195,9 @@ export {
 function expireSleepTimer() {
   scanner.stopListening();
   player.sleep();
-  park();
+  // Sleep expiry ends this session permanently, unlike background parking.
+  if (typeof rec.close === "function") rec.close();
+  else park();
   awake = false; // only this session, preserve the saved screen preference
   updateWakeLock();
   window.close();

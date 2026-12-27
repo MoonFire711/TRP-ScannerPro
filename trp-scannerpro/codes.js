@@ -2,9 +2,9 @@
 // optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
 // as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { $, openPanel, pref } from "./app.js?v=1.5.7-10";
-import { onHold } from "./lists.js?v=1.5.7-10";
-import { panels } from "./settings.js?v=1.5.7-10";
+import { $, openPanel, pref } from "./app.js?v=1.6.0-40";
+import { onHold, orderSheet, savedOrder } from "./lists.js?v=1.6.0-40";
+import { panels } from "./settings.js?v=1.6.0-40";
 
 const FILE = "radio-codes.txt";
 const MAX = 262144; // characters read at most
@@ -67,8 +67,8 @@ function toggleSection(link) {
   const section = $(link.hash.slice(1)).closest(".cd-sec");
   section.hidden = !section.hidden;
   markHidden(link, section.hidden);
-  const positions = [...body.querySelectorAll(".cd-toc a")].flatMap((a, i) =>
-    a.classList.contains("cd-hidden") ? [i] : []);
+  const positions = [...body.querySelectorAll(".cd-toc a")].flatMap(a =>
+    a.classList.contains("cd-hidden") ? [Number(a.dataset.section)] : []);
   pref.set("codesHidden", positions);
 }
 
@@ -80,6 +80,17 @@ function setupSections(body) {
   const pages = body.querySelector(".cd-pages");
   const sections = [...pages.children];
   const links = [...body.querySelectorAll(".cd-toc a")];
+  // Shortcut order is independent of the file positions used for hiding and selection.
+  const nav = body.querySelector(".cd-toc");
+  links.forEach((link, i) => { link.dataset.section = i; });
+  const arrange = ids => nav.replaceChildren(...ids.map(i => links[i]));
+  const order = savedOrder("codesOrder", links.keys());
+  arrange(order);
+  $("codesOrder").hidden = false;
+  $("codesOrder").onclick = () => orderSheet("Code shortcuts", order, i => links[i].textContent, next => {
+    pref.set("codesOrder", next);
+    arrange(next);
+  }, "Only the shortcuts move. The file stays unchanged.");
   const saved = pref.get("codesSection", 0);
   let current = Number.isInteger(saved) && sections[saved] ? saved : 0;
 
@@ -144,7 +155,7 @@ function initCodes() {
   el.id = "codesPanel";
   el.className = "overlay panel";
   el.hidden = true;
-  el.innerHTML = `<div class="panel-head"><h2>Codes</h2><button class="icon-btn close" data-close="codesPanel" aria-label="Close">✕</button></div>
+  el.innerHTML = `<div class="panel-head"><h2>Codes</h2><button type="button" id="codesOrder" class="small-key" hidden>REORDER</button><button class="icon-btn close" data-close="codesPanel" aria-label="Close">✕</button></div>
     <div class="panel-body codes"></div>`;
   document.body.append(el);
   panels.push("codesPanel");
@@ -173,6 +184,7 @@ async function loadCodes() {
   body.scrollTop = 0;
 }
 function openCodes() {
+  $("codesOrder").hidden = true;
   const body = $("codesPanel").querySelector(".panel-body");
   body.classList.remove("cd-single");
   body.innerHTML = `<p class="panel-note">Loading…</p>`;

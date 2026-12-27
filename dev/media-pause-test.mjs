@@ -5,7 +5,7 @@ import path from "node:path";
 // 1.2.1: the lock screen's pause and play work as the PAUSE key, and its play/pause button follows
 // PAUSE. A pause within 2 s of leaving the screen (Android's own, as the screen goes off) is
 // ignored. While paused out of view, the keep-alive tone stays on. Starts its own mock (port 8095).
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const client = process.env.CLIENT ?? path.join(os.homedir(), "work/trp/client.js");
 const mock = spawn(process.execPath, [path.join(here, "mock-recorder.mjs"), path.join(here, "../trp-scannerpro"), client], { env: { ...process.env, EVERY: "3600000", PORT: "8095" }, stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 1500));
@@ -39,13 +39,18 @@ try {
   ok("lock screen shows paused", (await state()) === "paused", await state());
   const anchorPaused = () => p.evaluate(() => document.getElementById("player").paused);
   await p.waitForTimeout(600); // past the app's own restart of a paused anchor (300 ms)
-  ok("the hidden loop pauses too, so Android shows ▶", await anchorPaused());
+  const pausedLoop = () => p.evaluate(async () => {
+    const {scanner} = await import(document.querySelector('script[src*="app.js"]').src);
+    const loop = scanner.player.pauseLoop;
+    return !!loop?.loop && loop.buffer.duration === 30 && loop.context.state === "running";
+  });
+  ok("paused media element and separate Web Audio loop", await anchorPaused() && await pausedLoop());
   await press("pause"); await p.waitForTimeout(300);
-  ok("a second pause carries on (a lock screen still showing ⏸)", !(await paused()) && !(await anchorPaused()));
+  ok("a second Pause resumes", !(await paused()) && !(await anchorPaused()) && !(await pausedLoop()));
   await press("pause"); await p.waitForTimeout(300);
   await press("play"); await p.waitForTimeout(300);
   ok("lock-screen play turns PAUSE off", !(await paused()) && (await state()) === "playing", await state());
-  ok("the hidden loop plays again", !(await anchorPaused()));
+  ok("Play returns to just the media element", !(await anchorPaused()) && !(await pausedLoop()));
   await p.click('[data-act="pause"]'); await p.waitForTimeout(300);
   ok("the PAUSE key: lock screen shows paused", (await state()) === "paused", await state());
   await p.click('[data-act="pause"]'); await p.waitForTimeout(300);
@@ -59,7 +64,31 @@ try {
   ok("paused out of view: keep-alive tone stays on", g > 0.0015, g);
   await press("play"); await p.waitForTimeout(300);
   ok("play, screen off: PAUSE off", !(await paused()));
-  await p.evaluate(() => window.__setHidden(false));
+  await p.evaluate(async () => {
+    const {scanner, rec} = await import(document.querySelector('script[src*="app.js"]').src);
+    window.scanner = scanner;
+    scanner.offer({...rec.history[0], path:"test-live"});
+  });
+  await p.waitForFunction(() => scanner.player.playing);
+  // This test calls the handlers directly. Chrome itself drops the lock screen's Pause when the media
+  // element is paused, so the element must keep playing during a call for the real button to work.
+  ok("media element keeps playing during live audio", !(await anchorPaused()) && !(await pausedLoop()));
+  await p.waitForFunction(() => scanner.position > 0.2);
+  await press("pause");
+  await p.waitForFunction(() => scanner.paused && !scanner.player.playing);
+  const held = await p.evaluate(() => scanner.position);
+  await p.evaluate(() => scanner.offer({...scanner.current.entry, path:"test-queued"}));
+  await p.waitForTimeout(Number(process.env.PAUSE_MS ?? 32000));
+  ok("paused call holds its position while new calls queue", await p.evaluate(pos =>
+    !scanner.player.playing && scanner.position === pos && scanner.waitingCount === 1, held));
+  ok("paused through a full loop with media controls", await paused() && await anchorPaused() && await pausedLoop() &&
+    (await state()) === "paused" && await p.evaluate(() => !!window.__ms.play && !!navigator.mediaSession.metadata));
+  await press("pause");
+  await p.waitForFunction(() => scanner.player.playing);
+  await p.waitForFunction(() => !document.getElementById("player").paused);
+  ok("resuming live audio returns to the media element", !(await pausedLoop()));
+  await p.waitForFunction(() => !scanner.current && !document.getElementById("player").paused);
+  ok("loop returns between calls", (await state()) === "playing");
   ok("no page errors", !errs.length, errs.join(" | "));
 } finally {
   await b.close();

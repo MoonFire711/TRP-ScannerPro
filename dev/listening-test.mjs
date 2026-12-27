@@ -34,8 +34,22 @@ try {
   };
   await load();
   await p.tap(key("sleep"));
+  const presets = p.locator(".sleep-presets button");
+  assert.deepEqual(await presets.allTextContents(),["5 min","10 min","15 min","20 min","30 min","45 min","1 hr","2 hr"]);
+  assert.equal(await p.locator("#menuPanel .sleep-presets").count(),0);
+  for (const minutes of [5,10,15,20,30,45,60,120,5]) {
+    await p.tap(`[data-minutes="${minutes}"]`);
+    assert.equal(await p.inputValue("#quickMinutes"),String(minutes));
+    assert.equal(await p.textContent("#quickSleepLeft"),new Date(minutes*60000).toISOString().slice(11,19)+" left");
+    assert.equal(await p.textContent("#quickStart"),"RESTART");
+    assert.ok(await p.isVisible("#quickCancel"));
+  }
+  await p.tap("#quickCancel");
+  assert.equal(await p.textContent("#quickSleepLeft"),"Off");
+  assert.ok(await p.isHidden("#quickCancel"));
   await p.fill("#quickMinutes","3");
   await p.tap("#sheet [data-start]");
+  await p.tap("#sheet [data-close-sleep]");
   await p.waitForFunction(()=>!history.state?.sheet);
   assert.match(await p.textContent("#sleepLeft"),/00:0[23]:/);
   await hold(key("sleep"));
@@ -82,9 +96,10 @@ try {
   const green = await outline("#history tr.marked");
   assert.match(green, /solid/);
   assert.equal(await p.textContent("#markLabel"),"UNMARK");
-  assert.equal(await p.textContent(key("mark")+" small"),"BOOKMARKS");
+  assert.equal(await p.textContent(key("mark")+" small"),"Bookmarks");
   await p.tap(key("mark"));
   await p.waitForFunction(()=>document.querySelector("#markLabel").textContent==="MARK");
+  assert.equal(await p.textContent(key("mark")+" small"),"Bookmarks");
   await p.tap(key("mark"));
   await p.waitForSelector("#when.bookmarked");
   await p.tap(key("stats"));

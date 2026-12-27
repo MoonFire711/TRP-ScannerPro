@@ -50,6 +50,8 @@ try {
   await pickers.nth(3).click();
   await p.click(`.signal-palette [data-backlight="cyan"]`);
   await shot("signal-settings");
+  await p.locator("#signalList .order-handle").first().press("ArrowDown");
+  assert.equal(await pickers.first().textContent(),"Purple");
   await close("signalsPanel");
   await close("menuPanel");
   await p.evaluate(() => {
@@ -261,6 +263,8 @@ try {
   await menu();
   assert.equal(await p.isChecked("#signalFlash"),true);
   assert.equal(await p.isChecked("#signalDiagnostics"),true);
+  assert.equal(await pickers.first().textContent(),"Purple");
+  await p.locator(".signal-heading button").first().tap();
   assert.equal(await pickers.first().textContent(),"Red");
   await close("signalsPanel");
   await close("menuPanel");

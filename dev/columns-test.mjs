@@ -1,5 +1,5 @@
 import { chromium } from "playwright"; // npm install playwright
-// Search > COLUMNS: the default lines match the old look; ticking, ▲▼ ordering, the 5-field cap on
+// Search > COLUMNS: the default lines match the old look; ticking, drag handles ordering, the 5-field cap on
 // the still line, DEFAULTS, the scroll speed, saving across a reload, ✕/back returning to Search,
 // Unit names, and ■ turning PAUSE on while LIVE FEED and the queue carry on.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -18,7 +18,7 @@ await openCols();
 ok("COLUMNS opens over Search", !(await p.$eval("#columnsPanel", x => x.hidden)) && await p.$eval("#searchPanel", x => x.hidden));
 for (const list of ["still","strip"]) {
   const ids = await p.$$eval("#"+list+"Cols .col-row", rows => rows.map(r=>r.dataset.id).join());
-  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,tg,desc,tag,group,signal,freq,flags,timeSec", ids);
+  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,voice,tg,desc,tag,group,signal,freq,emergency,quality,badFrames,size,bookmark,timeSec", ids);
 }
 ok("still defaults", (await ticked("still")).join() === "date,time,name,unitNames,len");
 ok("strip defaults", (await ticked("strip")).join() === "date,time,name,system,len,unitNames");
@@ -28,12 +28,13 @@ ok("NORMAL speed selected", await p.$eval('[data-speed="normal"]', k => k.classL
 // still: drop Date, add TG, move TG to the front
 await p.click(row("still","date") + " input");
 await p.click(row("still","tg") + " input");
-for (let i = 0; i < 4; i++) await p.click(row("still","tg") + ' [data-move="-1"]');
+for (let i = 0; i < 4; i++) await p.locator(row("still","tg") + " .order-handle").press("ArrowUp");
 ok("still reordered", (await ticked("still")).join() === "tg,time,name,unitNames,len", (await ticked("still")).join());
-ok("top ▲ disabled", await p.$eval(row("still","tg") + ' [data-move="-1"]', x => x.disabled));
+await p.locator(row("still","tg")+" .order-handle").press("ArrowUp");
+ok("first handle stays at the top", (await ticked("still"))[0] === "tg");
 // strip: add frequency and units, move units above system
 await p.click(row("strip","freq") + " input"); await p.click(row("strip","units") + " input");
-for (let i = 0; i < 4; i++) await p.click(row("strip","units") + ' [data-move="-1"]');
+for (let i = 0; i < 4; i++) await p.locator(row("strip","units") + " .order-handle").press("ArrowUp");
 ok("strip reordered", (await ticked("strip")).join() === "date,time,name,units,system,len,unitNames,freq", (await ticked("strip")).join());
 await p.click('[data-speed="fast"]');
 await closeCols();
@@ -73,11 +74,12 @@ await p.tap('#results tr[data-i="6"] button.play-btn'); await p.waitForTimeout(1
 const strip3 = await p.$eval('#results tr.now .strip-run span', s => s.textContent);
 ok("strip has unit names", /Unit 12/.test(strip3), strip3);
 ok("LIVE FEED stays off while search plays (1.2.0)", (await p.$eval('[data-act="live"] .led', l => l.className)) === "led some searching" && (await p.textContent("#searchLive")) === "Live Feed Off");
-// LIVE FEED on (Search closed to reach the key): the run ends. Start another result and check that reopening
-// Search keeps the list that's playing.
+// The first LIVE FEED tap starts collecting calls. The second exits Search playback.
 await p.click('[data-close="searchPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
-ok("LIVE FEED ends Search", !/SEARCH/.test(await p.textContent("#flags")));
+ok("LIVE FEED starts collecting during Search", /SEARCH/.test(await p.textContent("#flags")));
+await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
+ok("Second LIVE FEED tap ends Search", !/SEARCH/.test(await p.textContent("#flags")));
 await p.click('[data-act="search"]');
 await p.tap('#results tr[data-i="6"] button.play-btn');
 await p.waitForSelector("#results tr.now");

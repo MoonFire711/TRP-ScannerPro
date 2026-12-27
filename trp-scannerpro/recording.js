@@ -1,8 +1,8 @@
 // The system that routed the call and the voice on it are separate fields.
 // Keep the existing P25 filter values so saved searches continue to work.
 export const voiceModes = new Map([
-  ["p25", { label:"P25-I", mode:"Phase I (FDMA)", vocoder:"IMBE" }],
-  ["p25_phase2", { label:"P25-II", mode:"Phase II (TDMA)", vocoder:"AMBE+2", slots:2 }],
+  ["p25", { label:"P25-I", mode:"Phase I (FDMA)", codec:"IMBE" }],
+  ["p25_phase2", { label:"P25-II", mode:"Phase II (TDMA)", codec:"AMBE+2", slots:2 }],
   ["dmr", { label:"DMR", mode:"DMR", slots:2 }],
   ["nxdn48", { label:"NXDN48", mode:"NXDN 4800" }],
   ["nxdn96", { label:"NXDN96", mode:"NXDN 9600" }],
@@ -43,7 +43,11 @@ export function radioFields(r) {
     add("TDMA slot", slot);
     if (slot != null && (voice.label === "DMR" || voice.label === "TETRA")) add("Radio slot", slot + 1);
   }
-  add("Vocoder", voice?.vocoder);
+  add("Voice codec", voice?.codec);
+  if (typeof r.vocoder === "string" && r.vocoder.trim()) {
+    const profiles = new Map([["fixed","Fixed-point"],["enhanced","Enhanced"],["mbelib","MBElib"]]);
+    add("Vocoder", profiles.get(r.vocoder) ?? r.vocoder.trim());
+  }
   if (/^[a-f0-9]{1,3}$/i.test(r.nac ?? "")) add("NAC", String(r.nac).toUpperCase());
   add("Color code", code(r.color_code, 15));
   add("RAN", code(r.ran, 63));

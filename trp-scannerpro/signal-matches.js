@@ -27,6 +27,12 @@ const lowerAscii = text => text.replace(/[A-Z]/g, c => c.toLowerCase());
 const toneKinds = new Set(["two_tone", "hi_low", "long", "pulsed", "sequence", "beep"]);
 
 const validId = def => typeof def?.id === "string" && /^[A-Za-z0-9_-]+$/.test(def.id);
+// TRP 0.8.4+ also tests a nearly one-second beep against long-tone rules.
+// Use the first tone's length, never the total span of a repeating pattern.
+function compatiblePattern(def, p) {
+  return def.pattern === p.pattern || (def.pattern === "long" && p.pattern === "beep" &&
+    Number.isFinite(p.lengths?.[0]) && p.lengths[0] >= 0.85);
+}
 function allows(def, tg) {
   const rules = def.talkgroups ?? [];
   return Array.isArray(rules) && (!rules.length || (Number.isInteger(tg) && rules.some(rule => includesTalkgroup(rule, tg))));
@@ -83,7 +89,7 @@ export function signalMatches(record, defs) {
   for (const p of patterns) {
     const ids = new Set(idsOf(p));
     for (const def of defs) {
-      if (validId(def) && p.pattern === def.pattern && allows(def, record.talkgroup) && matches(def, p)) ids.add(def.id);
+      if (validId(def) && compatiblePattern(def, p) && allows(def, record.talkgroup) && matches(def, p)) ids.add(def.id);
     }
     for (const id of ids) add(id).push(p);
   }
@@ -120,7 +126,12 @@ function compare(def, p) {
 function diagnose(p, defs, tg) {
   const fail = message => ({state:"miss", message, comparisons:[]});
   if (!defs.length) return fail("No signal definitions available for this system.");
-  const same = defs.filter(d => d.pattern === p.pattern);
+  const same = defs.filter(d => compatiblePattern(d, p));
+  if (!same.length && p.pattern === "beep" && defs.some(d => d.pattern === "long")) {
+    return fail(Number.isFinite(p.lengths?.[0])
+      ? "This beep is shorter than the 0.85 s minimum for a long tone signal."
+      : "No individual beep duration saved. A long tone signal requires at least 0.85 s.");
+  }
   if (!same.length) return fail("No signal of this type configured. Check the pattern type.");
   const eligible = same.filter(d => allows(d, tg));
   const blocked = same.filter(d => !allows(d, tg) && matches(d, p)).map(definitionName);

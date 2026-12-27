@@ -1,6 +1,6 @@
 // Call Details only. The copy action uses the same rows, even in closed panels.
 import { escapeHtml as esc } from "/api/client.js";
-import { signalDiagnostics } from "./signal-matches.js?v=1.5.7-10";
+import { signalDiagnostics } from "./signal-matches.js?v=1.6.0-40";
 
 const finite = Number.isFinite;
 const fixed = n => n.toFixed(2);
@@ -26,6 +26,9 @@ const nameOfTone = (p,i) => "Tone " + (p.pattern === "two_tone" ? (i ? "B" : "A"
 function comparison(p, c) {
   const frame = p.origin === "frame";
   let html = row(c.pass ? "Current match" : "Closest signal", c.name, c.pass ? "match" : "");
+  if (p.pattern === "beep" && c.def.pattern === "long") {
+    html += note("TRP 0.8.4 and later also check beeps of at least 0.85 s against long tone signals.");
+  }
   html += row("Base tolerance", frame ? "±(15.7 Hz + 0.50%)" : "±1.50%") +
     row("Configured extra", fixed(c.extra) + "%");
   c.tones.forEach(({hz:target,heard,delta,base,limit,pass},i)=>{

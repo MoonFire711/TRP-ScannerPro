@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.5.7-10";
+import { entryKey } from "./engine.js?v=1.6.0-40";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.5.7-10";
+} from "./app.js?v=1.6.0-40";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -84,6 +84,10 @@ function onHold(box, sel, fn, scroller = null) {
 // a tap outside it and the back gesture (which leaves the screen under it open).
 let sheetState = null;
 let sheetPop = false; // the box closed by its own button: the back that takes its entry away does nothing else
+export function clearAvoidButton(key) {
+  return `<button type="button" id="sheetClearAvoid" class="small-key" data-key="${esc(key)}"${scanner.avoided.has(key) ? "" : " hidden"}>CLEAR AVOID</button>`;
+}
+
 // A box opened by a hold appears under the finger (or mouse) still pressing: the release that ends
 // the hold mustn't press whatever button of the box is under it (a tone, say). So the box takes no
 // click until a new press starts in it (or a key, for the keyboard).
@@ -95,6 +99,13 @@ function openSheet(title, html, onClick) {
   $("sheet").onclick = (ev) => {
     if (!sheetArmed) return;
     if (ev.target === $("sheet")) return closeSheet();
+    const clear = ev.target.closest("#sheetClearAvoid");
+    if (clear) {
+      scanner.clearAvoid(clear.dataset.key);
+      beep();
+      if (!$("selectPanel").hidden) drawTalkgroups();
+      return;
+    }
     onClick?.(ev);
   };
   if ($("sheet").hidden) {
@@ -138,6 +149,7 @@ function pickTgAlert(k, record) {
   const header = `
     ${description ? `<p class="tg-description">${esc(description)}</p>` : ""}
     <p class="sub">${esc(systemLabel(sys))} · TG ${esc(k.split(":").pop())}${theirs ? ` · recorder's name: ${esc(theirs)}` : ""}</p>
+    ${clearAvoidButton(k)}
     <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">`;
   editTgPreferences([k], name, header);
 }
@@ -267,6 +279,136 @@ export function setTalkgroupsEnabled(keys, on) {
 function currentOn() {
   return scanner.only ? [...scanner.only] : knownKeys().filter((k) => scanner.isEnabled(k));
 }
+// Only the handle takes over touch scrolling. Keep the controls and any typed name
+// in place, and commit the order once on release (or an arrow key).
+export function enableRowOrder(items, save, box = $("sheetOrder"), label = item => item.name) {
+  if (items.length < 2) return;
+  const sheet = box.closest(".sheet, .panel-body");
+  const rows = Array.from(box.children).slice(0, items.length);
+  const boundary = rows.at(-1).nextElementSibling;
+  let drag;
+  function move(from, to) {
+    if (from === to || to < 0 || to >= rows.length) return;
+    const next = items.slice();
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    if (save(next) === false) return;
+    items.splice(0, items.length, ...next);
+    const [row] = rows.splice(from, 1);
+    rows.splice(to, 0, row);
+    box.insertBefore(row, rows[to + 1] ?? boundary);
+    rows.forEach((el, i) => {
+      for (const button of el.querySelectorAll("button")) {
+        for (const key of ["load","update","rename","del","remove"]) {
+          // Unit actions use permanent system:ID keys, not row positions.
+          if (/^\d+$/.test(button.dataset[key])) button.dataset[key] = i;
+        }
+      }
+    });
+  }
+  for (const [i, row] of rows.entries()) {
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "order-handle";
+    handle.title = "Drag to reorder or use the up and down arrow keys";
+    handle.setAttribute("aria-label", "Move " + label(items[i]));
+    row.prepend(handle);
+    handle.onkeydown = ev => {
+      if (ev.key === "Escape" && drag) return finish(false);
+      if (!["ArrowUp","ArrowDown"].includes(ev.key) || drag) return;
+      ev.preventDefault();
+      const index = rows.indexOf(row);
+      move(index, index + (ev.key === "ArrowUp" ? -1 : 1));
+      handle.focus({preventScroll:true});
+      row.scrollIntoView({block:"nearest"});
+    };
+    handle.onpointerdown = ev => {
+      if (drag || !ev.isPrimary || ev.button !== 0) return;
+      handle.setPointerCapture(ev.pointerId);
+      const rects = rows.map(el => el.getBoundingClientRect());
+      const from = rows.indexOf(row);
+      drag = {id:ev.pointerId, from, to:from, rects, start:ev.clientY, y:ev.clientY, scroll:sheet.scrollTop};
+      row.classList.add("moving");
+      drag.frame = requestAnimationFrame(tick);
+    };
+    handle.onpointermove = ev => { if (drag?.id === ev.pointerId) drag.y = ev.clientY; };
+    handle.onpointerup = ev => {
+      if (drag?.id !== ev.pointerId) return;
+      position(ev.clientY);
+      finish(true);
+    };
+    handle.onpointercancel = handle.onlostpointercapture = ev => {
+      if (drag?.id === ev.pointerId) finish(false);
+    };
+  }
+  function tick() {
+    if (!rows[0].isConnected || !box.getClientRects().length) return finish(false);
+    const {top,bottom} = sheet.getBoundingClientRect();
+    const y = drag.y;
+    if (Math.abs(y - drag.start) > 4) {
+      const speed = Math.min(0, y - top - 36) + Math.max(0, y - bottom + 36);
+      sheet.scrollTop += Math.max(-10, Math.min(10, speed / 4));
+    }
+    position(y);
+    drag.frame = requestAnimationFrame(tick);
+  }
+  function position(y) {
+    const {rects,from,scroll,start} = drag;
+    const delta = y - start + sheet.scrollTop - scroll;
+    // Drop into the original slot under the finger, including rows of unequal height.
+    const pointer = start + delta;
+    let to = from;
+    while (to > 0 && pointer <= rects[to - 1].bottom) to--;
+    while (to < rows.length - 1 && pointer >= rects[to + 1].top) to++;
+    const min = rects[0].top - rects[from].top;
+    const max = rects.at(-1).bottom - rects[from].bottom;
+    rows[from].style.transform = `translateY(${Math.max(min, Math.min(delta, max))}px)`;
+    if (to === drag.to) return;
+    drag.to = to;
+    const step = rects[from].height + rects[1].top - rects[0].bottom;
+    rows.forEach((row, i) => {
+      if (i === from) return;
+      const offset = i >= to && i < from ? step : i > from && i <= to ? -step : 0;
+      row.style.transform = offset ? `translateY(${offset}px)` : "";
+    });
+  }
+  function finish(commit) {
+    const {from,to,frame} = drag;
+    drag = null;
+    cancelAnimationFrame(frame);
+    rows[from].classList.remove("moving");
+    for (const row of rows) row.style.transform = "";
+    if (commit) move(from, to);
+  }
+}
+
+// Keep new entries in their original order after any saved, still available entries.
+export function savedOrder(key, ids) {
+  return applySavedOrder(pref.get(key, []), ids);
+}
+export function applySavedOrder(saved, ids) {
+  const remaining = new Set(ids);
+  const first = Array.isArray(saved) ? saved.filter(id => remaining.delete(id)) : [];
+  return first.concat([...remaining]);
+}
+
+export function orderSheet(title, ids, label, apply, note = "") {
+  const rows = ids.map(id => `<div class="order-row"><span>${esc(label(id))}</span></div>`).join("");
+  openSheet(title, `<p class="sub">Drag the handles to reorder. ${esc(note)}</p>
+    <div id="sheetOrder">${rows}</div>
+    <div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`,
+    ev => { if (ev.target.closest("[data-done]")) closeSheet(); });
+  enableRowOrder(ids, apply, $("sheetOrder"), label);
+}
+
+function orderLists() {
+  enableRowOrder(scanLists, next => {
+    pref.set("scanLists", next);
+    if (JSON.stringify(pref.get("scanLists", [])) === JSON.stringify(next)) return true;
+    toast("Could not save on this device");
+    return false;
+  });
+}
+
 function listRows(editable) {
   const l = loadedList();
   return scanLists
@@ -281,13 +423,14 @@ function drawLists() {
   const l = loadedList();
   const rows = listRows(true);
   const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b></button></div>`;
-  return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p>${rows || `<p class="sub">No lists yet.</p>`}${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
+  return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p><div id="sheetOrder">${rows || `<p class="sub">No lists yet.</p>`}</div>${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
 }
 function listsChanged() {
   saveLists();
   drawListName();
   if (!$("selectPanel").hidden) drawTalkgroups();
   $("sheetBody").innerHTML = drawLists();
+  orderLists();
 }
 function loadList(x) {
   scanner.setSelection(x.on);
@@ -368,6 +511,7 @@ function openLists() {
     } else return;
     listsChanged();
   });
+  orderLists();
 }
 
 // ---- unit names ----
@@ -434,15 +578,28 @@ export function prepareUnits() {
 
 function drawUnits() {
   if ($("unitsPanel").hidden) return;
-  const all = Object.entries(units)
-    .map(([k, v]) => {
-      const i = k.lastIndexOf(":");
-      return { sys: k.slice(0, i), uid: Number(k.slice(i + 1)), ...v };
-    })
-    .sort((a, b) => a.sys.localeCompare(b.sys) || a.uid - b.uid);
+  const byId = new Map(Object.entries(units).map(([key, value]) => {
+    const i = key.lastIndexOf(":");
+    return [key, { ...value, sys: key.slice(0, i), uid: Number(key.slice(i + 1)) }];
+  }));
+  const sorted = [...byId.keys()].sort((a, b) => {
+    const x = byId.get(a), y = byId.get(b);
+    return x.sys.localeCompare(y.sys) || x.uid - y.uid;
+  });
+  const ids = savedOrder("unitOrder", sorted);
+  const all = ids.map(key => byId.get(key));
   $("unitList").innerHTML = all.length
     ? all.map((u) => `<div class="list-row"><button type="button" class="pick" data-edit="${esc(unitKey(u.sys, u.uid))}"><b>${esc(u.name || ownUnitName(u.sys, u.uid))} <small>${u.alert ? `🔔 ${esc(TONES[u.alert] ?? "")}` : ""}${flagOf(u.flag) ? `${u.alert ? " " : ""}<i class="flagmark" title="${FLAGS[u.flag]} flag">${flagHtml(u.flag)}</i>` : ""}</small></b><span>${esc(systemLabel(u.sys))} · ${u.uid}</span></button><button type="button" class="small-key" data-edit="${esc(unitKey(u.sys, u.uid))}">EDIT</button><button type="button" class="small-key" data-del="${esc(unitKey(u.sys, u.uid))}">DELETE</button></div>`).join("")
     : `<p class="panel-note">No unit names yet.</p>`;
+  enableRowOrder(ids, next => {
+    pref.set("unitOrder", next);
+    if (JSON.stringify(pref.get("unitOrder", [])) === JSON.stringify(next)) return true;
+    toast("Could not save on this device");
+    return false;
+  }, $("unitList"), key => {
+    const u = byId.get(key);
+    return `${u.name || "Unit"} · ${systemLabel(u.sys)} · ${u.uid}`;
+  });
 }
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
@@ -507,6 +664,7 @@ function initLists(openDetails) {
     const b = ev.target.closest("button");
     if (!b) return;
     const k = b.dataset.edit ?? b.dataset.del;
+    if (!k) return;
     const i = k.lastIndexOf(":");
     const sys = k.slice(0, i), uid = Number(k.slice(i + 1));
     if (b.dataset.edit) {

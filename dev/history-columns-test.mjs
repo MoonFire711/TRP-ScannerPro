@@ -1,5 +1,5 @@
 import { chromium } from "playwright"; // npm install playwright
-// Settings > HISTORY COLUMNS: up to 5 fields for the history list, ordered with ▲▼, DEFAULTS, saved
+// Settings > HISTORY COLUMNS: up to 5 fields for the history list, ordered with drag handles, DEFAULTS, saved
 // across a reload, ✕/back to Settings, and the same columns under the display beside landscape Search.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ok = (name, cond, info="") => { console.log(cond ? "PASS" : "FAIL", name, info); if (!cond) process.exitCode = 1; };
@@ -19,13 +19,13 @@ await p.click("#historyColsBtn"); await p.waitForTimeout(200);
 ok("opens over Settings", !(await p.$eval("#historyColsPanel", (x) => x.hidden)) && await p.$eval("#menuPanel", (x) => x.hidden));
 ok("defaults ticked, 5 of 5", (await ticked()) === "date,time,name,unitNames,len" && (await p.textContent("#historyCount")) === "5 of 5");
 const orderIds = await p.$$eval("#historyCols .col-row", rows => rows.map(r=>r.dataset.id).join());
-ok("history column order", orderIds === "date,time,name,unitNames,len,system,units,site,type,tg,desc,tag,group,signal,freq,flags,timeSec", orderIds);
+ok("history column order", orderIds === "date,time,name,unitNames,len,system,units,site,type,voice,tg,desc,tag,group,signal,freq,emergency,quality,badFrames,size,bookmark,timeSec", orderIds);
 await p.click(row("date") + " input");
 await p.click(row("tg") + " input");
 ok("a 6th is disabled", await p.$eval(row("freq") + " input", (i) => i.disabled));
 await p.click(row("unitNames") + " input");
 await p.click(row("freq") + " input");
-for (let i = 0; i < 3; i++) await p.click(row("freq") + ' [data-move="-1"]');
+for (let i = 0; i < 3; i++) await p.locator(row("freq") + " .order-handle").press("ArrowUp");
 ok("reordered", (await ticked()) === "time,freq,name,len,tg", await ticked());
 ok("history follows at once", (await heads()) === "Time,MHz,TG Name,Dur,TGID", await heads());
 const cells = await p.$eval('#history tr[data-i="0"]', (r) => [...r.cells].map((c) => c.textContent));

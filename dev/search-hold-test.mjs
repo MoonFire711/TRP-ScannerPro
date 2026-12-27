@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-// Holding a line opens the talkgroup choices. Sliding and playback are independent.
+// Holding a line opens Search result options. Sliding and playback are independent.
 // Talkgroups: the find box at the top of the list shows only matching lines, doesn't start a
 // search itself, keeps hidden ticks, and stays above an Android keyboard.
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -28,6 +28,25 @@ const st = () => p.evaluate(() => ({
 await p.tap('[data-act="search"]'); await p.waitForTimeout(2500);
 const rows = await p.$$eval("#results tr[data-i]", (r) => r.length);
 ok("results to work with", rows > 4, rows);
+
+const result = p.locator('#results tr[data-i="2"]');
+const path = await result.getAttribute("data-path");
+const saved = () => p.evaluate(path => JSON.parse(localStorage.getItem("ts.bookmarks") || "[]").some(e=>e.path===path), path);
+const mark = p.locator("#sheet [data-bookmark]");
+await touchHold(result, 800);
+ok("result options offer MARK", await p.textContent("#sheetTitle") === "Search result options" && await mark.innerText() === "MARK");
+await mark.tap();
+ok("mark updates row and keeps options open", await saved() && await mark.isVisible() && await mark.innerText() === "UNMARK" && await result.evaluate(el=>el.classList.contains("marked")));
+await p.tap("#sheet [data-cancel]");
+await p.waitForSelector("#sheet",{state:"hidden"});
+ok("Cancel keeps bookmark", await saved());
+await touchHold(result, 800);
+ok("reopening offers UNMARK", await mark.innerText() === "UNMARK");
+await mark.tap();
+ok("unmark keeps options open", !await saved() && await mark.isVisible() && await mark.innerText() === "MARK");
+await p.touchscreen.tap(5, 5);
+await p.waitForSelector("#sheet",{state:"hidden"});
+ok("outside tap keeps removal without starting playback", !await saved() && (await st()).playing === null);
 
 // Slide, not hold.
 await touchHold(p.locator('#results tr[data-i="2"]'), 700, 60);

@@ -56,7 +56,9 @@ try {
   await p.uncheck("#swapCodesBlotter");
   await p.fill("#blotterUrl","https://blotter.example.test/");
   await p.locator("#blotterUrl").blur();
-  await p.selectOption("#keyStyleOpt","blue");
+  await p.tap("#keyStyleOpt");
+  await p.tap('.key-styles button[value="blue"]');
+  await p.waitForFunction(()=>!history.state?.sheet);
   await p.tap("#historyColsBtn");
   const field = (list,id="signal") => "#"+list+'Cols [data-id="'+id+'"] input';
   assert.equal(await p.isChecked(field("history")),false);

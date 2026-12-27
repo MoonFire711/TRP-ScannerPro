@@ -2,19 +2,19 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.5.7-10";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.5.7-10";
+import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.0-40";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.0-40";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.5.7-10";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.5.7-10";
-import { signalDetails } from "./signals.js?v=1.5.7-10";
-import { tgKey } from "./engine.js?v=1.5.7-10";
-import { closeSheet, onHold, openSheet } from "./lists.js?v=1.5.7-10";
-import { searchFor } from "./search.js?v=1.5.7-10";
+} from "./app.js?v=1.6.0-40";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.0-40";
+import { signalDetails } from "./signals.js?v=1.6.0-40";
+import { tgKey } from "./engine.js?v=1.6.0-40";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.0-40";
+import { searchFor } from "./search.js?v=1.6.0-40";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
@@ -37,7 +37,7 @@ function talkers(r) {
 
 // Use the recorded site's copy, even when another site ranked first.
 export function quality(r) {
-  const copies = Array.isArray(r.copies) ? r.copies : [];
+  const copies = Array.isArray(r.copies) ? r.copies.filter(Boolean) : [];
   const only = copies.length === 1 ? copies[0] : null;
   const copy = copies.find(c => r.site_id != null && c.site_id === r.site_id)
     ?? copies.find(c => r.site && c.site === r.site && (r.site_id == null || c.site_id == null))
@@ -112,6 +112,50 @@ function showQuality(ev) {
     event => { if (event.target.closest("[data-close-quality]")) closeSheet(); });
 }
 
+const endReasons = new Map([
+  ["terminator","Terminator"], ["squelch","Squelch closed"], ["nextTransmission","Next transmission"],
+  ["timeout","Timeout"], ["tooLong","Length limit"], ["reassigned","Reassigned"], ["moved","Moved"],
+  ["released","Released"], ["stopped","Stopped"], ["decoderFailed","Decoder failed"]
+]);
+const copyReasons = new Map([
+  ["only","Only copy"], ["preferred","Preferred site"], ["mostAudio","Most clean audio"],
+  ["fewestErrors","Fewest errors"], ["earliest","Heard first"], ["ownAudio","Unique audio"], ["duplicate","Duplicate"]
+]);
+const positiveId = id => Number.isSafeInteger(id) && id > 0 ? id : "";
+
+function copiesHtml(r) {
+  const copies = Array.isArray(r.copies) ? r.copies.filter(c => c && typeof c === "object") : [];
+  if (copies.length < 2) return "";
+  const {copy} = quality(r);
+  const seconds = ms => Number.isFinite(ms) && ms >= 0 ? (ms / 1000).toFixed(2) : "";
+  const level = n => Number.isFinite(n) ? n.toFixed(1) : "";
+  const count = n => Number.isSafeInteger(n) && n >= 0 ? n : "";
+  const metric = (label, read) => {
+    const values = copies.map(read);
+    if (values.every(v => v === "")) return "";
+    return `<tr><th scope="row">${esc(label)}</th>${values.map(v =>
+      `<td>${v === "" ? "—" : esc(String(v))}</td>`).join("")}</tr>`;
+  };
+  const heads = copies.map((c,i) => {
+    const site = c.site || (positiveId(c.site_id) ? "Site " + c.site_id : "Copy " + (i+1));
+    return `<th scope="col">${esc(site)}${c === copy ? "<small>Recorded site</small>" : ""}</th>`;
+  }).join("");
+  return `<details class="dt-copies"><summary>RECORDING COPIES (${copies.length})</summary>
+    <div tabindex="0" role="region" aria-label="Compare recording copies"><table>
+    <thead><tr><th scope="col">Site</th>${heads}</tr></thead><tbody>
+    ${metric("Selection", c => copyReasons.get(c.fate) ?? c.fate ?? "")}
+    ${metric("Radio source", c => positiveId(c.source_id) ? radioSource(c.source_id) : "")}
+    ${metric("Receiver ID", c => positiveId(c.source_id))}
+    ${metric("Audio (s)", c => seconds(c.audio_ms))}
+    ${metric("Clean (s)", c => seconds(c.clean_ms))}
+    ${metric("Signal (dBFS)", c => level(c.signal))}
+    ${metric("SNR (dB)", c => level(c.snr))}
+    ${metric("Voice frames", c => c.frames > 0 ? count(c.frames) : "")}
+    ${metric("Bad frames", c => c.frames > 0 ? count(c.bad_frames) : "")}
+    ${metric("Corrected bit errors", c => c.frames > 0 ? count(c.error_count) : "")}
+    </tbody></table></div></details>`;
+}
+
 function detailsHtml(e) {
   const r = e.record;
   const sys = r.short_name;
@@ -138,13 +182,17 @@ function detailsHtml(e) {
   }).join("");
   const site = r.site || "";
   const type = r.system_type ? SYSTYPE[r.system_type] ?? String(r.system_type).toUpperCase() : "";
-  return `<p class="dt-talkgroup">${esc(tgName(r))}</p>
+  return `<p class="dt-talkgroup">${esc(tgName(r))}<span id="dtAvoid">${scanner.avoided.has(key) ? "AVOIDED" : ""}</span></p>
     <p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
+    ${clearAvoidButton(key)}
     <h4 class="dt-head">CALL</h4>
+    ${row("Call number", Number.isSafeInteger(r.call_num) && r.call_num >= 0 ? r.call_num : "")}
     ${row("Date", esc(day))}
+    ${r.clock_off === true || r.clock_off === 1 ? '<p class="dt-clock-warning">Recorder clock warning. Call times may be inaccurate.</p>' : ""}
     ${row("Start", esc(hms(start)))}
     ${row("End", esc(hms(end)))}
     ${row("Length", esc(dur(len)))}
+    ${row("End reason", typeof r.end_reason === "string" ? esc(endReasons.get(r.end_reason) ?? r.end_reason) : "")}
     ${row("Frequency", r.freq ? esc(mhz(r.freq)) : "")}
     ${row("Emergency", yesNo(r.emergency))}
     ${row("Encrypted", yesNo(r.encrypted))}
@@ -166,11 +214,14 @@ function detailsHtml(e) {
     <h4 class="dt-head">SYSTEM</h4>
     ${row("Name", esc(systemLabel(sys)))}
     ${row("Short name", esc(sys ?? ""))}
+    ${row("System ID", positiveId(r.system_id))}
     ${row("Site", esc(site))}
+    ${row("Site ID", positiveId(r.site_id))}
     ${row("Type", esc(type))}
     ${radioFields(r).map(([label,value]) => row(label, esc(value))).join("")}
     <h4 class="dt-head">RECORDING QUALITY</h4>
     ${qualityHtml(r)}
+    ${copiesHtml(r)}
     ${signalDetails(r)}
     <div class="row-btns">
       <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>

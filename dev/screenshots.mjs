@@ -26,6 +26,15 @@ await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeou
 // 1.2.2: flags on Metro PD Dispatch (red) and County EMS (green), and on Unit 12 (blue) in Metro,
 // so the display, the history and Select TG show them.
 await p.evaluate(() => {
+  localStorage.setItem("ts.keyStyle", JSON.stringify("mixed"));
+  localStorage.setItem("ts.keyMix", JSON.stringify({
+    live:"green",holdSys:"cyan",holdTg:"cyan",select:"green",pause:"orange",avoid:"red",keyColors:"purple",dayNight:"purple",
+    codes:"yellow",keyBeep:"yellow",replay:"blue",skip:"blue",settings:"yellow",signals:"yellow",speedUp:"cyan",speedDown:"cyan",
+    volUp:"green",volDown:"green",orient:"orange",search:"orange"
+  }));
+  localStorage.setItem("ts.savedSearches", JSON.stringify([
+    {name:"Fire dispatch",fields:[["talkgroup","2001"]]}, {name:"County EMS",fields:[["system","county"]]}, {name:"Last hour",fields:[["period","60"]]}
+  ]));
   localStorage.setItem("ts.cols.history", JSON.stringify(["time","name","signal","len"]));
   localStorage.setItem("ts.tgBacklights", JSON.stringify({"metro:2001":"cyan","metro:1001":"yellow"}));
   localStorage.setItem("ts.tgNames", JSON.stringify({"metro:2001":"Fire Dispatch","metro:1001":"PD Dispatch"}));
@@ -47,7 +56,6 @@ const atOne = async () => {
   }
 };
 const shot = async (name) => { await p.waitForTimeout(3500); /* let color changes finish */ await atOne(); await p.screenshot({ path: `${out}/${name}` }); console.log("wrote", name); };
-const style = async (v) => { await p.evaluate((v) => { localStorage.setItem("ts.keyStyle", JSON.stringify(v)); for (const c of [...document.body.classList]) if (c.startsWith("keys-")) document.body.classList.remove(c); document.body.classList.add(`keys-${v}`); }, v); };
 const night = async (on) => { await p.evaluate((on) => { localStorage.setItem("ts.night", JSON.stringify(on)); document.body.classList.toggle("night", on); }, on); };
 const useLayout = async count => {
   await p.tap("#menuBtn");
@@ -56,10 +64,9 @@ const useLayout = async count => {
   await p.waitForFunction(n => !history.state?.panel && document.querySelectorAll(".keys > .key").length === n, count);
 };
 await useLayout(20);
-await style("orange"); await night(true); await shot("night-mode.png"); await night(false);
+await night(true); await shot("night-mode.png"); await night(false);
 await useLayout(12);
 await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
-await style("unlit");
 await p.evaluate(async () => {
   const {scanner, rec, toggleBookmark} = await import(document.querySelector('script[src*="app.js"]').src);
   const e = rec.history.find(e => e.record.short_name === "metro" && e.record.talkgroup === 2001);
@@ -91,8 +98,10 @@ await p.evaluate(() => {
 await p.reload(); await p.waitForTimeout(1200);
 await p.tap(".face"); await p.waitForTimeout(300);
 await p.tap('[data-act="select"]'); await p.waitForTimeout(800);
+await p.tap('#tgSort [value="group"]');
 await p.screenshot({ path: `${out}/select.png` }); console.log("wrote select.png");
 if (process.env.DOC_SHOTS) {
+  await p.tap('#tgSort [value="az"]');
   await p.tap("#tgGroupEdit");
   for (const id of [2001, 2002]) await p.tap(`[data-tg="metro:${id}"]`);
   await p.tap("#tgEdit");
@@ -118,15 +127,25 @@ if (process.env.DOC_SHOTS) {
   await p.evaluate(() => { history.replaceState(null, ""); localStorage.setItem("ts.signalFlash", "false"); });
   await p.reload();
   await p.tap("#menuBtn");
-  await p.selectOption("#keyStyleOpt","cyan");
   await p.tap("#layoutBtn");
   await p.selectOption("#layoutChoice","Default 16 key");
-  await p.tap('[data-act="settings"]');
-  await p.waitForSelector('#extraKeys .selected');
+  await p.selectOption("#keyPaint","cyan");
+  await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
   await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});
   await p.tap("#layoutCancel");
   await p.waitForFunction(()=>!history.state?.panel);
   await p.tap('[data-act="search"]');
+  await p.waitForSelector('#results tr[data-i="2"]');
+  await p.locator('#results tr[data-i="2"] td').nth(2).click({delay:800});
+  await p.waitForSelector(".tg-search-actions");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/result-options.png"});
+  await p.tap(".tg-search-actions [data-cancel]");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  await p.tap("#savedBtn");
+  await p.waitForSelector("#sheetOrder .order-handle");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/saved-searches.png"});
+  await p.tap("#closeSaved");
+  await p.waitForFunction(()=>!history.state?.sheet);
   await p.tap("#filterToggle");
   await p.tap("#locationPick summary");
   await p.waitForSelector("#locationPick .voice-mode");
@@ -135,7 +154,7 @@ if (process.env.DOC_SHOTS) {
   await p.selectOption('#searchForm [name="period"]', "43200");
   await p.tap("#tagPick summary");
   await p.tap("#tagPick [data-tab=signal]");
-  await p.locator('#tagPick [name="signal"]').last().check();
+  await p.locator('#tagPick [name="signal"]').first().check();
   await p.waitForTimeout(800);
   await p.screenshot({path:process.env.DOC_SHOTS+"/search-signals.png"});
   await p.tap("#searchPanel .panel-head h2");

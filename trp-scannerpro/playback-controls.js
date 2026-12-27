@@ -1,9 +1,9 @@
 // Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.5.7-10";
-import { entryKey } from "./engine.js?v=1.5.7-10";
-import { $, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.5.7-10";
-import { openSheet, closeSheet } from "./lists.js?v=1.5.7-10";
+import { returnToSearch } from "./search.js?v=1.6.0-40";
+import { entryKey } from "./engine.js?v=1.6.0-40";
+import { $, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.0-40";
+import { openSheet, closeSheet } from "./lists.js?v=1.6.0-40";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -256,6 +256,12 @@ export function initPlaybackControls(expire) {
       setText("sleepLeft", "Off");
       setText("sleepLine", "");
     }
+    if ($("quickMinutes")) {
+      $("quickMinutes").value = $("sleepMinutes").value;
+      $("quickCancel").hidden = !deadline;
+      setText("quickStart", deadline ? "RESTART" : "START");
+      if (!deadline) setText("quickSleepLeft", "Off");
+    }
     tick();
     scheduleDraw();
   }
@@ -277,17 +283,24 @@ export function initPlaybackControls(expire) {
   };
   $("sleepCancel").onclick = cancelSleep;
   showSleep = () => {
+    const presets = [5, 10, 15, 20, 30, 45, 60, 120].map(n =>
+      `<button type="button" class="small-key" data-minutes="${n}">${n % 60 === 0 ? n / 60 + " hr" : n + " min"}</button>`).join("");
     openSheet("Sleep timer", `<p id="quickSleepLeft">${esc($("sleepLeft").textContent)}</p>
+      <div class="sleep-presets">${presets}</div>
       <label class="field" for="quickMinutes">Minutes</label>
-      <input id="quickMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
-      <div class="row-btns"><button class="small-key" data-start>${deadline ? "RESTART" : "START"}</button>
-      ${deadline ? '<button class="small-key" data-cancel>CANCEL TIMER</button>' : ""}
-      <button class="small-key" data-close-sleep>CLOSE</button></div>`, ev => {
-      if (ev.target.closest("[data-start]")) {
-        if (!start($("quickMinutes").valueAsNumber)) return;
-      } else if (ev.target.closest("[data-cancel]")) cancelSleep();
-      else if (!ev.target.closest("[data-close-sleep]")) return;
-      closeSheet();
+      <div class="quick-sleep-input">
+        <input id="quickMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
+        <button class="small-key" id="quickStart" data-start>${deadline ? "RESTART" : "START"}</button>
+      </div>
+      <div class="row-btns">
+        <button class="small-key" id="quickCancel" data-cancel ${deadline ? "" : "hidden"}>CANCEL TIMER</button>
+        <button class="small-key" data-close-sleep>CLOSE</button>
+      </div>`, ev => {
+      const preset = ev.target.closest("[data-minutes]");
+      if (preset) start(Number(preset.dataset.minutes));
+      else if (ev.target.closest("[data-start]")) start($("quickMinutes").valueAsNumber);
+      else if (ev.target.closest("[data-cancel]")) cancelSleep();
+      else if (ev.target.closest("[data-close-sleep]")) closeSheet();
     });
     $("quickMinutes").value = $("sleepMinutes").value;
   };

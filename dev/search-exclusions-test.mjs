@@ -72,6 +72,16 @@ try {
   await results("county/b metro/fire");
   await p.check('[name="bookmarks"]');
   await results("county/b metro/fire");
+  await hold("county/b");
+  await tap("#sheet [data-bookmark]");
+  await results("metro/fire");
+  assert.equal(await p.textContent("#sheet [data-bookmark]"), "MARK");
+  await tap("#sheet [data-bookmark]");
+  await results("county/b metro/fire");
+  assert.equal(await p.textContent("#sheet [data-bookmark]"), "UNMARK");
+  await tap("#sheet [data-cancel]");
+  await p.waitForSelector("#sheet", {state:"hidden"});
+  console.log("PASS bookmark toggles keep the original recording when the row disappears");
   await p.uncheck('[name="bookmarks"]');
   await system("county");
   await results("county/b");
@@ -114,7 +124,7 @@ try {
   await p.locator("#tagPick input[name=tag]").nth(1).check();
   await tap("#tagPick .multi-clear");
   assert.equal(await p.locator("#tagPick input:checked").count(),0);
-  assert.equal(await p.textContent("#tagPick summary"),"All groups/tags");
+  assert.equal(await p.textContent("#tagPick summary"),"All");
   await results("metro/fire metro/pch");
   console.log("PASS cross-system include, saved filters, exclusive tabs, tag and tab CLEAR");
   await tap(header);

@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.5.7-10";
+import { drawResults, search } from "./search.js?v=1.6.0-40";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.5.7-10";
-import { closeSheet, openSheet } from "./lists.js?v=1.5.7-10";
+} from "./layout.js?v=1.6.0-40";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.0-40";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
-  blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleOf,
+  blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.5.7-10";
+} from "./app.js?v=1.6.0-40";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -49,14 +49,14 @@ function drawMenu() {
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
-  disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object",
-  codesSingle: "boolean", codesSection: "number", codesHidden: "array",
+  disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object", signalOrder: "object",
+  codesSingle: "boolean", codesSection: "number", codesHidden: "array", codesOrder: "array", tgSystemOrder: "array", customLayoutIndex: "number",
   playPatched: "boolean", maxAge: "number", savedSearches: "array",
-  vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
+  vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", keyMix: "object", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", tgSort: "string", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   "cols.history.priority": "array", "cols.still.priority": "array",
   "cols.desk.history.priority": "array", "cols.desk.still.priority": "array",
-  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",
+  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", unitOrder: "array", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",
 };
 const typeOk = (v, t) => {
   if (t.endsWith("?") && v === null) return true;
@@ -113,7 +113,7 @@ function loadLayouts() {
   const layouts = Array.isArray(saved) ? saved : [];
   favorites = new Map(defaultLayouts);
   const legacy = pref.get("keyOrder", null);
-  if (validOrder(legacy)) favorites.set(CUSTOM, legacy);
+
   let active = pref.get("activeLayout", "");
   // Before 1.5.0 these names were available for favorites. Preserve those
   // arrangements and their active selection when upgrading or restoring a backup.
@@ -134,6 +134,13 @@ function loadLayouts() {
     }
     if (!favorites.has(name)) favorites.set(name, item.order);
   }
+  // Custom's keys live separately for compatibility with older backups.
+  if (validOrder(legacy)) {
+    const entries = [...favorites];
+    const index = pref.get("customLayoutIndex", 0);
+    entries.splice(defaultLayouts.size + (Number.isInteger(index) && index > 0 ? index : 0), 0, [CUSTOM, legacy]);
+    favorites = new Map(entries);
+  }
   if (active === "Default") active = DEFAULT;
   // Preserve selections saved with the shorter built-in names unless a favorite owns the name.
   if (!favorites.has(active) && defaultLayouts.has(active + " key")) active += " key";
@@ -147,6 +154,7 @@ function fillLayouts(select, name) {
   for (const key of (editing ? draftLayouts : favorites).keys()) select.add(new Option(key, key));
   select.value = name;
   if (editing) {
+    $("layoutOrder").hidden = draftLayouts.size < defaultLayouts.size + 2;
     $("layoutRename").disabled = defaultLayouts.has(name);
     $("layoutDelete").disabled = defaultLayouts.has(name);
   } else $("quickLayoutRow").hidden = favorites.size < 2;
@@ -157,8 +165,10 @@ function storeLayout(name, order) {
   if (layoutEditing && resetCustom && name === DEFAULT && draftActive === CUSTOM) favorites.delete(CUSTOM);
   if (!defaultLayouts.has(name)) favorites.set(name, order);
   // Legacy Custom is stored separately. Do not resurrect it on reload or restore.
-  if (favorites.has(CUSTOM)) pref.set("keyOrder", favorites.get(CUSTOM));
-  else {
+  if (favorites.has(CUSTOM)) {
+    pref.set("keyOrder", favorites.get(CUSTOM));
+    pref.set("customLayoutIndex", [...favorites.keys()].indexOf(CUSTOM) - defaultLayouts.size);
+  } else {
     try { localStorage.removeItem("ts.keyOrder"); } catch { /* private mode */ }
   }
   pref.set("keyLayouts", [...favorites].filter(([n]) => !defaultLayouts.has(n) && n !== CUSTOM)
@@ -172,6 +182,7 @@ function chooseLayout(name, reset = false) {
   dropDrag(false);
   selectKey(null);
   editingName = name;
+  if (paint.value) choosePaint();
   applyKeyOrder(draftLayouts.get(name));
   fillLayouts($("layoutChoice"), name);
 }
@@ -265,8 +276,33 @@ function sizeKeyGrids() {
   extraKeys.style.setProperty("--rows", Math.ceil(n / 3));
   extraKeys.style.setProperty("--wide-rows", Math.ceil(n / 4));
 }
+// Colors belong to the key function, independent of the current layout.
+let paint, draftMix, mixChanged;
+function currentMix() {
+  const saved = pref.get("keyMix", null);
+  const base = keyStyleOf(pref.get("keyStyle", DEFAULT_KEY_STYLE));
+  return Object.fromEntries([...buttons.keys()].map(act => {
+    const color = keyStyleOf(saved ? saved[act] : base);
+    return [act, color === "mixed" ? DEFAULT_KEY_STYLE : color];
+  }));
+}
+function choosePaint() {
+  dropDrag(false);
+  selectKey(null);
+  editor.classList.toggle("painting", !!paint.value);
+  extraKeys.dataset.keyColor = paint.value || "unlit";
+  if (paint.value) {
+    paint.dataset.keyColor = paint.value;
+    editor.querySelector(".layout-hint").textContent = "Tap active keys to color them. Choose Arrange keys to move them.";
+  } else delete paint.dataset.keyColor;
+}
+
 // Stage edits until SAVE. Cancel and Back leave the saved layouts unchanged.
 function beginLayoutDraft() {
+  draftMix = currentMix();
+  mixChanged = false;
+  paint.value = "";
+  choosePaint();
   resetCustom = false;
   layoutBefore = activeOrder();
   draftLayouts = new Map(favorites);
@@ -292,6 +328,10 @@ function startLayout() {
 function saveLayout(name = editingName, afterSave) {
   const order = layoutEditing ? activeOrder() : favorites.get(name);
   const commit = () => {
+    if (layoutEditing && mixChanged) {
+      pref.set("keyMix", draftMix);
+      pref.set("keyStyle", "mixed");
+    }
     storeLayout(name, order);
     if (afterSave) return afterSave();
     if (layoutEditing) endLayout(true);
@@ -324,7 +364,10 @@ function endLayout(save) {
   dropDrag(false);
   selectKey(null);
   if (save) toast("Key layout saved");
-  else applyKeyOrder(layoutBefore);
+  else {
+    applyKeyOrder(layoutBefore);
+    applyKeyStyle(pref.get("keyStyle", DEFAULT_KEY_STYLE));
+  }
   layoutEditing = false;
   $("app").inert = false;
   $("deskSplit").before(keysNav);
@@ -332,6 +375,19 @@ function endLayout(save) {
   editor.hidden = true;
   if (history.state?.panel === "layout") history.back();
   layout();
+}
+function setDraftColor(key, color) {
+  // Starting a new mix from a solid keypad must not recolor untouched keys
+  // with an older mix. Keep the saved choices for inactive keys.
+  if (!mixChanged) {
+    const base = keyStyleOf(pref.get("keyStyle", DEFAULT_KEY_STYLE));
+    if (base !== "mixed") {
+      for (const act of activeOrder()) if (act) draftMix[act] = base;
+    }
+  }
+  draftMix[key.dataset.act] = color;
+  mixChanged = true;
+  applyKeyStyle("mixed", draftMix);
 }
 function inUse(k) { return k.parentElement === keysNav; }
 function exchange(a, b) {
@@ -352,6 +408,7 @@ function exchange(a, b) {
     beep(false);
     return;
   }
+  const incoming = inUse(a) ? (inUse(b) ? null : b) : a;
   if (b === $("emptyTarget")) {
     a.replaceWith(gap());
     extraKeys.insertBefore(a, b);
@@ -368,6 +425,10 @@ function exchange(a, b) {
     a.replaceWith(mark);
     b.replaceWith(a);
     mark.replaceWith(b);
+  }
+  // A newly activated key starts unlit, even if it had a color in an older mix.
+  if (incoming?.dataset.act && !document.body.classList.contains("keys-unlit")) {
+    setDraftColor(incoming, "unlit");
   }
   sizeKeyGrids();
   navigator.vibrate?.(15);
@@ -386,6 +447,11 @@ function selectKey(key) {
 }
 function tapKey(key) {
   if (!key) return;
+  if (paint.value) {
+    if (!inUse(key) || !key.dataset.act) return;
+    setDraftColor(key, paint.value);
+    return;
+  }
   if (key === $("addTarget")) {
     if (!selectedKey || inUse(selectedKey)) {
       toast("Choose a key from Additional Keys first");
@@ -407,36 +473,43 @@ function tapKey(key) {
 const LIFT_MS = 400, HOVER_MS = 500;
 function dragStart(key, cx, cy) {
   suppressClick = false;
-  if (!key?.dataset.act || drag) return;
+  if (paint.value || !key?.dataset.act || drag) return;
   const rect = key.getBoundingClientRect();
   drag = { key, startX: cx, startY: cy, over: null };
   drag.liftTimer = setTimeout(() => {
     selectKey(null);
     suppressClick = true;
-    const ghost = key.cloneNode(true);
-    ghost.removeAttribute("data-act");
-    for (const node of [ghost, ...ghost.querySelectorAll("[id]")]) node.removeAttribute("id");
-    ghost.classList.add("dragging");
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.tabIndex = -1;
-    Object.assign(ghost.style, {left: rect.x+"px", top: rect.y+"px", width: rect.width+"px", height: rect.height+"px"});
-    drag.ghost = ghost;
-    key.classList.add("lifted");
-    editor.append(ghost);
+    // Additional keys stay in their unlit grid until release. Only active keys
+    // need a separate preview because hover swaps can move the original.
+    if (!inUse(key)) {
+      drag.preview = key;
+    } else {
+      const copy = key.cloneNode(true);
+      copy.removeAttribute("data-act");
+      for (const node of [copy, ...copy.querySelectorAll("[id]")]) node.removeAttribute("id");
+      copy.setAttribute("aria-hidden", "true");
+      copy.tabIndex = -1;
+      Object.assign(copy.style, {left: rect.x+"px", top: rect.y+"px", width: rect.width+"px", height: rect.height+"px"});
+      key.classList.add("lifted");
+      editor.append(copy);
+      drag.preview = copy;
+    }
+    drag.preview.classList.add("dragging");
+    drag.preview.style.transform = "scale(1.05)";
     beep();
     navigator.vibrate?.(30);
   }, LIFT_MS);
 }
 function dragMove(cx, cy) {
   if (!drag) return;
-  if (!drag.ghost) {
+  if (!drag.preview) {
     if (Math.hypot(cx - drag.startX, cy - drag.startY) > 12) {
       suppressClick = true;
       dropDrag(false);
     }
     return;
   }
-  drag.ghost.style.transform = `translate(${cx-drag.startX}px,${cy-drag.startY}px) scale(1.05)`;
+  drag.preview.style.transform = `translate(${cx-drag.startX}px,${cy-drag.startY}px) scale(1.05)`;
   const hit = document.elementFromPoint(cx, cy)?.closest(".key, #emptyTarget, #addTarget");
   const over = hit && hit !== drag.key && editor.contains(hit) ? hit : null;
   if (over === drag.over) return;
@@ -458,31 +531,46 @@ function dropDrag(swap = true) {
   if (!drag) return;
   clearTimeout(drag.liftTimer);
   clearTimeout(drag.hoverTimer);
-  const {key, ghost, over} = drag;
+  const {key, preview, over} = drag;
   drag = null;
   key.classList.remove("lifted");
   over?.classList.remove("swap-target");
-  ghost?.remove();
-  if (swap && ghost && over) exchange(key, over);
+  if (preview === key) {
+    key.classList.remove("dragging");
+    key.style.removeProperty("transform");
+  } else preview?.remove();
+  if (swap && preview && over) exchange(key, over);
 }
 // Touch uses touch events: Firefox on Android cancels the pointer at its own long-press point,
 // but the touch carries on. A mouse or pen uses pointer events.
-const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar");
+const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar, #keyPaint");
 
 const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 function initMenu() {
   $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
-  {
-    const saved = pref.get("keyStyle", DEFAULT_KEY_STYLE);
-    $("keyStyleOpt").value = keyStyleOf(saved);
-  }
-  $("keyStyleOpt").addEventListener("change", (e) => {
-    const v = KEY_STYLES.includes(e.target.value) ? e.target.value : DEFAULT_KEY_STYLE;
-    pref.set("keyStyle", v);
-    applyKeyStyle(v);
-  });
+  const styleButton = $("keyStyleOpt");
+  styleButton.onclick = () => {
+    const choices = KEY_STYLES.map(v => `<button type="button" class="choice" value="${v}" aria-pressed="${v === styleButton.value}">
+      <span class="style-name" data-key-color="${v}">${keyStyleLabel(v)}</span></button>`).join("");
+    openSheet("Key colors", `<div class="choices key-styles">${choices}</div>
+      <div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button></div>`, ev => {
+      const button = ev.target.closest("button");
+      if (!button) return;
+      const v = button.value;
+      if (KEY_STYLES.includes(v) && v !== styleButton.value) {
+        if (v === "mixed") {
+          pref.set("keyMix", currentMix());
+          toast("Choose colors in EDIT KEYS → Arrange keys");
+        }
+        pref.set("keyStyle", v);
+        applyKeyStyle(v);
+      }
+      closeSheet(false, () => styleButton.focus({preventScroll:true}));
+    });
+    $("sheetBody").querySelector('[aria-pressed="true"]').focus();
+  };
   $("beepsOpt").addEventListener("change", (e) => setBeeps(!e.target.checked));
   $("skipSilentOpt").addEventListener("change", e => {
     scanner.skipSilent = e.target.checked;
@@ -707,6 +795,14 @@ function initButtonLayout() {
     ]]
   ]);
   editor = $("layoutEditor");
+  paint = $("keyPaint");
+  const colors = paint.querySelector("optgroup");
+  for (const style of KEY_STYLES) {
+    if (style === "mixed") continue;
+    const option = new Option("Color: " + style[0].toUpperCase() + style.slice(1), style);
+    colors.append(option);
+  }
+  paint.onchange = choosePaint;
   extraKeys = $("extraKeys");
   defaultHint = editor.querySelector(".layout-hint").textContent;
   buttons = new Map([...keyEls(), ...extraKeys.querySelectorAll(".key")].map(k => [k.dataset.act, k]));
@@ -723,6 +819,13 @@ function initButtonLayout() {
   };
   $("layoutChoice").onchange = e => chooseLayout(e.target.value);
   $("layoutSaveAs").onclick = saveAs;
+  $("layoutOrder").onclick = () => {
+    const names = [...draftLayouts.keys()].filter(name => !defaultLayouts.has(name));
+    orderSheet("Custom layouts", names, name => name, next => {
+      draftLayouts = new Map([...defaultLayouts, ...next.map(name => [name, draftLayouts.get(name)])]);
+      fillLayouts($("layoutChoice"), editingName);
+    }, "Tap SAVE in Edit Keys to keep the order.");
+  };
   $("layoutRename").onclick = () => nameLayout(true);
   $("layoutDelete").onclick = deleteLayout;
   $("layoutBtn").onclick = () => { beep(); startLayout(); };

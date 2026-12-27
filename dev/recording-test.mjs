@@ -111,7 +111,7 @@ test("radio identifiers preserve valid zeros and omit placeholders",()=>{
   assert.deepEqual(fields({system_type:"tetra",tdma_slot:3}),{"Voice mode":"TETRA","TDMA slot":"3","Radio slot":"4"});
   assert.deepEqual(fields({system_type:"conventional",phase2_tdma:0,tdma_slot:0,ran:-1,color_code:-1,nac:""}),{});
   assert.deepEqual(fields({system_type:"p25",voice_mode:"p25",tdma_slot:0,nac:"00a"}),
-    {"Voice mode":"Phase I (FDMA)",Vocoder:"IMBE",NAC:"00A"});
+    {"Voice mode":"Phase I (FDMA)","Voice codec":"IMBE",NAC:"00A"});
   assert.deepEqual(fields({voice_mode:"dmr",tdma_slot:2,color_code:16,ran:64}),{"Voice mode":"DMR"});
   assert.deepEqual(fields({voice_mode:"future",system_type:"p25",phase2_tdma:1}),{"Voice mode":"future"});
 });
@@ -123,4 +123,13 @@ test("analog tone search distinguishes CTCSS and DCS without inferring modulatio
   assert.deepEqual(Object.fromEntries(radioFields({...r,voice_mode:"fm",tone_detected:"151.4"})),
     {"Voice mode":"Analog FM","Audio type":"analog",CTCSS:"151.4 Hz","Tone coverage":"88%"});
   assert.equal(recordedVoice({...r,phase2_tdma:0}),null);
+});
+
+test("codec and reported vocoder are independent",()=>{
+  for (const [vocoder, name] of [["fixed","Fixed-point"],["enhanced","Enhanced"],["mbelib","MBElib"],["future","future"]]) {
+    const fields=Object.fromEntries(radioFields({voice_mode:"p25",vocoder}));
+    assert.equal(fields["Voice codec"],"IMBE");
+    assert.equal(fields.Vocoder,name);
+  }
+  assert.equal(Object.fromEntries(radioFields({voice_mode:"p25_phase2"})).Vocoder,undefined);
 });

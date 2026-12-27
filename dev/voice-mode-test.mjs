@@ -34,6 +34,12 @@ try {
         calls.push(e);
       }
       rec.config.conventional=[{shortName:"local",name:"Local",channels:[{freqHz:154325000,mode:"am",name:"Test",talkgroup:1543251}]}];
+      Object.assign(calls[0].record,{call_num:123,clock_off:true,end_reason:"terminator",system_id:4,site_id:2,
+        vocoder:"fixed",copies:[
+          {site_id:1,site:"East",source_id:8,fate:"duplicate",audio_ms:2990,clean_ms:2970,frames:149,bad_frames:1,error_count:12,snr:21.3,signal:-43.4},
+          {site_id:2,site:"West",source_id:3,fate:"mostAudio",audio_ms:3000,clean_ms:3000,frames:150,bad_frames:0,error_count:2,signal:-55.8}
+        ]});
+      Object.assign(calls[1].record,{site_id:0,system_id:0,clock_off:false,copies:[{site:"East"}]});
       Object.assign(calls[12].record,{talkgroup_ota:44,color_code:0});
       rec.queryCalls=async()=>({entries:calls});
       scanner.player.play=()=>scanner.player.dispatchEvent(new Event("playing"));
@@ -54,7 +60,31 @@ try {
       await p.waitForSelector("[data-close-details]");
       const rows=await p.locator("#sheetBody .dt-row").evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.firstElementChild.textContent,n.lastElementChild.textContent])));
       assert.equal(rows["Voice mode"],["Phase I (FDMA)","Phase II (TDMA)","Phase II (TDMA)",undefined,"DMR","Analog FM","ProVoice","NXDN 4800","NXDN 9600","Analog AM","Analog FM","TETRA","DMR"][i]);
-      assert.equal(rows["Vocoder"],["IMBE","AMBE+2","AMBE+2"][i]);
+      assert.equal(rows["Voice codec"],["IMBE","AMBE+2","AMBE+2"][i]);
+      assert.equal(rows.Vocoder,i===0?"Fixed-point":undefined);
+      assert.equal(await p.locator(".dt-clock-warning").count(), i===0?1:0);
+      assert.equal(await p.locator(".dt-copies").count(), i===0?1:0);
+      if(i===0) {
+        assert.equal(rows["Call number"],"123");
+        assert.equal(rows["End reason"],"Terminator");
+        assert.equal(rows["System ID"],"4");
+        assert.equal(rows["Site ID"],"2");
+        assert.equal(rows["Receiver ID"],"3");
+        assert(await p.isHidden(".dt-copies table"));
+        await p.click(".dt-copies summary");
+        assert(await p.isVisible(".dt-copies table"));
+        assert.equal(await p.textContent(".dt-copies th:has(small)"),"WestRecorded site");
+        const metrics=await p.locator(".dt-copies tbody tr").evaluateAll(trs=>Object.fromEntries(
+          trs.map(tr=>[tr.cells[0].textContent,[...tr.cells].slice(1).map(td=>td.textContent)])));
+        assert.deepEqual(metrics.Selection,["Duplicate","Most clean audio"]);
+        assert.deepEqual(metrics["Clean (s)"],["2.97","3.00"]);
+        assert.deepEqual(metrics["Bad frames"],["1","0"]);
+        assert.deepEqual(metrics["SNR (dB)"],["21.3","—"]);
+        assert(await p.locator("#sheet .sheet").evaluate(el=>el.scrollWidth<=el.clientWidth));
+      } else if(i===1) {
+        assert.equal(rows["Site ID"],undefined);
+        assert.equal(rows["System ID"],undefined);
+      }
       assert.equal(rows["TDMA slot"],({1:"0",2:"1",4:"1",11:"3",12:"0"})[i]);
       if (i===12) {
         assert.equal(rows["Over-the-air TGID"],"44");

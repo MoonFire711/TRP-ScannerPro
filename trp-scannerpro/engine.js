@@ -33,10 +33,11 @@ export class Scanner {
    * @param {(msg: string) => void} [o.onError]
    * @param {(batch: object[], cancelled: () => boolean) => Promise<object[]>} [o.fetchBatch]
    *   Resolve the requested recording paths from recent history or the call store.
+   * @param {() => boolean} [o.linked]  whether the recorder is connected now
    * @param {(entry) => AudioBuffer|null} [o.leadFor]  an alert tone to play just before this call, or null
    */
-  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {}, fetchBatch = null, leadFor = null }) {
-    Object.assign(this, { player, urlFor, store, onError, fetchBatch, leadFor });
+  constructor({ player, urlFor, store = globalThis.localStorage, onChange = () => {}, onError = () => {}, fetchBatch = null, leadFor = null, linked = () => true }) {
+    Object.assign(this, { player, urlFor, store, onError, fetchBatch, leadFor, linked });
     // Every change: when there's something to play again, the stream is woken first (1.2.0), so
     // it happens inside the tap that asked (LIVE FEED, PAUSE, a replay or a search line).
     this.onChange = () => {
@@ -93,6 +94,7 @@ export class Scanner {
     player.addEventListener("playing", event => {
       const cur = this.current;
       if (cur) {
+        cur.tries = 0;
         if (event.silent === true) this._rememberSilence(cur.entry);
         if (event.silent === false) this.forgetSilence(cur.entry.path);
       }
@@ -106,10 +108,23 @@ export class Scanner {
       this.blocked = true;
       this.onChange();
     });
-    player.addEventListener("error", () => {
-      if (!this.current) return;
-      this.onError("Couldn't play that recording");
+    player.addEventListener("error", (event) => {
+      const cur = this.current;
+      if (!cur) return;
       const id = this._playId;
+      // The recorder couldn't be reached (fetch rejects with a TypeError), as just after unlocking
+      // the phone: keep the call and try again, instead of losing the queue one by one.
+      // While connected, give up on it after three tries.
+      if (event.detail instanceof TypeError && (!this.linked() || (cur.tries ?? 0) < 3)) {
+        if (!cur.tries) this.onError("Waiting for the recorder");
+        cur.tries = (cur.tries ?? 0) + 1;
+        cur.resumeAt = this.player.position;
+        setTimeout(() => {
+          if (this._playId === id && this.current === cur && !this.paused) this._play(cur);
+        }, Math.min(15000, 3000 * cur.tries));
+        return;
+      }
+      this.onError("Couldn't play that recording");
       setTimeout(() => {
         if (this._playId === id && !this.paused) this._finished();
       }, 400);
@@ -172,6 +187,11 @@ export class Scanner {
   /** The recordings there were when the app opened: none of them is queued. */
   prime(entries) {
     for (const e of entries) this._remember(e.path);
+  }
+
+  /** Whether none of these is known: more calls may have been missed than the recorder just listed. */
+  allNew(entries) {
+    return entries.length > 0 && !entries.some((e) => this._seen.has(e.path));
   }
 
   /** After a reconnect: offer the recordings made while the link was down, oldest first. */
@@ -462,7 +482,7 @@ export class Scanner {
 
   /** The first tap: start the stream, and anything that was waiting for it. */
   start() {
-    return this.player.unlock().then(() => this.nudge());
+    return this.player.unlock(this.idle).then(() => this.nudge());
   }
 
   /** Make the player do what it should be doing now (after a block, a tap, the screen coming on). */
@@ -664,6 +684,11 @@ export class Scanner {
 
   // TRP sends history before hello. Wait until the socket accepts queries.
   reconnected() {
+    const cur = this.current;
+    if (cur?.tries) {
+      cur.tries = 0;
+      if (!this.paused && !this.player.playing) this._play(cur); // held until the recorder was back
+    }
     this._clearRetry();
     this._refill();
   }
