@@ -46,7 +46,7 @@ try {
     };
     await p.addInitScript(() => localStorage.setItem("ts.blotterUrl",JSON.stringify("https://blotter.example.test/")));
     await p.goto(process.env.URL ?? "http://localhost:8099/");
-    await p.waitForSelector("#ver:not(:empty)");
+    await p.waitForSelector("#ver:not(:empty)", {state:"attached"});
     await editor();
     const original = await order();
     await remove("volUp");

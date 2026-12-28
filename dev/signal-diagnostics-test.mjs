@@ -21,7 +21,8 @@ try {
     ];
     const pattern = {pattern:"two_tone",tones:[781.25,895],origin:"audio",pos:2.45,len:3.96,
       lengths:[0.98,2.98],format:"Quick Call II",src:1234567};
-    const record = {...rec.history[0].record,short_name:"metro",talkgroup:2001,signals:["legacy"],
+    // Supply the transcript so its separate lookup doesn't affect signal query counts.
+    const record = {...rec.history[0].record,products:[{kind:"transcript",data:{text:"Test"}}],short_name:"metro",talkgroup:2001,signals:["legacy"],
       tones:[{type:"tone",value:"781.25",origin:"frame",level:-12,src:1234567,len:0.98,pos:2.45}]};
     const entries = [
       {path:"metro/page",record:{...record,tone_patterns:[pattern,{...pattern,origin:"frame",pos:10},

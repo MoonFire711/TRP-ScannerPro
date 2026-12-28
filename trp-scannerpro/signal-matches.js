@@ -29,9 +29,10 @@ const toneKinds = new Set(["two_tone", "hi_low", "long", "pulsed", "sequence", "
 const validId = def => typeof def?.id === "string" && /^[A-Za-z0-9_-]+$/.test(def.id);
 // TRP 0.8.4+ also tests a nearly one-second beep against long-tone rules.
 // Use the first tone's length, never the total span of a repeating pattern.
+const f32 = Math.fround;
 function compatiblePattern(def, p) {
   return def.pattern === p.pattern || (def.pattern === "long" && p.pattern === "beep" &&
-    Number.isFinite(p.lengths?.[0]) && p.lengths[0] >= 0.85);
+    Number.isFinite(p.lengths?.[0]) && f32(p.lengths[0]) >= f32(0.85));
 }
 function allows(def, tg) {
   const rules = def.talkgroups ?? [];
@@ -39,6 +40,9 @@ function allows(def, tg) {
 }
 
 // Playback takes the fast boolean path. Only Call Details collects measurements.
+function toleranceLimit(hz, base, extra) {
+  return f32(base + f32(f32(hz * f32(extra)) / 100));
+}
 function matches(def, p, measurements) {
   if (p.pattern === "digits" || p.pattern === "morse") {
     const want = typeof def.digits === "string" && def.digits.trim();
@@ -53,14 +57,16 @@ function matches(def, p, measurements) {
   const extra = def.extraTolerancePct ?? 0;
   if (!Number.isFinite(extra)) return false;
   let matched = true;
-  for (const [i, hz] of tones.entries()) {
-    const heard = p.tones[i];
+  // TRP 0.9.0 uses single precision at each step, including at tolerance boundaries.
+  for (const [i, tone] of tones.entries()) {
+    if (!Number.isFinite(tone) || !Number.isFinite(p.tones[i])) return false;
+    const hz = f32(tone), heard = f32(p.tones[i]);
     if (!Number.isFinite(hz) || !Number.isFinite(heard) || hz <= 0 || heard <= 0) return false;
-    const frameTolerance = 15.7 + 0.005 * hz;
-    if (hz + frameTolerance < 156.25 || hz - frameTolerance > 3812.5) return false;
-    const tolerance = p.origin === "frame" ? frameTolerance : 0.015 * hz;
-    const limit = tolerance + hz * extra / 100;
-    const delta = Math.abs(hz - heard);
+    const frameTolerance = f32(f32(15.7) + f32(f32(0.005) * hz));
+    if (f32(hz + frameTolerance) < 156.25 || f32(hz - frameTolerance) > 3812.5) return false;
+    const tolerance = p.origin === "frame" ? frameTolerance : f32(f32(0.015) * hz);
+    const limit = toleranceLimit(hz, tolerance, extra);
+    const delta = Math.abs(f32(hz - heard));
     if (measurements) measurements.push({hz, heard, delta, base:tolerance, limit, pass:delta <= limit});
     if (delta > limit) {
       if (!measurements) return false;
@@ -93,6 +99,16 @@ export function signalMatches(record, defs) {
     }
     for (const id of ids) add(id).push(p);
   }
+  // Keep inferred matches on older recordings, but never let one displace
+  // a saved signal for the display or backlight. Preserve order within each group.
+  for (const id of recorded) timed.add(id);
+  if (timed.size && results.size > timed.size) {
+    for (const [id, occurrences] of [...results]) {
+      if (timed.has(id)) continue;
+      results.delete(id);
+      results.set(id, occurrences);
+    }
+  }
   return results;
 }
 
@@ -104,7 +120,7 @@ function minimumExtra(rows) {
   let required = 0;
   for (const {hz,delta,base} of rows) required = Math.max(required, (delta - base) * 100 / hz);
   const rounded = Math.floor(required * 100);
-  return (rounded + Number(rows.some(t => t.delta > t.base + t.hz * (rounded / 100) / 100))) / 100;
+  return (rounded + Number(rows.some(t => t.delta > toleranceLimit(t.hz, t.base, rounded / 100)))) / 100;
 }
 
 function compare(def, p) {

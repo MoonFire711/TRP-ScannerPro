@@ -1,8 +1,8 @@
 // Search choices are independent of the scanner's live selection. System names
 // can contain colons, so only the final colon separates the numeric TGID.
 import { escapeHtml as esc } from "/api/client.js";
-import { voiceModes } from "./recording.js?v=1.6.2-9";
-import { tgKey } from "./engine.js?v=1.6.2-9";
+import { voiceModes } from "./recording.js?v=1.6.3-14";
+import { tgKey } from "./engine.js?v=1.6.3-14";
 
 export function splitTalkgroup(key) {
   const i = key.lastIndexOf(":");

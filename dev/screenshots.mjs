@@ -13,6 +13,8 @@ await p.routeWebSocket(/.*/, socket => {
   server.onMessage(raw => {
     if (typeof raw !== "string") return socket.send(raw);
     const msg = JSON.parse(raw);
+    if (msg.type === "hello") msg.version = "0.9.0";
+    if (msg.type === "history") msg.dropped = [];
     if (msg.type === "config") msg.config.systems[0].signals = [
       {id:"s7",name:"Station 7",pattern:"two_tone",tonesHz:[788.5,879]},
       {id:"s12",name:"Station 12",pattern:"two_tone",tonesHz:[600,800]},
@@ -81,6 +83,27 @@ await p.waitForTimeout(1250);
 await p.waitForSelector('#history .c-name [data-backlight="cyan"]');
 await p.waitForSelector('#history .c-signal [data-backlight="green"]');
 await p.screenshot({path:out+"/main.png"});
+if (process.env.DOC_SHOTS) {
+  await p.route("**/api/v1/problems", r=>r.fulfill({json:{problems:[]}}));
+  await p.tap("#recorderStatusBtn");
+  await p.waitForFunction(()=>document.getElementById("recWarnings")?.textContent==="None reported");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/recorder-status.png"});
+  await p.tap("#sheet [data-done]");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  await p.evaluate(async()=>{
+    const app=await import(document.querySelector('script[src*="app.js"]').src);
+    const e=app.scanner.display;
+    app.scanner.display={...e,record:{...e.record,voice_mode:"p25",site:"North",
+      clean_voice_pct:98.7,signal:-48.2,snr:19.1,noise:-67.3,lost_frames:6,
+      errorList:[{pos:0,len:3,frames:150,bad_frames:2,error_count:15,lost_frames:6}]}};
+    app.draw();
+  });
+  await p.tap("#qualityBtn");
+  await p.tap(".dt-loss summary");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/recording-quality.png"});
+  await p.tap("[data-close-quality]");
+  await p.waitForFunction(()=>!history.state?.sheet);
+}
 await p.tap("#menuBtn");
 await p.tap("#signalsBtn");
 await p.check("#signalFlash");
@@ -130,7 +153,10 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#menuBtn");
   await p.tap("#layoutBtn");
   await p.selectOption("#layoutChoice","Default 16 key");
-  await p.selectOption("#keyPaint","cyan");
+  await p.tap("#keyPaint");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/key-colors.png"});
+  await p.tap('.paint-options button[value="cyan"]');
+  await p.waitForFunction(()=>!history.state?.sheet);
   await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
   await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});
   await p.tap("#layoutCancel");
@@ -187,6 +213,8 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#displayOptionsBtn");
   await p.check("#showTranscripts");
   await p.check("#waitTranscripts");
+  await p.check("#reverseHistory");
+  await p.selectOption("#transcriptMin","0.5");
   await p.screenshot({path:process.env.DOC_SHOTS+"/display-options.png"});
   await p.tap('[data-close="displayPanel"]');
   await p.tap("#backupRestoreBtn");

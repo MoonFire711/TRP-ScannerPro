@@ -39,6 +39,13 @@ try {
   assert(!await p.isChecked("#startLive"));
   await p.check("#startLive");
   await p.tap("#displayOptionsBtn");
+  assert(!await p.isChecked("#reverseHistory"));
+  await p.check("#reverseHistory");
+  await p.check("#showTranscripts");
+  await p.check("#waitTranscripts");
+  await p.selectOption("#transcriptMin","0.5");
+  await p.uncheck("#showTranscripts");
+  assert(await p.isHidden("#transcriptMin"));
   for (const id of ["displayTgid","displayClock","displayVolume","displayFrequency","displayUid"]) {
     assert(await p.isChecked("#"+id));
     await p.uncheck("#"+id);
@@ -74,6 +81,8 @@ try {
   await p.click("#sheet [data-cancel]");
   const {settings} = JSON.parse(fs.readFileSync(await download.path(),"utf8"));
   assert.equal(settings.startLive,true);
+  assert.equal(settings.reverseHistory,true);
+  assert.equal(settings.transcriptMin,0.5);
   for (const id of ["displayTgid","displayClock","displayVolume","displayFrequency","displayUid"]) {
     assert.equal(settings[id],false);
   }

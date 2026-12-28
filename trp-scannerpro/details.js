@@ -2,21 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.2-9";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.2-9";
+import { lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.3-14";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.3-14";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.2-9";
-import { avoidStatus, lookupTranscript } from "./app.js?v=1.6.2-9";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.3-14";
+import { avoidStatus, lookupTranscript } from "./app.js?v=1.6.3-14";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.6.2-9";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.2-9";
-import { signalDetails } from "./signals.js?v=1.6.2-9";
-import { tgKey } from "./engine.js?v=1.6.2-9";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.2-9";
-import { searchFor } from "./search.js?v=1.6.2-9";
+} from "./app.js?v=1.6.3-14";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.3-14";
+import { signalDetails } from "./signals.js?v=1.6.3-14";
+import { tgKey } from "./engine.js?v=1.6.3-14";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.3-14";
+import { searchFor } from "./search.js?v=1.6.3-14";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
@@ -75,7 +75,7 @@ function radioSource(id) {
 
 export function frameTotals(r, copy = quality(r).copy) {
   // Prefer the saved audio's intervals. Analog copies use zero placeholders.
-  const intervals = Array.isArray(r.errorList) ? r.errorList.filter(x => x.frames > 0) : [];
+  const intervals = Array.isArray(r.errorList) ? r.errorList.filter(x => x?.frames > 0) : [];
   const frames = intervals.length ? intervals : copy?.frames > 0 ? [copy] : [];
   const total = key => frames.length && frames.every(x => Number.isFinite(x[key]))
     ? frames.reduce((sum, x) => sum + x[key], 0) : "";
@@ -86,6 +86,10 @@ function qualityHtml(r) {
   const { copy, snr, clean, grade } = quality(r);
   const totals = frameTotals(r, copy);
   const measure = (n, unit) => Number.isFinite(n) ? n.toFixed(1) + " " + unit : "";
+  const lost = lostFrames(r, copy);
+  const duration = lostDuration(r, lost);
+  const gaps = lost > 0 && Array.isArray(r.errorList) ? r.errorList.filter(x =>
+    x?.lost_frames > 0 && Number.isSafeInteger(x.lost_frames) && Number.isFinite(x.pos) && x.pos >= 0) : [];
   const rows = [
     row("Voice quality", grade),
     row("Clean voice", clean == null ? "" : clean.toFixed(1) + "%"),
@@ -95,6 +99,12 @@ function qualityHtml(r) {
     row("Frequency error", r.freq_error ? measure(r.freq_error, "Hz") : ""),
     row("Voice frames", totals.frames),
     row("Bad frames", totals.bad),
+    row("Lost frames", lost),
+    row("Estimated audio lost", duration),
+    lost > 0 ? '<p class="dt-loss">Missing voice frames can cause gaps even when clean voice is high.</p>' : "",
+    gaps.length ? '<details class="dt-loss"><summary>Intervals with lost frames</summary>' +
+      gaps.map(x => row(dur(x.pos) + (x.len > 0 && Number.isFinite(x.len) ? " – " + dur(x.pos + x.len) : ""),
+        x.lost_frames + " lost")).join("") + "</details>" : "",
     row("Corrected bit errors", totals.errors)
   ].join("");
   return (rows || '<p class="dt-dim">No reception measurements for this recording.</p>')
@@ -154,6 +164,7 @@ function copiesHtml(r) {
     ${metric("SNR (dB)", c => level(c.snr))}
     ${metric("Voice frames", c => c.frames > 0 ? count(c.frames) : "")}
     ${metric("Bad frames", c => c.frames > 0 ? count(c.bad_frames) : "")}
+    ${metric("Lost frames", c => count(c.lost_frames))}
     ${metric("Corrected bit errors", c => c.frames > 0 ? count(c.error_count) : "")}
     </tbody></table></div></details>`;
 }

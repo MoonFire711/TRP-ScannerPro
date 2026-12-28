@@ -59,6 +59,13 @@ try {
     });
     assert.deepEqual(mismatches, [], "meter color at " + pct);
   }
+  await show({...record, voice_mode:"p25", lost_frames:14,
+    errorList:[{pos:0,len:10,lost_frames:14}]});
+  await btn.tap();
+  assert.match(await p.innerText("#sheetBody"), /0.28 s/);
+  await p.tap(".dt-loss summary");
+  assert.match(await p.innerText("#sheetBody"), /14 lost/);
+  await close();
   await show(record);
   assert.equal(await btn.locator(".filled").count(), 4);
   assert.equal(await p.textContent("#qualityPct"), "99.6%");

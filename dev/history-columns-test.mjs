@@ -19,7 +19,7 @@ await p.click("#historyColsBtn"); await p.waitForTimeout(200);
 ok("opens over Settings", !(await p.$eval("#historyColsPanel", (x) => x.hidden)) && await p.$eval("#menuPanel", (x) => x.hidden));
 ok("defaults ticked, 5 of 5", (await ticked()) === "date,time,name,unitNames,len" && (await p.textContent("#historyCount")) === "5 of 5");
 const orderIds = await p.$$eval("#historyCols .col-row", rows => rows.map(r=>r.dataset.id).join());
-ok("history column order", orderIds === "date,time,name,unitNames,len,system,units,site,type,voice,tg,desc,transcript,tag,group,signal,freq,emergency,quality,badFrames,size,bookmark,timeSec", orderIds);
+ok("history column order", orderIds === "date,time,name,unitNames,len,system,units,site,type,voice,tg,desc,transcript,tag,group,signal,freq,emergency,quality,badFrames,lostFrames,size,bookmark,timeSec", orderIds);
 await p.click(row("date") + " input");
 await p.click(row("tg") + " input");
 ok("a 6th is disabled", await p.$eval(row("freq") + " input", (i) => i.disabled));

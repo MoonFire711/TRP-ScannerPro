@@ -47,6 +47,7 @@ export class Scanner {
     this._overflow = new Map(); // path -> compact reference, in arrival order
     this._refilling = false;
     this._oldestOverflow = Infinity;
+    this.waitingForAudio = false; // Collect live calls while autoplay is suspended.
     this.blocked = false; // a call is waiting for the first tap to start sound
     this.liveFeed = false;
     this.playPatched = true;
@@ -64,7 +65,8 @@ export class Scanner {
     this.queue = []; // entries waiting, oldest first
     this.transcriptWait = null;
     this.transcriptWaitMs = 0;
-    this.arrivals = new WeakMap();
+    this.transcriptMinMs = 0;
+    this.transcriptWaitStarts = new WeakMap();
     this.current = null; // { entry, from: "live" | "replay" | "search", queued?, resumeAt? }
     this.display = null; // the entry the screen shows (stays after it ends)
     this.played = []; // entries listened to, newest first
@@ -185,8 +187,18 @@ export class Scanner {
   // Keep the head in the normal queue, subject to all the same filters and clear actions.
   _awaitTranscript(entry) {
     if (!this.transcriptWaitMs || !this.needsTranscript?.(entry)) return false;
+    if (this.transcriptMinMs) {
+      // Match TRP's audio_ms(): the audio length, not the time between grants.
+      const {call_length_ms: ms, call_length: seconds} = entry.record;
+      const length = Number.isFinite(ms) && ms > 0 ? ms :
+        Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : null;
+      if (length != null && length < this.transcriptMinMs) return false;
+    }
     const now = Date.now();
-    const since = this.arrivals.get(entry) ?? completedMs(entry);
+    // Start once at the first playback opportunity. Polls, pauses and
+    // interruptions must not grant another full timeout to the same call.
+    if (!this.transcriptWaitStarts.has(entry)) this.transcriptWaitStarts.set(entry, now);
+    const since = this.transcriptWaitStarts.get(entry);
     const deadline = since + this.transcriptWaitMs;
     if (!(deadline > now)) return false;
     if (this.transcriptWait?.entry !== entry) {
@@ -272,11 +284,10 @@ export class Scanner {
     this._remember(e.path);
     if (!this.liveFeed) return;
     if (!this.allowed(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
-    if (kick) this.arrivals.set(e, Date.now());
     // A long pause or a large search can outlast the rolling cache.
     if (this._recent.length === SEEN_MAX && (this.current?.entry.path === e.path ||
         this.queue.some((q) => q.path === e.path) || this.played.some((q) => q.path === e.path))) return;
-    if (kick && !this.current && !this.paused && !this.waitingCount && !this.history && !this.search) this._fresh.add(e);
+    if (kick && !this.waitingForAudio && !this.current && !this.paused && !this.waitingCount && !this.history && !this.search) this._fresh.add(e);
     if (this._overflow.size || this.queue.length >= QUEUE_MAX) {
       this._defer(e);
       this._refill();
@@ -304,7 +315,6 @@ export class Scanner {
     this._overflow.set(e.path, { path: e.path, patched: isPatched(e.record), record: {
       short_name, talkgroup, talkgroup_tag, call_length, start_time_ms: startMs(e), stop_time_ms
     } });
-    if (this.arrivals.has(e)) this.arrivals.set(this._overflow.get(e.path), this.arrivals.get(e));
     if (this._overflow.size === 1 || this._oldestOverflow !== Infinity) {
       this._oldestOverflow = Math.min(this._oldestOverflow, stop_time_ms);
     }
@@ -728,6 +738,13 @@ export class Scanner {
     this.onChange();
   }
 
+  audioReady() {
+    if (!this.waitingForAudio) return;
+    this.waitingForAudio = false;
+    this._kick();
+    this.onChange();
+  }
+
   // ---- inside ----
 
   _kick(bypassTranscript = false) {
@@ -758,7 +775,7 @@ export class Scanner {
       this._start(list[next], "search", true);
       return;
     }
-    if (!this.liveFeed) return;
+    if (!this.liveFeed || this.waitingForAudio) return;
     while (this.queue.length) {
       const e = this.queue[0];
       if ((this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000) || !this.allowed(e)) {
@@ -818,7 +835,6 @@ export class Scanner {
         const e = byPath.get(ref.path);
         if (!e) missing++;
         else if (completedMs(e) >= cutoff && this.allowed(e)) {
-          if (this.arrivals.has(ref)) this.arrivals.set(e, this.arrivals.get(ref));
           this.queue.push(e);
         }
       }

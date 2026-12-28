@@ -30,16 +30,41 @@ test("only the queue head waits and later ready calls cannot pass it",t=>{
   assert.deepEqual(starts,["a","b","c"]);
 });
 
-test("deadline starts at arrival including time spent behind another call",t=>{
+test("each call gets a full timeout once next to play, even after lengthy playback",t=>{
   const {s,call,starts,end}=setup(t);
+  s.transcriptWaitMs=60000;
   s.offer(call("a"));
   t.mock.timers.tick(5000);
   s.offer(call("b"));
-  t.mock.timers.tick(25000);
+  t.mock.timers.tick(55000);
   assert.deepEqual(starts,["a"]);
+  t.mock.timers.tick(12000);
   end();
-  t.mock.timers.tick(5000);
+  assert.equal(s.transcriptWait.deadline,Date.now()+60000);
+  t.mock.timers.tick(30000);
+  s.refreshTranscriptWait();
+  t.mock.timers.tick(29999);
+  assert.deepEqual(starts,["a"]);
+  t.mock.timers.tick(1);
   assert.deepEqual(starts,["a","b"]);
+});
+
+test("paused arrivals and reconnect backlog only start waiting when playable",t=>{
+  const {s,call,starts,end,ready}=setup(t);
+  s.togglePause();
+  const older=call("older");
+  older.record.stop_time_ms-=90000;
+  s.catchUp([older]);
+  s.offer(call("newer"));
+  t.mock.timers.tick(40000);
+  assert.equal(s.transcriptWait,null);
+  s.togglePause();
+  assert.equal(s.transcriptWait.deadline,Date.now()+30000);
+  ready.add("newer");
+  t.mock.timers.tick(30000);
+  end();
+  assert.deepEqual(starts,["older","newer"]);
+  assert.equal(s.transcriptWait,null);
 });
 
 test("SKIP bypasses the wait first and skips audio second",t=>{
@@ -86,4 +111,46 @@ test("pause holds through expiry, filters remove the waiting call",t=>{
   s.offer(call("c",2));
   s.avoid();
   assert.deepEqual(starts,["a","c"]);
+});
+
+test("minimum uses audio milliseconds and preserves order at the half-second boundary", t=>{
+  const {s,call,starts,ready,end}=setup(t);
+  s.transcriptMinMs=500;
+  const checks=[];
+  s.checkTranscript=e=>checks.push(e.path);
+  for (const ms of [499,500,501,300]) {
+    const e=call(String(ms));
+    Object.assign(e.record,{call_length_ms:ms,call_length:1});
+    s.offer(e);
+  }
+  assert.deepEqual(starts,["499"]);
+  assert.deepEqual(checks,[]);
+  end();
+  assert.deepEqual(checks,["500"]);
+  ready.add("500");
+  s.refreshTranscriptWait();
+  end();
+  assert.deepEqual(checks,["500","501"]);
+  s.transcriptMinMs=600;
+  s.refreshTranscriptWait();
+  end();
+  assert.deepEqual(starts,["499","500","501","300"]);
+});
+
+test("older calls use seconds, unknown duration keeps normal waiting, Off removes the cutoff", t=>{
+  const {s,call,starts,end}=setup(t);
+  s.transcriptMinMs=500;
+  const e=call("old");
+  Object.assign(e.record,{call_length:0.42,call_length_ms:0});
+  s.offer(e);
+  s.offer(call("unknown"));
+  end();
+  assert.deepEqual(starts,["old"]);
+  assert.equal(s.transcriptWait.entry.path,"unknown");
+  s.transcriptMinMs=0;
+  s.offer({...e,path:"tiny"});
+  t.mock.timers.tick(1000);
+  s.skip();
+  end();
+  assert.equal(s.transcriptWait.entry.path,"tiny");
 });

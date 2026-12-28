@@ -126,10 +126,23 @@ test("analog tone search distinguishes CTCSS and DCS without inferring modulatio
 });
 
 test("codec and reported vocoder are independent",()=>{
-  for (const [vocoder, name] of [["fixed","Fixed-point"],["enhanced","Enhanced"],["mbelib","MBElib"],["future","future"]]) {
+  for (const [vocoder, name] of [["fixed","Fixed-point (Legacy)"],["radio","Radio-like"],["standard","Standard"],["enhanced","Enhanced"],["mbelib","MBElib"],["future","future"]]) {
     const fields=Object.fromEntries(radioFields({voice_mode:"p25",vocoder}));
     assert.equal(fields["Voice codec"],"IMBE");
     assert.equal(fields.Vocoder,name);
   }
   assert.equal(Object.fromEntries(radioFields({voice_mode:"p25_phase2"})).Vocoder,undefined);
+});
+
+import { lostDuration, lostFrames } from "../trp-scannerpro/recording.js";
+test("missing voice counts are distinct from zero and exclude duplicate sites",()=>{
+  assert.equal(lostFrames({lost_frames:0},{lost_frames:7}),0);
+  assert.equal(lostFrames({errorList:[{lost_frames:4},{lost_frames:10}]}),14);
+  assert.equal(lostFrames({errorList:[{lost_frames:4},{}]}),undefined);
+  assert.equal(lostFrames({}, {lost_frames:5}),5);
+  assert.equal(lostFrames({lost_frames:null}),undefined);
+  for(const voice_mode of ["p25","p25_phase2","dmr","nxdn48","nxdn96","provoice"])
+    assert.equal(lostDuration({voice_mode},14),"0.28 s");
+  assert.equal(lostDuration({voice_mode:"tetra"},14),"0.42 s");
+  assert.equal(lostDuration({voice_mode:"future"},14),"");
 });

@@ -5,30 +5,30 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.2-9";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.2-9";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.2-9";
-import { StreamPlayer } from "./player.js?v=1.6.2-9";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.3-14";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.3-14";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.3-14";
+import { StreamPlayer } from "./player.js?v=1.6.3-14";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.6.2-9";
+} from "./search.js?v=1.6.3-14";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.2-9";
+} from "./layout.js?v=1.6.3-14";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.2-9";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.2-9";
-import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.2-9";
-import { refreshSearchTranscript } from "./search.js?v=1.6.2-9";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.2-9";
-import { initCodes, openCodes } from "./codes.js?v=1.6.2-9";
+} from "./lists.js?v=1.6.3-14";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.3-14";
+import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.3-14";
+import { refreshSearchTranscript } from "./search.js?v=1.6.3-14";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.3-14";
+import { initCodes, openCodes } from "./codes.js?v=1.6.3-14";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.2-9";
+} from "./settings.js?v=1.6.3-14";
 
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -371,10 +371,12 @@ function recordingInfo(e) {
   return { name, date, url: recordingUrl(e) };
 }
 let catchingUp = false;
+let startLivePending = pref.get("startLive", false) === true;
 const scanner = new Scanner({
   player,
   urlFor: recordingUrl,
   onChange: () => {
+    if (scanner.liveFeed) startLivePending = false; // A manual choice before the first connection wins.
     if (catchingUp && (!scanner.liveFeed || (scanner.current ? scanner.current.from !== "live" : !scanner.waitingCount))) {
       catchingUp = false;
       applyPlaybackSpeed();
@@ -504,9 +506,9 @@ export const lookupTranscript = connectTranscripts(rec, queryCalls, matches => {
   refreshTranscript(matches);
   refreshSearchTranscript(matches);
   if (cols.history.includes("transcript")) {
-    scanner.historyRows.forEach((entry, i) => {
+    scanner.historyRows.forEach(entry => {
       if (!matches(entry)) return;
-      const cell = $("history").children[i]?.querySelector(".c-transcript");
+      const cell = historyRows?.get(entry)?.querySelector(".c-transcript");
       if (cell) cell.textContent = transcript(entry);
     });
   }
@@ -896,7 +898,7 @@ function draw() {
 
   $("linkLed").classList.toggle("up", rec.connected);
   const askHide = !(scanner.blocked && (scanner.liveFeed || scanner.current)) &&
-    !(scanner.liveFeed && autoSoundPending && !player.running);
+    !(scanner.liveFeed && scanner.waitingForAudio);
   if ($("soundAsk").hidden !== askHide) {
     $("soundAsk").hidden = askHide;
     if (document.body.classList.contains("desktop")) layout(); // its row changes the size that fits
@@ -1028,7 +1030,29 @@ function drawFlags() {
 // On replay only the highlighted row changes. Keep the other DOM nodes (and scroll) intact.
 let historyView, historyEntries, historyRows, historyAvoids = new Set();
 let playingPath = null; // the highlighted call
+const historyWrap = document.querySelector(".history-wrap");
+let historyReversed = false, pinnedToBottom = true;
+historyWrap.addEventListener("scroll", () => {
+  if (historyReversed && historyWrap.clientHeight)
+    pinnedToBottom = historyWrap.scrollHeight - historyWrap.clientHeight - historyWrap.scrollTop <= 2;
+}, {passive:true});
+function followBottom() {
+  if (historyReversed && pinnedToBottom && !historyWrap._glide)
+    historyWrap.scrollTop = historyWrap.scrollHeight;
+}
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(followBottom).observe(historyWrap);
+
 function drawHistory() {
+  const reverse = $("reverseHistory").checked;
+  const switched = reverse !== historyReversed;
+  if (switched) {
+    historyWrap._glide?.stop();
+    historyReversed = reverse;
+    pinnedToBottom = true;
+    $("history").parentElement.classList.toggle("reversed", reverse);
+    historyEntries = null;
+    if (!reverse) historyWrap.scrollTop = 0;
+  }
   const inputs = [cols.history.join(","), historyRevision, rec.talkgroupRows,
     rec.talkgroupEdits, rec.unitNameRows, cols.history.includes("signal") && rec.config];
   if (!historyView || inputs.some((value, i) => value !== historyView[i])) {
@@ -1045,16 +1069,18 @@ function drawHistory() {
     sizeColumns("history");
     watchSizes(body, scanner.historyRows, recordingUrl, cols.history.includes("size"));
     historyEntries = scanner.historyRows;
+    followBottom();
   }
   // Like the backlight, the highlight stays put while the next call is checked for silence.
   if (!scanner.current?.pending) playingPath = scanner.current?.entry.path ?? null;
   const index = playingPath == null ? -1 : scanner.historyRows.findIndex((e) => e.path === playingPath);
   const old = body.querySelector("tr.now");
-  const next = index < 0 ? null : body.children[index];
+  const next = index < 0 ? null : historyRows.get(scanner.historyRows[index]);
   if (old !== next) {
     old?.classList.remove("now");
     next?.classList.add("now");
   }
+  if (switched && scanner.history) followed.path = null;
   followHistory();
 }
 
@@ -1082,21 +1108,23 @@ function syncHistoryRows(body, ids) {
     row.dataset.i = i;
     return row;
   });
-  while (rows.length < 3) {
+  while (!historyReversed && rows.length < 3) {
     const empty = document.createElement("tr");
     empty.className = "empty";
     empty.innerHTML = ids.map((id, k) => `<td class="c-${id}">${k ? "" : "-"}</td>`).join("");
     rows.push(empty);
+  }
+  if (historyReversed) {
+    rows.reverse();
+    // Evict old rows first so a full list can append without moving 99 retained rows.
+    if (previous) for (const [entry, row] of previous) if (!historyRows.has(entry)) row.remove();
   }
   rows.forEach((row, i) => {
     if (body.children[i] !== row) body.insertBefore(row, body.children[i] ?? null);
   });
   while (body.children.length > rows.length) body.lastElementChild.remove();
 }
-// While calls from the history replay, each one that starts is scrolled to the middle of the
-// list (newest at the top, so near the top the list can't scroll further and the line moves up
-// instead). Only when a call starts: scrolling by hand in between is left alone. The first call
-// after a run (the newest, at the top) brings the list back to the top.
+// Center replayed calls in either direction without disturbing manual scrolling between calls.
 let followed = { path: null, from: null, run: false };
 function followHistory() {
   const cur = scanner.current;
@@ -2549,6 +2577,72 @@ document.addEventListener("click", (ev) => {
     scheduleDraw();
   }
 });
+// Keep only the timestamps TRP supplies, capped like its greeting. A missing
+// dropped list on older recorders is different from a reported empty list.
+let recentLosses = null;
+rec.on("history", m => {
+  recentLosses = Array.isArray(m.dropped) ? m.dropped.slice(0, 200).map(d => d.startTime) : null;
+});
+rec.on("callDropped", m => {
+  (recentLosses ??= []).unshift(m.startTime);
+  if (recentLosses.length > 200) recentLosses.pop();
+});
+
+async function recorderWarnings(target) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch("/api/v1/problems", {cache:"no-store", signal:controller.signal});
+    if (!response.ok) throw new Error();
+    const {problems} = await response.json();
+    if (!Array.isArray(problems)) throw new Error();
+    const labels = {dropping:"Dropping samples", radioError:"Radio error", gainLow:"Low gain",
+      noControlChannel:"No control channel", controlLost:"Control channel lost", controlPoor:"Poor control channel",
+      noRecorder:"No recorder available", unwritable:"Cannot write recordings", diskFull:"Disk full",
+      outOfBand:"Frequency out of band", noCodec:"Missing voice codec", cpuBusy:"High CPU usage"};
+    const readable = value => String(value).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,s=>s.toUpperCase());
+    target.textContent = problems.length ? "" : "None reported";
+    for (const {about,what,level} of problems) {
+      const line = document.createElement("p");
+      const source = about?.of ? readable(about.of) + (typeof about.id === "number" ? " " + about.id : "") : "Recorder";
+      line.textContent = source + " · " + (labels[what.kind] || readable(what.kind)) +
+        (Number.isFinite(what.usedPct) ? " (" + what.usedPct + "% used)" : "");
+      if (level !== "info") line.className = "dt-loss";
+      target.append(line);
+    }
+  } catch {
+    target.textContent = "Warnings unavailable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function showRecorderStatus() {
+  const row = (label,value) => `<div class="dt-row"><span>${label}</span><b>${esc(String(value))}</b></div>`;
+  const now = Date.now(), last = new Date(newestAt);
+  const age = Math.floor((now - newestAt) / 1000);
+  const lost = recentLosses?.filter(t => t >= now / 1000 - 1800).length;
+  const phase = rec.phase?.phase || "unknown";
+  const online = rec.connected;
+  openSheet("RECORDER STATUS", [
+    row("Connection", online ? "Connected" : "Disconnected"),
+    rec.version && row("TRP version", rec.version),
+    row("Recorder", online ? phase[0].toUpperCase() + phase.slice(1) : "Unknown"),
+    online && rec.phase?.error && row("Error", rec.phase.error),
+    online && rec.phase?.restartNeeded && row("Restart required", "Yes"),
+    row("Last recording seen", newestAt ? ymd(last) + " " + hms(last) : "None"),
+    newestAt > 0 && age >= 0 && row("Time since start", Math.floor(age/3600) + ":" + pad(Math.floor(age/60)%60) + ":" + pad(age%60)),
+    online && lost != null && row("Lost calls (30 min)", lost === 200 ? "200+" : lost),
+    online && '<h4 class="dt-head">RECORDER WARNINGS</h4><div id="recWarnings" class="dt-dim">Checking…</div>',
+    '<div class="row-btns"><button class="small-key" data-refresh>REFRESH</button><button class="small-key" data-done>CLOSE</button></div>'
+  ].filter(Boolean).join(""), ev => {
+    if (ev.target.closest("[data-done]")) closeSheet();
+    if (ev.target.closest("[data-refresh]")) showRecorderStatus();
+  });
+  if (online) recorderWarnings($("recWarnings"));
+}
+$("recorderStatusBtn").onclick = () => (beep(), showRecorderStatus());
+
 $("menuBtn").onclick = () => (beep(), openPanel("menuPanel"));
 
 for (const [id, action] of [
@@ -3012,16 +3106,26 @@ initSignals();
 $("signalList").addEventListener("change", () => {
   if (cols.history.includes("signal")) historyRevision++;
 });
-let autoSoundPending = pref.get("startLive", false) === true;
-scanner.liveFeed = autoSoundPending;
 initMenu();
-if (autoSoundPending) {
-  scanner.start().then(scheduleDraw).catch(scheduleDraw);
-  player.ctx?.addEventListener("statechange", () => {
-    if (player.ctx.state === "running") autoSoundPending = false;
-    scheduleDraw();
-  });
-}
+$("startLive").addEventListener("change", () => { if (!$("startLive").checked) startLivePending = false; });
+rec.on("connection", up => {
+  if (!up || !startLivePending) return;
+  startLivePending = false;
+  if (!pref.get("startLive", false) || scanner.liveFeed) return;
+  scanner.waitingForAudio = true;
+  scanner.toggleSearchLive();
+  scheduleDraw();
+  // An AudioContext can exist while Safari still requires a gesture. Wait
+  // for actual Web Audio playback capability before taking a call off Q.
+  const ready = () => {
+    if (player.ctx?.state !== "running") return;
+    player.ctx.removeEventListener("statechange", ready);
+    scanner.audioReady();
+  };
+  scanner.start().then(ready).catch(scheduleDraw);
+  player.ctx?.addEventListener("statechange", ready);
+  ready();
+});
 // ---------- toast ----------
 function toast(msg) {
   const t = $("toast");

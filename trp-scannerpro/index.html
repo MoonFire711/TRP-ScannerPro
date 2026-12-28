@@ -15,14 +15,14 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.6.2-9">
+<link rel="stylesheet" href="style.css?v=1.6.3-14">
 </head>
 <body class="keys-unlit">
 <div id="app">
   <header class="brand">
     <img src="icons/icon-192.png" alt="" class="brand-icon">
     <span class="brand-name">TRP ScannerPro</span>
-    <span id="linkLed" class="link-led" title="Connection to the recorder"></span>
+    <button type="button" id="recorderStatusBtn" title="Recorder status" aria-label="Recorder status"><span id="linkLed" class="link-led"></span></button>
     <button id="menuBtn" class="icon-btn" aria-label="Settings">⚙</button>
   </header>
 
@@ -79,7 +79,7 @@
       <div id="lcdMsg" class="lcd-msg" hidden></div>
     </div>
 
-    <div id="soundAsk" class="bar" hidden>Tap anywhere to turn on sound</div>
+    <div id="soundAsk" class="bar" hidden>Your browser requires a tap to enable audio.</div>
 
     <div class="history-wrap">
       <table class="history">
@@ -110,11 +110,10 @@
   <section id="extraPanel">
     <div class="extra-heading">
       <h2>Additional Keys</h2>
-      <select id="keyPaint" aria-label="Arrange or color active keys">
-        <option value="">Arrange keys</option>
-        <optgroup label="Mixed colors"></optgroup>
-      </select>
+      <button type="button" id="keyPaint" aria-haspopup="dialog" value="">Arrange keys</button>
     </div>
+    <label class="dim-preview"><input type="checkbox" id="layoutDimKeys"> Dim key colors</label>
+    <p id="paintHint">Tap any button to change its color to the one you selected above.</p>
     <div id="extraKeys">
       <button class="key" data-act="speedUp">SPD +</button>
       <button class="key" data-act="speedDown">SPD −</button>
@@ -333,6 +332,15 @@
   </div>
   <div class="panel-body menu">
     <label>Backlight timeout <select id="backlightTimeoutOpt"><option value="0">0 seconds</option><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="always">Always on</option></select></label>
+    <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
+    <label class="check"><input id="disableCustomBacklights" type="checkbox"> Disable Custom Backlights</label>
+    <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
+    <label class="check"><input id="reverseHistory" type="checkbox"> Reverse history flow</label>
+    <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
+    <p id="awakeNote" class="panel-note"></p>
+    <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
+    <p id="fullscreenNote" class="panel-note" hidden>The app on your home screen always opens full screen. This setting is for the app in a browser tab.</p>
+    <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
     <label class="check"><input id="showTranscripts" type="checkbox"> Show transcripts on display</label>
     <label class="check"><input id="waitTranscripts" type="checkbox" aria-describedby="waitNote"> Wait for transcripts before playback</label>
     <label>Maximum transcript wait <select id="transcriptTimeout">
@@ -340,15 +348,11 @@
       <option value="20">20 seconds</option><option value="30" selected>30 seconds</option>
       <option value="45">45 seconds</option><option value="60">60 seconds</option>
     </select></label>
-    <p class="panel-note" id="waitNote">Live and queued calls wait only on talkgroups where transcripts have been seen. Later calls stay in order. Tap SKIP NEXT to play immediately.</p>
-    <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
-    <label class="check"><input id="disableCustomBacklights" type="checkbox"> Disable Custom Backlights</label>
-    <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
-    <label class="check"><input id="awakeOpt" type="checkbox"> Keep the screen on</label>
-    <p id="awakeNote" class="panel-note"></p>
-    <label class="check" id="fullscreenOptRow"><input id="fullscreenOpt" type="checkbox"> Fullscreen (a tap hides the bars)</label>
-    <p id="fullscreenNote" class="panel-note" hidden>The app on your home screen always opens full screen. This setting is for the app in a browser tab.</p>
-    <button id="fullscreenBtn" class="small-key">FULLSCREEN</button>
+    <label id="transcriptMinRow" hidden>Minimum recording length
+      <select id="transcriptMin" aria-describedby="transcriptMinNote"></select>
+    </label>
+    <p class="panel-note" id="transcriptMinNote" hidden>Shorter calls play without waiting. Match the Transcribe plugin’s Shortest call setting, or choose a higher minimum to skip more waits.</p>
+    <p class="panel-note" id="waitNote">Live and queued calls wait only on talkgroups where transcripts have been seen. Each wait starts when that call is next to play. Tap SKIP NEXT to play immediately.</p>
     <fieldset class="display-fields"><legend>Main display</legend>
       <label class="check"><input type="checkbox" id="displayClock" checked> Display clock</label>
       <label class="check"><input type="checkbox" id="displayFrequency" checked> Display Frequency</label>
@@ -399,6 +403,7 @@
       <label id="quickLayoutRow" hidden>Key Layouts <select id="quickLayout"></select></label>
       <label id="keyStyleRow">Key colors <button type="button" id="keyStyleOpt" aria-haspopup="dialog"><span class="style-name"></span></button></label>
     </div>
+    <label class="check"><input id="dimKeyColors" type="checkbox"> Dim key colors</label>
     <label>Maximum queue age <select id="maxAge"><option value="0">Unlimited</option><option value="600">10 minutes</option><option value="300">5 minutes</option><option value="180">3 minutes</option><option value="60">1 minute</option></select></label>
     <p class="panel-note">Skip waiting calls older than this limit. Tap Q on the scanner to manage the queue.</p>
     <div class="sleep-box">
@@ -430,7 +435,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.6.2</h2>
+    <h2>User's Guide v1.6.3</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -457,6 +462,7 @@
       <li>Each launch picks one of 50 messages for the TGID line. The first recording replaces it with the talkgroup number.</li>
       <li>The display shows the system, talkgroup name and description, TGID, unit name and UID, frequency, talk time and recording time. <b>FREQ</b> shortens to <b>F</b> on narrow screens.</li>
       <li>Above the talkgroup name, <b>Group · Tag</b> scrolls if needed. A single name appears without a dot. Identical names appear once.</li>
+      <li>Tap the light beside Settings for Recorder Status. Check the connection and last recording seen. When available, the panel also shows warnings and up to 200 lost calls from the last 30 minutes of the current run. Tap REFRESH to update.</li>
       <li>Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.</li>
       <li><b>LIVE OFF</b> replaces <b>Q</b> when live collection is off. Tap <b>Q</b> to open the queue when Live Feed is on. Turning Live Feed off clears waiting calls.</li>
       <li>The timer beside <b>Q</b> measures time since the oldest waiting call ended. Tap <b>Q</b> here or in Search for the count, estimated playback time at your speed, oldest finish, delay and totals by talkgroup, including calls beyond the first 100. ScannerPro skips unavailable calls and shows a notice.</li>
@@ -465,6 +471,7 @@
       <li><b>CLEAR QUEUE</b> drops waiting calls and leaves the current recording alone.</li>
       <li>In the <b>Q</b> menu, <b>JUMP TO LIVE</b> asks you to confirm before stopping playback and clearing waiting calls. Live Feed then waits for the next call. Queue actions leave recordings on the recorder.</li>
       <li>Dotted lines mark shortcuts. Tap <b>Q</b> for the live queue, <b>S</b> for Search playback, the meter for Recording Quality, or a talkgroup or unit name to edit it.</li>
+      <li>TRP 0.9.0 and later can report lost voice frames. Recording Quality estimates missing audio time for known digital modes. Expand the intervals to see where losses occurred. A high clean voice percentage can still accompany gaps.</li>
       <li>Under <b>Radio source</b>, look for the receiver that recorded the call. ScannerPro uses the current name or label for the saved receiver ID. <b>Unknown</b> means the ID or name is unavailable. <b>Bad frames</b> counts damaged voice frames. It cannot tell you how much speech was missing.</li>
       <li><b>Tap the talkgroup name</b> to edit its name, alert tone, flag and backlight. Holding a talkgroup in SELECT TG opens the same editor.</li>
       <li>Up to two lines below the talkgroup name show the recorder’s <b>description</b>, if available. Hold the display for the full text in Call Details.</li>
@@ -487,15 +494,15 @@
 
     <h3 id="g-history">History</h3>
     <ul>
-      <li>History shows up to 100 calls, newest first. <b>Settings → Startup History</b> can include recent recordings when you open the app. New calls replace older entries. In <b>HISTORY COLUMNS</b>, star a field for more space. If five fields are already enabled on a phone or tablet, turn one off before adding another.</li>
+      <li>History shows up to 100 calls, newest first by default. Enable <b>Settings → DISPLAY OPTIONS → Reverse history flow</b> to show new calls at the bottom. Scroll back to the bottom to resume following new calls. <b>Settings → Startup History</b> can include recent recordings when you open the app. New calls replace older entries. In <b>HISTORY COLUMNS</b>, star a field for more space. If five fields are already enabled on a phone or tablet, turn one off before adding another.</li>
       <li>Colored outlines show assigned backlights. A line through a talkgroup name means <b>AVOID</b> is active. If only the TGID is shown, the line crosses the number instead.</li>
       <li><b>Double-tap</b> a row to play that call. With Live Feed on, playback continues through newer History entries, the queue and live calls. With Live Feed off, only the selected call plays. History includes talkgroups switched off in <b>SELECT TG</b>, including calls heard in Search. Holds and AVOID still apply.</li>
       <li>Hold a History row to open <b>Call Details</b>. Check the call number, timing, end reason, frequency, patches, unit IDs and when each radio keyed up. A recorder clock warning means the timestamps may be inaccurate.</li>
       <li><b>Call Details</b> shows the full transcript when TRP supplies one. If transcription is pending, leave the window open or tap <b>REFRESH</b> to check again. To see transcript text in lists, enable <b>Transcript</b> in <b>HISTORY COLUMNS</b> or Search’s <b>⚙ COLUMNS</b>. These columns work independently of the main display setting.</li>
       <li>At the bottom of <b>CALL</b>, <b>Audio file</b> shows the recorder’s filename with the extension when known. <b>File size</b> shows KB or MB, or a dash if unavailable.</li>
       <li>Under <b>SYSTEM</b>, look for system and site IDs, voice mode, audio type and radio details such as P25 NAC, DMR color code, NXDN RAN, analog CTCSS or DCS and conventional over-the-air TGID. Recorder TDMA slots start at 0. DMR and TETRA radio slots start at 1.</li>
-      <li><b>Voice codec</b> identifies IMBE or AMBE+2 on P25 calls. <b>Vocoder</b> shows the decoder TRP reported, such as Fixed-point, Enhanced or MBElib. TRP v0.8.6 added this field. Missing details are omitted.</li>
-      <li>When TRP reports multiple receptions, expand <b>RECORDING COPIES</b> below Recording Quality. Compare sites, receivers, audio and clean audio duration, signal strength, SNR and frame errors. <b>Recorded site</b> identifies the site for this recording. <b>Selection</b> explains how TRP ranked each copy. Swipe across the table for more sites.</li>
+      <li><b>Voice codec</b> identifies IMBE or AMBE+2 on P25 calls. <b>Vocoder</b> shows the decoder reported by TRP v0.8.6 or later, including Radio-like, Standard, Enhanced, MBElib and Fixed-point (Legacy).</li>
+      <li>When TRP reports multiple receptions, expand <b>RECORDING COPIES</b> below Recording Quality. Compare sites, receivers, audio and clean audio duration, signal strength, SNR, frame errors and lost frames where available. <b>Recorded site</b> identifies the site for this recording. <b>Selection</b> explains how TRP ranked each copy. Swipe across the table for more sites.</li>
       <li>Tap a radio to find its calls, or choose <b>SEARCH THIS TALKGROUP</b>. <b>DOWNLOAD</b> saves the recording. On supported devices, <b>SHARE</b> opens the share menu with the audio attached. Tap <b>CLOSE</b>, Back or outside the box to dismiss it.</li>
       <li><b>SKIP NEXT</b> advances one entry. Hold it to advance five. <b>AVOID</b> skips further calls from that talkgroup. History keeps the playing row centered.</li>
       <li><b>REPLAY LAST</b> leaves Live Feed unchanged. During replay, tap <b>LIVE FEED</b> to catch up through the queue. Tap again to turn it off and empty the queue. Reopening the app clears History.</li>
@@ -529,12 +536,12 @@
     <ul>
       <li>Choose <b>Default 12 key</b> (3 × 4), <b>Default 16 key</b> (4 × 4) or <b>Default 20 key</b> (4 × 5) under <b>Settings → Key Layouts</b>. New installations start with 12 keys. The three built-ins appear above your saved layouts and cannot be renamed or deleted.</li>
       <li>Open <b>Settings → EDIT KEYS</b> or hold <b>KEY COLORS</b>. Choose <b>Arrange keys</b> in Additional Keys to move keys.</li>
-      <li>To mix colors, choose a color in the same menu and tap each active key you want to change. Choose <b>Color: Unlit</b> to remove a key’s glow. Additional Keys preview the chosen color. Changing the menu alone leaves the active keys untouched.</li>
+      <li>To mix colors, choose a color in the same menu and tap each active key you want to change. Choose <b>Color: Unlit</b> to remove a key’s glow. Choose Arrange keys to see both sections in the original keypad colors. Pick a color again to resume editing your mix.</li>
       <li>Tap <b>SAVE</b> to keep your mix. Colors follow each key across layouts. Choose one color under <b>Key colors</b> to recolor the keypad, or <b>Mixed</b> to return to your saved colors.</li>
       <li><b>Additional Keys</b> appears above the keypad in portrait, to its left in phone landscape and to its right on desktop. <b>LIVE FEED</b> and <b>PAUSE</b> have dots in the corner. You can move them, but they must stay on the keypad.</li>
       <li>To add a key, drag it to <b>+ Add</b> or tap it and then tap <b>+ Add</b>. A checkmark and outline show your selection. Tap the same key again to cancel.</li>
       <li><b>+ Add</b> fills the first gap. The keypad expands from 3 × 4 to 4 × 4 at the 13th key and to 4 × 5 at the 17th. At 20 keys, replace an existing key to use another.</li>
-      <li>To swap keys, drag one onto another or tap them in sequence. Moving keys within the active keypad preserves their colors. Keys added from Additional Keys always start unlit, even when replacing a colored key. Choose a color afterward to light them.</li>
+      <li>To swap keys, drag one onto another or tap them in sequence. Moving keys within the active keypad preserves their colors. Added keys match the active keypad color. In Mixed mode, each key uses its own saved color.</li>
       <li>To leave a gap, move a key to <b>Remove</b>. Empty trailing rows beyond the first 12 positions disappear. To hide the volume keys, remove them individually. The Settings volume slider still works.</li>
       <li>Removing <b>HOLD SYS</b>, <b>HOLD TG</b> or <b>AVOID</b> may leave a filter active. Review the warning and choose <b>CLEAR &amp; SAVE</b> to clear only the affected filters, or cancel to keep them.</li>
       <li><b>SAVE</b> updates a saved layout. Editing a built-in layout and saving creates or replaces <b>Custom</b>. Use <b>SAVE AS</b> to keep a separate favorite. If the arrangement already exists, the app shows its name.</li>
@@ -610,7 +617,7 @@
       <li>After a call ends, the display keeps its last custom color as it dims. Tap the clock to relight it in that color. The next recording sets its own color using the same priority.</li>
       <li>To skip custom colors and signal flicker, check <b>Settings → DISPLAY OPTIONS → Disable Custom Backlights</b> just below <b>Screen backlight off</b>. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.</li>
       <li><b>Flicker signal color for 3 seconds</b> pulses four times per second, then fades to the talkgroup or normal color. Leave it off for a steady signal color.</li>
-      <li>ScannerPro checks saved tone patterns against current signal rules and keeps TRP’s recorded matches. It cannot recover a missing pattern from audio.</li>
+      <li>ScannerPro lists TRP’s saved signal matches first, then checks saved tone patterns against current signal rules. It cannot recover a missing pattern from audio.</li>
       <li>As in TRP v0.8.4 and later, an individual beep lasting at least 0.85 seconds can also match a long tone signal with the right frequency and talkgroup. Diagnostics explain the match. Repeated beeps are not added together.</li>
       <li>Enable <b>SIGNALS → Show signal diagnostics</b> (off by default). In <b>Call Details → Signals</b>, compare frequencies, durations and tolerances. Expand tones for details. Current rules require saved patterns.</li>
       <li>Check how much extra tolerance a missed tone would need and watch for overlap with other signals. <b>COPY DIAGNOSTICS</b> includes the system, talkgroup, TGID and time. Review the text before sharing.</li>
@@ -624,7 +631,7 @@
       <li>Active filter values turn green. Checkboxes show their own state. Expand filters to move playback controls and progress below <b>RESET</b> on the left and <b>SAVE SEARCH</b> on the right.</li>
       <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Drag the handles beside checked fields to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 23 fields.</li>
       <li>Enable <b>Voice mode</b> in History or Search columns to see how each call was transmitted. It is off by default and can appear alongside <b>System type</b>.</li>
-      <li><b>Quality</b> shows the percentage of clean voice frames. <b>Bad Frames</b> (Err) counts damaged frames. <b>Audio Size</b> shows the file size when available. <b>Emergency</b> (Emerg) replaces Status and shows a red beacon for emergency calls. <b>Bookmark</b> (Mark) identifies saved calls. These fields are also available in History.</li>
+      <li><b>Quality</b> shows the percentage of clean voice frames. <b>Bad Frames</b> (Err) counts damaged frames. Lost Frames (Lost) counts missing frames when TRP reports them. <b>Audio Size</b> shows the file size when available. <b>Emergency</b> (Emerg) replaces Status and shows a red beacon for emergency calls. <b>Bookmark</b> (Mark) identifies saved calls. These fields are also available in History.</li>
       <li>History and Search’s still line default to Date, Time, <b>TG Name</b>, Unit Names and Length (Dur). The scrolling line also includes System. Choose <b>TGID</b> to show talkgroup numbers.</li>
       <li>In <b>HISTORY COLUMNS</b> or Search’s <b>COLUMNS → Still line</b>, tap ☆ to prioritize a text field or ★ to remove priority. <b>TG Name</b> starts starred. You can star several fields. When space is tight, each gets twice the weight of an unstarred text field. Short fields give unused space back.</li>
       <li>Clear all stars for ordinary sizing. <b>DEFAULTS</b> resets the selected list. History and Search keep separate choices, with separate desktop settings. Backups include these choices.</li>
@@ -693,15 +700,16 @@
     <h3 id="g-settings">Settings</h3>
     <ul>
       <li><b>Volume</b> adjusts the sound from 0 (mute) to 15 (full volume).</li>
-      <li><b>Start with LIVE FEED on</b> begins collecting new calls when you open the app or a browser tab. It defaults to off. Tap the screen if your browser requires a gesture for audio.</li>
+      <li><b>Start with LIVE FEED on</b> begins collecting new calls after the recorder first connects on launch. It defaults to off. If your browser requires a tap for audio, eligible calls queue until you tap. The usual queue limits apply.</li>
       <li><b>Startup History</b> defaults to Off. Choose the last 5, 10, 15, 30, 45 or 60 minutes to load up to 100 recent calls from enabled talkgroups on the next launch. They do not play automatically. Double-tap a row to listen.</li>
       <li><b>PLAYBACK SPEED</b> and <b>SPD + / SPD −</b> adjust playback from 0.6× to 2.0× in 0.2× steps without changing pitch. The display shows speeds other than 1.0×. Older settings round to the nearest step.</li>
-      <li><b>Key colors</b> below <b>Key Layouts</b> defaults to <b>Unlit</b>. Tap the color name to choose one color for the keypad or <b>Mixed</b> for individual colors. Use <b>EDIT KEYS</b> to set those colors.</li>
+      <li><b>Key colors</b> below <b>Key Layouts</b> defaults to <b>Unlit</b>. Tap the color name to choose one color for the keypad or <b>Mixed</b> for individual colors. Use <b>EDIT KEYS</b> to set those colors. Turn on Dim key colors to reduce brightness across all layouts and Edit Keys previews. Unlit keys and indicator lights stay unchanged. In Edit Keys, preview the same setting below Additional Keys. SAVE applies it to all layouts. CANCEL or Back discards the preview.</li>
       <li>Open <b>DISPLAY OPTIONS</b> for backlight, transcript, Night mode, Keep the screen on and Fullscreen settings. Under <b>Main display</b>, uncheck the clock, frequency, TGID, UID or volume to hide it. All five start visible. Hiding TGID leaves more room for descriptions and transcripts.</li>
       <li>To generate transcripts, the recorder owner must install, configure and enable the <b>Transcribe plugin</b> in Trunk Recorder Pro for the talkgroups you want to follow. ScannerPro only displays transcripts supplied by TRP.</li>
       <li>Enable <b>Show transcripts on display</b> to replace the description with text supplied by TRP. Long transcripts advance in pages during playback. Fuller pages get more reading time. Without a transcript the description stays visible.</li>
       <li>Enable <b>Wait for transcripts before playback</b> to delay live and queued calls on talkgroups where ScannerPro has seen a transcript in the past week. Set <b>Maximum transcript wait</b> from 10 to 60 seconds (default 30). Both transcript options start off.</li>
-      <li>The wait starts when the call arrives. Later calls stay in order. Playback starts when text arrives or time runs out. Tap <b>SKIP NEXT</b> during the countdown to play immediately. History and Search play without waiting.</li>
+      <li><b>Minimum recording length</b> (default 1 second) skips the wait for shorter calls without skipping playback. Choose 0.1–0.9 seconds, 1–60 whole seconds or Off. A call exactly at the minimum still qualifies for waiting.</li>
+      <li>Each call gets its own wait when it reaches the front of the queue and is ready to play. Calls stay in order. Playback starts immediately if the transcript is ready, otherwise when it arrives or the timer expires. Tap <b>SKIP NEXT</b> during the countdown to play immediately. History and Search play without waiting.</li>
       <li><b>Backlight timeout</b> keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.</li>
       <li><b>Screen backlight off</b> disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold <b>DAY/NIGHT</b> or, without that key, <b>HOLD SYS</b> to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.</li>
       <li><b>Disable Custom Backlights</b> is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.</li>
@@ -791,6 +799,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.6.2-9"></script>
+<script type="module" src="app.js?v=1.6.3-14"></script>
 </body>
 </html>

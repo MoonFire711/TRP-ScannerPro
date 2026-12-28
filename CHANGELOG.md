@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.3]
+
+- Tap the light beside Settings to see **Recorder Status**, including the connection, last recording, recent lost calls and warnings where available.
+- **Recording Quality** shows lost voice frames separately from bad frames, including affected intervals and estimated missing audio when supported. Add **Lost Frames** to History or Search. Call Details uses the updated TRP decoder names.
+- Saved signal matches take priority. For older recordings, ScannerPro checks saved tone patterns using TRP’s comparison precision.
+- **Start with LIVE FEED on** waits for a recorder connection. If the browser blocks audio, incoming calls queue in order until you tap.
+- In **Display Options**, enable **Reverse history flow** to show new calls at the bottom. Transcript waits now start when each call is ready to play. **Minimum recording length** skips the wait for shorter calls without skipping their audio.
+- **Edit Keys** shows your keypad colors in both sections while arranging keys. Select a color to preview and edit your saved mix, then return to Arrange keys without losing edits. Preview **Dim key colors** in Edit Keys or switch it on in Settings. It dims every layout while preserving indicator lights.
+
 ## [1.6.2]
 
 - **Find in guide** highlights matches as you type. Use the arrows to move between matches while the keyboard stays open. The guide also explains the TRP Transcribe plugin requirement.

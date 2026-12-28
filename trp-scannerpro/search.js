@@ -1,22 +1,22 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.2-9";
-import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.2-9";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.2-9";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.2-9";
-import { tgKey } from "./engine.js?v=1.6.2-9";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.2-9";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.2-9";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.2-9";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.3-14";
+import { lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.3-14";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.3-14";
+import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.3-14";
+import { tgKey } from "./engine.js?v=1.6.3-14";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.3-14";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.3-14";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.3-14";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.2-9";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.3-14";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.2-9";
+} from "./app.js?v=1.6.3-14";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -1325,6 +1325,11 @@ const COLUMNS = [
     const n = frameTotals(r).bad;
     return n === "" ? "" : n + " bad frames";
   } },
+  { id: "lostFrames", label: "Lost Frames", head: "Lost", get: r => lostFrames(r, quality(r).copy) ?? "—",
+    strip: r => {
+      const n = lostFrames(r, quality(r).copy);
+      return n == null ? "" : n + " lost frames";
+    } },
   { id: "size", label: "Audio Size", head: "Size", html: () => '<span class="audio-size">—</span>' },
   { id: "bookmark", label: "Bookmark", head: "Mark", html: (r,d,e) => bookmarks.has(e.path) ? '<span class="bookmark-icon" role="img" aria-label="Bookmarked"></span>' : "" },
   { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
@@ -1339,7 +1344,7 @@ const cellHtml = (c, r, d, e) => (c.html ? c.html(r, d, e) : esc(String(c.get(r,
 // so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
 const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
 // Keep compact fields and the playback button readable. Text fields share the rest.
-const fixedWidths = { bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 58, voice: 72, tg: 47 };
+const fixedWidths = { bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, lostFrames: 41, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 58, voice: 72, tg: 47 };
 const priorities = {};
 const priorityKey = list => colKey(list) + ".priority";
 function loadPriority(list) {
@@ -1389,7 +1394,7 @@ function sizeColumns(list) {
   table.classList.toggle("weighted", active);
   if (!active) {
     for (const th of heads) th.style.removeProperty("width");
-    for (const id of ["badFrames", "type", "tg"]) {
+    for (const id of ["badFrames", "lostFrames", "type", "tg"]) {
       const i = ids.indexOf(id);
       if (i >= 0) heads[i + offset].style.width = widths[id] + "px";
     }

@@ -1,9 +1,9 @@
 // Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.6.2-9";
-import { entryKey } from "./engine.js?v=1.6.2-9";
-import { $, catchUpFaster, playbackSpeed, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.2-9";
-import { openSheet, closeSheet } from "./lists.js?v=1.6.2-9";
+import { returnToSearch } from "./search.js?v=1.6.3-14";
+import { entryKey } from "./engine.js?v=1.6.3-14";
+import { $, catchUpFaster, playbackSpeed, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.3-14";
+import { openSheet, closeSheet } from "./lists.js?v=1.6.3-14";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;

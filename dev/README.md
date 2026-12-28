@@ -171,3 +171,9 @@ Start the mock with `EVERY=9999999` and use a fresh browser context per test.
 
 - Run the queue actions, queue cap, speed and Search playback engine tests with Node. With the mock recorder and `EVERY=9999999`, run `guide-test.mjs`, `settings-shortcuts-test.mjs`, `archive-test.mjs`, `display-options-test.mjs`, `listening-controls-test.mjs` and `queue-layout-test.mjs`.
 - With `DOC_SHOTS` set, the screenshot script also captures startup and a guide search for the Transcribe plugin.
+
+### Checks for 1.6.3
+
+- Run the recording, signal matches, transcript wait, queue actions, queue cap and Search playback engine tests with Node.
+- With the mock recorder and `EVERY=9999999`, check recorder status, lost frames, quality, voice mode, startup audio, transcript waiting, reverse History, History reuse, signal diagnostics and search, mixed keys, display options and the guide.
+- Set `DOC_SHOTS` to include Recorder Status, Recording Quality and the Edit Keys color picker.

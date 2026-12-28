@@ -15,8 +15,14 @@ try {
   await p.tap("#displayOptionsBtn");
   assert.equal(await p.isChecked("#waitTranscripts"),false);
   assert.equal(await p.inputValue("#transcriptTimeout"),"30");
+  assert(await p.isHidden("#transcriptMin"));
   await p.check("#showTranscripts");
   await p.check("#waitTranscripts");
+  assert(await p.isVisible("#transcriptMin"));
+  assert.equal(await p.inputValue("#transcriptMin"),"1");
+  assert.deepEqual(await p.locator("#transcriptMin option").evaluateAll(o=>o.map(x=>Number(x.value))),
+    [...Array.from({length:10},(_,i)=>i/10),...Array.from({length:60},(_,i)=>i+1)]);
+  await p.selectOption("#transcriptMin","0.5");
   await p.selectOption("#transcriptTimeout","15");
   await p.tap("#displayPanel .close");
   await p.tap("#menuPanel .close");
@@ -86,9 +92,9 @@ try {
     s.offer({path:"other",record:{...record,short_name:"another-system"}});
     s.offer({path:"learned",record});
     s.player.dispatchEvent(new Event("ended"));
-    return [s.transcriptWaitMs,starts.length,s.transcriptWait?.entry.path];
+    return [s.transcriptWaitMs,s.transcriptMinMs,starts.length,s.transcriptWait?.entry.path];
   });
-  assert.deepEqual(restored,[15000,1,"learned"]);
+  assert.deepEqual(restored,[15000,500,1,"learned"]);
   assert.deepEqual(errors,[]);
   console.log("PASS learned talkgroup, waiting LCD, no premature play, ordered release, automatic and manual fallback");
 } finally {await browser.close()}

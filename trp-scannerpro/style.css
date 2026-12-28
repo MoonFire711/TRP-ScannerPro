@@ -36,6 +36,9 @@ button { font: inherit; color: inherit; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
 .brand-icon { width: 26px; height: 26px; border-radius: 6px; }
 .brand-name { flex: 1; font-weight: 800; letter-spacing: .06em; font-size: 15px; color: #c9ccd2; text-shadow: 0 1px 0 #000; }
+#recorderStatusBtn { display: grid; place-items: center; width: 40px; min-width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.dt-loss { margin: 6px 0; color: #ffc77d; font-size: 13px; }
+.dt-loss summary { cursor: pointer; padding-block: 4px; }
 .link-led { width: 10px; height: 10px; border-radius: 50%; background: #5a1010; box-shadow: inset 0 1px 2px #000; }
 .link-led.up { background: var(--led-green); box-shadow: 0 0 6px var(--led-green); }
 .icon-btn { background: none; border: 0; font-size: 20px; padding: 4px 6px; color: #aab; cursor: pointer; }
@@ -160,6 +163,9 @@ tr.now .outlined-name { box-shadow: 0 0 0 1px #15171a99; }
 
 /* ---- recently heard ---- */
 .history { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; table-layout: fixed; }
+/* Keep the column headings at the top and push a short reversed list down. */
+.history.reversed { height: 100%; }
+.history.reversed tbody::before { content: ""; display: table-row; height: 100%; }
 .history th { text-align: left; font-weight: 600; color: #8b9099; padding: 4px 6px; font-size: 11px; position: sticky; top: 0; background: #15171a; z-index: 1; }
 .history td { padding: 7px 6px; border-top: 1px solid rgba(255,255,255,.06); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c8ccd2; }
 /* Column widths by field (Settings > HISTORY COLUMNS); the name and other text fields share the rest. */
@@ -186,6 +192,7 @@ body.keys-yellow, [data-key-color="yellow"] { --k: 235, 200, 20; --k-top: #f5dc5
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 22px; padding: 12px 10px 4px; justify-items: center; }
 .keys .key { width: 100%; max-width: 104px; }
 .key {
+  --glow: 1;
   position: relative; height: clamp(50px, 6.8vh, 62px); border-radius: 11px;
   border: 2px solid rgb(var(--k)); border-top-color: var(--k-top); border-bottom-color: var(--k-bot); cursor: pointer;
   font-size: 12px; font-weight: 800; letter-spacing: .06em; line-height: 1.1; color: var(--k-ink);
@@ -194,11 +201,11 @@ body.keys-yellow, [data-key-color="yellow"] { --k: 235, 200, 20; --k-top: #f5dc5
     radial-gradient(ellipse 85% 60% at 50% 22%, rgba(255,255,255,.13) 0%, rgba(255,255,255,0) 70%),
     linear-gradient(to bottom, #2a2a2d 0%, #141416 45%, #08080a 80%, #020203 100%);
   box-shadow:
-    0 0 5px rgba(var(--k), .45), 0 0 12px rgba(var(--k), .2),          /* rim glow */
+    0 0 5px rgba(var(--k), calc(.45 * var(--glow))), 0 0 12px rgba(var(--k), calc(.2 * var(--glow))),          /* rim glow */
     0 4px 0 var(--k-base), 0 5px 0 var(--k-base2), 0 8px 12px rgba(0,0,0,.75),           /* raised base and drop shadow */
     inset 0 2px 1px rgba(255,255,255,.18), inset 0 -4px 6px rgba(0,0,0,.7), /* top highlight, bottom shade */
-    inset 0 0 6px rgba(var(--k), .3);                                   /* inner backlight */
-  text-shadow: 0 0 4px rgba(var(--k), .55), 0 1px 1px #000;
+    inset 0 0 6px rgba(var(--k), calc(.3 * var(--glow)));                                   /* inner backlight */
+  text-shadow: 0 0 4px rgba(var(--k), calc(.55 * var(--glow))), 0 1px 1px #000;
   transition: transform .06s, box-shadow .06s;
   -webkit-touch-callout: none; touch-action: manipulation; overflow: visible;
   display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px;
@@ -206,11 +213,22 @@ body.keys-yellow, [data-key-color="yellow"] { --k: 235, 200, 20; --k-top: #f5dc5
 body:not(.js-press) .key:active, .key.pressed { /* .pressed: set from touch/press to release (app.js) */
   transform: translateY(4px);
   box-shadow:
-    0 0 8px rgb(var(--k)), 0 0 18px rgba(var(--k), .4),
+    0 0 8px rgba(var(--k), var(--glow)), 0 0 18px rgba(var(--k), calc(.4 * var(--glow))),
     0 1px 0 var(--k-base), 0 2px 4px rgba(0,0,0,.7),
-    inset 0 1px 1px rgba(255,255,255,.1), inset 0 -2px 4px rgba(0,0,0,.6), inset 0 0 10px rgba(var(--k), .5);
+    inset 0 1px 1px rgba(255,255,255,.1), inset 0 -2px 4px rgba(0,0,0,.6), inset 0 0 10px rgba(var(--k), calc(.5 * var(--glow)));
 }
 .key small { font-size: 10px; color: var(--k-small); letter-spacing: .08em; }
+/* Dim the luminous surfaces only. Filtering the whole button also dims its LED. */
+body.dim-keys:not(.keys-unlit) .key:not([data-key-color="unlit"]) {
+  --glow: .5;
+  color: color-mix(in srgb-linear, var(--k-ink) 50%, black);
+  border-color: color-mix(in srgb-linear, rgb(var(--k)) 50%, black);
+  border-top-color: color-mix(in srgb-linear, var(--k-top) 50%, black);
+  border-bottom-color: color-mix(in srgb-linear, var(--k-bot) 50%, black);
+}
+body.dim-keys:not(.keys-unlit) .key:not([data-key-color="unlit"]) small {
+  color: color-mix(in srgb-linear, var(--k-small) 50%, black);
+}
 /* indicator lights sit just above their key */
 .led { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); width: 20px; height: 6px; border-radius: 3px; background: #4a0d0d; box-shadow: inset 0 1px 1px #000; pointer-events: none; }
 .led.off { background: var(--led-red); box-shadow: 0 0 6px var(--led-red), inset 0 1px 1px rgba(255,255,255,.4); }
@@ -221,20 +239,13 @@ body:not(.js-press) .key:active, .key.pressed { /* .pressed: set from touch/pres
 /* ---- Backlight off keys (Settings: Key style → Backlight off; saved as "unlit"): the same keys, no color.
    Grey rims and legends, no glow; same shape, press motion and hints as the lit keys. ---- */
 body.keys-unlit, body.keys-mixed .about, [data-key-color="unlit"] { --k: 92, 96, 102; --k-top: #6a6e75; --k-bot: #2a2c30; --k-ink: #b9bdc4; --k-small: #8d929a; --k-base: #1b1c1f; --k-base2: #0b0b0c; }
-/* Additional Keys preview the picker, independent of the saved mix. */
-#extraKeys .key {
-  --k: inherit; --k-top: inherit; --k-bot: inherit; --k-ink: inherit;
-  --k-small: inherit; --k-base: inherit; --k-base2: inherit;
-}
-:is(body.keys-unlit .key, .key[data-key-color="unlit"]):not(:where(#extraKeys .key)),
-#extraKeys[data-key-color="unlit"] .key {
+:is(body.keys-unlit .key, .key[data-key-color="unlit"]) {
   box-shadow:
     0 4px 0 var(--k-base), 0 5px 0 var(--k-base2), 0 8px 12px rgba(0,0,0,.75),
     inset 0 2px 1px rgba(255,255,255,.18), inset 0 -4px 6px rgba(0,0,0,.7);
   text-shadow: 0 1px 1px #000;
 }
-:is(body.keys-unlit .key, .key[data-key-color="unlit"]):not(:where(#extraKeys .key)):is(.pressed, body:not(.js-press) .key:active),
-#extraKeys[data-key-color="unlit"] .key:is(.pressed, body:not(.js-press) .key:active) {
+:is(body.keys-unlit .key, .key[data-key-color="unlit"]):is(.pressed, body:not(.js-press) .key:active) {
   box-shadow:
     0 1px 0 var(--k-base), 0 2px 4px rgba(0,0,0,.7),
     inset 0 1px 1px rgba(255,255,255,.1), inset 0 -2px 4px rgba(0,0,0,.6);
@@ -564,8 +575,18 @@ body.layout-edit #app { filter: grayscale(1); opacity: .22; }
 }
 #extraPanel { padding-bottom: 14px; border-bottom: 2px dotted #747e8a; }
 #extraPanel .extra-heading { display: flex; align-items: center; justify-content: center; gap: 10px; }
-#keyPaint { min-width: 0; max-width: 48%; border-radius: 7px; font: 600 12px system-ui; padding: 6px 3px; background: #20262c; color: #ecf4fc; border: 1px solid #525e69; }
+#extraPanel .dim-preview {
+  display: flex; align-items: center; align-self: center; gap: 6px;
+  margin: -10px 0 -6px; min-height: 30px; font: 600 13px system-ui; cursor: pointer;
+}
+.dim-preview input { margin: 0; width: 16px; height: 16px; }
+#keyPaint { cursor: pointer; min-width: 0; max-width: 48%; border-radius: 7px; font: 600 12px system-ui; padding: 6px 3px; background: #20262c; color: #ecf4fc; border: 1px solid #525e69; }
 #keyPaint[data-key-color] { color: var(--k-ink); border-color: var(--k-top); }
+#paintHint, #layoutEditor.painting #extraKeys { display: none; }
+#layoutEditor.painting #paintHint {
+  display: grid; place-items: center; flex: 1; max-height: 302px; margin: 0 auto;
+  max-width: 30ch; text-align: center; text-wrap: balance; font-size: 17px; line-height: 1.5;
+}
 #layoutEditor.painting .key { cursor: pointer; }
 #layoutEditor.painting #addTarget { visibility: hidden; }
 #extraPanel h2 { text-align: center; font-size: 16px; letter-spacing: .04em; margin: 0; }
@@ -574,6 +595,8 @@ body.layout-edit #app { filter: grayscale(1); opacity: .22; }
 #quickLayoutRow, #keyStyleRow { align-self: stretch; margin: 0; }
 #quickLayout, #keyStyleOpt, #layoutChoice { min-width: 0; flex: 1; background: #20262c; color: #ecf4fc; border: 1px solid #525e69; padding: 6px; border-radius: 7px; }
 #keyStyleOpt { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+#keyPaint::after { content: " ▾"; }
+.sheet .choices.paint-options { grid-template-columns: 1fr; gap: 4px; }
 #keyStyleOpt::after { content: "▾"; }
 .style-name { color: var(--k-ink); font-weight: 700; }
 .sheet .key-styles .choice { font-size: 14px; min-height: 44px; padding: 8px; background: #15191e; }

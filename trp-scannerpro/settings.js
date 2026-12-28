@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.6.2-9";
+import { drawResults, search } from "./search.js?v=1.6.3-14";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.6.2-9";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.2-9";
+} from "./layout.js?v=1.6.3-14";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.3-14";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.6.2-9";
+} from "./app.js?v=1.6.3-14";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -48,14 +48,14 @@ function drawMenu() {
 // One .json file with every setting kept in this browser (the ts.* entries), except the usage
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
-  startLive: "boolean", displayClock: "boolean", displayFrequency: "boolean",
+  reverseHistory: "boolean", startLive: "boolean", displayClock: "boolean", displayFrequency: "boolean",
   displayTgid: "boolean", displayUid: "boolean", displayVolume: "boolean",
-  startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number",
+  startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number", transcriptMin: "number",
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object", signalOrder: "object",
   codesSingle: "boolean", codesSection: "number", codesHidden: "array", codesOrder: "array", tgSystemOrder: "array", customLayoutIndex: "number",
   playPatched: "boolean", maxAge: "number", savedSearches: "array",
-  vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", keyMix: "object", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
+  vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", dimKeyColors: "boolean", keyMix: "object", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?",
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", tgSort: "string", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   "cols.history.priority": "array", "cols.still.priority": "array",
   "cols.desk.history.priority": "array", "cols.desk.still.priority": "array",
@@ -280,7 +280,7 @@ function sizeKeyGrids() {
   extraKeys.style.setProperty("--wide-rows", Math.ceil(n / 4));
 }
 // Colors belong to the key function, independent of the current layout.
-let paint, draftMix, mixChanged;
+let paint, draftMix, useDraftMix;
 function currentMix() {
   const saved = pref.get("keyMix", null);
   const base = keyStyleOf(pref.get("keyStyle", DEFAULT_KEY_STYLE));
@@ -289,21 +289,30 @@ function currentMix() {
     return [act, color === "mixed" ? DEFAULT_KEY_STYLE : color];
   }));
 }
+const paintLabel = color => color ? "Color: " + color[0].toUpperCase() + color.slice(1) : "Arrange keys";
 function choosePaint() {
+  paint.textContent = paintLabel(paint.value);
   dropDrag(false);
   selectKey(null);
   editor.classList.toggle("painting", !!paint.value);
-  extraKeys.dataset.keyColor = paint.value || "unlit";
   if (paint.value) {
+    // Preview the saved mix before painting. Only Save commits the mode.
+    useDraftMix = true;
+    applyKeyStyle("mixed", draftMix);
     paint.dataset.keyColor = paint.value;
-    editor.querySelector(".layout-hint").textContent = "Tap active keys to color them. Choose Arrange keys to move them.";
-  } else delete paint.dataset.keyColor;
+    editor.querySelector(".layout-hint").textContent = "Choose Arrange keys to move keys again.";
+  } else {
+    delete paint.dataset.keyColor;
+    // Arrange always shows the main keypad's committed colors, independent of the draft.
+    applyKeyStyle(pref.get("keyStyle", DEFAULT_KEY_STYLE));
+  }
 }
 
 // Stage edits until SAVE. Cancel and Back leave the saved layouts unchanged.
 function beginLayoutDraft() {
+  $("layoutDimKeys").checked = $("dimKeyColors").checked;
   draftMix = currentMix();
-  mixChanged = false;
+  useDraftMix = false;
   paint.value = "";
   choosePaint();
   resetCustom = false;
@@ -331,9 +340,12 @@ function startLayout() {
 function saveLayout(name = editingName, afterSave) {
   const order = layoutEditing ? activeOrder() : favorites.get(name);
   const commit = () => {
-    if (layoutEditing && mixChanged) {
+    if (layoutEditing && $("layoutDimKeys").checked !== $("dimKeyColors").checked)
+      saveDimKeys($("layoutDimKeys").checked);
+    if (layoutEditing && useDraftMix) {
       pref.set("keyMix", draftMix);
       pref.set("keyStyle", "mixed");
+      applyKeyStyle("mixed", draftMix);
     }
     storeLayout(name, order);
     if (afterSave) return afterSave();
@@ -368,6 +380,7 @@ function endLayout(save) {
   selectKey(null);
   if (save) toast("Key layout saved");
   else {
+    previewDimKeys($("dimKeyColors").checked);
     applyKeyOrder(layoutBefore);
     applyKeyStyle(pref.get("keyStyle", DEFAULT_KEY_STYLE));
   }
@@ -378,19 +391,6 @@ function endLayout(save) {
   editor.hidden = true;
   if (history.state?.panel === "layout") history.back();
   layout();
-}
-function setDraftColor(key, color) {
-  // Starting a new mix from a solid keypad must not recolor untouched keys
-  // with an older mix. Keep the saved choices for inactive keys.
-  if (!mixChanged) {
-    const base = keyStyleOf(pref.get("keyStyle", DEFAULT_KEY_STYLE));
-    if (base !== "mixed") {
-      for (const act of activeOrder()) if (act) draftMix[act] = base;
-    }
-  }
-  draftMix[key.dataset.act] = color;
-  mixChanged = true;
-  applyKeyStyle("mixed", draftMix);
 }
 function inUse(k) { return k.parentElement === keysNav; }
 function exchange(a, b) {
@@ -411,7 +411,6 @@ function exchange(a, b) {
     beep(false);
     return;
   }
-  const incoming = inUse(a) ? (inUse(b) ? null : b) : a;
   if (b === $("emptyTarget")) {
     a.replaceWith(gap());
     extraKeys.insertBefore(a, b);
@@ -428,10 +427,6 @@ function exchange(a, b) {
     a.replaceWith(mark);
     b.replaceWith(a);
     mark.replaceWith(b);
-  }
-  // A newly activated key starts unlit, even if it had a color in an older mix.
-  if (incoming?.dataset.act && !document.body.classList.contains("keys-unlit")) {
-    setDraftColor(incoming, "unlit");
   }
   sizeKeyGrids();
   navigator.vibrate?.(15);
@@ -452,7 +447,8 @@ function tapKey(key) {
   if (!key) return;
   if (paint.value) {
     if (!inUse(key) || !key.dataset.act) return;
-    setDraftColor(key, paint.value);
+    draftMix[key.dataset.act] = paint.value;
+    key.dataset.keyColor = paint.value;
     return;
   }
   if (key === $("addTarget")) {
@@ -482,7 +478,7 @@ function dragStart(key, cx, cy) {
   drag.liftTimer = setTimeout(() => {
     selectKey(null);
     suppressClick = true;
-    // Additional keys stay in their unlit grid until release. Only active keys
+    // Additional keys stay in their grid until release. Only active keys
     // need a separate preview because hover swaps can move the original.
     if (!inUse(key)) {
       drag.preview = key;
@@ -546,7 +542,7 @@ function dropDrag(swap = true) {
 }
 // Touch uses touch events: Firefox on Android cancels the pointer at its own long-press point,
 // but the touch carries on. A mouse or pen uses pointer events.
-const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar, #keyPaint");
+const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar, #keyPaint, .dim-preview");
 
 const panels = ["displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
@@ -615,8 +611,22 @@ export function resetGuideSearch() {
   showGuideMatch(0);
 }
 
+function previewDimKeys(on) {
+  document.body.classList.toggle("dim-keys", on);
+}
+function saveDimKeys(on) {
+  pref.set("dimKeyColors", on);
+  $("dimKeyColors").checked = on;
+  previewDimKeys(on);
+}
+
 function initMenu() {
   $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
+  const dim = $("dimKeyColors");
+  dim.checked = pref.get("dimKeyColors", false) === true;
+  previewDimKeys(dim.checked);
+  dim.onchange = () => saveDimKeys(dim.checked);
+  $("layoutDimKeys").onchange = e => previewDimKeys(e.target.checked);
   const styleButton = $("keyStyleOpt");
   styleButton.onclick = () => {
     const choices = KEY_STYLES.map(v => `<button type="button" class="choice" value="${v}" aria-pressed="${v === styleButton.value}">
@@ -672,15 +682,29 @@ function initMenu() {
   wait.checked = pref.get("waitTranscripts", false) === true;
   timeout.value = String(pref.get("transcriptTimeout", 30));
   if (!timeout.value) timeout.value = "30";
+  const minimum = $("transcriptMin");
+  minimum.add(new Option("Off", "0"));
+  for (let tenths = 1; tenths <= 600; tenths += tenths < 10 ? 1 : 10) {
+    const seconds = tenths / 10;
+    minimum.add(new Option(seconds === 1 ? "1 second" : seconds + " seconds", String(seconds)));
+  }
+  minimum.value = String(pref.get("transcriptMin", 1));
+  if (!minimum.value) minimum.value = "1";
   function applyWait() {
     wait.disabled = !transcripts.checked;
     timeout.disabled = wait.disabled || !wait.checked;
+    $("transcriptMinRow").hidden = $("transcriptMinNote").hidden = timeout.disabled;
+    scanner.transcriptMinMs = Math.round(Number(minimum.value) * 1000);
     scanner.transcriptWaitMs = timeout.disabled ? 0 : Number(timeout.value) * 1000;
     scanner.refreshTranscriptWait();
   }
   applyWait();
   wait.onchange = () => {
     pref.set("waitTranscripts", wait.checked);
+    applyWait();
+  };
+  minimum.onchange = () => {
+    pref.set("transcriptMin", Number(minimum.value));
     applyWait();
   };
   timeout.onchange = () => {
@@ -700,6 +724,11 @@ function initMenu() {
   $("backlightOffOpt").checked = backlightOff;
   $("backlightTimeoutOpt").disabled = backlightOff;
   $("backlightOffOpt").addEventListener("change", (e) => setBacklightOff(e.target.checked));
+  $("reverseHistory").checked = pref.get("reverseHistory", false) === true;
+  $("reverseHistory").onchange = e => {
+    pref.set("reverseHistory", e.target.checked);
+    scheduleDraw();
+  };
   $("nightOpt").addEventListener("change", (e) => setNight(e.target.checked));
   $("fullscreenOpt").addEventListener("change", async (e) => {
     setFullscreenOn(e.target.checked);
@@ -1014,13 +1043,22 @@ function initButtonLayout() {
   ]);
   editor = $("layoutEditor");
   paint = $("keyPaint");
-  const colors = paint.querySelector("optgroup");
-  for (const style of KEY_STYLES) {
-    if (style === "mixed") continue;
-    const option = new Option("Color: " + style[0].toUpperCase() + style.slice(1), style);
-    colors.append(option);
-  }
-  paint.onchange = choosePaint;
+  // Native phone pickers can discard the text color of individual options.
+  paint.onclick = () => {
+    const options = ["", ...KEY_STYLES.filter(color => color !== "mixed")].map(color =>
+      `<button type="button" class="choice" value="${color}" aria-pressed="${color === paint.value}">
+        <span${color ? ` class="style-name" data-key-color="${color}"` : ""}>${paintLabel(color)}</span></button>`);
+    openSheet("Edit Keys", `<div class="choices key-styles paint-options">${options.join("")}</div>
+      <div class="row-btns"><button type="button" class="small-key" data-cancel>CANCEL</button></div>`, ev => {
+      const choice = ev.target.closest(".paint-options button");
+      if (choice) {
+        paint.value = choice.value;
+        choosePaint();
+      } else if (!ev.target.closest("[data-cancel]")) return;
+      closeSheet(false, () => paint.focus({preventScroll:true}));
+    });
+    $("sheetBody").querySelector('[aria-pressed="true"]').focus();
+  };
   extraKeys = $("extraKeys");
   defaultHint = editor.querySelector(".layout-hint").textContent;
   buttons = new Map([...keyEls(), ...extraKeys.querySelectorAll(".key")].map(k => [k.dataset.act, k]));

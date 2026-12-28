@@ -131,3 +131,21 @@ test("TRP long signals also accept individual beeps from 0.85 s, in one directio
   assert(!match(long,{...p,lengths:[0.4,0.4,0.4]},2001));
   assert.deepEqual(report({...p,lengths:[0.98]},[long,beep]).names,["Long","Beep"]);
 });
+
+test("saved signals take precedence over earlier inferred signals without duplicates",()=>{
+  const p = {...heard, pos:2, signals:["Saved"]};
+  const matches = signalMatches({talkgroup:20341,tone_patterns:[{...heard,pos:0},p]},[page]);
+  assert.deepEqual([...matches.keys()],["Saved","EMS"]);
+  assert.equal(matches.get("EMS").length,2);
+  assert.deepEqual(signalMatches({signals:["Saved"]},[]).get("Saved"),[]);
+});
+
+test("tolerance boundaries use TRP's single precision for audio and frame tones",()=>{
+  const def={id:"Page",pattern:"long",tonesHz:[660]};
+  const tone=(hz,origin)=>({pattern:"long",tones:[hz],origin});
+  // 669.9 rounds up to 669.9000244 in the recorder.
+  assert(!match(def,tone(669.9,"audio")));
+  assert(match(def,tone(669.89,"audio")));
+  assert(match(def,tone(679,"frame")));
+  assert(!match(def,tone(679.01,"frame")));
+});

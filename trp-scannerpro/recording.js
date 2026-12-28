@@ -45,7 +45,7 @@ export function radioFields(r) {
   }
   add("Voice codec", voice?.codec);
   if (typeof r.vocoder === "string" && r.vocoder.trim()) {
-    const profiles = new Map([["fixed","Fixed-point"],["enhanced","Enhanced"],["mbelib","MBElib"]]);
+    const profiles = new Map([["fixed","Fixed-point (Legacy)"],["radio","Radio-like"],["standard","Standard"],["enhanced","Enhanced"],["mbelib","MBElib"]]);
     add("Vocoder", profiles.get(r.vocoder) ?? r.vocoder.trim());
   }
   if (/^[a-f0-9]{1,3}$/i.test(r.nac ?? "")) add("NAC", String(r.nac).toUpperCase());
@@ -200,4 +200,22 @@ export function refreshRowSize(row) {
   const observer = row.parentElement?.sizeObserver;
   observer?.unobserve(row);
   observer?.observe(row);
+}
+
+// A missing count on older recordings is unknown. Never add duplicate sites.
+export function lostFrames(r, copy) {
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  if (valid(r.lost_frames)) return r.lost_frames;
+  const intervals = r.errorList;
+  if (Array.isArray(intervals) && intervals.length && intervals.every(x => valid(x?.lost_frames)))
+    return intervals.reduce((sum, x) => sum + x.lost_frames, 0);
+  return valid(copy?.lost_frames) ? copy.lost_frames : undefined;
+}
+
+export function lostDuration(r, count) {
+  if (count == null) return "";
+  const mode = recordedVoice(r)?.label;
+  const ms = mode === "TETRA" ? 30 :
+    ["P25-I", "P25-II", "ProVoice", "DMR", "NXDN48", "NXDN96"].includes(mode) ? 20 : 0;
+  return ms ? (count * ms / 1000).toFixed(2) + " s" : "";
 }
