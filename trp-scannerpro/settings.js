@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.6.1-20";
+import { drawResults, search } from "./search.js?v=1.6.2-9";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.6.1-20";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.1-20";
+} from "./layout.js?v=1.6.2-9";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.2-9";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.6.1-20";
+} from "./app.js?v=1.6.2-9";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -42,7 +42,7 @@ function drawMenu() {
   $("fullscreenNote").hidden = !(IS_PHONE && CAN_FULL && appFull());
   $("fullscreenBtn").hidden = IS_PHONE || !CAN_FULL;
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
-  $("about").innerHTML = `TRP ScannerPro <span id="ver">v${VERSION}</span><br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
+  $("about").innerHTML = `TRP ScannerPro <span id="ver">v${VERSION}</span><br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
 // ---- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) ----
 // One .json file with every setting kept in this browser (the ts.* entries), except the usage
@@ -551,6 +551,70 @@ const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#la
 const panels = ["displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
+let guideHits = [], guideIndex = -1;
+
+// Keep the header inside the visible area while the keyboard resizes or pans it.
+// Scroll only the guide text, never the browser viewport or the search input.
+function centerGuideMatch() {
+  const body = $("guidePanel").querySelector(".guide");
+  const mark = body.querySelector("mark");
+  if (!mark) return;
+  const box = mark.getBoundingClientRect();
+  body.scrollTop += box.top - body.getBoundingClientRect().top + (box.height - body.clientHeight) / 2;
+}
+
+function fitGuide() {
+  const panel = $("guidePanel");
+  if (panel.hidden) return;
+  const vv = window.visualViewport;
+  const fit = vv && !DESKTOP_MQ.matches && Math.abs(vv.scale - 1) < 0.01 && vv.height > 0;
+  panel.style.top = fit ? vv.offsetTop + "px" : "";
+  panel.style.height = fit ? vv.height + "px" : "";
+  if (document.activeElement === $("guideFind")) centerGuideMatch();
+}
+
+function showGuideMatch(index) {
+  const body = $("guidePanel").querySelector(".guide");
+  for (const mark of body.querySelectorAll("mark")) {
+    const parent = mark.parentNode;
+    mark.replaceWith(mark.textContent);
+    parent.normalize();
+  }
+  const count = guideHits.length;
+  $("guidePrev").disabled = $("guideNext").disabled = count < 2;
+  $("guideMatches").textContent = "";
+  if (!count) {
+    if ($("guideFind").value.trim()) $("guideMatches").textContent = "No matches";
+    return;
+  }
+  guideIndex = (index + count) % count;
+  $("guideMatches").textContent = (guideIndex + 1) + "/" + count;
+  // Match across inline formatting without replacing guide links or their targets.
+  const { block, start, end } = guideHits[guideIndex];
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const parts = [];
+  let pos = 0;
+  for (let node; pos < end && (node = walker.nextNode());) {
+    const next = pos + node.length;
+    if (next > start && node.length) {
+      const range = document.createRange();
+      range.setStart(node, Math.max(0, start - pos));
+      range.setEnd(node, Math.min(node.length, end - pos));
+      parts.push(range);
+    }
+    pos = next;
+  }
+  for (const range of parts) range.surroundContents(document.createElement("mark"));
+  centerGuideMatch();
+}
+
+export function resetGuideSearch() {
+  $("guideFind").value = "";
+  fitGuide();
+  guideHits = [];
+  showGuideMatch(0);
+}
+
 function initMenu() {
   $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
   const styleButton = $("keyStyleOpt");
@@ -1084,14 +1148,42 @@ function initButtonLayout() {
     history.pushState({ panel: "guidePanel" }, "");
     $("menuPanel").hidden = true;
     $("guidePanel").hidden = false;
+    resetGuideSearch();
     $("guidePanel").querySelector(".panel-body").scrollTop = 0;
+  };
+  const find = $("guideFind");
+  window.visualViewport?.addEventListener("resize", fitGuide);
+  window.visualViewport?.addEventListener("scroll", fitGuide);
+  find.addEventListener("focus", fitGuide);
+  find.oninput = () => {
+    const term = find.value.trim().toLowerCase();
+    guideHits = [];
+    if (term) {
+      const body = $("guidePanel").querySelector(".guide");
+      for (const block of body.querySelectorAll("h3, p, li, dt, dd, th, td, pre")) {
+        const text = block.textContent.toLowerCase();
+        for (let start = text.indexOf(term); start >= 0; start = text.indexOf(term, start + term.length)) {
+          guideHits.push({ block, start, end: start + term.length });
+        }
+      }
+    }
+    showGuideMatch(0);
+  };
+  $("guidePrev").onclick = () => showGuideMatch(guideIndex - 1);
+  $("guideNext").onclick = () => showGuideMatch(guideIndex + 1);
+  find.onkeydown = ev => {
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    showGuideMatch(guideIndex + (ev.shiftKey ? -1 : 1));
   };
   // The guide's contents links scroll within the page, without changing the address or history.
   $("guidePanel").addEventListener("click", (ev) => {
     const a = ev.target.closest('a[href^="#g-"]');
     if (!a) return;
     ev.preventDefault();
-    $(a.getAttribute("href").slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const target = $(a.hash.slice(1));
+    const body = a.closest(".guide");
+    if (target) body.scrollBy({ top: target.getBoundingClientRect().top - body.getBoundingClientRect().top - 8, behavior: "smooth" });
   });
 
   $("ver").textContent = `v${VERSION}`;

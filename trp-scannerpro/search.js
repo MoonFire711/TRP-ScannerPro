@@ -1,22 +1,22 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.1-20";
-import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.1-20";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.1-20";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.1-20";
-import { tgKey } from "./engine.js?v=1.6.1-20";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.1-20";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.1-20";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.1-20";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.2-9";
+import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.2-9";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.2-9";
+import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.2-9";
+import { tgKey } from "./engine.js?v=1.6.2-9";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.2-9";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.2-9";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.2-9";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.1-20";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.2-9";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.1-20";
+} from "./app.js?v=1.6.2-9";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -708,7 +708,7 @@ export function refreshBookmarks(expired) {
 }
 function showResultCount(s) {
   const noun = s.f.silent ? "confirmed silent call" : s.f.bookmarks ? "bookmark" : "result";
-  $("searchStatus").textContent = `${s.rows.length} ${noun}${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " (recent calls only: the recorder's call store isn't open)" : ""}${s.note}`;
+  $("searchStatus").textContent = `${s.rows.length} ${noun}${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " · Recording archive unavailable. Showing recent calls only." : ""}${s.note}`;
 }
 
 async function fetchMatches(f, state, maxPages) {

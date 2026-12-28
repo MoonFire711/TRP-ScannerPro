@@ -166,3 +166,8 @@ Start the mock with `EVERY=9999999` and use a fresh browser context per test.
 - Run `node --test dev/*-engine-test.mjs dev/player-cleanup-test.mjs` for playback order, transcript deadlines, queue controls and audio cleanup.
 - With the mock recorder and `EVERY=9999999`, run `guide-test.mjs`, `transcripts-test.mjs`, `transcript-pages-test.mjs`, `transcript-wait-test.mjs`, `display-options-test.mjs`, `avoid-indicators-test.mjs`, `history-reuse-test.mjs` and `bookmark-backup-test.mjs`.
 - Keep local backups and radio codes outside release packages. Use simulated calls for screenshots. Set `DOC_SHOTS` to the documentation image directory to include Display Options and Backup/Restore.
+
+### Checks for 1.6.2
+
+- Run the queue actions, queue cap, speed and Search playback engine tests with Node. With the mock recorder and `EVERY=9999999`, run `guide-test.mjs`, `settings-shortcuts-test.mjs`, `archive-test.mjs`, `display-options-test.mjs`, `listening-controls-test.mjs` and `queue-layout-test.mjs`.
+- With `DOC_SHOTS` set, the screenshot script also captures startup and a guide search for the Transcribe plugin.

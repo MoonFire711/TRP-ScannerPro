@@ -45,6 +45,7 @@ await p.evaluate(() => {
   localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } }));
 });
 await p.reload(); await p.waitForTimeout(1200);
+if (process.env.DOC_SHOTS) await p.screenshot({path:process.env.DOC_SHOTS+"/startup.png"});
 await p.tap(".face"); await p.waitForTimeout(300); // the first tap turns on sound
 await p.tap('[data-act="live"]');
 await p.waitForTimeout(Number(process.env.WAIT ?? 30000)); // let the queue fill
@@ -178,6 +179,11 @@ if (process.env.DOC_SHOTS) {
   await p.evaluate(()=>history.replaceState(null, ""));
   await p.reload();
   await p.tap("#menuBtn");
+  await p.tap("#guideBtn");
+  await p.fill("#guideFind","Transcribe plugin");
+  await p.waitForSelector(".guide mark");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/guide-search.png"});
+  await p.tap('[data-close="guidePanel"]');
   await p.tap("#displayOptionsBtn");
   await p.check("#showTranscripts");
   await p.check("#waitTranscripts");

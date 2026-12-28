@@ -13,6 +13,11 @@ try {
   });
   await p.goto(process.env.URL ?? "http://localhost:8099/");
   await ready();
+  const version = await p.evaluate(()=>app.VERSION);
+  assert.equal(await p.textContent("#system"), "TRP ScannerPro v"+version);
+  assert.equal(await p.textContent(".brand-name"), "TRP ScannerPro");
+  assert.equal(await p.textContent("#ver"), "v"+version);
+  assert(await p.$eval("#system", el=>el.scrollWidth<=el.clientWidth));
   const mark = "#queue.live-off";
   assert.equal(await p.textContent(mark),"LIVE OFF");
   assert(await p.isVisible(mark));
@@ -21,11 +26,11 @@ try {
   assert.equal(await p.textContent(mark),"LIVE OFF");
   assert.equal(await p.textContent("#queueAge"),"");
   assert.equal(await p.textContent("#searchQueue"),"Q:0");
-  await p.tap(mark);
-  await p.waitForSelector("#queueTotals");
-  assert.equal(await p.textContent("#queueTotals b"),"0");
-  await p.goBack();
-  await p.waitForSelector("#sheet",{state:"hidden"});
+  assert(await p.isDisabled("#queueBtn"));
+  const box = await p.locator(mark).boundingBox();
+  await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  assert(await p.isHidden("#sheet"));
+  assert.equal(await p.$eval("#queue", el=>getComputedStyle(el,"::after").content),"none");
   assert.equal(await p.getAttribute('.keys [data-act="pause"] .led',"class"),"led off");
   await p.evaluate(()=>{app.scanner.display=app.rec.history[0];app.draw()});
   const width = () => p.evaluate(()=>document.querySelector("#descNext").clientWidth);
@@ -47,6 +52,7 @@ try {
   await p.evaluate(()=>{app.scanner.played=[app.scanner.display]; app.scanner.playHistory(0);app.draw()});
   assert(await p.isVisible(mark));
   await p.waitForFunction(()=>!app.scanner.current);
+  assert(!(await p.textContent("#system")).includes(version));
   await p.waitForSelector(mark);
   const key = await p.locator('.keys [data-act="avoid"]').boundingBox();
   await p.mouse.move(key.x+key.width/2,key.y+key.height/2);

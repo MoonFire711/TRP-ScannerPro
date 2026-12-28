@@ -24,6 +24,43 @@ await p.waitForFunction(() => document.getElementById("g-lights").getBoundingCli
 const top = await p.$eval("#g-lights", (e) => e.getBoundingClientRect().top);
 ok("contents link scrolls to Lights", top < 120, String(top));
 ok("address unchanged", !(await p.evaluate(() => location.hash)));
+await p.fill("#guideFind","PLAYBACK");
+const first = await p.innerText("#guideMatches");
+ok("first match", /^1\/\d+$/.test(first));
+await p.click("#guidePrev");
+const total = first.split("/")[1];
+ok("previous wraps", await p.innerText("#guideMatches") === total+"/"+total);
+await p.click("#guideNext");
+ok("next wraps", await p.innerText("#guideMatches") === first);
+await p.fill("#guideFind","Open BACKUP/RESTORE");
+ok("match across bold text", await p.locator(".guide mark").count() === 2);
+ok("match in view", await p.$eval(".guide mark",el=>{
+  const box=el.getBoundingClientRect(), body=el.closest(".guide").getBoundingClientRect();
+  return box.top>=body.top && box.bottom<=body.bottom;
+}));
+// Simulate a keyboard that shrinks the visual viewport, then pans it during typing.
+await p.evaluate(() => {
+  Object.defineProperty(visualViewport,"height",{configurable:true,value:365});
+  visualViewport.dispatchEvent(new Event("resize"));
+});
+await p.fill("#guideFind","scannerpro-backup.txt");
+await p.evaluate(() => {
+  Object.defineProperty(visualViewport,"offsetTop",{configurable:true,value:135});
+  visualViewport.dispatchEvent(new Event("scroll"));
+});
+ok("keyboard keeps field and match visible", await p.evaluate(() => {
+  const input = document.querySelector("#guideFind");
+  const hit = document.querySelector(".guide mark").getBoundingClientRect();
+  const field = input.getBoundingClientRect();
+  return document.activeElement===input && field.top>=135 && hit.top>field.bottom && hit.bottom<=500;
+}));
+await p.evaluate(() => {
+  delete visualViewport.height;
+  delete visualViewport.offsetTop;
+  visualViewport.dispatchEvent(new Event("resize"));
+});
+await p.fill("#guideFind","[no match]");
+ok("no matches", await p.isDisabled("#guideNext") && await p.innerText("#guideMatches")==="No matches");
 if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/guide-lights.png" });
 await p.click('[data-close="guidePanel"]'); await p.waitForTimeout(400);
 ok("✕ returns to the Menu", (await shown("menuPanel")) && !(await shown("guidePanel")));

@@ -5,30 +5,30 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.1-20";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.1-20";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.1-20";
-import { StreamPlayer } from "./player.js?v=1.6.1-20";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.2-9";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.2-9";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.2-9";
+import { StreamPlayer } from "./player.js?v=1.6.2-9";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.6.1-20";
+} from "./search.js?v=1.6.2-9";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.1-20";
+} from "./layout.js?v=1.6.2-9";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.1-20";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.1-20";
-import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.1-20";
-import { refreshSearchTranscript } from "./search.js?v=1.6.1-20";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.1-20";
-import { initCodes, openCodes } from "./codes.js?v=1.6.1-20";
+} from "./lists.js?v=1.6.2-9";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.2-9";
+import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.2-9";
+import { refreshSearchTranscript } from "./search.js?v=1.6.2-9";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.2-9";
+import { initCodes, openCodes } from "./codes.js?v=1.6.2-9";
 import {
-  drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.1-20";
+  resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
+} from "./settings.js?v=1.6.2-9";
 
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -370,10 +370,15 @@ function recordingInfo(e) {
     .replace(/[^a-zA-Z0-9_.-]/g, "_");
   return { name, date, url: recordingUrl(e) };
 }
+let catchingUp = false;
 const scanner = new Scanner({
   player,
   urlFor: recordingUrl,
   onChange: () => {
+    if (catchingUp && (!scanner.liveFeed || (scanner.current ? scanner.current.from !== "live" : !scanner.waitingCount))) {
+      catchingUp = false;
+      applyPlaybackSpeed();
+    }
     scheduleDraw();
     syncMsState(); // the lock screen's play/pause (1.2.1), drawn or not
     if (scanner.idle || document.visibilityState === "hidden") checkIdle();
@@ -936,7 +941,7 @@ function draw() {
     const today = ymd(d) === ymd(new Date());
     setText("when", `REC ${today ? "" : ymd(d) + " "}${hms(d)}${r.site ? " · " + r.site : ""}`);
   } else {
-    setText("system", "TRP ScannerPro");
+    setText("system", `TRP ScannerPro v${VERSION}`);
     $("system").classList.add("app-name"); // the app's name keeps its own capitals
     setText("systype", "");
     drawGroupTag(null);
@@ -1765,11 +1770,24 @@ function setSpeed(s) {
   // A call playing now carries on at the new speed. Wait a moment while the slider is moving,
   // so a drag doesn't restart the call at every step.
   clearTimeout(setSpeed.t);
-  setSpeed.t = setTimeout(() => (player.rate = speed), 350);
+  setSpeed.t = setTimeout(applyPlaybackSpeed, 350);
   drawSpeed();
 }
+export function playbackSpeed() {
+  return catchingUp ? Math.max(1.4, speed) : speed;
+}
+function applyPlaybackSpeed() {
+  player.rate = playbackSpeed();
+  drawSpeed();
+}
+export function catchUpFaster() {
+  scanner.catchUpQueue();
+  catchingUp = !!(scanner.liveFeed && (scanner.current?.from === "live" || scanner.waitingCount));
+  applyPlaybackSpeed();
+}
 function drawSpeed() {
-  setText("spd", speed === 1 ? "" : `SPD ${fmtSpeed(speed)}`);
+  const rate = playbackSpeed();
+  setText("spd", rate === 1 ? "" : `SPD ${fmtSpeed(rate)}`);
 }
 player.rate = speed;
 drawSpeed();
@@ -1811,6 +1829,9 @@ $("swapCodesBlotter").onchange = e => {
 // Use the actual grid, including during layout previews and after Cancel.
 const replacedHolds = new Set();
 function refreshKeyShortcuts() {
+  for (const [act, id] of [["search", "settingsSearchBtn"], ["select", "settingsSelectBtn"], ["signals", "signalsBtn"]]) {
+    $(id).hidden = !!document.querySelector(`.keys [data-act="${act}"]`);
+  }
   replacedHolds.clear();
   for (const [act, dedicated] of Object.entries({ live: "codes", holdSys: "dayNight", holdTg: "dayNight", orient: "codes", settings: "guide" })) {
     if (document.querySelector(`.keys [data-act="${dedicated}"]`)) replacedHolds.add(act);
@@ -2513,6 +2534,7 @@ function openPanel(id) {
   if (id === "menuPanel") drawMenu();
   if (id === "unitsPanel") prepareUnits();
   if (id === "signalsPanel") drawSignalSettings();
+  if (id === "guidePanel") resetGuideSearch();
   if (id === "signalsPanel" || id === "guidePanel") $(id).querySelector(".panel-body").scrollTop = 0;
   return true;
 }
@@ -2979,7 +3001,7 @@ function updatePosition(t, total) {
   if (Math.abs(t - lastPos) < 1 && t !== 0) return;
   lastPos = t;
   try {
-    if (scanner.current && total > 0) navigator.mediaSession.setPositionState({ duration: total, position: Math.min(t, total), playbackRate: speed });
+    if (scanner.current && total > 0) navigator.mediaSession.setPositionState({ duration: total, position: Math.min(t, total), playbackRate: playbackSpeed() });
   } catch {
     /* duration not known yet */
   }

@@ -1,9 +1,9 @@
-// Playback queue and one-shot sleep timer. No changes to the recorder or playback speed.
+// Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.6.1-20";
-import { entryKey } from "./engine.js?v=1.6.1-20";
-import { $, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.1-20";
-import { openSheet, closeSheet } from "./lists.js?v=1.6.1-20";
+import { returnToSearch } from "./search.js?v=1.6.2-9";
+import { entryKey } from "./engine.js?v=1.6.2-9";
+import { $, catchUpFaster, playbackSpeed, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.2-9";
+import { openSheet, closeSheet } from "./lists.js?v=1.6.2-9";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -18,7 +18,8 @@ export function showQueueAge() {
   const oldest = scanner.oldestWaiting;
   const age = Number.isFinite(oldest) ? dur((Date.now() - oldest) / 1000) : "";
   setText("queueAge", scanner.liveFeed ? age : "");
-  const label = (scanner.liveFeed ? "" : "Live off. ") + "Playback queue, " + scanner.waitingCount +
+  $("queueBtn").disabled = !scanner.liveFeed;
+  const label = !scanner.liveFeed ? "Live off" : "Playback queue, " + scanner.waitingCount +
     (age ? ", oldest waiting " + age : "");
   if ($("queueBtn").getAttribute("aria-label") !== label) $("queueBtn").setAttribute("aria-label", label);
   if (!$("queueTotals")) return;
@@ -32,7 +33,7 @@ export function showQueueAge() {
     groups.set(key, item);
   }
   const html = row("Waiting recordings", scanner.waitingCount) +
-    row("Estimated playback", dur(Math.ceil(seconds / speed))) +
+    row("Estimated playback", dur(Math.ceil(seconds / playbackSpeed()))) +
     row("Oldest finished", age ? hms(new Date(oldest)) : "—") + row("Time behind", age || "—") +
     (groups.size ? '<div class="dt-head">WAITING BY TALKGROUP</div>' : "");
   const groupHtml = groupRows(groups);
@@ -45,6 +46,7 @@ export function showQueueAge() {
 
 function openQueue(event) {
   event.stopPropagation();
+  if (event.currentTarget === $("queueBtn") && !scanner.liveFeed) return;
   if (keysLocked) return beep(false);
   beep();
   showQueueSheet();
@@ -52,7 +54,7 @@ function openQueue(event) {
 
 function showQueueSheet() {
   openSheet("Playback queue", `<div id="queueTotals"></div><div class="queue-groups" id="queueGroups"></div>
-    <p class="panel-note">Catch Up exits replay or Search and resumes the queue at your selected speed. Clear Queue leaves the current call playing.</p>
+    <p class="panel-note">Catch Up exits replay or Search and plays the queue at 1.4× or your selected speed, whichever is faster. Clear Queue leaves the current call playing.</p>
     <div class="choices">
       <button id="catchQueue" class="small-key">CATCH UP</button>
       <button id="recentQueue" class="small-key">SKIP TO LAST 30 SEC</button>
@@ -61,8 +63,8 @@ function showQueueSheet() {
     </div><div class="row-btns"><button id="closeQueue" class="small-key">CLOSE</button></div>`, (ev) => {
     switch (ev.target.closest("button")?.id) {
       case "catchQueue":
-        scanner.catchUpQueue();
-        toast("Playing queue at " + speed + "×");
+        catchUpFaster();
+        toast("Playing queue at " + playbackSpeed() + "×");
         break;
       case "recentQueue":
         if (!confirm("End replay or Search and skip calls older than 30 seconds?")) return;

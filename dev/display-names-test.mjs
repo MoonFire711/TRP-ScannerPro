@@ -123,6 +123,7 @@ try {
   for (const selector of ["#queue","#searchQueue"]) {
     assert.equal(await p.$eval(selector, el => getComputedStyle(el).textDecorationLine),"none");
   }
+  await p.tap('.keys [data-act="live"]');
   await p.tap("#queueBtn");
   await p.waitForSelector("#queueTotals");
   assert.deepEqual(errors,[]);

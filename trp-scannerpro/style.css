@@ -519,6 +519,13 @@ body.desktop .blotter-go { zoom: var(--desk-z, 1); }
 /* Menu > USER'S GUIDE */
 .guide-btn { align-self: flex-start; margin-top: 10px; }
 a.small-key { display: inline-block; color: inherit; text-decoration: none; }
+#guidePanel > .panel-head, .guide-find { flex-shrink: 0; }
+.guide-find { display: flex; gap: 5px; align-items: center; margin: 4px 0 8px; }
+.guide-find input { min-width: 0; flex: 1; font-size: 16px; }
+.guide-find button { width: 40px; height: 38px; border: 1px solid #495361; border-radius: 8px; background: #242b34; font-size: 20px; color: #c5e5ff; }
+.guide-find button:disabled { opacity: .42; }
+#guideMatches { font-size: 12px; color: #b8dfff; font-variant-numeric: tabular-nums; }
+.guide mark { background: #ffd562; color: #16191d; border-radius: 2px; }
 .guide { color: #d6dae0; font-size: 14px; line-height: 1.45; padding-bottom: 24px; }
 .guide h3 { margin: 22px 0 6px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #a9dcff; scroll-margin-top: 8px; }
 .guide p { margin: 8px 0; }
@@ -1174,6 +1181,9 @@ body:not(.landscape,.desktop) #layoutEditor:has(.wide-keys) {
 @media (max-width: 600px) { .tg-edit-bar #tgHelp { flex-basis: 100%; } }
 .tg-edit-bar .small-key { white-space: nowrap; }
 #tgSearchEnabled { margin-left: auto; }
+@media (max-width: 390px) {
+  .tg-edit-bar .small-key { padding-inline: 8px; letter-spacing: .02em; }
+}
 @media (max-width: 370px) {
   .tg-edit-bar .small-key { padding-inline: 8px; font-size: 11px; }
   #tgPick .multi-actions button { padding-inline: 4px; font-size: 10px; }
@@ -1297,6 +1307,8 @@ html.system-bars-overlay body.landscape #app .keys {
 html.system-bars-overlay body.landscape #app .keys .key { max-height: 100%; }
 
 #queue.live-off { font-weight: 900; }
+#lcd #queue.live-off::after { content: none; }
+.queue-btn:disabled { cursor: default; opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; }
 #qualityBtn { grid-column: 2; }
 #talk { margin-left: auto; }
 .display-fields { margin: 16px 0; border: 1px solid #454950; border-radius: 8px; }

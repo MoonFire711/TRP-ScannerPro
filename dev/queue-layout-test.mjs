@@ -6,7 +6,10 @@ try {
     const p = await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
     p.setDefaultTimeout(6000);
     await p.goto(process.env.URL ?? "http://localhost:8099/");
-    await p.waitForFunction(async () => (await import(document.querySelector('script[src*="app.js"]').src)).rec.connected);
+    await p.waitForFunction(async () => {
+      const {rec} = await import(document.querySelector('script[src*="app.js"]').src);
+      return rec.connected && rec.history.length;
+    });
     const ok = await p.evaluate(async () => {
       const {scanner,rec,draw} = await import(document.querySelector('script[src*="app.js"]').src);
       scanner.toggleLiveFeed();

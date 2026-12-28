@@ -9,7 +9,7 @@ try {
     const errors = [];
     p.on("pageerror", e => errors.push(e.message));
     await p.goto(process.env.URL ?? "http://localhost:8099/");
-    await p.waitForSelector("#ver:not(:empty)");
+    await p.waitForSelector("#ver:not(:empty)", {state:"attached"});
     const open = () => p.click('[data-act="select"]');
     const filter = text => p.fill("#tgFilter",text);
     const enabled = id => p.locator('[data-tg="'+id+'"] .dot.on').count();
@@ -53,8 +53,7 @@ try {
     assert.equal(await p.textContent("#tgSystems"),"No matching talkgroups.");
     await p.click('[data-close="selectPanel"]');
     await p.waitForSelector("#selectPanel",{state:"hidden"});
-    await p.click("#menuBtn");
-    await p.click("#settingsSelectBtn");
+    await open();
     assert.equal(await p.inputValue("#tgFilter"),"");
     assert.equal(await enabled("metro:1001"),1);
     assert.equal(await enabled("metro:2001"),0);
@@ -71,7 +70,7 @@ try {
     await p.click('[data-act="live"]');
     await light("some", "blink");
     await p.reload();
-    await p.waitForSelector("#ver:not(:empty)");
+    await p.waitForSelector("#ver:not(:empty)", {state:"attached"});
     await light("some");
     await p.click('[data-act="live"]');
     await light("some", "blink");

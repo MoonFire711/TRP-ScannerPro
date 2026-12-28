@@ -127,7 +127,7 @@ try {
   await done();
   assert.deepEqual(await order(),custom);
   await p.reload();
-  await p.waitForSelector("#ver:not(:empty)");
+  await p.waitForSelector("#ver:not(:empty)", {state:"attached"});
   assert.deepEqual(await order(),custom);
   assert(await p.isHidden(".keys .empty-slot"));
   assert.equal(await p.inputValue("#speedSlider"),"1.6");
@@ -171,7 +171,7 @@ try {
   assert(await p.isChecked("#nightOpt"));
   assert(await p.isChecked("#backlightOffOpt"));
   await p.reload();
-  await p.waitForSelector("#ver:not(:empty)");
+  await p.waitForSelector("#ver:not(:empty)", {state:"attached"});
   assert(await p.isVisible("body.night.backlight-off"));
   await p.tap("#menuBtn");
   assert(await p.isChecked("#nightOpt") && await p.isChecked("#backlightOffOpt"));
@@ -232,7 +232,7 @@ try {
   await p.tap("#menuBtn");
   p.once("dialog", dialog => dialog.accept());
   await Promise.all([p.waitForEvent("load"), p.setInputFiles("#restoreFile", backupPath)]);
-  await p.waitForSelector("#ver:not(:empty)");
+  await p.waitForSelector("#ver:not(:empty)", {state:"attached"});
   assert.equal(await p.inputValue("#quickLayout"),"Home");
   await p.tap("#menuBtn");
   await p.selectOption("#quickLayout","Travel");

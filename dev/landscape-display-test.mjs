@@ -67,6 +67,7 @@ try {
   await p.evaluate(()=>{
     const s=app.scanner;
     s.player.play=()=>{};
+    s.toggleLiveFeed();
     s.playSearchFrom(app.rec.history.slice(0,4),0);
   });
   await p.waitForSelector("#searchProgress");

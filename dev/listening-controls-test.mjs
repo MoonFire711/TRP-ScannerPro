@@ -28,7 +28,7 @@ try {
   assert.match(await p.innerText("#queueTotals"), /WAITING BY TALKGROUP/);
   await p.tap("#catchQueue");
   await p.waitForTimeout(250);
-  assert.ok(await p.evaluate(() => !app.scanner.paused && app.scanner.player.rate === app.speed));
+  assert.ok(await p.evaluate(() => !app.scanner.paused && app.scanner.player.rate === 1.4 && app.speed === 1));
   await p.tap("#queueBtn");
   await p.tap("#recentQueue");
   await p.waitForTimeout(250);
@@ -41,6 +41,24 @@ try {
   await p.tap("#jumpQueue");
   assert.ok(await p.evaluate(() => app.scanner.liveFeed && !app.scanner.paused));
   await p.waitForTimeout(300);
+  assert.ok(await p.evaluate(() => app.scanner.player.rate === app.speed));
+  for (const speed of [0.8, 1.4, 1.8]) {
+    await p.evaluate(speed => {
+      const {scanner, rec} = app;
+      const slider = document.getElementById("speedSlider");
+      slider.value = speed;
+      slider.dispatchEvent(new Event("input"));
+      scanner.togglePause();
+      scanner.offer({...rec.history[0], path:"speed-"+speed});
+    }, speed);
+    await p.tap("#queueBtn");
+    await p.tap("#catchQueue");
+    await p.waitForTimeout(450);
+    assert.equal(await p.evaluate(()=>app.scanner.player.rate), Math.max(speed, 1.4));
+    assert.equal(await p.evaluate(()=>app.speed), speed);
+    await p.waitForFunction(()=>!app.scanner.current);
+    assert.equal(await p.evaluate(()=>app.scanner.player.rate), speed);
+  }
   await p.tap("#menuBtn");
   assert.deepEqual(await p.locator("#maxAge option").allTextContents(),
     ["Unlimited", "10 minutes", "5 minutes", "3 minutes", "1 minute"]);

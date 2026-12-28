@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.2]
+
+- **Find in guide** highlights matches as you type. Use the arrows to move between matches while the keyboard stays open. The guide also explains the TRP Transcribe plugin requirement.
+- **CATCH UP** plays the queue at 1.4× or your preferred speed, whichever is faster. It restores your speed when catch-up ends. **LIVE OFF** no longer opens an empty queue.
+- Settings hides **SEARCH**, **SELECT TALKGROUPS** and **SIGNALS** when their keys are active. Removing a key brings its shortcut back.
+- The startup display shows the version until the first recording plays. Settings still shows the version and drops the session avoid count and routine archive status.
+- Search warns when only recent calls are available because the recording archive is unavailable. The shortcut in Select Talkgroups now reads **SEARCH CALLS FOR ENABLED**.
+
 ## [1.6.1]
 
 - **Transcripts** from TRP appear in Call Details and optional History and Search columns. Enable **Show transcripts on display** in **Settings → DISPLAY OPTIONS** to read them during playback. Fuller pages get more reading time.

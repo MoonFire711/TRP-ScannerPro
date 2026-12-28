@@ -4,7 +4,7 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.1** — Read TRP transcripts, load recent calls at startup, set timed avoids and share settings between devices.
+**New in v1.6.2** — Search the in-app guide, catch up on queued calls at 1.4× or faster and find shortcuts in Settings when their keys are off the keypad.
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -21,10 +21,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.1, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.2, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.1 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.2 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -35,12 +35,14 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 
 ## Quick start
 
-- Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting.
-- Open **SELECT TG** to choose talkgroups or save scan lists. Hold a talkgroup to edit its name, flag, tone or backlight.
+- Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting. **CATCH UP** temporarily raises slower speeds to 1.4×. **LIVE OFF** replaces Q when the feed is off.
+- Open **SELECT TG** to choose talkgroups or save scan lists. Tap **SEARCH CALLS FOR ENABLED** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight.
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
 - In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
 - Tap the clock for seven seconds of light. Double-tap it to toggle the expanded landscape display.
-- Use **Settings → EDIT KEYS** to arrange keys on a 12, 16 or 20 key layout. Pick a color under **Additional Keys**, tap the active keys to color, then **SAVE**. Open **USER’S GUIDE** in Settings or [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
+- Use **Settings → EDIT KEYS** to arrange keys on a 12, 16 or 20 key layout. Pick a color under **Additional Keys**, tap the active keys to color, then **SAVE**.
+- Settings shows **SEARCH**, **SELECT TALKGROUPS** and **SIGNALS** only when their matching keys are absent.
+- In **Settings → USER’S GUIDE**, type in **Find in guide** and use the arrows to step through matches. You can also [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
 
 ### Background playback
 
@@ -53,7 +55,7 @@ Lock-screen and headset buttons pause, resume, skip and replay. While active in 
 ## Startup, transcripts and backups
 
 - **Settings → Startup History** loads up to 100 recent calls from enabled talkgroups without playing them. **Start with LIVE FEED on** collects new calls on launch. Some browsers require a tap for audio. Both options default to off.
-- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. TRP must supply the transcripts. Read the full text in Call Details or add **Transcript** to History and Search. Optional waiting preserves live playback order. Tap **SKIP NEXT** while waiting to hear that call immediately.
+- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. The recorder needs the TRP **Transcribe plugin** configured and enabled for those talkgroups. Read the full text in Call Details or add **Transcript** to History and Search. Optional waiting preserves live playback order. Tap **SKIP NEXT** while waiting to hear that call immediately.
 - Hold **AVOID** for timed options. Check remaining time under **AVOIDED TALKGROUPS** in SELECT TG. Closing the app clears avoids.
 - **Settings → BACKUP/RESTORE** downloads JSON or shares the same data as text. To offer a backup to other devices, place `scannerpro-backup.json` or `scannerpro-backup.txt` beside `index.html` on the recorder. **LOAD FROM SERVER** tries JSON first and uses text only when JSON is missing. Confirm to replace settings and merge bookmarks. Changes do not sync automatically.
 - **Privacy** — Anyone who can read the server file can see the full backup, including bookmark details and any Blotter URL. Only host it where everyone with access is trusted.
@@ -61,6 +63,10 @@ Lock-screen and headset buttons pause, resume, skip and replay. While active in 
 ## Screenshots
 
 All examples use simulated calls.
+
+| Startup display | Find in guide |
+|---|---|
+| ![Version and LIVE OFF at startup](docs/startup.png) | ![Finding the Transcribe plugin requirement](docs/guide-search.png) |
 
 | Display and transcript options | Backup and restore |
 |---|---|
