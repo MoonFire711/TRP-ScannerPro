@@ -94,7 +94,9 @@ try {
     await check(12,12);
     await p.selectOption("#quickLayout","All keys");
     await check(20,20);
+    await p.click("#backupRestoreBtn");
     const [file] = await Promise.all([p.waitForEvent("download"),click("#backupBtn")]);
+    await p.click("#sheet [data-cancel]");
     const backup = await file.path();
     await p.evaluate(()=>localStorage.clear());
     p.once("dialog",d=>d.accept());

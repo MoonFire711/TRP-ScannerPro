@@ -1,18 +1,18 @@
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.6.0-40";
+import { drawResults, search } from "./search.js?v=1.6.1-20";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.6.0-40";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.0-40";
+} from "./layout.js?v=1.6.1-20";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.1-20";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.6.0-40";
+} from "./app.js?v=1.6.1-20";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -42,12 +42,15 @@ function drawMenu() {
   $("fullscreenNote").hidden = !(IS_PHONE && CAN_FULL && appFull());
   $("fullscreenBtn").hidden = IS_PHONE || !CAN_FULL;
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
-  $("about").innerHTML = `TRP ScannerPro v${VERSION}<br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
+  $("about").innerHTML = `TRP ScannerPro <span id="ver">v${VERSION}</span><br>Recorder ${esc(rec.version ?? "—")} · ${rec.connected ? "connected" : "not connected"} · ${esc(rec.access ?? "")} access<br>Call store: ${rec.capabilities.includes("calls") ? "open" : "not open (search covers recent calls only)"}<br>Avoided this session: ${scanner.avoided.size}<br><br>Made for <a href="https://github.com/TrunkRecorder/trunk-recorder-pro" target="_blank" rel="noopener">Trunk Recorder Pro</a>. MIT license.<br><a href="https://github.com/MoonFire711/TRP-ScannerPro" target="_blank" rel="noopener">Source and updates on GitHub</a>`;
 }
 // ---- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) ----
 // One .json file with every setting kept in this browser (the ts.* entries), except the usage
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
 const BACKUP_KEYS = {
+  startLive: "boolean", displayClock: "boolean", displayFrequency: "boolean",
+  displayTgid: "boolean", displayUid: "boolean", displayVolume: "boolean",
+  startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number",
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object", signalOrder: "object",
   codesSingle: "boolean", codesSection: "number", codesHidden: "array", codesOrder: "array", tgSystemOrder: "array", customLayoutIndex: "number",
@@ -545,7 +548,7 @@ function dropDrag(swap = true) {
 // but the touch carries on. A mouse or pen uses pointer events.
 const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar, #keyPaint");
 
-const panels = ["searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
+const panels = ["displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 function initMenu() {
@@ -572,6 +575,59 @@ function initMenu() {
     $("sheetBody").querySelector('[aria-pressed="true"]').focus();
   };
   $("beepsOpt").addEventListener("change", (e) => setBeeps(!e.target.checked));
+  $("displayOptionsBtn").onclick = () => {
+    beep();
+    drawMenu();
+    history.replaceState({ panel: "menuPanel", displayOptions: true }, "");
+    history.pushState({ panel: "displayPanel" }, "");
+    $("menuPanel").hidden = true;
+    $("displayPanel").hidden = false;
+    $("displayPanel").querySelector(".panel-body").scrollTop = 0;
+  };
+  $("startLive").checked = pref.get("startLive", false) === true;
+  $("startLive").onchange = ev => pref.set("startLive", ev.target.checked);
+  const fields = { displayClock: "clock", displayFrequency: "freqLine",
+    displayTgid: "tgidLine", displayUid: "uidLine", displayVolume: "vol" };
+  for (const [key, id] of Object.entries(fields)) {
+    const box = $(key);
+    box.checked = pref.get(key, true) !== false;
+    if (id !== "tgidLine") $(id).hidden = !box.checked;
+    box.onchange = () => {
+      pref.set(key, box.checked);
+      if (id !== "tgidLine") $(id).hidden = !box.checked;
+      scheduleDraw();
+    };
+  }
+  const startup = $("startupHistoryMin");
+  startup.value = String(pref.get("startupHistoryMin", 0));
+  if (!startup.value) startup.value = "0";
+  startup.onchange = () => pref.set("startupHistoryMin", Number(startup.value));
+  const transcripts = $("showTranscripts");
+  transcripts.checked = pref.get("showTranscripts", false) === true;
+  const wait = $("waitTranscripts"), timeout = $("transcriptTimeout");
+  wait.checked = pref.get("waitTranscripts", false) === true;
+  timeout.value = String(pref.get("transcriptTimeout", 30));
+  if (!timeout.value) timeout.value = "30";
+  function applyWait() {
+    wait.disabled = !transcripts.checked;
+    timeout.disabled = wait.disabled || !wait.checked;
+    scanner.transcriptWaitMs = timeout.disabled ? 0 : Number(timeout.value) * 1000;
+    scanner.refreshTranscriptWait();
+  }
+  applyWait();
+  wait.onchange = () => {
+    pref.set("waitTranscripts", wait.checked);
+    applyWait();
+  };
+  timeout.onchange = () => {
+    pref.set("transcriptTimeout", Number(timeout.value));
+    applyWait();
+  };
+  transcripts.onchange = () => {
+    applyWait();
+    pref.set("showTranscripts", transcripts.checked);
+    scheduleDraw();
+  };
   $("skipSilentOpt").addEventListener("change", e => {
     scanner.skipSilent = e.target.checked;
     pref.set("skipSilent", scanner.skipSilent);
@@ -653,92 +709,190 @@ function restoreBackup(take, incoming) {
     throw err;
   }
 }
-function initBackup() {
-  $("backupBtn").onclick = () => {
-    beep();
-    const settings = { skipSilent: scanner.skipSilent, bookmarks: [...bookmarks.values()] };
-    for (const k of Object.keys(BACKUP_KEYS)) {
-      try {
-        const raw = localStorage.getItem(`ts.${k}`);
-        if (raw !== null) settings[k] = JSON.parse(raw);
-      } catch {
-        /* unreadable: left out */
-      }
+function showBackupSetup() {
+  openSheet("No server backup found", `
+    <ol class="backup-steps">
+      <li>On the device with the settings you want, open Settings → BACKUP/RESTORE and choose one option.
+        <p><b>BACKUP SETTINGS</b> — Rename the downloaded file to <b>scannerpro-backup.json</b>.</p>
+        <p><b>SHARE SETTINGS</b> — Save the shared file as <b>scannerpro-backup.txt</b>.</p>
+      </li>
+      <li>Copy the file beside <b>index.html</b> in the ScannerPro interface folder on the TRP server, or ask the server owner to do this.</li>
+      <li>Return to BACKUP/RESTORE and tap <b>LOAD FROM SERVER</b>. If both files exist, ScannerPro uses the JSON file.</li>
+    </ol>
+    <p class="sub">Anyone with access to the file can read your settings, bookmarks and Blotter URL. Keep a separate copy in case an update replaces the folder.</p>
+    <div class="row-btns"><button type="button" class="small-key" data-ok>CLOSE</button></div>`, ev => {
+    if (ev.target.closest("[data-ok]")) openBackupMenu();
+  });
+}
+
+async function exportSettings(share) {
+  beep();
+  const settings = { skipSilent: scanner.skipSilent, bookmarks: [...bookmarks.values()] };
+  for (const k of Object.keys(BACKUP_KEYS)) {
+    try {
+      const raw = localStorage.getItem(`ts.${k}`);
+      if (raw !== null) settings[k] = JSON.parse(raw);
+    } catch {
+      /* unreadable: left out */
     }
-    const d = new Date();
-    const two = (n) => String(n).padStart(2, "0");
-    const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`; // local time, no colons
-    const file = { app: "TRP ScannerPro", kind: "settings", version: VERSION, saved: d.toISOString(), settings };
-    const a = document.createElement("a");
-    const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
-    if (blob.size > MAX_BACKUP_BYTES) return toast("Backup exceeds 20 MB. Reduce bookmarks and try again.");
-    a.href = URL.createObjectURL(blob);
-    a.download = `ScannerPro-backup-${stamp}.json`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    toast("Settings and bookmarks backed up");
-  };
+  }
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`; // local time, no colons
+  const file = { app: "TRP ScannerPro", kind: "settings", version: VERSION, saved: d.toISOString(), settings };
+  // Share the same backup data as plain text on every browser, including manual fallback.
+  const name = `ScannerPro-backup-${stamp}.${share ? "txt" : "json"}`;
+  const attachment = new File([JSON.stringify(file)], name, {
+    type: share ? "text/plain" : "application/json",
+  });
+  if (attachment.size > MAX_BACKUP_BYTES) return toast("Backup exceeds 20 MB. Reduce bookmarks and try again.");
+  if (share) {
+    const payload = { files: [attachment] };
+    try {
+      if (navigator.share && navigator.canShare?.(payload)) {
+        if (!confirm("Share settings and bookmarks? The file includes call details and any Blotter URL. Only share with someone you trust.")) return;
+        await navigator.share(payload);
+        return;
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+    if (!confirm("File sharing is unavailable. Download a .txt backup to share manually?")) return;
+  }
+  const a = document.createElement("a");
+  a.download = name;
+  a.href = URL.createObjectURL(attachment);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast("Settings and bookmarks backed up");
+}
+async function loadServerBackup(load) {
+  beep();
+  load.disabled = true;
+  load.textContent = "LOADING…";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  let filename = "scannerpro-backup.json";
+  try {
+    const options = { cache: "no-store", redirect: "error", signal: controller.signal };
+    let response = await fetch("./" + filename, options);
+    if (response.status === 404) {
+      filename = "scannerpro-backup.txt";
+      response = await fetch("./" + filename, options);
+    }
+    if (!load.isConnected) return;
+    if (response.status === 404) return showBackupSetup();
+    if (!response.ok || !response.body) return toast(`Cannot load ${filename} from the server`);
+    // Bound the decoded download even when the server omits Content-Length.
+    const reader = response.body.getReader();
+    const chunks = [];
+    let bytes = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_BACKUP_BYTES) {
+        controller.abort();
+        return toast("Backup exceeds the 20 MB limit");
+      }
+      chunks.push(value);
+    }
+    if (load.isConnected) await reviewBackup(new Blob(chunks), filename);
+  } catch {
+    if (load.isConnected) toast(`Could not download ${filename}. Check the server connection.`);
+  } finally {
+    clearTimeout(timeout);
+    load.disabled = false;
+    load.textContent = "LOAD FROM SERVER";
+  }
+}
+async function reviewBackup(f, filename = "") {
+  let data = null;
+  try {
+    if (f.size > MAX_BACKUP_BYTES) return toast("Backup exceeds the 20 MB limit");
+    data = JSON.parse(await f.text());
+  } catch {
+    data = null;
+  }
+  if (!data || data.app !== "TRP ScannerPro" || data.kind !== "settings" || !typeOk(data.settings, "object")) {
+    beep(false);
+    toast("That isn't a TRP ScannerPro settings file");
+    return;
+  }
+  const take = {};
+  for (const [k, v] of Object.entries(data.settings)) {
+    if (!Object.hasOwn(BACKUP_KEYS, k) || !typeOk(v, BACKUP_KEYS[k])) continue;
+    if (k === "blotterUrl") {
+      const u = blotterUrlOf(v);
+      if (v && !u) continue; // the same check as the Settings box
+      take[k] = u;
+    } else take[k] = v;
+  }
+  const incoming = backupBookmarks(data.settings.bookmarks);
+  const n = Object.keys(take).length;
+  if (!n && !incoming.size) {
+    beep(false);
+    toast("Nothing in that file this app can use");
+    return;
+  }
+  const what = [
+    `${n} settings`,
+    Array.isArray(data.settings.bookmarks) ? `${incoming.size} bookmark${incoming.size === 1 ? "" : "s"}` : "",
+    take.savedSearches?.length ? `${take.savedSearches.length} saved searches` : "",
+    take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
+    take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
+    take.tgNames ? `${Object.keys(take.tgNames).length} talkgroup names` : "",
+    take.tgFlags ? `${Object.keys(take.tgFlags).length} talkgroup flags` : "",
+    take.signalBacklights ? `${Object.keys(take.signalBacklights).length} signal backlights` : "",
+    take.tgBacklights ? `${Object.keys(take.tgBacklights).length} talkgroup backlights` : "",
+    take.disabled || take.only ? "Select TG choices" : "",
+  ].filter(Boolean).join(", ");
+  const note = incoming.size ? "Merge bookmarks with this device, skipping duplicates. Use the same recorder. No audio is included.\n\n" : "";
+  const source = filename ? "Server " + filename + (/^\d+\.\d+\.\d+$/.test(data.version) ? " · v" + data.version : "") + "\n" : "";
+  if (!confirm(`${source}Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\n${note}${n ? "Replace my settings?" : "Restore bookmarks?"} The app will restart.`)) return;
+  try {
+    restoreBackup(take, incoming);
+  } catch {
+    beep(false);
+    toast("Restore failed. Check available browser storage.");
+    return;
+  }
+  location.reload();
+}
+
+function openBackupMenu() {
+  openSheet("BACKUP/RESTORE", `
+    <div class="backup-actions">
+      <button id="backupBtn" type="button" class="small-key">BACKUP SETTINGS</button>
+      <button id="shareSettingsBtn" type="button" class="small-key">SHARE SETTINGS</button>
+      <button id="restoreBtn" type="button" class="small-key">RESTORE SETTINGS</button>
+      <button id="loadServerBtn" type="button" class="small-key">LOAD FROM SERVER</button>
+    </div>
+    <div class="row-btns"><button type="button" class="small-key" data-cancel>CLOSE</button></div>`, ev => {
+    if (ev.target.closest("[data-cancel]")) closeSheet();
+  });
+  $("backupBtn").onclick = () => exportSettings(false);
+  $("shareSettingsBtn").onclick = () => exportSettings(true);
   $("restoreBtn").onclick = () => {
     beep();
     $("restoreFile").value = "";
     $("restoreFile").click();
   };
+  $("loadServerBtn").onclick = ev => loadServerBackup(ev.currentTarget);
+}
+
+function initBackup() {
+  $("backupRestoreBtn").onclick = () => {
+    beep();
+    openBackupMenu();
+  };
   $("restoreFile").addEventListener("change", async () => {
     const f = $("restoreFile").files?.[0];
     $("restoreFile").value = ""; // the same file can be picked again
     if (!f) return;
-    let data = null;
-    try {
-      if (f.size > MAX_BACKUP_BYTES) return toast("Backup exceeds the 20 MB limit");
-      data = JSON.parse(await f.text());
-    } catch {
-      data = null;
-    }
-    if (!data || data.app !== "TRP ScannerPro" || data.kind !== "settings" || !typeOk(data.settings, "object")) {
-      beep(false);
-      toast("That isn't a TRP ScannerPro settings file");
-      return;
-    }
-    const take = {};
-    for (const [k, v] of Object.entries(data.settings)) {
-      if (!Object.hasOwn(BACKUP_KEYS, k) || !typeOk(v, BACKUP_KEYS[k])) continue;
-      if (k === "blotterUrl") {
-        const u = blotterUrlOf(v);
-        if (v && !u) continue; // the same check as the Settings box
-        take[k] = u;
-      } else take[k] = v;
-    }
-    const incoming = backupBookmarks(data.settings.bookmarks);
-    const n = Object.keys(take).length;
-    if (!n && !incoming.size) {
-      beep(false);
-      toast("Nothing in that file this app can use");
-      return;
-    }
-    const what = [
-      `${n} settings`,
-      Array.isArray(data.settings.bookmarks) ? `${incoming.size} bookmark${incoming.size === 1 ? "" : "s"}` : "",
-      take.savedSearches?.length ? `${take.savedSearches.length} saved searches` : "",
-      take.scanLists?.length ? `${take.scanLists.length} scan lists` : "",
-      take.unitNames ? `${Object.keys(take.unitNames).length} unit names` : "",
-      take.tgNames ? `${Object.keys(take.tgNames).length} talkgroup names` : "",
-      take.tgFlags ? `${Object.keys(take.tgFlags).length} talkgroup flags` : "",
-      take.signalBacklights ? `${Object.keys(take.signalBacklights).length} signal backlights` : "",
-      take.tgBacklights ? `${Object.keys(take.tgBacklights).length} talkgroup backlights` : "",
-      take.disabled || take.only ? "Select TG choices" : "",
-    ].filter(Boolean).join(", ");
-    const note = incoming.size ? "Merge bookmarks with this device, skipping duplicates. Use the same recorder. No audio is included.\n\n" : "";
-    if (!confirm(`Restore from ${data.saved ? new Date(data.saved).toLocaleString() : "this file"}?\n\n${what}.\n\n${note}${n ? "Replace my settings?" : "Restore bookmarks?"} The app will restart.`)) return;
-    try {
-      restoreBackup(take, incoming);
-    } catch {
-      beep(false);
-      toast("Restore failed. Check available browser storage.");
-      return;
-    }
-    location.reload();
+    await reviewBackup(f);
   });
   $("clearBookmarksBtn").onclick = () => {
     beep();
@@ -909,7 +1063,7 @@ function initButtonLayout() {
       return;
     }
     // Back from the User's Guide returns to the Menu it was opened from.
-    if (history.state?.panel === "menuPanel" && (history.state.guide || history.state.histCols || history.state.units || history.state.signals)) {
+    if (history.state?.panel === "menuPanel" && (history.state.displayOptions || history.state.guide || history.state.histCols || history.state.units || history.state.signals)) {
       history.replaceState({ panel: "menuPanel" }, "");
       $("menuPanel").hidden = false;
       drawMenu();

@@ -126,9 +126,11 @@ const ul = await p.$$eval("#unitList .list-row", (r) => r.map((x) => ({ text: x.
 ok("UNIT NAMES/FLAGS page: each radio's flag icon, no color name", ul.length === 2 && ul.some((r) => r.flag === "tflag f-blue" && r.text === "Unit 12") && ul.some((r) => r.flag === "tflag f-yellow" && !/Yellow/.test(r.text)), JSON.stringify(ul));
 await shot("unit-list");
 await p.click('[data-close="unitsPanel"]'); await p.waitForTimeout(300);
-const setOrder = await p.$$eval("#menuPanel label:has(#beepsOpt), #menuPanel label:has(#nightOpt), #menuPanel label:has(#backlightOffOpt), #menuPanel label:has(#backlightTimeoutOpt), #menuPanel label:has(#awakeOpt), #menuPanel label:has(#fullscreenOpt), #menuPanel label:has(#alertsOpt)", (x) => x.map((l) => l.querySelector("input,select").id).join());
-ok("Settings: settings order", setOrder === "backlightTimeoutOpt,backlightOffOpt,nightOpt,beepsOpt,awakeOpt,alertsOpt,fullscreenOpt", setOrder);
+const setOrder = await p.$$eval("#displayPanel label.check", labels => labels.map(l => l.querySelector("input").id).join());
+ok("Display options order", setOrder === "showTranscripts,waitTranscripts,backlightOffOpt,disableCustomBacklights,nightOpt,awakeOpt,fullscreenOpt,displayClock,displayFrequency,displayTgid,displayUid,displayVolume", setOrder);
+await p.click("#backupRestoreBtn");
 const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
+await p.click("#sheet [data-cancel]");
 const file = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
 ok("backup: talkgroup flags and unit flags in it", file.settings.tgFlags?.[K] === "red" && file.settings.unitNames?.["metro:1234567"]?.flag === "blue", JSON.stringify(file.settings.tgFlags));
 const appVersion = (await (await fetch(URL + "interface.json")).json()).version;

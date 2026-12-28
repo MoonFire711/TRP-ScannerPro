@@ -55,7 +55,9 @@ try {
   assert.equal(await mode(),"group");
   await p.tap('[data-close="selectPanel"]');
   await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [download]=await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const file=fs.readFileSync(await download.path());
   assert.equal(JSON.parse(file).settings.tgSort,"group");
   await p.evaluate(()=>localStorage.setItem("ts.tgSort",'"tag"'));

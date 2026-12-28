@@ -53,18 +53,22 @@ export class Scanner {
     this.skipSilent = false;
     this.silentCalls = new Map(); // Local metadata only. No audio buffers.
     this.paused = false;
-    this._pauseCollectionOff = false;
     this.holdSys = null; // a system's short name
     this.holdTg = null; // a tgKey
+    this.avoidUntil = new Map();
     this.avoided = new Set(); // tgKeys: this session only, never saved
     this.disabled = new Set(this._loadSelection()); // tgKeys turned off in Select Talkgroups (saved)
     // A scan list loaded (Select TG > LISTS): only these tgKeys are on, so talkgroups heard for the
     // first time come in off. null: no list, and only `disabled` are off (new talkgroups come in on).
     this.only = this._loadOnly();
     this.queue = []; // entries waiting, oldest first
+    this.transcriptWait = null;
+    this.transcriptWaitMs = 0;
+    this.arrivals = new WeakMap();
     this.current = null; // { entry, from: "live" | "replay" | "search", queued?, resumeAt? }
     this.display = null; // the entry the screen shows (stays after it ends)
     this.played = []; // entries listened to, newest first
+    this.startupRows = []; // display and explicit replay only, never the live deduplication list
     this.endedAt = null; // seconds into `display` where it stopped (for the talk time after it ends)
     this._seen = new Set();
     this._recent = [];
@@ -163,6 +167,37 @@ export class Scanner {
     return this.display;
   }
 
+  get display() { return this.transcriptWait?.entry ?? this.lastDisplay; }
+  set display(entry) { this.lastDisplay = entry; }
+
+  _cancelTranscriptWait() {
+    clearTimeout(this.transcriptWait?.timer);
+    this.transcriptWait = null;
+  }
+
+  refreshTranscriptWait() {
+    if (!this.transcriptWait) return;
+    this._cancelTranscriptWait();
+    this._kick();
+    this.onChange();
+  }
+
+  // Keep the head in the normal queue, subject to all the same filters and clear actions.
+  _awaitTranscript(entry) {
+    if (!this.transcriptWaitMs || !this.needsTranscript?.(entry)) return false;
+    const now = Date.now();
+    const since = this.arrivals.get(entry) ?? completedMs(entry);
+    const deadline = since + this.transcriptWaitMs;
+    if (!(deadline > now)) return false;
+    if (this.transcriptWait?.entry !== entry) {
+      this._cancelTranscriptWait();
+      const wait = this.transcriptWait = { entry, deadline };
+      wait.timer = setTimeout(() => this.refreshTranscriptWait(), deadline - now);
+      this.checkTranscript?.(entry);
+    }
+    return true;
+  }
+
   get playing() {
     return !!this.current && !this.paused;
   }
@@ -189,6 +224,34 @@ export class Scanner {
     for (const e of entries) this._remember(e.path);
   }
 
+  get historyRows() {
+    if (!this.startupRows.length) return this.played;
+    if (this._mergedPlayed !== this.played) {
+      this._mergedPlayed = this.played;
+      const heard = new Set(this.played.map(e => e.path));
+      this.startupRows = this.startupRows.filter(e => !heard.has(e.path)).slice(0, PLAYED_KEEP - this.played.length);
+      if (!this.startupRows.length) {
+        this._mergedPlayed = this._mergedHistory = null;
+        return this.played;
+      }
+      this._mergedHistory = this.played.concat(this.startupRows);
+    }
+    return this._mergedHistory;
+  }
+
+  addStartup(entries, cutoff, until) {
+    const paths = new Set(this.historyRows.map(e => e.path));
+    for (const e of entries.slice().sort((a,b) => startMs(b) - startMs(a))) {
+      if (paths.size >= PLAYED_KEEP) break;
+      if (!e.path || paths.has(e.path) || !(startMs(e) >= cutoff && startMs(e) <= until) ||
+          e.audio === false || !this.allowed(e) || (this.skipSilent && this.silentCalls.has(e.path))) continue;
+      paths.add(e.path);
+      this.startupRows.push(e);
+      this._mergedPlayed = null;
+    }
+    return paths.size >= PLAYED_KEEP;
+  }
+
   /** Whether none of these is known: more calls may have been missed than the recorder just listed. */
   allNew(entries) {
     return entries.length > 0 && !entries.some((e) => this._seen.has(e.path));
@@ -207,8 +270,9 @@ export class Scanner {
   offer(e, kick = true) {
     if (this._seen.has(e.path) || this._overflow.has(e.path)) return;
     this._remember(e.path);
-    if (!this.liveFeed && (!this.paused || this._pauseCollectionOff)) return;
+    if (!this.liveFeed) return;
     if (!this.allowed(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
+    if (kick) this.arrivals.set(e, Date.now());
     // A long pause or a large search can outlast the rolling cache.
     if (this._recent.length === SEEN_MAX && (this.current?.entry.path === e.path ||
         this.queue.some((q) => q.path === e.path) || this.played.some((q) => q.path === e.path))) return;
@@ -240,6 +304,7 @@ export class Scanner {
     this._overflow.set(e.path, { path: e.path, patched: isPatched(e.record), record: {
       short_name, talkgroup, talkgroup_tag, call_length, start_time_ms: startMs(e), stop_time_ms
     } });
+    if (this.arrivals.has(e)) this.arrivals.set(this._overflow.get(e.path), this.arrivals.get(e));
     if (this._overflow.size === 1 || this._oldestOverflow !== Infinity) {
       this._oldestOverflow = Math.min(this._oldestOverflow, stop_time_ms);
     }
@@ -264,6 +329,7 @@ export class Scanner {
     this.queue = this.queue.filter(keep);
     for (const e of this._overflow.values()) if (!keep(e)) this._removeDeferred(e);
     if (!this._overflow.size) this._clearRetry();
+    if (this.transcriptWait && this.queue[0] !== this.transcriptWait.entry) this.refreshTranscriptWait();
   }
 
   // The age cap applies only to waiting live calls, never history or Search.
@@ -277,6 +343,7 @@ export class Scanner {
   }
 
   _resetWaiting() {
+    this._cancelTranscriptWait();
     this.queue = [];
     this._overflow.clear();
     this._oldestOverflow = Infinity;
@@ -303,7 +370,7 @@ export class Scanner {
     const cutoff = Date.now() - 30000;
     if (recentOnly) this._keepWaiting(e => completedMs(e) >= cutoff);
     this.history = false;
-    this._resume();
+    this.paused = false;
     this.search = null;
     if (this.current && (this.current.from !== "live" ||
         (recentOnly && completedMs(this.current.entry) < cutoff))) {
@@ -327,8 +394,6 @@ export class Scanner {
     if (!this.search && !this.history && this.current?.from !== "search" && this.current?.from !== "replay")
       return this.toggleLiveFeed();
     this.liveFeed = !this.liveFeed;
-    // Explicitly switching collection off during this pause wins over PAUSE buffering.
-    this._pauseCollectionOff = !this.liveFeed && this.paused;
     if (!this.liveFeed) this.clearQueue();
     else this.onChange();
     return true;
@@ -357,20 +422,18 @@ export class Scanner {
     return true;
   }
 
-  // PAUSE can collect calls independently. Enable Live Feed before any of
-  // those calls can play, including after Search or a history run.
-  _resume() {
-    if (this.paused && this.waitingCount) this.liveFeed = true;
-    this.paused = false;
+  // Live Feed alone controls collection. Offline PAUSE needs an actual recording.
+  get canPause() {
+    return this.liveFeed || this.current?.from === "search" || this.current?.from === "replay";
   }
 
   togglePause() {
+    if (!this.canPause) return false;
     if (this.paused) {
-      this._resume();
+      this.paused = false;
       if (this.current) this._play(this.current);
       else this._kick();
     } else {
-      this._pauseCollectionOff = false;
       this.paused = true;
       if (this.current) this.current.resumeAt = this.player.stop({ keepAudio: true });
     }
@@ -379,6 +442,12 @@ export class Scanner {
   }
 
   skip() {
+    if (this.transcriptWait) {
+      this.paused = false;
+      this._kick(true);
+      this.onChange();
+      return true;
+    }
     if (!this.current) {
       if (!this.waitingCount) return false;
       // Nothing playing but calls waiting (paused): drop the next one.
@@ -401,7 +470,8 @@ export class Scanner {
     this._replayAt = now;
     const here = this.current?.from === "replay" ? this._replayIdx : 0;
     let idx = stepping ? this._replayIdx + 1 : here;
-    if (idx >= this.played.length) idx = this.played.length - 1;
+    const rows = this.current?.from === "replay" ? this.historyRows : this.played;
+    if (idx >= rows.length) idx = rows.length - 1;
     if (idx < 0) return false;
     this.playHistory(idx);
     return true;
@@ -409,9 +479,10 @@ export class Scanner {
 
   /** Held REPLAY LAST: `n` recordings further back in the played list than the one playing now (or the last one), stopping at the oldest. */
   replayBack(n) {
-    if (!this.played.length) return false;
+    const rows = this.current?.from === "replay" ? this.historyRows : this.played;
+    if (!rows.length) return false;
     const base = this.current?.from === "replay" ? this._replayIdx : 0;
-    const idx = Math.min(base + n, this.played.length - 1);
+    const idx = Math.min(base + n, rows.length - 1);
     this._replayAt = Date.now();
     this.playHistory(idx);
     return true;
@@ -440,7 +511,7 @@ export class Scanner {
       let to = Math.min(here + n, list.length - 1);
       while (to > here && !ok(to)) to--; // encrypted results are passed over, as when results play on
       if (to <= here) return "end";
-      this._resume();
+      this.paused = false;
       this.search.next = to + 1;
       this._start(list[to], "search");
       return "search";
@@ -456,7 +527,7 @@ export class Scanner {
    * results still to play). `run: false`: just that one call.
    */
   playHistory(idx, { run = true } = {}) {
-    const e = this.played[idx];
+    const e = this.historyRows[idx];
     if (!e) return false;
     // During the silence check the call isn't in history yet. Resume it
     // after replay, or return to that search result when the run continues.
@@ -467,7 +538,7 @@ export class Scanner {
     // Only a single older call replayed (run: false) needs it played again afterward. Before 1.2.0
     // it was always played again, so REPLAY LAST on a search call played it twice.
     if ((this.current?.pending || (idx > 0 && !run)) && this.current?.from === "search" && this.search) this.search.next = Math.max(0, this.search.next - 1);
-    this._resume();
+    this.paused = false;
     this.history = run && idx > 0;
     this._replayIdx = idx;
     this._start(e, "replay");
@@ -476,6 +547,7 @@ export class Scanner {
 
   /** Where the call on screen is, in seconds. */
   get position() {
+    if (this.transcriptWait) return 0;
     if (this.current && !this.current.pending) return this.current.resumeAt ?? this.player.position;
     return this.endedAt ?? 0;
   }
@@ -527,30 +599,46 @@ export class Scanner {
     const t = this.target;
     if (!t) return false;
     const k = entryKey(t);
-    if (this.avoided.has(k)) {
-      this.avoided.delete(k);
-    } else {
-      this.avoided.add(k);
-      if (this.holdTg === k) this.holdTg = null;
-      this._filterQueue();
-      const skipIt = this.current?.from === "live" || (this.current?.from === "replay" && this.history);
-      if (this.current && entryKey(this.current.entry) === k && skipIt) {
-        this._stop();
-        this._kick();
-      }
-    }
-    this.onChange();
+    if (this.avoided.has(k)) this.clearAvoid(k);
+    else this.setAvoid(k);
     return true;
   }
 
+  setAvoid(k, minutes = 0) {
+    this.avoided.add(k);
+    if (minutes) this.avoidUntil.set(k, Date.now() + minutes * 60000);
+    else this.avoidUntil.delete(k);
+    if (this.holdTg === k) this.holdTg = null;
+    this._filterQueue();
+    const skipIt = this.current?.from === "live" || (this.current?.from === "replay" && this.history);
+    if (this.current && entryKey(this.current.entry) === k && skipIt) {
+      this._stop();
+      this._kick();
+    }
+    this.onChange();
+  }
+
+  expireAvoids(now = Date.now()) {
+    let changed = false;
+    for (const [key, end] of this.avoidUntil) {
+      if (end > now) continue;
+      this.avoidUntil.delete(key);
+      this.avoided.delete(key);
+      changed = true;
+    }
+    if (changed) this.onChange();
+    return changed;
+  }
+
   clearAvoid(k) {
+    this.avoidUntil.delete(k);
     this.avoided.delete(k);
     this.onChange();
   }
 
-  /** Long press on AVOID: every avoided talkgroup comes back. */
   clearAllAvoids() {
     const n = this.avoided.size;
+    this.avoidUntil.clear();
     this.avoided.clear();
     this.onChange();
     return n;
@@ -567,6 +655,7 @@ export class Scanner {
       if (on) {
         this.disabled.delete(k);
         this.only?.add(k);
+        this.avoidUntil.delete(k);
         this.avoided.delete(k);
       } else {
         this.disabled.add(k);
@@ -614,7 +703,7 @@ export class Scanner {
    * playback stops after them. Starting from another line keeps the queue as it is.
    */
   playSearchFrom(list, start, { autoplay = true } = {}) {
-    this._resume(); // starting a line ends a PAUSE (such as the one ■ turns on)
+    this.paused = false; // starting a line ends a PAUSE (such as the one ■ turns on)
     this.history = false;
     if (this.current?.from === "live" && this.current.entry.path !== list[start].path) this._requeueLive();
     this.search = autoplay ? { list, next: start + 1 } : null;
@@ -624,11 +713,11 @@ export class Scanner {
 
   /** ■ on the playing search line: stop the run through search results. With LIVE FEED on, PAUSE
    *  turns on too, so nothing else starts: the queue is kept, new calls keep stacking up, and
-   *  releasing PAUSE plays them. With Live Feed off, keep PAUSE if calls have accumulated. */
+   *  releasing PAUSE plays them. With Live Feed off, stopping ends the pause too. */
   stopSearchPlayback() {
     this.search = null;
     if (this.current?.from === "search") this._stop();
-    this.paused = this.liveFeed || this.waitingCount > 0;
+    this.paused = this.liveFeed;
     this.onChange();
   }
 
@@ -641,17 +730,17 @@ export class Scanner {
 
   // ---- inside ----
 
-  _kick() {
+  _kick(bypassTranscript = false) {
     if (this.paused || this.current) return;
     // A run through the history comes first: the next newer call heard, until the newest.
     while (this.history) {
       const next = this._replayIdx - 1;
-      if (next < 0 || next >= this.played.length) {
+      if (next < 0 || next >= this.historyRows.length) {
         this.history = false;
         break;
       }
       this._replayIdx = next;
-      const e = this.played[next];
+      const e = this.historyRows[next];
       if (!this.allowed(e, false)) continue; // avoided, encrypted or outside a hold
       this._start(e, "replay");
       return;
@@ -671,13 +760,17 @@ export class Scanner {
     }
     if (!this.liveFeed) return;
     while (this.queue.length) {
-      const e = this.queue.shift();
-      if (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000) continue;
-      if (this.allowed(e)) {
-        this._start(e, "live", true);
-        this._refill();
-        return;
+      const e = this.queue[0];
+      if ((this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000) || !this.allowed(e)) {
+        this.queue.shift();
+        this._cancelTranscriptWait();
+        continue;
       }
+      if (!bypassTranscript && this._awaitTranscript(e)) return;
+      this.queue.shift();
+      this._start(e, "live", true);
+      this._refill();
+      return;
     }
     this._refill();
   }
@@ -724,7 +817,10 @@ export class Scanner {
         this._removeDeferred(ref);
         const e = byPath.get(ref.path);
         if (!e) missing++;
-        else if (completedMs(e) >= cutoff && this.allowed(e)) this.queue.push(e);
+        else if (completedMs(e) >= cutoff && this.allowed(e)) {
+          if (this.arrivals.has(ref)) this.arrivals.set(e, this.arrivals.get(ref));
+          this.queue.push(e);
+        }
       }
       if (missing) this.onError(missing === 1 ? "1 queued call no longer available" : missing + " queued calls no longer available");
       this._clearRetry();
@@ -781,6 +877,7 @@ export class Scanner {
   }
 
   _start(e, from, automatic = false) {
+    this._cancelTranscriptWait();
     // A result in the list may never play (single play, stop, skip or a new
     // selection). Only remove the call whose playback actually starts.
     if (from === "search") {
@@ -826,6 +923,7 @@ export class Scanner {
     const at = this.player.stop();
     if (!this.current.pending) this.endedAt = at;
     this.current = null;
+    if (!this.liveFeed) this.paused = false;
   }
 
   _finished() {

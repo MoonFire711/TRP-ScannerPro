@@ -160,3 +160,9 @@ Start the mock with `EVERY=9999999` and use a fresh browser context per test.
 - `signal-diagnostics-test.mjs` opens Call Details from Search, checks the report and exercises clipboard and manual copy. `signals-test.mjs` checks signal display, color priority and restore.
 - `silence-test.mjs` checks automatic skipping, manual playback and backup. `silent-scan-test.mjs` checks the warning, paging, quick and full scans, unavailable files and cancellation. Both use mock audio by default. Use the local mock only.
 - `search-playback-test.mjs` and `search-progress-test.mjs` cover live collection during Search and the queue handoff. Run `guide-test.mjs` and `column-priority-test.mjs` for navigation and column preferences.
+
+### Checks for 1.6.1
+
+- Run `node --test dev/*-engine-test.mjs dev/player-cleanup-test.mjs` for playback order, transcript deadlines, queue controls and audio cleanup.
+- With the mock recorder and `EVERY=9999999`, run `guide-test.mjs`, `transcripts-test.mjs`, `transcript-pages-test.mjs`, `transcript-wait-test.mjs`, `display-options-test.mjs`, `avoid-indicators-test.mjs`, `history-reuse-test.mjs` and `bookmark-backup-test.mjs`.
+- Keep local backups and radio codes outside release packages. Use simulated calls for screenshots. Set `DOC_SHOTS` to the documentation image directory to include Display Options and Backup/Restore.

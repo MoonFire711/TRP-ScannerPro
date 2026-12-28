@@ -178,6 +178,14 @@ if (process.env.DOC_SHOTS) {
   await p.evaluate(()=>history.replaceState(null, ""));
   await p.reload();
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
+  await p.check("#showTranscripts");
+  await p.check("#waitTranscripts");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/display-options.png"});
+  await p.tap('[data-close="displayPanel"]');
+  await p.tap("#backupRestoreBtn");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/backup-restore.png"});
+  await p.tap("#sheet [data-cancel]");
   await p.tap("#silentSearchBtn");
   await p.tap("#scanDay");
   await p.waitForSelector(".scan-warning");

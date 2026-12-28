@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.6.0-40";
+import { decodeRecording } from "./recording.js?v=1.6.1-20";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -46,6 +46,7 @@ export class StreamPlayer extends EventTarget {
     this.anchorSrc = anchorSrc;
     this.ctx = null;
     this.gain = null;
+    this.leadSrc = null;
     this.src = null; // the AudioBufferSourceNode playing now
     this.token = 0; // bumps on every play/stop, so a late fetch can't start an old call
     this.startCtx = 0; // ctx.currentTime when the call started
@@ -198,15 +199,20 @@ export class StreamPlayer extends EventTarget {
     const pos = this.playing ? this.position : null;
     this._rate = r;
     if (pos === null || !this.buf || !this.src) return;
-    const old = this.src;
-    old.onended = null;
-    try {
-      old.stop();
-    } catch {
-      /* already stopped */
-    }
-    this.src = null;
+    this._releaseSource("src");
     this._start(this.token, pos);
+  }
+
+  // A source is single-use. Pause and speed changes can still reuse its decoded audio.
+  _releaseSource(key, ended = false) {
+    const source = this[key];
+    if (!source) return;
+    this[key] = null;
+    source.onended = null;
+    if (!ended) {
+      try { source.stop(); } catch { /* not started or already stopped */ }
+    }
+    source.disconnect();
   }
 
   /** Seconds into the call playing (or where it stopped), in the call's own time (1x). */
@@ -235,12 +241,14 @@ export class StreamPlayer extends EventTarget {
     const rate = this._rate;
     const src = this.ctx.createBufferSource();
     src.buffer = this._bufferFor(rate);
+    this.src = src;
     src.connect(this.gain);
     src.onended = () => {
       if (token !== this.token || this.src !== src) return; // stopped or replaced
       this.playing = false;
       this.lastPos = this.duration;
-      this.src = null;
+      this._releaseSource("src", true);
+      this._releaseSource("leadSrc");
       this._releaseAudio();
       this.dispatchEvent(new Event("ended"));
     };
@@ -248,7 +256,6 @@ export class StreamPlayer extends EventTarget {
     this.speedNow = rate;
     this.startCtx = this.ctx.currentTime + delay;
     src.start(this.startCtx, Math.min(this.offset / rate, Math.max(0, src.buffer.duration - 0.05)));
-    this.src = src;
     this.playing = true;
   }
 
@@ -307,16 +314,19 @@ export class StreamPlayer extends EventTarget {
       if (lead) {
         const t = this.ctx.createBufferSource();
         t.buffer = lead;
+        this.leadSrc = t;
+        t.onended = () => {
+          if (this.leadSrc === t) this._releaseSource("leadSrc", true);
+        };
         t.connect(this.gain);
         t.start();
-        this.leadSrc = t;
         delay = lead.duration;
       }
       this._start(token, at, delay);
       this.dispatchEvent(Object.assign(new Event("playing"), { silent: this.audio.silent }));
     } catch (err) {
       if (token !== this.token) return;
-      this.playing = false;
+      this.stop();
       this.dispatchEvent(Object.assign(new Event("error"), { detail: err }));
     }
   }
@@ -325,23 +335,8 @@ export class StreamPlayer extends EventTarget {
   stop({ keepAudio = false } = {}) {
     const pos = this.position;
     this.token++;
-    if (this.leadSrc) {
-      try {
-        this.leadSrc.stop();
-      } catch {
-        /* already over */
-      }
-      this.leadSrc = null;
-    }
-    if (this.src) {
-      try {
-        this.src.onended = null;
-        this.src.stop();
-      } catch {
-        /* already stopped */
-      }
-      this.src = null;
-    }
+    this._releaseSource("leadSrc");
+    this._releaseSource("src");
     this.playing = false;
     this.lastPos = pos;
     if (!keepAudio) this._releaseAudio();

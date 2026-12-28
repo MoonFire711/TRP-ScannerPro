@@ -75,7 +75,9 @@ ok("first section only", await visible.count() === 1 && (await visible.innerText
 await p.click('.cd-toc a[href="#cd-s1"]');
 ok("selected link highlighted, no history entry", await p.locator(".cd-toc [aria-current]").innerText() === "Sample Town Units" && await p.evaluate(() => history.length) === hist0);
 const download = p.waitForEvent("download");
-await p.evaluate(() => document.getElementById("backupBtn").click());
+await p.evaluate(() => document.getElementById("backupRestoreBtn").click());
+await p.click("#backupBtn");
+await p.click("#sheet [data-cancel]");
 const backup = JSON.parse(fs.readFileSync(await (await download).path(), "utf8"));
 ok("backup stores mode and section", backup.settings.codesSingle === true && backup.settings.codesSection === 1 && JSON.stringify(backup.settings.codesHidden) === "[0]");
 await close();

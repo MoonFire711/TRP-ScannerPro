@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.1]
+
+- **Transcripts** from TRP appear in Call Details and optional History and Search columns. Enable **Show transcripts on display** in **Settings → DISPLAY OPTIONS** to read them during playback. Fuller pages get more reading time.
+- **Wait for transcripts before playback** gives recognized talkgroups 10–60 seconds from arrival. Live and queued calls stay in order. Tap **SKIP NEXT** to play the waiting call immediately. History and Search play without waiting.
+- **Startup History** loads up to 100 recent calls from enabled talkgroups without playing them. **Start with LIVE FEED on** collects new calls at launch. Both default to off.
+- **DISPLAY OPTIONS** groups screen settings and lets you hide the clock, frequency, TGID, UID or volume. Hiding TGID makes room for text. Find the app version at the bottom of Settings.
+- **LIVE OFF** replaces Q when collection is off. PAUSE still works during History or Search playback. New calls queue only while Live Feed is on.
+- Hold **AVOID** to avoid a talkgroup for 5, 10 or 30 minutes or 1 hour, or clear all avoids. Check remaining time in Select Talkgroups, Call Details and AVOID Options. All avoids end when the app closes.
+- **Settings → BACKUP/RESTORE** groups local backups, sharing and restore. Share a .txt backup or download JSON. Load a full backup from the recorder using `scannerpro-backup.json` or, if absent, `scannerpro-backup.txt`. Keep a separate copy before updates.
+- ScannerPro releases old History rows and completed audio sources sooner during extended listening.
+
 ## [1.6.0]
 
 - Hold a result to open **Search result options**. **MARK** and **UNMARK** save immediately and leave the dialog open. Closing it keeps the change.

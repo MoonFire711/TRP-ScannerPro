@@ -87,7 +87,9 @@ try {
   assert.deepEqual(await names(".cd-hidden"),["South","North"]);
   await back();
   await p.tap("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [download]=await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const file=fs.readFileSync(await download.path());
   const backup=JSON.parse(file).settings;
   assert.deepEqual(backup.tgSystemOrder,before);

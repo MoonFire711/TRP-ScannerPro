@@ -129,7 +129,9 @@ try {
   assert.deepEqual(await outlines("#history"), [fire, medic]);
   await p.evaluate(() => app.setTgBacklight("metro:2001","green"));
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
   await p.check("#disableCustomBacklights");
+  await close("displayPanel");
   await close("menuPanel");
   assert.deepEqual(await outlines("#history"), [group, fire, medic]);
   await p.tap('[data-act="search"]');

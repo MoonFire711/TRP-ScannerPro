@@ -24,10 +24,15 @@ try {
       drawHistory();
       if (body.querySelector("tr.now") !== rows[i]) throw Error("Wrong replay highlight");
     }
+    const evicted = scanner.played[99];
     scanner.current = null;
     scanner.played = [entry(101), ...scanner.played.slice(0, 99)];
     drawHistory();
     const kept = rows.filter((row, i) => row === body.children[i + 1] && row.dataset.i === String(i + 1)).length;
+    // Simulate the recorder retaining the old entry after its row leaves History.
+    scanner.played = [evicted, ...scanner.played.slice(0, 99)];
+    drawHistory();
+    if (body.firstElementChild === rows[99]) throw Error("Evicted row was still cached");
     const { short_name, talkgroup } = sample.record;
     setTgName(short_name + ":" + talkgroup, "Test rename");
     drawHistory();

@@ -148,7 +148,9 @@ try {
     assert.deepEqual(await unitIds(),unitOrder);
     assert.equal((await stored("unitNames"))["metro:42"].alert,"chirp");
     await p.reload(); await ready(); await click("#menuBtn");
+    await p.click("#backupRestoreBtn");
     const [file] = await Promise.all([p.waitForEvent("download"), click("#backupBtn")]);
+    await p.click("#sheet [data-cancel]");
     const backup = await file.path();
     assert.deepEqual(JSON.parse(fs.readFileSync(backup,"utf8")).settings.unitOrder,unitOrder);
     await click("#unitsBtn");

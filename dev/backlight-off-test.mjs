@@ -12,20 +12,20 @@ await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeou
 const st = () => p.evaluate(() => { const l = document.getElementById("lcd"); return { lit: l.classList.contains("lit"), playing: /\d:\d\d \//.test(document.getElementById("talk").textContent), bg: getComputedStyle(l).backgroundImage }; });
 const waitPlaying = async () => { for (let i = 0; i < 80; i++) { if ((await st()).playing) return true; await p.waitForTimeout(200); } return false; };
 // placement
-await p.evaluate(() => (document.getElementById("menuPanel").hidden = false));
+await p.evaluate(() => (document.getElementById("displayPanel").hidden = false));
 const order = await p.evaluate(() => { const c = document.getElementById("backlightOffOpt"), n = document.getElementById("nightOpt"); return !!(c.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) && n.getBoundingClientRect().top > c.getBoundingClientRect().bottom && c.closest("label").textContent.trim(); });
 check(order === "Screen backlight off", `checkbox above Night mode (1.2.3), labelled: ${order}`);
 check(!(await p.isChecked("#backlightOffOpt")), "off by default");
-await p.evaluate(() => (document.getElementById("menuPanel").hidden = true));
+await p.evaluate(() => (document.getElementById("displayPanel").hidden = true));
 // default: lights up
 await p.tap('[data-act="live"]');
 check(await waitPlaying(), "a call is playing");
 let s = await st(); check(s.lit, "default: display lit while a call plays");
 const litBg = s.bg;
 // checked: stays dark, day mode
-await p.evaluate(() => (document.getElementById("menuPanel").hidden = false));
+await p.evaluate(() => (document.getElementById("displayPanel").hidden = false));
 await p.check("#backlightOffOpt"); await p.waitForTimeout(500);
-await p.evaluate(() => (document.getElementById("menuPanel").hidden = true));
+await p.evaluate(() => (document.getElementById("displayPanel").hidden = true));
 await waitPlaying(); s = await st();
 check(s.playing && !s.lit && s.bg !== litBg, `backlight off: dark while a call plays ${JSON.stringify({ lit: s.lit, playing: s.playing })}`);
 const rowLook = () => p.evaluate(() => { const td = document.querySelector("#history tr.now td"); const l = document.getElementById("lcd"); if (!td) return null; const a = getComputedStyle(td), b = getComputedStyle(l); return { bg: a.backgroundImage, ink: a.color, lcdInk: b.color, lit: l.classList.contains("lit") }; });
@@ -43,10 +43,10 @@ await p.reload(); await p.waitForTimeout(800);
 check(await p.evaluate(() => localStorage.getItem("ts.backlightOff")) === "true", "saved");
 await p.tap('[data-act="live"]'); await waitPlaying(); s = await st();
 check(s.playing && !s.lit, "after reload: still dark while a call plays");
-await p.evaluate(() => (document.getElementById("menuPanel").hidden = false));
+await p.evaluate(() => (document.getElementById("displayPanel").hidden = false));
 check(await p.isChecked("#backlightOffOpt"), "after reload: still checked");
 await p.uncheck("#backlightOffOpt"); await p.waitForTimeout(300);
-await p.evaluate(() => (document.getElementById("menuPanel").hidden = true));
+await p.evaluate(() => (document.getElementById("displayPanel").hidden = true));
 await waitPlaying(); s = await st();
 check(s.lit, "unchecked: lights up again");
 row = await rowLook();

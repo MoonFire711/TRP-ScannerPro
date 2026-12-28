@@ -89,70 +89,49 @@ test("interrupting a full buffer preserves order and a late refill cannot undo L
   assert.equal(s.current, null);
 });
 
-test("PAUSE alone collects, then enables Live Feed only if something is waiting", () => {
+test("PAUSE while idle does not collect or enable Live Feed", () => {
   const s = scanner();
-  s.togglePause();
-  s.togglePause();
-  assert.equal(s.liveFeed, false);
-  s.togglePause();
+  assert.equal(s.togglePause(), false);
   s.offer(call(1));
-  s.offer(call(2));
+  s.catchUp([call(2)]);
+  assert.equal(s.waitingCount, 0);
+  assert.equal(s.paused, false);
   assert.equal(s.liveFeed, false);
-  assert.equal(s.current, null);
-  s.togglePause();
-  assert.equal(s.liveFeed, true);
-  assert.equal(s.current.entry.path, "1");
-  s.offer(call(3));
-  assert.deepEqual(paths(s), ["2", "3"]);
-  end(s);
-  end(s);
-  assert.equal(s.liveWaiting, true);
-  end(s);
-  assert.equal(s.liveWaiting, false);
-  s.offer(call(4));
-  assert.equal(s.current.queued, false);
 });
 
-for (const jump of [false, true]) {
-  test("paused Search collects with Live Feed off, returns in order on " + (jump ? "tap" : "completion"), () => {
+for (const source of ["search", "replay"]) {
+  test(source + " can pause and resume without collecting or enabling Live Feed", () => {
     const s = scanner();
-    s.playSearchFrom([call(8),call(9)], 0);
-    s.togglePause();
+    if (source === "search") s.playSearchFrom([call(8),call(9)],0);
+    else {
+      s.played = [call(8)];
+      s.playHistory(0);
+    }
+    assert.ok(s.togglePause());
     s.offer(call(1));
-    s.offer(call(2));
-    assert.equal(s.liveFeed, false);
-    if (jump) {
-      s.toggleLiveFeed();
-      assert.equal(s.liveFeed,true);
-      assert.equal(s.paused,true);
-      assert.equal(s.current.entry.path,"8");
-      assert.deepEqual(paths(s),["1","2"]);
-      s.toggleLiveFeed();
-    } else {
-      s.togglePause();
-      end(s);
-      assert.equal(s.current.entry.path, "9");
+    s.catchUp([call(2)]);
+    assert.equal(s.waitingCount,0);
+    assert.ok(s.paused);
+    assert.ok(s.togglePause());
+    assert.equal(s.current.entry.path,"8");
+    end(s);
+    if (source === "search") {
+      assert.equal(s.current.entry.path,"9");
       end(s);
     }
-    assert.equal(s.liveFeed, true);
-    assert.equal(s.current.entry.path, "1");
-    s.offer(call(3));
-    assert.deepEqual(paths(s), ["2", "3"]);
+    assert.equal(s.current,null);
+    assert.equal(s.liveFeed,false);
+    assert.equal(s.togglePause(),false);
   });
 }
 
-test("Stop keeps a pause-only backlog silent until explicitly resumed", () => {
+test("stopping a paused search with Live Feed off clears PAUSE", () => {
   const s = scanner();
-  s.playSearchFrom([call(1)], 0);
+  s.playSearchFrom([call(1)],0);
   s.togglePause();
-  s.offer(call(2));
   s.stopSearchPlayback();
-  assert.equal(s.paused, true);
-  assert.equal(s.liveFeed, false);
-  assert.equal(s.current, null);
-  s.catchUpQueue();
-  assert.equal(s.liveFeed, true);
-  assert.equal(s.current.entry.path, "2");
+  assert.equal(s.paused,false);
+  assert.equal(s.current,null);
 });
 
 test("Search Live Feed toggle preserves playback and clears queued calls even while paused", () => {

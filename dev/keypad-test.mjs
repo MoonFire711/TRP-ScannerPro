@@ -182,7 +182,9 @@ try {
   await press("dayNight");
   assert(!await p.isChecked("#nightOpt"));
   await p.tap("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [download] = await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const backupPath = await download.path();
   const saved = JSON.parse(fs.readFileSync(backupPath)).settings;
   assert.equal(saved.activeLayout,"Home");

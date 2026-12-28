@@ -83,7 +83,9 @@ try {
   await close("columnsPanel");
   await close("searchPanel");
   await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [download]=await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const path=await download.path();
   const {settings}=JSON.parse(await fs.readFile(path,"utf8"));
   const expected={"cols.history.priority":["unitNames"],"cols.still.priority":[],

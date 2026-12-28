@@ -43,7 +43,8 @@ try {
         led("live")===(blinking ? "led some searching" : "led "+light) && led("pause")==="led "+(pause?"on":"off") &&
         (s.current?.from ?? null)===from && label.classList.contains("waiting")===(light==="some") &&
         label.textContent===(light==="off"?"Live Feed Off":"Live Feed On") &&
-        ["queue","searchQueue"].every(id=>document.getElementById(id).textContent==="Q:"+n);
+        document.getElementById("queue").textContent===(s.liveFeed?"Q:"+n:"LIVE OFF") &&
+        document.getElementById("searchQueue").textContent==="Q:"+n;
     },[live,paused,source,count]);
   };
   const stop = async () => {
@@ -106,8 +107,12 @@ try {
   await expect("off",false,null,0);
   await close();
   await key("pause");
+  await p.evaluate(()=>arrival("ignored"));
+  await expect("off",false,null,0);
+  await key("live");
+  await key("pause");
   await p.evaluate(()=>arrival("oldest"));
-  await expect("off",true,null,1);
+  await expect("some",true,null,1);
   await key("pause");
   await expect("some",false,"live",0);
   await open();

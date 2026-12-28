@@ -4,7 +4,7 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.0** — Mix key colors, rename and reorder saved searches, and compare reception across sites in Call Details.
+**New in v1.6.1** — Read TRP transcripts, load recent calls at startup, set timed avoids and share settings between devices.
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -21,17 +21,17 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.0, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.1, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.0 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.1 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
 
 Open the address shown by TRP, typically `http://<server-address>:8081/`. Restrict the port to your local network or VPN. Avoid public port forwarding. If using UFW, substitute your own subnet and port in `sudo ufw allow from 10.8.0.0/24 to any port 8081 proto tcp`.
 
-**Updates** — Back up settings and keep a separate copy of `radio-codes.txt`. Use **Update** on the interface card when available. For a manual install, replace the app files and reload. Check the version beside the app name and restore the codes file if needed.
+**Updates** — Use **Settings → BACKUP/RESTORE → BACKUP SETTINGS** first. Keep separate copies of `radio-codes.txt` and any server backup outside the interface folder. Use **Update** on the interface card or replace the app files manually. Reload, verify the version at the bottom of Settings and copy the optional files back if needed.
 
 ## Quick start
 
@@ -50,9 +50,21 @@ When you return, ScannerPro checks the recorder connection and retries interrupt
 
 Lock-screen and headset buttons pause, resume, skip and replay. While active in the background, ScannerPro uses a quiet keep-alive tone on supported browsers. When idle, ScannerPro stops its silent loop and clears the media controls. It stays connected while visible. In the background it can disconnect when idle on supported recorder versions.
 
+## Startup, transcripts and backups
+
+- **Settings → Startup History** loads up to 100 recent calls from enabled talkgroups without playing them. **Start with LIVE FEED on** collects new calls on launch. Some browsers require a tap for audio. Both options default to off.
+- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. TRP must supply the transcripts. Read the full text in Call Details or add **Transcript** to History and Search. Optional waiting preserves live playback order. Tap **SKIP NEXT** while waiting to hear that call immediately.
+- Hold **AVOID** for timed options. Check remaining time under **AVOIDED TALKGROUPS** in SELECT TG. Closing the app clears avoids.
+- **Settings → BACKUP/RESTORE** downloads JSON or shares the same data as text. To offer a backup to other devices, place `scannerpro-backup.json` or `scannerpro-backup.txt` beside `index.html` on the recorder. **LOAD FROM SERVER** tries JSON first and uses text only when JSON is missing. Confirm to replace settings and merge bookmarks. Changes do not sync automatically.
+- **Privacy** — Anyone who can read the server file can see the full backup, including bookmark details and any Blotter URL. Only host it where everyone with access is trusted.
+
 ## Screenshots
 
 All examples use simulated calls.
+
+| Display and transcript options | Backup and restore |
+|---|---|
+| ![Display options](docs/display-options.png) | ![Backup and restore choices](docs/backup-restore.png) |
 
 | Select Talkgroups | Talkgroup settings |
 |---|---|

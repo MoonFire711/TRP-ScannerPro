@@ -151,7 +151,9 @@ try {
     await tap("#menuBtn");
     await chooseStyle("mixed");
     assert.equal(await ink("live"),red);
+    await p.click("#backupRestoreBtn");
     const [dl] = await Promise.all([p.waitForEvent("download"),tap("#backupBtn")]);
+    await p.click("#sheet [data-cancel]");
     const backup = JSON.parse(fs.readFileSync(await dl.path(),"utf8"));
     assert.equal(backup.settings.keyMix.live,"red");
     assert.equal(backup.settings.keyMix.search,"unlit");

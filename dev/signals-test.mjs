@@ -75,15 +75,19 @@ try {
   await play([]);
   const greenRow = await rowColor();
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
   await p.check("#disableCustomBacklights");
   await p.check("#nightOpt");
+  await close("displayPanel");
   await close("menuPanel");
   await play(["a"]);
   assert.equal(await tint(),null);
   assert.ok(await p.isVisible("body.night #lcd.lit"));
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
   await p.uncheck("#disableCustomBacklights");
   await p.uncheck("#nightOpt");
+  await close("displayPanel");
   await close("menuPanel");
   await p.waitForSelector('#lcd[data-backlight="red"]');
   await play([]);
@@ -182,12 +186,16 @@ try {
   await p.goBack();
   await p.waitForSelector("#menuPanel");
   const disable = "#disableCustomBacklights";
+  await p.tap("#displayOptionsBtn");
   assert.equal(await p.isChecked(disable), false);
   assert.ok(await p.evaluate(() => document.querySelector("#backlightOffOpt").parentElement.nextElementSibling
     .querySelector("input").id === "disableCustomBacklights"));
   await p.check(disable);
   await p.waitForSelector("#lcd:not([data-backlight])");
+  await close("displayPanel");
+  await p.click("#backupRestoreBtn");
   const [download] = await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const file = await download.path();
   const settings = JSON.parse(fs.readFileSync(file)).settings;
   assert.equal(settings.disableCustomBacklights,true);
@@ -201,7 +209,9 @@ try {
   assert.equal(await p.textContent("#signalNames"),"Station 7");
   assert.equal(await p.locator("#lcd.signal-flash").count(),0);
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
   await p.uncheck(disable);
+  await close("displayPanel");
   await close("menuPanel");
   await p.waitForSelector('#lcd[data-backlight="green"]');
   await oldCall();
@@ -234,9 +244,11 @@ try {
   await endCall();
   await p.waitForSelector('#lcd:not(.lit):not(.signal-flash)[data-backlight="purple"]');
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
   await p.check(disable);
   await p.waitForSelector("#lcd:not([data-backlight]):not(.signal-flash)");
   await p.uncheck(disable);
+  await close("displayPanel");
   await close("menuPanel");
   await play([]);
   assert.equal(await tint(),"green");
@@ -270,8 +282,10 @@ try {
   await close("menuPanel");
 
   await p.tap("#menuBtn");
+  await p.tap("#displayOptionsBtn");
   assert.equal(await p.isChecked(disable),true);
   await p.uncheck(disable);
+  await close("displayPanel");
   await close("menuPanel");
 
   // After restore the real player is back. Check the flash on a mock recording.

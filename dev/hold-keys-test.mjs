@@ -24,8 +24,8 @@ await hold("select"); s = await now(); console.log("hold SELECT TG:", s.toast, "
 await p.tap('[data-act="select"]'); await p.waitForTimeout(400);
 console.log("after hold, systems:", await p.$$eval(".sys-head small", x => x.map(y => y.textContent).join(", ")));
 await p.click('[data-close="selectPanel"]'); await p.waitForTimeout(300);
-// AVOID hold still clears
-await hold("avoid"); s = await now(); console.log("hold AVOID:", s.toast);
+// AVOID options clear all
+await hold("avoid"); await p.click("[data-clear-avoids]"); s = await now(); console.log("hold AVOID:", s.toast);
 // search: play a result then close search
 await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="search"]'); await p.waitForTimeout(1500);

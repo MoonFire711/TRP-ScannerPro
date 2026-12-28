@@ -5,28 +5,30 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.0-40";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.0-40";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.0-40";
-import { StreamPlayer } from "./player.js?v=1.6.0-40";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.1-20";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.1-20";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.1-20";
+import { StreamPlayer } from "./player.js?v=1.6.1-20";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.6.0-40";
+} from "./search.js?v=1.6.1-20";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.0-40";
+} from "./layout.js?v=1.6.1-20";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.0-40";
-import { drawQuality, initDetails, openDetails } from "./details.js?v=1.6.0-40";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.0-40";
-import { initCodes, openCodes } from "./codes.js?v=1.6.0-40";
+} from "./lists.js?v=1.6.1-20";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.1-20";
+import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.1-20";
+import { refreshSearchTranscript } from "./search.js?v=1.6.1-20";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.1-20";
+import { initCodes, openCodes } from "./codes.js?v=1.6.1-20";
 import {
   drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.0-40";
+} from "./settings.js?v=1.6.1-20";
 
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -354,6 +356,7 @@ function playTone(tone) {
   const src = player.ctx.createBufferSource();
   src.buffer = b;
   src.connect(player.gain);
+  src.onended = () => { src.onended = null; src.disconnect(); };
   src.start();
 }
 
@@ -400,6 +403,23 @@ player.addEventListener("error", ev => {
 });
 
 let primed = false;
+let startupWindow;
+async function fillStartup({ from, to }) {
+  // Only metadata. Bound sparse selections just as we bound reconnect catch-up.
+  let cursor;
+  try {
+    for (let page = 0; page < GAP_PAGES; page++) {
+      const result = await queryCalls({ from, to: to + 1, limit: 500, cursor });
+      if (result.error || !result.entries?.length) break;
+      learnTranscripts(result.entries);
+      const full = scanner.addStartup(result.entries, from, to);
+      scheduleDraw();
+      if (full || !result.next || cursor === result.next) break;
+      cursor = result.next;
+    }
+  } catch { /* Keep the rows received before a disconnect. */ }
+}
+
 // On connecting, the recorder lists only its latest calls (300). After a longer time away, the ones
 // between the last call known here and that list are asked for too, so the queue has no gap.
 const GAP_PAGES = 10; // of 500 calls, newest first
@@ -429,6 +449,10 @@ async function fillGap(entries) {
 }
 let listed = null; // the latest list, waiting for the connection to be ready for questions
 rec.on("connection", (up) => {
+  if (up && startupWindow) {
+    if (rec.capabilities.includes("calls")) fillStartup(startupWindow);
+    startupWindow = null;
+  }
   const entries = listed;
   listed = null;
   if (!up || !entries) return;
@@ -439,12 +463,21 @@ rec.on("connection", (up) => {
   }
 });
 rec.on("history", (m) => {
+  learnTranscripts(m.entries);
   listed = null;
   if (!primed) {
     scanner.prime(m.entries);
+    const minutes = pref.get("startupHistoryMin", 0);
+    if ([5, 10, 15, 30, 45, 60].includes(minutes)) {
+      const to = Date.now(), from = to - minutes * 60000;
+      if (!scanner.addStartup(m.entries, from, to) && (m.next || m.entries.length >= 300) &&
+          m.entries.every(e => startMs(e) >= from)) startupWindow = { from, to };
+      scheduleDraw();
+    }
     primed = true;
   } else {
-    if (newestAt && scanner.allNew(m.entries) && (scanner.liveFeed || scanner.paused)) gapFrom ||= newestAt;
+    if (!scanner.liveFeed) gapFrom = 0;
+    else if (newestAt && scanner.allNew(m.entries)) gapFrom ||= newestAt;
     if (gapFrom && m.entries.length && !rec.connected) listed = m.entries;
     else scanner.catchUp(m.entries);
   }
@@ -455,12 +488,35 @@ rec.on("history", (m) => {
   if (!$("searchPanel").hidden) fillSites(); // their sites (1.2.1)
 });
 rec.on("concluded", (m) => {
+  learnTranscripts([m.entry]);
   noteNewest([m.entry]);
   learnTalkgroup(m.entry);
   learnUnits([m.entry]);
   learnPatches([m.entry]);
   scanner.offer(m.entry);
 });
+export const lookupTranscript = connectTranscripts(rec, queryCalls, matches => {
+  refreshTranscript(matches);
+  refreshSearchTranscript(matches);
+  if (cols.history.includes("transcript")) {
+    scanner.historyRows.forEach((entry, i) => {
+      if (!matches(entry)) return;
+      const cell = $("history").children[i]?.querySelector(".c-transcript");
+      if (cell) cell.textContent = transcript(entry);
+    });
+  }
+  if (matches(scanner.display)) scheduleDraw();
+  if (matches(scanner.transcriptWait?.entry)) scanner.refreshTranscriptWait();
+}, pref);
+scanner.needsTranscript = e => expectsTranscript(e) && !transcript(e);
+scanner.checkTranscript = lookupTranscript;
+setInterval(() => {
+  const wait = scanner.transcriptWait;
+  if (!wait) return;
+  if (Date.now() >= wait.deadline || transcript(wait.entry)) scanner.refreshTranscriptWait();
+  else lookupTranscript(wait.entry);
+}, 5000);
+let transcriptEntry;
 rec.on("change", () => scheduleDraw());
 
 // Talkgroups seen in recordings that the talkgroup file doesn't list (kept on this phone).
@@ -803,12 +859,12 @@ function draw() {
   $("when").classList.toggle("bookmarked", marked);
   setText("markLabel", marked ? "UNMARK" : "MARK");
   $("startupMessage").hidden = !!r || sleepActive;
-  $("tgidLine").hidden = !r;
+  $("tgidLine").hidden = !r || !$("displayTgid").checked;
   $("tgname").classList.toggle("avoided", !!e && scanner.avoided.has(entryKey(e)));
   const clearAvoid = $("sheetClearAvoid");
   if (clearAvoid) {
     clearAvoid.hidden = !scanner.avoided.has(clearAvoid.dataset.key);
-    if ($("dtAvoid")) setText("dtAvoid", clearAvoid.hidden ? "" : "AVOIDED");
+    if ($("dtAvoid")) setText("dtAvoid", avoidStatus(clearAvoid.dataset.key));
   }
   $("tgname").disabled = r?.talkgroup == null;
   const lcd = $("lcd");
@@ -834,7 +890,8 @@ function draw() {
   showCallMilestone();
 
   $("linkLed").classList.toggle("up", rec.connected);
-  const askHide = !(scanner.blocked && (scanner.liveFeed || scanner.current));
+  const askHide = !(scanner.blocked && (scanner.liveFeed || scanner.current)) &&
+    !(scanner.liveFeed && autoSoundPending && !player.running);
   if ($("soundAsk").hidden !== askHide) {
     $("soundAsk").hidden = askHide;
     if (document.body.classList.contains("desktop")) layout(); // its row changes the size that fits
@@ -842,16 +899,18 @@ function draw() {
   setText("link", !rec.connected ? "NO LINK" : rec.phase.phase !== "running" ? "REC IDLE" : "");
   // "+": the queue was full and more calls are waiting to be pulled in as it empties.
   const q = `Q:${scanner.waitingCount}`;
-  setText("queue", q);
+  setText("queue", scanner.liveFeed ? q : "LIVE OFF");
+  $("queue").classList.toggle("live-off", !scanner.liveFeed);
   showQueueAge();
   setText("searchQueue", q);
   // Q: blinks while queued calls are playing down; steady when it's empty or nothing plays from it.
   const draining = !!scanner.current?.queued && !scanner.paused && scanner.waitingCount > 0;
-  $("queue").classList.toggle("draining", draining);
+  $("queue").classList.toggle("draining", scanner.liveFeed && draining);
   $("searchQueue").classList.toggle("draining", draining);
   // S also identifies single-result playback and the last call in a run.
   $("searchCount").classList.toggle("draining", scanner.current?.from === "search" && !scanner.paused);
   // Match the Search label to the live key, even while the panel is hidden.
+  $("searchPause").disabled = !scanner.canPause;
   $("searchPause").setAttribute("aria-pressed", String(scanner.paused));
   setText("searchPause", scanner.paused ? "RESUME" : "PAUSE");
   setText("searchLive", scanner.liveFeed ? "Live Feed On" : "Live Feed Off");
@@ -867,13 +926,17 @@ function draw() {
     setText("tgname", tgName(r));
     $("tgflag").hidden = !tgFlag(r.short_name, r.talkgroup);
     setText("tgid", String(r.talkgroup));
-    drawDesc(tgDesc(r));
+    const show = $("showTranscripts").checked;
+    if (show && !scanner.transcriptWait && transcriptEntry !== e && scanner.current?.from !== "live") lookupTranscript(e);
+    transcriptEntry = show ? e : null;
+    const words = show && transcript(e);
+    if (!scanner.transcriptWait) drawDesc(words || tgDesc(r), !!words);
     setText("freq", r.freq ? `${hz.format(r.freq)} Hz` : "—");
     const d = startOf(r);
     const today = ymd(d) === ymd(new Date());
     setText("when", `REC ${today ? "" : ymd(d) + " "}${hms(d)}${r.site ? " · " + r.site : ""}`);
   } else {
-    setText("system", `TRP ScannerPro v${VERSION}`);
+    setText("system", "TRP ScannerPro");
     $("system").classList.add("app-name"); // the app's name keeps its own capitals
     setText("systype", "");
     drawGroupTag(null);
@@ -894,6 +957,10 @@ function draw() {
 function drawTick() {
   showSearchProgress();
   setText("clock", hms(new Date()));
+  if (scanner.transcriptWait) {
+    const seconds = Math.max(0, Math.ceil((scanner.transcriptWait.deadline - Date.now()) / 1000));
+    drawDesc(`Waiting for transcript… ${seconds}s`);
+  }
   const r = scanner.display?.record;
   if (!r) {
     setText("talk", "0:00");
@@ -961,22 +1028,22 @@ function drawHistory() {
     rec.talkgroupEdits, rec.unitNameRows, cols.history.includes("signal") && rec.config];
   if (!historyView || inputs.some((value, i) => value !== historyView[i])) {
     historyView = inputs;
-    historyRows = new WeakMap();
+    historyRows = null;
     historyEntries = null;
   }
   const body = $("history");
   // AVOID can change without a new call. Reuse the rows and update their classes.
-  if (historyEntries !== scanner.played || historyAvoids.size !== scanner.avoided.size ||
+  if (historyEntries !== scanner.historyRows || historyAvoids.size !== scanner.avoided.size ||
       [...historyAvoids].some(key => !scanner.avoided.has(key))) {
     historyAvoids = new Set(scanner.avoided);
     syncHistoryRows(body, cols.history);
     sizeColumns("history");
-    watchSizes(body, scanner.played, recordingUrl, cols.history.includes("size"));
-    historyEntries = scanner.played;
+    watchSizes(body, scanner.historyRows, recordingUrl, cols.history.includes("size"));
+    historyEntries = scanner.historyRows;
   }
   // Like the backlight, the highlight stays put while the next call is checked for silence.
   if (!scanner.current?.pending) playingPath = scanner.current?.entry.path ?? null;
-  const index = playingPath == null ? -1 : scanner.played.findIndex((e) => e.path === playingPath);
+  const index = playingPath == null ? -1 : scanner.historyRows.findIndex((e) => e.path === playingPath);
   const old = body.querySelector("tr.now");
   const next = index < 0 ? null : body.children[index];
   if (old !== next) {
@@ -994,15 +1061,18 @@ function syncHistoryRows(body, ids) {
     header.innerHTML = head;
     header.dataset.columns = ids.join();
   }
-  const rows = scanner.played.map((e, i) => {
-    let row = historyRows.get(e);
+  // The recorder can retain 500 entry objects. Keep DOM rows only for the current list.
+  const previous = historyRows;
+  historyRows = new Map();
+  const rows = scanner.historyRows.map((e, i) => {
+    let row = previous?.get(e);
     if (!row) {
       const d = startOf(e.record);
       row = document.createElement("tr");
       row.classList.toggle("marked", bookmarks.has(e.path) && !ids.includes("bookmark"));
       row.innerHTML = ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], e.record, d, e)}</td>`).join("");
-      historyRows.set(e, row);
     }
+    historyRows.set(e, row);
     row.classList.toggle("avoided", scanner.avoided.has(entryKey(e)));
     row.dataset.i = i;
     return row;
@@ -1512,15 +1582,105 @@ function drawGroupTag(record) {
 }
 
 const descMeasure = document.createElement("canvas").getContext("2d");
-function drawDesc(text) {
+let showingTranscript = false;
+let paging, pageTimer;
+
+// Fill the visible LCD rows in order. Only split a word if it cannot fit on an empty line.
+function transcriptPages(text, widths, offset) {
+  const pages = [];
+  function line(width) {
+    while (text[offset] === " ") offset++;
+    const start = offset;
+    let space = -1;
+    while (offset < text.length) {
+      if (text[offset] === " ") space = offset;
+      const next = offset + (text.codePointAt(offset) > 0xffff ? 2 : 1);
+      if (descMeasure.measureText(text.slice(start, next)).width > width - 1) {
+        if (space > start) offset = space;
+        else if (offset === start) offset = next;
+        break;
+      }
+      offset = next;
+    }
+    return text.slice(start, offset);
+  }
+  while (offset < text.length) {
+    pages.push({ offset, top: line(widths[0]), bottom: widths[1] > 0 ? line(widths[1]) : "" });
+  }
+  // Share a quarter of the time equally so even a one-word ending is readable.
+  // Allocate the rest by the amount of text on each page.
+  const total = pages.reduce((sum, page) => sum + page.top.length + page.bottom.length, 0);
+  let chars = 0;
+  pages.forEach((page, i) => {
+    chars += page.top.length + page.bottom.length;
+    page.endFraction = 0.25 * (i + 1) / pages.length + 0.75 * chars / total;
+  });
+  return pages;
+}
+
+// Use the audio clock so pause, buffering, alert tones and speed changes don't consume pages.
+function advanceTranscript() {
+  clearTimeout(pageTimer);
+  const state = paging;
+  if (!state || state.entry !== scanner.display) return;
+  const { pages, start, current } = state;
+  let index, delay;
+  if (!current) {
+    // The recorder finished transcribing after playback. Read on while this call stays up.
+    index = Math.min(pages.length - 1, state.index + 1);
+    delay = 3000;
+  } else if (scanner.current !== current) {
+    index = pages.length - 1;
+  } else {
+    if (scanner.paused && state.index >= 0) return;
+    if (player.playing) state.duration = player.duration;
+    const duration = state.duration - start;
+    const elapsed = Math.max(0, scanner.position - start);
+    const progress = duration > 0 ? elapsed / duration : 0;
+    index = Math.max(0, state.index);
+    while (index > 0 && progress < pages[index - 1].endFraction) index--;
+    while (index + 1 < pages.length && progress >= pages[index].endFraction) index++;
+    delay = duration > 0 ? (pages[index].endFraction * duration - elapsed) * 1000 / player.speedNow : 200;
+  }
+  if (index !== state.index) {
+    state.index = index;
+    setText("tgdesc", pages[index].top);
+    setText("descNext", pages[index].bottom);
+  }
+  if (index < pages.length - 1 && !(current && scanner.paused)) {
+    pageTimer = setTimeout(advanceTranscript, Math.max(16, current ? Math.min(200, delay) : delay));
+  }
+}
+
+function drawDesc(text, isTranscript = false) {
   const first = $("tgdesc"), second = $("descNext");
   const widths = [first.clientWidth, second.hidden ? -1 : second.clientWidth];
-  const key = widths.join(",");
-  if (text === descShown && key === descWidth) return;
+  const current = scanner.current?.entry === scanner.display && !scanner.current?.pending ? scanner.current : null;
+  const style = getComputedStyle(first);
+  const font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+  const key = widths.join(",") + isTranscript + font;
+  const same = isTranscript && paging && paging.entry === scanner.display && text === descShown &&
+    (!current || paging.current === current);
+  showingTranscript = isTranscript;
+  if (text === descShown && key === descWidth && (!isTranscript || same)) {
+    if (same && paging.current) advanceTranscript();
+    return;
+  }
+  const offset = same ? paging.pages[paging.index].offset : 0;
+  clearTimeout(pageTimer);
+  paging = null;
   descShown = text;
   descWidth = key;
   if (!text || !widths[0] || !widths[1]) {
     first.textContent = second.textContent = "";
+    return;
+  }
+  descMeasure.font = font;
+  if (isTranscript) {
+    const pages = transcriptPages(text.replace(/\s+/g, " ").trim(), widths, offset);
+    paging = { entry: scanner.display, current, pages, index: -1, start: scanner.position,
+      duration: scanner.display.record.call_length };
+    advanceTranscript();
     return;
   }
   if (second.hidden) {
@@ -1528,8 +1688,6 @@ function drawDesc(text) {
     second.textContent = "";
     return;
   }
-  const style = getComputedStyle(first);
-  descMeasure.font = style.fontSize + " " + style.fontFamily;
   const words = text.match(/\S+/g) || [];
   let index = 0;
   function fit(width, suffix = "") {
@@ -1555,7 +1713,7 @@ if ("ResizeObserver" in window) {
   const resizeTag = new ResizeObserver(fitGroupTag);
   resizeTag.observe($("tag"));
   resizeTag.observe($("tag").parentElement);
-  const resizeDesc = new ResizeObserver(() => drawDesc(descShown ?? ""));
+  const resizeDesc = new ResizeObserver(() => drawDesc(descShown ?? "", showingTranscript));
   resizeDesc.observe($("tgdesc"));
   resizeDesc.observe($("descNext"));
   new ResizeObserver(fitSignalNames).observe($("signalLine"));
@@ -1833,7 +1991,7 @@ const actions = {
     toast(beeps ? "Key beeps on" : "Key beeps off");
   },
 };
-// Long presses (0.6 s): AVOID clears every avoid, SELECT TG turns every talkgroup back on,
+// Long presses (0.6 s): AVOID opens options, SELECT TG turns every talkgroup back on,
 // HOLD SYS turns Screen backlight off on or off, HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
 // The tap that ends a long press does nothing else.
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
@@ -1859,8 +2017,25 @@ const holdActions = {
     return true;
   },
   avoid() {
-    const n = scanner.clearAllAvoids();
-    toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
+    const target = scanner.target;
+    openSheet("AVOID Options", `
+      <p class="sub">${target ? esc(tgName(target.record)) : "No talkgroup on display"}</p>
+      ${target ? `<div id="avoidTime" data-key="${esc(entryKey(target))}">${avoidStatus(entryKey(target))}</div>` : ""}
+      <div class="choices">${[5,10,30,60].map(m => `<button class="choice" data-minutes="${m}" ${target ? "" : "disabled"}>${m === 60 ? "1 hr" : m + " min"}</button>`).join("")}</div>
+      <div class="row-btns"><button class="small-key" data-clear-avoids>Clear all avoided</button>
+      <button class="small-key" data-cancel>Cancel</button></div>`, ev => {
+      const button = ev.target.closest("button");
+      if (!button) return;
+      if (button.hasAttribute("data-clear-avoids")) {
+        const n = scanner.clearAllAvoids();
+        toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
+      } else if (target && button.dataset.minutes) {
+        scanner.setAvoid(entryKey(target), Number(button.dataset.minutes));
+        toast(`${tgName(target.record)} avoided for ${button.textContent}`);
+      }
+      if (!$("selectPanel").hidden) drawTalkgroups();
+      closeSheet();
+    });
     return true;
   },
   select() {
@@ -2519,6 +2694,9 @@ $("tgList").addEventListener("change", ev => {
   const key = ev.target.closest(".tg-btn").dataset.tg;
   if (ev.target.checked) editingTgs.add(key);
   else editingTgs.delete(key);
+  for (const copy of $("tgSystems").querySelectorAll(".tg-btn input")) {
+    if (copy.closest(".tg-btn").dataset.tg === key) copy.checked = ev.target.checked;
+  }
   drawGroupSelection();
 });
 
@@ -2539,6 +2717,33 @@ function compareTalkgroups(a, b) {
   return tgCollator.compare(a.alphaTag || `TG ${a.talkgroup}`, b.alphaTag || `TG ${b.talkgroup}`) ||
     a.talkgroup - b.talkgroup;
 }
+function avoidTime(key) {
+  if (!scanner.avoided.has(key)) return "";
+  const end = scanner.avoidUntil.get(key);
+  if (end == null) return "Until closed";
+  return dur(Math.ceil((end - Date.now()) / 1000)).padStart(5, "0");
+}
+export function avoidStatus(key) {
+  const time = avoidTime(key);
+  return time ? "AVOIDED " + time : "";
+}
+function expireAvoids() {
+  const expired = scanner.expireAvoids();
+  if (!$("selectPanel").hidden) {
+    if (expired) drawTalkgroups();
+    else if (scanner.avoidUntil.size) {
+      for (const label of $("tgSystems").querySelectorAll(".avoid-time")) {
+        const time = avoidTime(label.parentElement.dataset.tg);
+        if (label.textContent !== time) label.textContent = time;
+      }
+    }
+  }
+  const options = $("avoidTime");
+  if (options) setText("avoidTime", avoidStatus(options.dataset.key));
+  if ($("dtAvoid")) setText("dtAvoid", avoidStatus($("sheetClearAvoid").dataset.key));
+}
+setInterval(expireAvoids, 1000);
+document.addEventListener("visibilitychange", expireAvoids);
 function drawTalkgroups() {
   const filtering = !!$("tgFilter").value.trim();
   const full = allTalkgroups(true);
@@ -2573,6 +2778,18 @@ function drawTalkgroups() {
       html += `</div>`;
       continue;
     }
+    function talkgroupButton(t, showTime = false) {
+      const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
+      const tint = tgBacklight(t.key);
+      const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
+      const tag = editingTgs ? "label" : "button";
+      const check = editingTgs ? `<input type="checkbox"${editingTgs.has(t.key) ? " checked" : ""}>` : "";
+      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
+    }
+    const avoided = list.filter(t => scanner.avoided.has(t.key)).sort(compareTalkgroups);
+    if (avoided.length) {
+      html += `<div class="tag-head">AVOIDED TALKGROUPS</div><div class="tg-grid avoided-grid">${avoided.map(t => talkgroupButton(t, true)).join("")}</div>`;
+    }
     let lastCategory = null;
     for (const t of list.sort(compareTalkgroups)) {
       const category = tgCategory(t);
@@ -2585,12 +2802,7 @@ function drawTalkgroups() {
         html += '<div class="tg-grid">';
         lastCategory = category;
       }
-      const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
-      const tint = tgBacklight(t.key);
-      const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
-      const tag = editingTgs ? "label" : "button";
-      const check = editingTgs ? `<input type="checkbox"${editingTgs.has(t.key) ? " checked" : ""}>` : "";
-      html += `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b><span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
+      html += talkgroupButton(t);
     }
     html += `</div></div>`;
   }
@@ -2778,7 +2990,16 @@ initSignals();
 $("signalList").addEventListener("change", () => {
   if (cols.history.includes("signal")) historyRevision++;
 });
+let autoSoundPending = pref.get("startLive", false) === true;
+scanner.liveFeed = autoSoundPending;
 initMenu();
+if (autoSoundPending) {
+  scanner.start().then(scheduleDraw).catch(scheduleDraw);
+  player.ctx?.addEventListener("statechange", () => {
+    if (player.ctx.state === "running") autoSoundPending = false;
+    scheduleDraw();
+  });
+}
 // ---------- toast ----------
 function toast(msg) {
   const t = $("toast");
@@ -2950,8 +3171,7 @@ initCodes();
 // ---------- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) (settings.js) ----------
 initBackup();
 // ---------- opening ----------
-// The app opens straight into the scanner with LIVE FEED off. The first tap (on LIVE FEED or
-// anything else) enables audio and requests the orientation lock if still needed.
+// A browser may require a first tap for audio even when live collection starts automatically.
 function firstTouch(ev) {
   // Fullscreen first: it must be the first thing a tap asks for.
   if (needsTapForLock && !ev?.target?.closest?.('[data-act="orient"], #fullscreenOptRow, #shareCalls, [data-share]')) applyOrientation(); // Sharing needs the tap for its own dialog.

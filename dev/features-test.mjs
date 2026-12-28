@@ -157,7 +157,7 @@ ok("nothing drawn over the display by the hold", await p.evaluate(() => !documen
 await p.tap('[data-act="pause"]'); await p.tap('[data-act="live"]'); await p.waitForTimeout(300);
 await p.click("#menuBtn"); await p.waitForTimeout(300);
 const order = await p.$$eval(".settings-buttons > *", (x) => x.map((e) => e.id || e.className));
-ok("SEARCH, SELECT TALKGROUPS and UNIT NAMES first in Settings; BACKUP and RESTORE after USER'S GUIDE", order.slice(0, 3).join() === "settingsSearchBtn,settingsSelectBtn,unitsBtn" && order.indexOf("backupBtn") === order.indexOf("guideBtn") + 1 && order.indexOf("restoreBtn") === order.indexOf("backupBtn") + 1, order.join());
+ok("Display options and search shortcuts in Settings, BACKUP/RESTORE after USER'S GUIDE", order.slice(0, 4).join() === "displayOptionsBtn,settingsSearchBtn,settingsSelectBtn,unitsBtn" && order.indexOf("backupRestoreBtn") === order.indexOf("guideBtn") + 1, order.join());
 await p.click("#unitsBtn"); await p.waitForTimeout(300);
 ok("UNIT NAMES: listed", /Engine 7/.test(await p.textContent("#unitList")) && /1234567/.test(await p.textContent("#unitList")) && /Warble/.test(await p.textContent("#unitList")));
 await p.selectOption("#unitAddSys", "county"); await p.fill("#unitAddId", "4242"); await p.click("#unitAddBtn"); await p.waitForTimeout(300);
@@ -171,7 +171,9 @@ ok("back from UNIT NAMES: Settings", !(await p.evaluate(() => document.getElemen
 
 // ---- backup and restore ----
 await p.evaluate(() => { localStorage.setItem("ts.blotterUrl", JSON.stringify("https://example.test/b")); localStorage.setItem("ts.vol", "9"); localStorage.setItem("ts.stats", '{"x":1}'); });
+await p.click("#backupRestoreBtn");
 const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
+await p.click("#sheet [data-cancel]");
 const name = dl.suggestedFilename();
 ok("backup: file name", /^ScannerPro-backup-\d{4}-\d{2}-\d{2}_\d{4}\.json$/.test(name), name);
 const file = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));

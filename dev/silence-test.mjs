@@ -108,7 +108,9 @@ try {
   assert.equal((await paths()).filter(path=>path.includes("quiet")).length,3);
   await p.tap('[data-close="searchPanel"]');
   await p.tap("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [download] = await Promise.all([p.waitForEvent("download"),p.tap("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const file=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
   assert.equal(file.settings.skipSilent,false);
   assert.ok(!("silentCalls" in file.settings));

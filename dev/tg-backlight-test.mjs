@@ -122,7 +122,9 @@ try {
   assert.equal(await bg(), night);
   await p.evaluate(() => window.call("metro", 1001));
   await p.tap("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [download] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const file = await download.path();
   assert.equal(JSON.parse(fs.readFileSync(file)).settings.tgBacklights["metro:1001"], "purple");
   await p.click('[data-close="menuPanel"]');

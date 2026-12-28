@@ -57,7 +57,11 @@ try {
     app.scanner.avoided.add("county:501");
     details.openDetails(app.scanner.display);
   });
-  assert.equal(await p.innerText("#dtAvoid"),"AVOIDED");
+  assert.equal(await p.innerText("#dtAvoid"),"AVOIDED Until closed");
+  await p.evaluate(()=>app.scanner.setAvoid("metro:1001",5));
+  await p.waitForFunction(()=>/^AVOIDED 0[45]:/.test(document.querySelector("#dtAvoid").textContent));
+  const before = await p.textContent("#dtAvoid");
+  await p.waitForFunction(old=>document.querySelector("#dtAvoid").textContent !== old,before);
   await p.tap(clear);
   await p.waitForSelector(clear,{state:"hidden"});
   assert.equal(await p.textContent("#dtAvoid"),"");
@@ -69,12 +73,16 @@ try {
   await key("avoid");
   await key("select");
   const tg='.tg-btn[data-tg="metro:1001"]';
+  assert.equal(await p.locator(tg).count(),2);
+  assert.equal(await p.locator(".avoided-grid "+tg).count(),1);
   assert(await struck(tg+" b"));
+  assert.equal(await p.locator(tg+" .avoid-time").count(),1);
+  assert.equal(await p.innerText(tg+" .avoid-time"),"Until closed");
   const cdp = await p.context().newCDPSession(p);
   const edit = async () => {
-    await p.locator(tg).scrollIntoViewIfNeeded();
+    await p.locator(tg).first().scrollIntoViewIfNeeded();
     await p.waitForTimeout(300);
-    const b = await p.locator(tg).boundingBox();
+    const b = await p.locator(tg).first().boundingBox();
     await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
     await p.waitForSelector("#tgNameBox");
     await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});

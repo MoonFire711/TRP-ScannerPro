@@ -53,6 +53,7 @@ is("app: resume keeps manual rotation", (await st(p)).locks, "landscape");
 await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 is("app: no AUTO, ROTATE goes back to portrait", (await st(p)).locks.split(",").pop() + " " + (await p.textContent("#orientLabel")), "portrait PORTRAIT");
 await p.tap("#menuBtn"); await p.waitForTimeout(300);
+await p.tap("#displayOptionsBtn");
 is("app: note under Fullscreen shown", await p.isVisible("#fullscreenNote"), true);
 await p.tap("#fullscreenOptRow"); await p.waitForTimeout(300); // off
 await p.tap("#fullscreenOptRow"); await p.waitForTimeout(400); // on again
@@ -71,6 +72,7 @@ await p.evaluate(() => {
   window.scannerObserver = new ResizeObserver(([entry]) => heights.push(entry.target.offsetHeight));
   scannerObserver.observe(document.querySelector("#app"));
 });
+await p.tap('[data-close="displayPanel"]'); await p.waitForSelector("#menuPanel");
 await p.goBack();
 await p.waitForSelector("#menuPanel", {state:"hidden"});
 await p.tap('[data-act="search"]');
@@ -132,6 +134,7 @@ await p.tap('[data-act="live"]'); await p.waitForTimeout(400);
 s = await st(p);
 is("tab: first tap goes fullscreen", s.fs === 1 && s.full, true);
 await p.tap("#menuBtn"); await p.waitForTimeout(300);
+await p.tap("#displayOptionsBtn");
 is("tab: no note under Fullscreen", await p.isVisible("#fullscreenNote"), false);
 is("tab: no page errors", p.errs.join("; "), "");
 await p.context().close();
@@ -149,13 +152,17 @@ await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 is("tab, Fullscreen on: LANDSCAPE then PORTRAIT, no AUTO", await p.textContent("#orientLabel"), "PORTRAIT");
 await p.tap("#menuBtn"); await p.waitForTimeout(300);
+await p.tap("#displayOptionsBtn");
 await p.tap("#fullscreenOptRow"); await p.waitForTimeout(400); // off
+await p.tap('[data-close="displayPanel"]'); await p.waitForSelector("#menuPanel");
 await p.tap('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 await p.tap('[data-act="orient"]'); await p.waitForTimeout(400);
 is("tab, Fullscreen off: AUTO is back", await p.textContent("#orientLabel"), "AUTO");
 await p.tap("#menuBtn"); await p.waitForTimeout(300);
+await p.tap("#displayOptionsBtn");
 await p.tap("#fullscreenOptRow"); await p.waitForTimeout(400); // on again
+await p.tap('[data-close="displayPanel"]'); await p.waitForSelector("#menuPanel");
 await p.tap('[data-close="menuPanel"]'); await p.waitForTimeout(300);
 is("tab, Fullscreen turned on with AUTO: back to PORTRAIT", await p.textContent("#orientLabel"), "PORTRAIT");
 is("tab 2: no page errors", p.errs.join("; "), "");

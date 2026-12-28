@@ -115,12 +115,13 @@ test("Search excludes its results and returns interrupted live playback without 
   assert.equal(s.waitingCount,0);
 });
 
-test("a pause-only backlog beyond 100 resumes in order and keeps accepting calls", async () => {
+test("a paused Live Feed backlog beyond 100 resumes in order and keeps accepting calls", async () => {
   const s = make(async batch => batch);
   s.stopListening();
+  s.toggleLiveFeed();
   s.togglePause();
   for (let i = 1; i <= 132; i++) s.offer(call(i));
-  assert.equal(s.liveFeed, false);
+  assert.equal(s.liveFeed, true);
   assert.equal(s.waitingCount, 132);
   s.togglePause();
   assert.equal(s.liveFeed, true);

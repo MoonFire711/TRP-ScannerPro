@@ -34,7 +34,6 @@ button { font: inherit; color: inherit; }
 
 /* ---- top strip ---- */
 .brand { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
-.brand-name .ver { font-size: 10px; font-weight: 600; letter-spacing: .05em; color: #7d838c; margin-left: 4px; }
 .brand-icon { width: 26px; height: 26px; border-radius: 6px; }
 .brand-name { flex: 1; font-weight: 800; letter-spacing: .06em; font-size: 15px; color: #c9ccd2; text-shadow: 0 1px 0 #000; }
 .link-led { width: 10px; height: 10px; border-radius: 50%; background: #5a1010; box-shadow: inset 0 1px 2px #000; }
@@ -835,6 +834,11 @@ body:not(.desktop) .sheet:has(.sheet-tg) { max-height: 100%; }
 }
 .sheet h3 { margin: 0 0 4px; font-size: 15px; letter-spacing: .06em; color: #e3e8ee; }
 .sheet .sub { color: #8b9099; font-size: 12px; margin: 0 0 10px; }
+.backup-actions { display: grid; gap: 10px; margin: 14px 0; }
+.backup-actions .small-key { min-height: 42px; }
+.backup-steps { padding-left: 20px; margin: 12px 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.backup-steps li + li { margin-top: 10px; }
+.backup-steps p { margin: 6px 0 0; }
 .sheet .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
 .sheet .choice { padding: 10px; border-radius: 10px; border: 1px solid #343840; background: #23272d; text-align: left; cursor: pointer; }
 .sheet .choice.on, .sheet .choice[aria-pressed="true"] { border-color: #ffd21f; box-shadow: inset 0 0 0 1px #ffd21f; }
@@ -1291,3 +1295,15 @@ html.system-bars-overlay body.landscape #app .keys {
   min-height: 0; grid-auto-rows: minmax(0, 1fr); align-items: center;
 }
 html.system-bars-overlay body.landscape #app .keys .key { max-height: 100%; }
+
+#queue.live-off { font-weight: 900; }
+#qualityBtn { grid-column: 2; }
+#talk { margin-left: auto; }
+.display-fields { margin: 16px 0; border: 1px solid #454950; border-radius: 8px; }
+#avoidTime:not(:empty), .tg-btn .avoid-time {
+  display: block; color: var(--led-amber); font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums; margin: 3px 0;
+}
+#avoidTime:not(:empty) { margin-bottom: 12px; }
+#dtAvoid { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.avoided-grid { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dotted #626770; }

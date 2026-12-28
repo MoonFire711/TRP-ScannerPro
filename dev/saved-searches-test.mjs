@@ -172,7 +172,9 @@ try {
   await p.click('[data-close="searchPanel"]');
   await p.waitForTimeout(300);
   await p.tap("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
+  await p.click("#sheet [data-cancel]");
   const backup = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
   assert.equal(backup.settings.savedSearches[0].name, "New & renamed");
   await p.click('[data-close="menuPanel"]');

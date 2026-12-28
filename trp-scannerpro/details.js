@@ -2,19 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.0-40";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.0-40";
+import { radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.1-20";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.1-20";
 import { escapeHtml as esc } from "/api/client.js";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.1-20";
+import { avoidStatus, lookupTranscript } from "./app.js?v=1.6.1-20";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.6.0-40";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.0-40";
-import { signalDetails } from "./signals.js?v=1.6.0-40";
-import { tgKey } from "./engine.js?v=1.6.0-40";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.0-40";
-import { searchFor } from "./search.js?v=1.6.0-40";
+} from "./app.js?v=1.6.1-20";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.1-20";
+import { signalDetails } from "./signals.js?v=1.6.1-20";
+import { tgKey } from "./engine.js?v=1.6.1-20";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.1-20";
+import { searchFor } from "./search.js?v=1.6.1-20";
 
 let heldEntry = null; // the history line pressed, kept as the press starts (the list may redraw)
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
@@ -182,7 +184,7 @@ function detailsHtml(e) {
   }).join("");
   const site = r.site || "";
   const type = r.system_type ? SYSTYPE[r.system_type] ?? String(r.system_type).toUpperCase() : "";
-  return `<p class="dt-talkgroup">${esc(tgName(r))}<span id="dtAvoid">${scanner.avoided.has(key) ? "AVOIDED" : ""}</span></p>
+  return `<p class="dt-talkgroup">${esc(tgName(r))}<span id="dtAvoid">${avoidStatus(key)}</span></p>
     <p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
     ${clearAvoidButton(key)}
     <h4 class="dt-head">CALL</h4>
@@ -199,6 +201,7 @@ function detailsHtml(e) {
     ${(scanner.silentCalls.has(e.path) || scanner.lastSilentScan?.has(e.path)) ? row("Audio", "Digital Silence") : ""}
     ${row("Audio file", '<span id="callFilename">…</span>')}
     ${row("File size", '<span id="callFilesize">…</span>')}
+    <section id="callTranscript" hidden></section>
     <h4 class="dt-head">TALKGROUP</h4>
     ${row("Number", `${esc(String(r.talkgroup))} <span class="dt-dim">(hex ${Number(r.talkgroup).toString(16).toUpperCase()})</span>`)}
     ${row("Alpha tag", esc(r.talkgroup_tag || tgInfo(sys, r.talkgroup)?.alphaTag || ""))}
@@ -242,6 +245,24 @@ function thenSearch(what) {
   setTimeout(wait, 0);
 }
 
+export function refreshTranscript(matches) {
+  const section = $("callTranscript");
+  if (!section?.entry || !matches(section.entry)) return;
+  const text = transcript(section.entry);
+  section.hidden = !text && !expectsTranscript(section.entry);
+  if (section.hidden) return;
+  if (!section.firstChild) section.innerHTML = '<h4 class="dt-head">TRANSCRIPT</h4><div style="overflow-wrap:anywhere"></div><button class="small-key" data-refresh-transcript>REFRESH</button>';
+  const timedOut = Date.now() >= section.retryUntil;
+  section.querySelector("div").textContent = text || (timedOut ? "No transcript available yet." : "Waiting for transcription…");
+  section.querySelector("button").hidden = !!text;
+  clearTimeout(section.timer);
+  if (!text && !timedOut) section.timer = setTimeout(() => {
+    if (!section.isConnected) return;
+    lookupTranscript(section.entry);
+    refreshTranscript(e => e === section.entry);
+  }, 5000);
+}
+
 function openDetails(e) {
   if (!e?.record) return;
   let audio;
@@ -249,7 +270,14 @@ function openDetails(e) {
     const b = ev.target.closest("button");
     if (!b) return;
     const r = e.record;
-    if (b.matches("[data-copy-diag]")) {
+    if (b.matches("[data-refresh-transcript]")) {
+      const section = $("callTranscript");
+      section.retryUntil = Date.now() + 60000;
+      refreshTranscript(entry => entry === e);
+      b.disabled = true;
+      try { await lookupTranscript(e, true); }
+      finally { b.disabled = false; }
+    } else if (b.matches("[data-copy-diag]")) {
       const context = [systemLabel(r.short_name), tgName(r), "TGID " + r.talkgroup,
         ymd(startOf(r)), hms(startOf(r))].join(" · ");
       const copied = await copyDiagnostics(b, context);
@@ -285,6 +313,10 @@ function openDetails(e) {
   });
   $("sheetBody").closest(".sheet").scrollTop = 0;
   const filename = $("callFilename"), filesize = $("callFilesize");
+  $("callTranscript").entry = e;
+  $("callTranscript").retryUntil = Date.now() + 60000;
+  refreshTranscript(() => true);
+  lookupTranscript(e);
   const base = e.path?.split("/").pop();
   filename.textContent = base || "—";
   if (!base) {
@@ -303,7 +335,7 @@ function initDetails() {
   const box = $("history");
   const keep = (ev) => {
     const tr = ev.target.closest?.("tr[data-i]");
-    heldEntry = tr ? scanner.played[Number(tr.dataset.i)] ?? null : null;
+    heldEntry = tr ? scanner.historyRows[Number(tr.dataset.i)] ?? null : null;
   };
   box.addEventListener("touchstart", keep, { capture: true, passive: true });
   box.addEventListener("pointerdown", keep, { capture: true, passive: true });

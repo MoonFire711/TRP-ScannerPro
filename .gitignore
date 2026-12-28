@@ -11,3 +11,8 @@ dev/*.png
 dist/
 # An owner's own codes file, kept on their recorder only
 radio-codes.txt
+# Optional full backup hosted by the recorder owner
+/trp-scannerpro/settings.json
+/trp-scannerpro/settings.txt
+/trp-scannerpro/scannerpro-backup.json
+/trp-scannerpro/scannerpro-backup.txt

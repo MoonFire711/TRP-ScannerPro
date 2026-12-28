@@ -18,7 +18,7 @@ await openCols();
 ok("COLUMNS opens over Search", !(await p.$eval("#columnsPanel", x => x.hidden)) && await p.$eval("#searchPanel", x => x.hidden));
 for (const list of ["still","strip"]) {
   const ids = await p.$$eval("#"+list+"Cols .col-row", rows => rows.map(r=>r.dataset.id).join());
-  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,voice,tg,desc,tag,group,signal,freq,emergency,quality,badFrames,size,bookmark,timeSec", ids);
+  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,voice,tg,desc,transcript,tag,group,signal,freq,emergency,quality,badFrames,size,bookmark,timeSec", ids);
 }
 ok("still defaults", (await ticked("still")).join() === "date,time,name,unitNames,len");
 ok("strip defaults", (await ticked("strip")).join() === "date,time,name,system,len,unitNames");

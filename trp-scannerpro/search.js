@@ -1,21 +1,22 @@
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.0-40";
-import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.0-40";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.0-40";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.0-40";
-import { tgKey } from "./engine.js?v=1.6.0-40";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.0-40";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.0-40";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.0-40";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.1-20";
+import { recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.1-20";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.1-20";
+import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.1-20";
+import { tgKey } from "./engine.js?v=1.6.1-20";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.1-20";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.1-20";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.1-20";
 import { escapeHtml as esc } from "/api/client.js";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.1-20";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.0-40";
+} from "./app.js?v=1.6.1-20";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -76,7 +77,7 @@ function searchSites() {
     if (sys && site) out.set(JSON.stringify([sys, site]), { sys, site });
   };
   for (const s of rec.config?.systems ?? []) for (const x of s.sites ?? []) add(s.shortName, x.name || s.shortName);
-  for (const e of [...rec.history, ...scanner.played, ...(search?.rows ?? [])]) add(e.record.short_name, e.record.site);
+  for (const e of [...rec.history, ...scanner.historyRows, ...(search?.rows ?? [])]) add(e.record.short_name, e.record.site);
   const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
   return [...out.values()].sort((a, b) => byName(a.sys, b.sys) || byName(a.site, b.site));
 }
@@ -451,7 +452,7 @@ function knownUnits() {
   }
   for (const [sys, rows] of Object.entries(rec.unitNameRows ?? {})) for (const r of rows ?? []) if (/^\d+$/.test(String(r.unit))) add(sys, Number(r.unit), r.name);
   for (const [sys, list] of Object.entries(rec.aliases ?? {})) for (const [uid, alias] of Object.entries(list ?? {})) if (/^\d+$/.test(uid)) add(sys, Number(uid), alias);
-  for (const e of [...rec.history, ...scanner.played]) for (const x of e.record.srcList ?? []) add(e.record.short_name, x.src, x.tag);
+  for (const e of [...rec.history, ...scanner.historyRows]) for (const x of e.record.srcList ?? []) add(e.record.short_name, x.src, x.tag);
   for (const u of m.values()) {
     const n = rec.unitName(u.sys, u.uid);
     if (n) u.names.add(n);
@@ -882,6 +883,7 @@ async function runSearch(more = false) {
       got = await fetchMatches(s.f, got.next, 10);
     }
     if (s !== search) return;
+    learnTranscripts(got.rows);
     s.rows.push(...got.rows);
     learnUnits(got.rows);
     learnPatches(got.rows, true);
@@ -972,6 +974,26 @@ function pruneSilentRows() {
   showResultCount(search);
   return true;
 }
+function stripHtml(e, r, d) {
+  return cols.strip.map(id => COL[id])
+    .map(c => c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d, e))
+    .filter(Boolean).join("  ");
+}
+export function refreshSearchTranscript(matches) {
+  const index = cols.still.indexOf("transcript");
+  if (!search || (index < 0 && !cols.strip.includes("transcript"))) return;
+  const rows = $("results").rows;
+  search.rows.forEach((e, i) => {
+    if (!matches(e)) return;
+    const row = rows[i];
+    if (!row || row.dataset.path !== e.path) return;
+    const scrolling = !!row._scrollCells;
+    if (scrolling) stopRowScroll(row);
+    if (index >= 0 && row.cells[index + 1]) row.cells[index + 1].textContent = transcript(e);
+    row.dataset.strip = stripHtml(e, e.record, startOf(e.record));
+    if (scrolling) startRowScroll(row);
+  });
+}
 function drawResults() {
   pruneSilentRows();
   $("silentTools").hidden = !search.f.silent;
@@ -992,11 +1014,7 @@ function drawResults() {
         : `<button class="play-btn" title="Hold to mark or unmark" data-i="${i}" aria-label="Play">▶</button>`;
       // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
       // The strip is HTML since 1.2.2 (its flags); each field escaped.
-      const strip = cols.strip
-        .map((id) => COL[id])
-        .map((c) => (c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d, e)))
-        .filter((v) => v !== "")
-        .join("  "); // two spaces between fields; the wider gap before it repeats is the strip's own padding
+      const strip = stripHtml(e, r, d);
       const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d, e)}</td>`).join("");
       return `<tr class="${bookmarks.has(e.path) ? "marked" : ""}" data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
     })
@@ -1288,6 +1306,7 @@ const COLUMNS = [
   { id: "voice", label: "Voice mode", head: "Voice", get: r => recordedVoice(r)?.label ?? r.voice_mode ?? "" },
   { id: "tg", label: "TGID", head: "TGID", get: (r) => String(r.talkgroup) },
   { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
+  { id: "transcript", label: "Transcript", head: "Transcript", get: (r,d,e) => transcript(e) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
   { id: "group", label: "Group", head: "Group", get: (r) => tgGroup(r) },
   { id: "signal", label: "Signal", head: "Signal", html: signalNamesHtml },
@@ -1360,7 +1379,7 @@ function sizeColumns(list) {
   // Conventional frequency-based TGIDs and some trunked IDs need more digits.
   // Reserve extra space only while longer IDs or system names are present.
   const widths = {...fixedWidths};
-  const entries = history ? scanner.played : search?.rows ?? [];
+  const entries = history ? scanner.historyRows : search?.rows ?? [];
   const hasTg = ids.includes("tg"), hasType = ids.includes("type");
   if (hasTg || hasType) for (const {record} of entries) {
     if (hasTg) widths.tg = Math.max(widths.tg, Math.min(10, String(record.talkgroup).length) * 7.3 + 13);

@@ -26,6 +26,7 @@ try {
   const paths = () => p.evaluate(() => [...app.bookmarks.keys()]);
   const save = async () => {
     const [download] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
+    assert.match(download.suggestedFilename(), /\.json$/);
     return JSON.parse(fs.readFileSync(await download.path(), "utf8"));
   };
   const restore = async file => {
@@ -40,7 +41,103 @@ try {
     localStorage.setItem("ts.vol","8");
   });
   await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
+  assert.deepEqual(await p.locator(".backup-actions button").allTextContents(),
+    ["BACKUP SETTINGS","SHARE SETTINGS","RESTORE SETTINGS","LOAD FROM SERVER"]);
+  await p.goBack();
+  await p.waitForSelector("#sheet",{state:"hidden"});
+  await p.click("#backupRestoreBtn");
+  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.click("#restoreBtn")]);
+  await chooser.setFiles([]);
   const file = await save();
+  await p.evaluate(() => {
+    window.probes = [];
+    navigator.canShare = ({files}) => {
+      window.probes.push(files.map(f => [f.name, f.type]));
+      return true;
+    };
+    navigator.share = async ({files:[f]}) => {
+      window.shared = {name:f.name, mimeType:f.type, text:await f.text()};
+    };
+  });
+  await p.click("#shareSettingsBtn");
+  await p.waitForFunction(() => window.shared);
+  const shared = await p.evaluate(() => window.shared);
+  assert.match(shared.name, /ScannerPro-backup-[^.]+\.txt$/);
+  assert.equal(shared.mimeType, "text/plain");
+  assert.deepEqual(JSON.parse(shared.text).settings, file.settings);
+  assert.deepEqual(await p.evaluate(() => window.probes), [[[shared.name, "text/plain"]]]);
+  await p.evaluate(() => { navigator.canShare = () => false; });
+  const [manual] = await Promise.all([p.waitForEvent("download"), p.click("#shareSettingsBtn")]);
+  assert.match(manual.suggestedFilename(), /\.txt$/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(await manual.path(), "utf8")).settings, file.settings);
+  await p.evaluate(() => localStorage.setItem("ts.vol", "4"));
+  let reply = {status:404}, loads = 0;
+  await p.route("**/scannerpro-backup.json", route => {
+    loads++;
+    return route.fulfill(reply);
+  });
+  let textLoads = 0;
+  await p.route("**/scannerpro-backup.txt", route => {
+    textLoads++;
+    return route.fulfill(textLoads === 1 ? {status:404} : {status:200, contentType:"text/plain", body:shared.text});
+  });
+  const loadServer = async () => {
+    await p.click("#loadServerBtn");
+    await p.waitForFunction(() => !document.querySelector("#loadServerBtn")?.disabled);
+  };
+  await loadServer();
+  assert.equal(await p.innerText("#sheetTitle"), "No server backup found");
+  const setup = await p.innerText("#sheetBody");
+  for (const step of ["BACKUP SETTINGS", "SHARE SETTINGS", "scannerpro-backup.json",
+    "scannerpro-backup.txt", "index.html", "LOAD FROM SERVER"]) assert.ok(setup.includes(step));
+  await p.waitForTimeout(3500);
+  assert.ok(await p.isVisible("#sheet"));
+  await p.click("#sheet [data-ok]");
+  await p.waitForSelector("#loadServerBtn");
+  await p.click("#sheet [data-cancel]");
+  await p.waitForSelector("#sheet",{state:"hidden"});
+  await p.click("#backupRestoreBtn");
+  await Promise.all([p.waitForEvent("load"), p.click("#loadServerBtn")]);
+  await ready();
+  assert.match(message, /Server scannerpro-backup\.txt/);
+  assert.equal(await p.evaluate(() => localStorage.getItem("ts.vol")), "8");
+  await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
+  await p.evaluate(() => localStorage.setItem("ts.vol", "4"));
+  reply = {status:403};
+  await loadServer();
+  assert.match(await p.innerText("#toast"), /Cannot load scannerpro-backup\.json/);
+  reply = {status:200, body:"<html>missing</html>"};
+  await loadServer();
+  assert.match(await p.innerText("#toast"), /isn't a TRP/);
+  reply = {status:200, body:" ".repeat(20_000_001)};
+  await loadServer();
+  assert.match(await p.innerText("#toast"), /20 MB/);
+  reply = {status:200, json:file};
+  cancel = true;
+  await loadServer();
+  assert.match(message, /Server scannerpro-backup\.json/);
+  assert.match(message, /4 bookmarks/);
+  assert.equal(await p.evaluate(() => localStorage.getItem("ts.vol")), "4");
+  cancel = false;
+  reply = {status:200, json:{...file, settings:{...file.settings, vol:6}}};
+  await Promise.all([p.waitForEvent("load"), p.click("#loadServerBtn")]);
+  await ready();
+  assert.equal(loads, 7);
+  assert.equal(textLoads, 2);
+  assert.equal(await p.evaluate(() => localStorage.getItem("ts.vol")), "6");
+  await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
+  console.log("PASS server JSON priority, TXT fallback, missing, invalid, oversized, canceled, refreshed and restored");
+  await Promise.all([p.waitForEvent("load"), p.setInputFiles("#restoreFile", {
+    name:shared.name, mimeType:shared.mimeType, buffer:Buffer.from(shared.text)
+  })]);
+  await ready();
+  assert.equal(await p.evaluate(() => localStorage.getItem("ts.vol")), "8");
+  await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
+  console.log("PASS Chrome shares TXT, restores settings and downloads JSON");
   assert.equal(file.settings.bookmarks.length,4);
   assert.deepEqual(Object.keys(file.settings.bookmarks[0]).sort(),["path","record"]);
   assert(!("bookmarksChecked" in file.settings));
@@ -75,6 +172,7 @@ try {
     app.toggleBookmark({path:"metro/large",record});
   });
   await p.click("#menuBtn");
+  await p.click("#backupRestoreBtn");
   const large = await save();
   assert(JSON.stringify(large).length > 2000000);
   await p.evaluate(() => app.clearBookmarks());
