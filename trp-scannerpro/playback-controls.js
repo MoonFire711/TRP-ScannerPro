@@ -1,9 +1,9 @@
 // Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.6.3-14";
-import { entryKey } from "./engine.js?v=1.6.3-14";
-import { $, catchUpFaster, playbackSpeed, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.3-14";
-import { openSheet, closeSheet } from "./lists.js?v=1.6.3-14";
+import { returnToSearch } from "./search.js?v=1.6.4-9";
+import { entryKey } from "./engine.js?v=1.6.4-9";
+import { $, catchUpFaster, playbackSpeed, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.4-9";
+import { openSheet, closeSheet } from "./lists.js?v=1.6.4-9";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -224,6 +224,21 @@ export function initPlaybackControls(expire) {
     scanner.maxAge = value;
     pref.set("maxAge", value);
     scanner.pruneQueue();
+  };
+
+  const size = $("maxQueueSize");
+  const savedSize = pref.get("maxQueueSize", 0);
+  scanner.setQueueLimit([...size.options].some(o => Number(o.value) === savedSize) ? savedSize : 0);
+  size.value = String(scanner.maxQueueSize);
+  size.onchange = () => {
+    const value = Number(size.value);
+    const excess = scanner.waitingCount - value;
+    if (value && excess > 0 && !confirm("Skip the oldest " + excess + " waiting call" + (excess === 1 ? "" : "s") + " now?")) {
+      size.value = String(scanner.maxQueueSize);
+      return;
+    }
+    scanner.setQueueLimit(value);
+    pref.set("maxQueueSize", value);
   };
 
   // Wall time includes time spent suspended by a mobile browser.

@@ -5,30 +5,31 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.3-14";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.3-14";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.3-14";
-import { StreamPlayer } from "./player.js?v=1.6.3-14";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.4-9";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.4-9";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.4-9";
+import { StreamPlayer } from "./player.js?v=1.6.4-9";
 import {
-  queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, startMs
-} from "./search.js?v=1.6.3-14";
+  queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
+} from "./search.js?v=1.6.4-9";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.3-14";
+} from "./layout.js?v=1.6.4-9";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.3-14";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.3-14";
-import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.3-14";
-import { refreshSearchTranscript } from "./search.js?v=1.6.3-14";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.3-14";
-import { initCodes, openCodes } from "./codes.js?v=1.6.3-14";
+} from "./lists.js?v=1.6.4-9";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.4-9";
+import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.4-9";
+import { initPerformance, beginRequest } from "./performance.js?v=1.6.4-9";
+import { refreshSearchTranscript, search } from "./search.js?v=1.6.4-9";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.4-9";
+import { initCodes, openCodes } from "./codes.js?v=1.6.4-9";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.3-14";
+} from "./settings.js?v=1.6.4-9";
 
-const VERSION = "1.6.3";
+const VERSION = "1.6.4";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -376,6 +377,7 @@ const scanner = new Scanner({
   player,
   urlFor: recordingUrl,
   onChange: () => {
+    releaseFinishedSearch();
     if (scanner.liveFeed) startLivePending = false; // A manual choice before the first connection wins.
     if (catchingUp && (!scanner.liveFeed || (scanner.current ? scanner.current.from !== "live" : !scanner.waitingCount))) {
       catchingUp = false;
@@ -1210,6 +1212,30 @@ const stats = Object.assign({ since: Date.now(), calls: 0, secs: 0, emerg: 0, lo
 // press follows a rolling day; Today's Stats starts at local midnight.
 const DAY = 86400000;
 let listening = pref.get("listening", []);
+// Older versions started a new row on every talkgroup change, even in one minute.
+function compactListening() {
+  const before = listening.length;
+  trimListening(Date.now());
+  const minute = new Map();
+  let at;
+  listening = listening.filter(row => {
+    if (row.at !== at) {
+      minute.clear();
+      at = row.at;
+    }
+    const prior = minute.get(row.key);
+    if (!prior) {
+      minute.set(row.key, row);
+      return true;
+    }
+    for (const field of ["calls", "secs", "emerg", "skipped"]) {
+      prior[field] = (prior[field] ?? 0) + (row[field] ?? 0);
+    }
+    prior.longest = Math.max(prior.longest, row.longest);
+    return false;
+  });
+  return listening.length !== before;
+}
 function trimListening(now) {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const cutoff = Math.min(midnight, now - DAY);
@@ -1218,8 +1244,9 @@ function trimListening(now) {
 function listeningMinute(r) {
   const at = Math.floor(Date.now() / 60000) * 60000;
   const key = tgKey(r.short_name, r.talkgroup);
-  const last = listening.at(-1);
-  if (last?.at === at && last.key === key) return last;
+  for (let i = listening.length - 1; i >= 0 && listening[i].at === at; i--) {
+    if (listening[i].key === key) return listening[i];
+  }
   const item = { at, key, sys: r.short_name, name: tgName(r), calls: 0, secs: 0, emerg: 0, longest: 0 };
   listening.push(item);
   return item;
@@ -1300,7 +1327,7 @@ async function recordedStats(box, r, from, to) {
   }
 }
 let statsCounted = null;
-let statsDirty = false;
+let statsDirty = compactListening();
 function countStats() {
   const c = scanner.current;
   if (!c || c.pending || c.entry.path === statsCounted) return;
@@ -2589,6 +2616,7 @@ rec.on("callDropped", m => {
 });
 
 async function recorderWarnings(target) {
+  const finishRequest = beginRequest();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
@@ -2613,6 +2641,7 @@ async function recorderWarnings(target) {
   } catch {
     target.textContent = "Warnings unavailable";
   } finally {
+    finishRequest();
     clearTimeout(timer);
   }
 }
@@ -2861,6 +2890,7 @@ function expireAvoids() {
 setInterval(expireAvoids, 1000);
 document.addEventListener("visibilitychange", expireAvoids);
 function drawTalkgroups() {
+  if ($("selectPanel").hidden) return;
   const filtering = !!$("tgFilter").value.trim();
   const full = allTalkgroups(true);
   const systems = savedOrder("tgSystemOrder", full.keys());
@@ -3107,6 +3137,30 @@ $("signalList").addEventListener("change", () => {
   if (cols.history.includes("signal")) historyRevision++;
 });
 initMenu();
+
+// These screens rebuild from saved state on open. Keep the wrappers and
+// delegated handlers, and leave temporarily covered panels intact.
+for (const [id, containers] of Object.entries({
+  selectPanel: ["tgCategories", "tgSystems"],
+  unitsPanel: ["unitList", "unitAddSys"],
+  signalsPanel: ["signalList"],
+  columnsPanel: ["stillCols", "stripCols"],
+  historyColsPanel: ["historyCols"]
+})) {
+  const panel = $(id);
+  new MutationObserver(() => {
+    if (!panel.hidden || history.state?.lcdOnly) return;
+    if (id === "selectPanel") $("systemOrder").onclick = null;
+    for (const name of containers) $(name).replaceChildren();
+  }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+}
+const stopDiagnostics = initPerformance({
+  version: VERSION, openSheet, closeSheet, player, current: () => scanner.current,
+  counts: () => ({
+    history: scanner.historyRows.length, queue: scanner.waitingCount,
+    results: search?.rows.length ?? 0, bookmarks: bookmarks.size
+  })
+});
 $("startLive").addEventListener("change", () => { if (!$("startLive").checked) startLivePending = false; });
 rec.on("connection", up => {
   if (!up || !startLivePending) return;
@@ -3370,7 +3424,7 @@ function checkLink(wait = LINK_WAIT_MS) {
   const open = ws.readyState === WebSocket.OPEN;
   const canAsk = open && rec.connected && rec.capabilities.includes("calls");
   let answered = false;
-  if (canAsk) rec.queryCalls({ limit: 1 }).then(() => (answered = true));
+  if (canAsk) queryCalls({ limit: 1 }).then(() => (answered = true), () => {});
   linkTimer = setTimeout(() => {
     if (link._ws !== ws) return link._ws || checkLink(wait);
     // Messages in the first second may be old ones, delivered late.
@@ -3511,6 +3565,7 @@ function setAlertsOn(v) {
 
 // For the files split out of app.js, which can't assign to its variables.
 function discardPendingSaves() {
+  stopDiagnostics();
   scanner.silenceDirty = unitDirDirty = statsDirty = false;
 }
 function setBeeps(v) {

@@ -153,7 +153,7 @@ ok("recorder out of reach: says so, with the help", s.help && /Couldn.t reach th
 await close(); await p.unroute("**/radio-codes.txt");
 
 // 6. Read with no-store, and never kept by the service worker.
-ok("read with no-store", /fetch\(FILE, \{ cache: "no-store" \}\)/.test(fs.readFileSync(APP + "codes.js", "utf8")) && /const FILE = "radio-codes\.txt"/.test(fs.readFileSync(APP + "codes.js", "utf8")));
+ok("read with no-store", /fetch\(FILE, \{ cache: "no-store"(?:, signal: controller.signal)? \}\)/.test(fs.readFileSync(APP + "codes.js", "utf8")) && /const FILE = "radio-codes\.txt"/.test(fs.readFileSync(APP + "codes.js", "utf8")));
 ok("service worker passes radio-codes.txt straight to the server", /pathname\.endsWith\("\/radio-codes\.txt"\)\) return;/.test(fs.readFileSync(APP + "sw.js", "utf8")));
 ok("no page errors", errs.length === 0, errs.join(" | "));
 await b.close();

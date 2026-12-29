@@ -217,6 +217,14 @@ if (process.env.DOC_SHOTS) {
   await p.selectOption("#transcriptMin","0.5");
   await p.screenshot({path:process.env.DOC_SHOTS+"/display-options.png"});
   await p.tap('[data-close="displayPanel"]');
+  await p.tap("#performanceBtn");
+  await p.waitForSelector("#perfView");
+  await p.selectOption("#perfMetric","elements");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/performance.png"});
+  await p.tap("#perfView [data-cancel]");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  await p.locator("#maxQueueSize").evaluate(el => el.scrollIntoView({block:"center"}));
+  await p.screenshot({path:process.env.DOC_SHOTS+"/queue-limits.png"});
   await p.tap("#backupRestoreBtn");
   await p.screenshot({path:process.env.DOC_SHOTS+"/backup-restore.png"});
   await p.tap("#sheet [data-cancel]");

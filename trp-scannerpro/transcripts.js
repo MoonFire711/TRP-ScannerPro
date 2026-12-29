@@ -1,5 +1,6 @@
+import { beginRequest } from "./performance.js?v=1.6.4-9";
 // TRP sends transcripts separately after a call concludes. Keep text in memory only.
-import { tgKey } from "./engine.js?v=1.6.3-14";
+import { tgKey } from "./engine.js?v=1.6.4-9";
 
 const recent = new Map();
 const pending = new Set();
@@ -92,8 +93,11 @@ export function connectTranscripts(rec, query, changed, pref) {
         const page = await query({ path: e.path, limit: 1 }, controller.signal);
         data = page.entries?.find(row => row.path === e.path);
       } else {
-        const response = await fetch(rec.callUrl(e, "json"), { cache: "no-store", signal: controller.signal });
-        if (response.ok) data = await response.json();
+        const finishRequest = beginRequest();
+        try {
+          const response = await fetch(rec.callUrl(e, "json"), { cache: "no-store", signal: controller.signal });
+          if (response.ok) data = await response.json();
+        } finally { finishRequest(); }
       }
       if (!transcript(e)) remember(e.record.transmission_id, e.path, embedded(data), e.record);
     } catch { /* Older recorders can lack transcript metadata. */ }

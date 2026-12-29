@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.4]
+
+- **Settings → APP PERFORMANCE** graphs the last hour of activity and lets you review up to five previous sessions. Inspect page elements, playback buffers, queue size and browser memory readings where available. **EXPORT DIAGNOSTICS** saves a JSON report without audio or call details.
+- **Maximum queue size** limits waiting Live Feed calls to 250, 500, 1,000, 2,500 or 5,000. The oldest waiting calls drop out first. Unlimited remains the default. Backups include the limit.
+- ScannerPro frees hidden lists and finished Search results and combines listening statistics by talkgroup and minute. Closing Search preserves active playback. Unanswered recording queries time out after 30 seconds per request.
+- **LAST SCAN** reopens the latest 24-hour silence scan during the same session, even after resetting filters or switching to **RECENT**.
+- **Arrange keys** temporarily shows the Mixed keypad unlit. Choose a color to preview the saved mix. Your keypad colors return when you leave the editor.
+
 ## [1.6.3]
 
 - Tap the light beside Settings to see **Recorder Status**, including the connection, last recording, recent lost calls and warnings where available.

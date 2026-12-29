@@ -1342,3 +1342,32 @@ html.system-bars-overlay body.landscape #app .keys .key { max-height: 100%; }
 #avoidTime:not(:empty) { margin-bottom: 12px; }
 #dtAvoid { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .avoided-grid { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dotted #626770; }
+
+/* App Performance */
+#perfView { font-size: 13px; font-variant-numeric: tabular-nums; }
+#perfView select { width: 100%; padding: 7px; background: #20262c; border: 1px solid #525e69; border-radius: 7px; color: #ecf4fc; }
+#perfView .perf-summary { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 0 6px; color: #adbcca; text-align: center; }
+#perfView strong { display: block; color: #ecf4fc; font-size: clamp(12px, 3.6vw, 15px); }
+#perfSource, #perfRange { color: #80dcca; text-align: center; font-size: 12px; }
+#perfView .perf-readings { margin: 7px 0; display: grid; gap: 3px; border-block: 1px solid #39444e; padding: 10px 0; }
+#perfView .perf-readings b { float: right; color: #ecf4fc; }
+#perfView #perfElements { font-size: inherit; color: inherit; }
+#perfElements summary { padding: 4px 0; }
+#perfElements[open] { background: #12171c; margin-inline: -6px; padding: 3px 6px; border-radius: 6px; }
+#perfParts { display: grid; grid-template-columns: 1fr auto; margin: 5px 0 5px 14px; gap: 5px; }
+#perfPartsNote { color: #b1becb; margin: 6px 0; font-size: 12px; }
+#perfView dd { margin: 0; text-align: right; font-weight: bold; }
+#perfGraph { display: block; width: 100%; margin: 6px 0; background: #12171c; border-radius: 6px; }
+#perfNote { color: #b1becb; font-size: 12px; line-height: 1.4; }
+#perfLaunch, #perfView details { color: #b1becb; font-size: 12px; }
+#perfLaunch { text-align: center; margin-top: 3px; }
+#perfView summary { cursor: pointer; color: #a4d9ff; }
+#perfView .perf-readings > :nth-child(6) { border-top: 1px solid #39444e; padding-top: 6px; }
+.sheet-wrap:has(#perfView) { align-items: center; padding-block: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom)); }
+.sheet:has(#perfView) { max-height: 100%; }
+@media (max-height: 800px) {
+  #perfView .perf-summary { margin: 6px 0 3px; }
+  #perfView .perf-readings { gap: 2px; padding: 5px 0; }
+  #perfNote { margin: 5px 0; }
+  #perfView .row-btns { margin-top: 6px; }
+}

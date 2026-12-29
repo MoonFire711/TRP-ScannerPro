@@ -61,6 +61,11 @@ try {
   assert.equal(await p.evaluate(()=>app.scanner.played.length),0);
   await p.tap("#recentSilent");
   await wait("Last 100");
+  assert.equal(await p.innerText("#recentSilent"),"LAST SCAN");
+  const downloads = gets.length;
+  await p.tap("#recentSilent");
+  await wait("Full scan complete");
+  assert.equal(gets.length, downloads);
   assert.equal(await p.locator("#results tr").count(),2);
   await p.evaluate(()=>{
     const fetchAudio=window.fetch;

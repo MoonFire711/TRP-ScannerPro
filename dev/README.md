@@ -172,6 +172,12 @@ Start the mock with `EVERY=9999999` and use a fresh browser context per test.
 - Run the queue actions, queue cap, speed and Search playback engine tests with Node. With the mock recorder and `EVERY=9999999`, run `guide-test.mjs`, `settings-shortcuts-test.mjs`, `archive-test.mjs`, `display-options-test.mjs`, `listening-controls-test.mjs` and `queue-layout-test.mjs`.
 - With `DOC_SHOTS` set, the screenshot script also captures startup and a guide search for the Transcribe plugin.
 
+### Checks for 1.6.4
+
+- Run the queue cap, queue actions, transcript wait, Search playback and silence engine tests with Node.
+- With the mock recorder and `EVERY=9999999`, run `performance-test.mjs`, `silent-scan-test.mjs`, `mixed-keys-test.mjs` and `guide-test.mjs`. Use `BULK=1` for `search-cleanup-test.mjs`.
+- Set `DOC_SHOTS` to capture App Performance and queue limits. Browser memory readings vary, so compare trends on the same device.
+
 ### Checks for 1.6.3
 
 - Run the recording, signal matches, transcript wait, queue actions, queue cap and Search playback engine tests with Node.

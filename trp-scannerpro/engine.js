@@ -80,6 +80,7 @@ export class Scanner {
     this._generation = 0;
     this._playId = 0;
     this.maxAge = 0;
+    this.maxQueueSize = 0;
     this._fresh = new WeakSet(); // calls that start the moment they arrive (nothing ahead of them)
     this._replayIdx = 0;
     this._replayAt = 0;
@@ -290,10 +291,32 @@ export class Scanner {
     if (kick && !this.waitingForAudio && !this.current && !this.paused && !this.waitingCount && !this.history && !this.search) this._fresh.add(e);
     if (this._overflow.size || this.queue.length >= QUEUE_MAX) {
       this._defer(e);
-      this._refill();
     } else this.queue.push(e);
+    this._trimQueueSize();
+    if (this._overflow.size) this._refill();
     if (kick) {
       this._kick();
+      this.onChange();
+    }
+  }
+
+  // Drop in playback order, including compact entries beyond the playback buffer.
+  _trimQueueSize() {
+    if (!this.maxQueueSize || this.waitingCount <= this.maxQueueSize) return false;
+    const excess = this.waitingCount - this.maxQueueSize;
+    this.queue.splice(0, excess);
+    while (this.waitingCount > this.maxQueueSize) {
+      this._removeDeferred(this._overflow.values().next().value);
+    }
+    if (this.transcriptWait && this.queue[0] !== this.transcriptWait.entry) this._cancelTranscriptWait();
+    return true;
+  }
+
+  setQueueLimit(limit) {
+    this.maxQueueSize = limit;
+    if (this._trimQueueSize()) {
+      this._kick();
+      this._refill();
       this.onChange();
     }
   }
@@ -869,6 +892,7 @@ export class Scanner {
       for (const [path, e] of pending) this._overflow.set(path, e);
       if (pending.size) this._oldestOverflow = oldest === Infinity ? Infinity : Math.min(oldest, this._oldestOverflow);
     }
+    this._trimQueueSize();
   }
 
   _rememberSilence({path, record}) {

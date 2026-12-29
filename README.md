@@ -4,7 +4,7 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.3** — Tap the light beside Settings to check recorder status. Review lost voice frames in Recording Quality, put new History entries at the bottom and skip the transcript wait for short calls.
+**New in v1.6.4** — Open **Settings → APP PERFORMANCE** to review activity and memory readings across sessions. Set **Maximum queue size** to limit waiting calls, or leave it unlimited.
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -21,10 +21,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.3, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.4, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.3 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.4 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -67,6 +67,10 @@ All examples use simulated calls.
 | Recorder status | Recording quality | Key colors |
 |---|---|---|
 | ![Connection, last recording and warnings](docs/recorder-status.png) | ![Lost frames and estimated audio gaps](docs/recording-quality.png) | ![Color choices in Edit Keys](docs/key-colors.png) |
+
+| App performance | Live Feed queue limits |
+|---|---|
+| ![Page element counts and activity graph](docs/performance.png) | ![Maximum queue age and size in Settings](docs/queue-limits.png) |
 
 | Startup display | Find in guide |
 |---|---|

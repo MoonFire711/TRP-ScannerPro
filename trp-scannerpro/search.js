@@ -1,22 +1,23 @@
+import { beginRequest } from "./performance.js?v=1.6.4-9";
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.3-14";
-import { lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.3-14";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.3-14";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.3-14";
-import { tgKey } from "./engine.js?v=1.6.3-14";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.3-14";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.3-14";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.3-14";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.4-9";
+import { lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.4-9";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.4-9";
+import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.4-9";
+import { tgKey } from "./engine.js?v=1.6.4-9";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.4-9";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.4-9";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.4-9";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.3-14";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.4-9";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.3-14";
+} from "./app.js?v=1.6.4-9";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -81,6 +82,31 @@ function searchSites() {
   const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
   return [...out.values()].sort((a, b) => byName(a.sys, b.sys) || byName(a.site, b.site));
 }
+function playingSearch() {
+  return scanner.search || scanner.current?.from === "search";
+}
+// Columns and the expanded LCD temporarily cover Search. Back restores it in place.
+function searchClosed() {
+  return $("searchPanel").hidden && history.state?.panel !== "columnsPanel" && !history.state?.lcdOnly;
+}
+export function releaseFinishedSearch() {
+  if (search && !playingSearch() && searchClosed()) search = null;
+}
+function closeResults() {
+  if (!searchClosed()) return;
+  tgFilter.release();
+  clearTimeout(searchTimer);
+  exitDownloadMode();
+  const body = $("results");
+  watchSizes(body, [], recordingUrl, false);
+  for (const row of body.querySelectorAll("tr.now")) stopRowScroll(row);
+  body.replaceChildren();
+  lastMarked = null;
+  searchStarted = false;
+  lastResultTap = { i: -1, t: 0 };
+  releaseFinishedSearch();
+}
+
 function openSearch() {
   if (form.bookmarks.checked) checkBookmarks();
   showFilters(false); // Search opens with its filters folded away, so more lines fit
@@ -92,7 +118,7 @@ function openSearch() {
   // Except while a run through the results is still playing (1.2.0): the list stays as it was, so
   // it shows what will play; the first opening after the run ends (or ■) loads it afresh.
   lastMarked = null;
-  if ((scanner.search || scanner.current?.from === "search") && search && !fresh) drawResults();
+  if (playingSearch() && search && !fresh) drawResults();
   else runSearch();
   fresh = false;
 }
@@ -478,17 +504,31 @@ const patchScans = new Set();
 // arrive. Release the caller on disconnect and remove the listener after each query.
 export async function queryCalls(q, signal) {
   if (!rec.connected) throw new Error("Recorder disconnected");
-  let off, cancel;
+  if (signal?.aborted) throw new Error("Search cancelled");
+  let off, cancel, timer;
   const disconnected = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Recorder request timed out after 30 seconds")), 30000);
     cancel = () => reject(new Error("Search cancelled"));
     signal?.addEventListener("abort", cancel, { once:true });
     off = rec.on("connection", (up) => {
       if (!up) reject(new Error("Recorder disconnected"));
     });
   });
+  const finishRequest = beginRequest();
+  // TRP 0.9 registers one resolver synchronously and ignores unknown reply IDs.
+  // Only reclaim that exact registration. Other clients still get the local timeout.
+  const pending = rec._asked;
+  const id = rec._nextId;
+  const track = pending instanceof Map && Number.isSafeInteger(id) && !pending.has(id);
+  let resolver;
   try {
-    return await Promise.race([rec.queryCalls(q), disconnected]);
+    const result = rec.queryCalls(q);
+    if (track && rec._asked === pending && rec._nextId === id + 1) resolver = pending.get(id);
+    return await Promise.race([result, disconnected]);
   } finally {
+    clearTimeout(timer);
+    if (typeof resolver === "function" && pending.get(id) === resolver) pending.delete(id);
+    finishRequest();
     off();
     signal?.removeEventListener("abort", cancel);
   }
@@ -607,7 +647,8 @@ async function storePage(q, cursor, asc, owner) {
 
 // Results from the latest explicit scan can exceed the 100-call local cache.
 // Keep them in memory, never in a saved filter or backup.
-let archiveScan = null;
+// A filter reset or RECENT changes the view without discarding the last scan.
+let lastScan = null, archiveScan = null;
 function scanProgress(s) {
   const size = s.bytes < 1e6 ? Math.ceil(s.bytes/1000) + " KB" : (s.bytes/1e6).toFixed(1) + " MB";
   return [s.checked + " decoded", s.found.size + " silent", s.excluded && s.excluded + " omitted by size",
@@ -677,7 +718,7 @@ async function startDayScan(quick) {
   if (status.isConnected) closeSheet();
   if (!$("searchPanel").hidden && form.silent.checked) {
     state.summary = title + " " + outcome + " · " + scanProgress(state);
-    archiveScan = state;
+    lastScan = archiveScan = state;
     scanner.rememberScan(state.found);
     clearTimeout(searchTimer);
     runSearch();
@@ -812,6 +853,7 @@ async function fetchMulti(f, state, want, maxPages) {
 }
 
 async function runSearch(more = false) {
+  if (searchClosed() || (more && !search)) return;
   const status = $("searchStatus");
   let s0 = search;
   try {
@@ -981,7 +1023,7 @@ function stripHtml(e, r, d) {
 }
 export function refreshSearchTranscript(matches) {
   const index = cols.still.indexOf("transcript");
-  if (!search || (index < 0 && !cols.strip.includes("transcript"))) return;
+  if (!search || $("searchPanel").hidden || (index < 0 && !cols.strip.includes("transcript"))) return;
   const rows = $("results").rows;
   search.rows.forEach((e, i) => {
     if (!matches(e)) return;
@@ -995,9 +1037,11 @@ export function refreshSearchTranscript(matches) {
   });
 }
 function drawResults() {
+  if (!search || searchClosed()) return;
   pruneSilentRows();
   $("silentTools").hidden = !search.f.silent;
-  $("recentSilent").hidden = !search.f.scan;
+  $("recentSilent").hidden = !lastScan;
+  $("recentSilent").textContent = search.f.scan ? "RECENT" : "LAST SCAN";
   $("scanSummary").textContent = search.f.scan?.summary ?? "Last 100 confirmed on this device. Scan to check calls missed while the app was closed.";
   const review = silentReview();
   $("autoplay").disabled = review;
@@ -1566,12 +1610,10 @@ function initSearch() {
   // Download mode is transient, never a search filter or saved preference.
   form.addEventListener("formdata", ev => ev.formData.delete("download"));
   form.addEventListener("reset", clearDownloads);
-  new MutationObserver(() => {
-    if ($("searchPanel").hidden && history.state?.panel !== "columnsPanel") exitDownloadMode();
-  }).observe($("searchPanel"), { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(closeResults).observe($("searchPanel"), { attributes: true, attributeFilter: ["hidden"] });
   $("scanDay").onclick = offerDayScan;
   $("recentSilent").onclick = () => {
-    archiveScan = null;
+    archiveScan = search?.f.scan ? null : lastScan;
     searchSoon(0);
   };
   $("downloadCalls").onclick = () => saveCalls(false);

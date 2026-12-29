@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.6.3-14";
+import { decodeRecording } from "./recording.js?v=1.6.4-9";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -80,6 +80,7 @@ export class StreamPlayer extends EventTarget {
       loop.connect(this.ctx.destination);
       loop.start();
       this.pauseLoop = loop;
+      this.onBufferChange?.();
     } else if (!paused) this.stopPauseLoop();
     if (paused === this.anchorHeld) return;
     this.anchorHeld = paused;
@@ -242,6 +243,7 @@ export class StreamPlayer extends EventTarget {
     const src = this.ctx.createBufferSource();
     src.buffer = this._bufferFor(rate);
     this.src = src;
+    this.onBufferChange?.();
     src.connect(this.gain);
     src.onended = () => {
       if (token !== this.token || this.src !== src) return; // stopped or replaced
@@ -269,7 +271,12 @@ export class StreamPlayer extends EventTarget {
   async _loadAudio(audio) {
     const { signal } = audio.controller;
     try {
-      return await decodeRecording(this.ctx, audio.url, signal);
+      const decoded = await decodeRecording(this.ctx, audio.url, signal);
+      if (decoded && this.audio === audio) {
+        audio.decodedBytes = decoded.length * decoded.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+        this.onBufferChange?.();
+      }
+      return decoded;
     } catch (err) {
       // A failed load during PAUSE must be retried on resume.
       if (this.audio === audio) this.audio = null;

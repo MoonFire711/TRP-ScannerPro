@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.6.3-14">
+<link rel="stylesheet" href="style.css?v=1.6.4-9">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -406,6 +406,8 @@
     <label class="check"><input id="dimKeyColors" type="checkbox"> Dim key colors</label>
     <label>Maximum queue age <select id="maxAge"><option value="0">Unlimited</option><option value="600">10 minutes</option><option value="300">5 minutes</option><option value="180">3 minutes</option><option value="60">1 minute</option></select></label>
     <p class="panel-note">Skip waiting calls older than this limit. Tap Q on the scanner to manage the queue.</p>
+    <label>Maximum queue size <select id="maxQueueSize"><option value="0">Unlimited</option><option value="250">250 calls</option><option value="500">500 calls</option><option value="1000">1000 calls</option><option value="2500">2500 calls</option><option value="5000">5000 calls</option></select></label>
+    <p class="panel-note">When full, the queue skips the oldest waiting calls first.</p>
     <div class="sleep-box">
       <label for="sleepMinutes">Sleep timer <b id="sleepLeft">Off</b></label>
       <div class="sleep-row"><input id="sleepMinutes" aria-label="Sleep timer minutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="30"> min
@@ -422,6 +424,7 @@
       </div>
       <label style="margin:0"><input type="checkbox" id="swapCodesBlotter"> Swap Codes and Blotter shortcuts</label>
       <button id="guideBtn" class="small-key guide-btn">USER'S GUIDE</button>
+      <button id="performanceBtn" class="small-key guide-btn" aria-haspopup="dialog">APP PERFORMANCE</button>
       <button id="backupRestoreBtn" class="small-key guide-btn" aria-haspopup="dialog">BACKUP/RESTORE</button>
       <input id="restoreFile" type="file" accept=".json,application/json,.txt,text/plain" hidden>
       <button id="clearBookmarksBtn" class="small-key guide-btn reset-app-btn">CLEAR BOOKMARKS</button>
@@ -435,7 +438,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.6.3</h2>
+    <h2>User's Guide v1.6.4</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -536,12 +539,12 @@
     <ul>
       <li>Choose <b>Default 12 key</b> (3 × 4), <b>Default 16 key</b> (4 × 4) or <b>Default 20 key</b> (4 × 5) under <b>Settings → Key Layouts</b>. New installations start with 12 keys. The three built-ins appear above your saved layouts and cannot be renamed or deleted.</li>
       <li>Open <b>Settings → EDIT KEYS</b> or hold <b>KEY COLORS</b>. Choose <b>Arrange keys</b> in Additional Keys to move keys.</li>
-      <li>To mix colors, choose a color in the same menu and tap each active key you want to change. Choose <b>Color: Unlit</b> to remove a key’s glow. Choose Arrange keys to see both sections in the original keypad colors. Pick a color again to resume editing your mix.</li>
+      <li>Choose a color in Additional Keys to preview your saved mix. Tap active keys to apply it. Choose <b>Color: Unlit</b> to remove a key’s glow. In <b>Mixed</b> mode, <b>Arrange keys</b> temporarily shows all keys unlit. Your colors return when you exit.</li>
       <li>Tap <b>SAVE</b> to keep your mix. Colors follow each key across layouts. Choose one color under <b>Key colors</b> to recolor the keypad, or <b>Mixed</b> to return to your saved colors.</li>
       <li><b>Additional Keys</b> appears above the keypad in portrait, to its left in phone landscape and to its right on desktop. <b>LIVE FEED</b> and <b>PAUSE</b> have dots in the corner. You can move them, but they must stay on the keypad.</li>
       <li>To add a key, drag it to <b>+ Add</b> or tap it and then tap <b>+ Add</b>. A checkmark and outline show your selection. Tap the same key again to cancel.</li>
       <li><b>+ Add</b> fills the first gap. The keypad expands from 3 × 4 to 4 × 4 at the 13th key and to 4 × 5 at the 17th. At 20 keys, replace an existing key to use another.</li>
-      <li>To swap keys, drag one onto another or tap them in sequence. Moving keys within the active keypad preserves their colors. Added keys match the active keypad color. In Mixed mode, each key uses its own saved color.</li>
+      <li>To swap keys, drag one onto another or tap them in sequence. Colors follow the keys when you rearrange them.</li>
       <li>To leave a gap, move a key to <b>Remove</b>. Empty trailing rows beyond the first 12 positions disappear. To hide the volume keys, remove them individually. The Settings volume slider still works.</li>
       <li>Removing <b>HOLD SYS</b>, <b>HOLD TG</b> or <b>AVOID</b> may leave a filter active. Review the warning and choose <b>CLEAR &amp; SAVE</b> to clear only the affected filters, or cancel to keep them.</li>
       <li><b>SAVE</b> updates a saved layout. Editing a built-in layout and saving creates or replaces <b>Custom</b>. Use <b>SAVE AS</b> to keep a separate favorite. If the arrangement already exists, the app shows its name.</li>
@@ -724,10 +727,15 @@
       <li><b>Skip Silent Recordings</b> starts on. Automatic playback skips completely silent audio. Regular searches hide calls already confirmed silent on this device. Recordings the app hasn’t checked yet can still appear. Quiet speech still plays.</li>
       <li>Tap <b>SEARCH</b> beside <b>Skip Silent Recordings</b> to see up to 100 recent detections with <b>Confirmed silent only</b> selected. Tap a result to play it manually. Autoplay is disabled for these results while skipping is on. <b>Call Details</b> labels them <b>Digital Silence</b>. Detection continues when skipping is off.</li>
       <li>For calls missed while the app was closed, tap <b>SCAN LAST 24 HOURS</b>. Set Search filters first to narrow the scan. <b>QUICK SCAN</b> checks unusually small files and can miss WAV files or unknown sizes. <b>FULL SCAN</b> downloads every matching recording and can use hundreds of MB or more. Use Wi-Fi and keep ScannerPro open.</li>
-      <li>The scan shows progress and audio downloaded. <b>CANCEL</b> keeps matches found so far. <b>RECENT</b> returns to recent detections. ScannerPro checks audio without playing it and keeps only recording information.</li>
+      <li>The scan shows progress and data downloaded. <b>CANCEL</b> keeps matches found so far. Tap <b>RECENT</b> for recent detections or <b>LAST SCAN</b> to reopen the latest scan in this session without downloading audio again. Only recording information is kept.</li>
       <li>Open <b>HISTORY COLUMNS</b> and drag the handles beside checked fields. Choose up to five fields on a phone or all 23 on a computer. <b>DEFAULTS</b> restores the original columns.</li>
       <li><b>EDIT KEYS</b> opens the keypad editor. You can also hold <b>KEY COLORS</b>. Switch saved layouts with <b>Key Layouts</b>.</li>
-      <li><b>Maximum queue age</b> defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.</li>
+      <li><b>Maximum queue age</b> skips waiting calls older than 1, 3, 5 or 10 minutes, including while paused.</li>
+      <li><b>Maximum queue size</b> keeps the newest 250, 500, 1,000, 2,500 or 5,000 waiting calls. When full, the oldest waiting call drops out first. Lowering the limit asks for confirmation if calls would be dropped immediately.</li>
+      <li>Both limits default to <b>Unlimited</b>, apply only to waiting Live Feed calls and are included in settings backups.</li>
+      <li>Open <b>Settings → APP PERFORMANCE</b> to graph the last hour of activity. Choose a measure and the current session or up to five previous sessions by date and time. The graph samples every 30 seconds. Background activity can leave gaps.</li>
+      <li>Expand <b>Page elements</b> to see counts by section, including hidden screens. Counts show how many items the page contains. Their memory use varies. Browsers may report rounded JavaScript heap estimates or no memory reading. Player buffers and activity counts remain available.</li>
+      <li><b>EXPORT DIAGNOSTICS</b> downloads a JSON report for the current and saved sessions. It includes device and browser categories, timing and measurements. Audio, transcripts and recording names are excluded.</li>
       <li><b>Sleep timer</b> accepts 1 to 1,440 minutes. Tap <b>START</b> to see <b>HH:MM:SS</b> remaining (90 minutes starts at 01:30:00). Tap <b>RESTART</b> to start over or <b>CANCEL</b> to stop the timer. Reloading cancels it.</li>
       <li>At zero, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser prevents closing, a dark page appears. A suspended browser finishes shutdown when it wakes.</li>
       <li>Enter a web address under <b>BLOTTER URL</b>. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows <b>OPEN BLOTTER</b>, tap it within five seconds.</li>
@@ -799,6 +807,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.6.3-14"></script>
+<script type="module" src="app.js?v=1.6.4-9"></script>
 </body>
 </html>

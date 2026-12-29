@@ -1,3 +1,4 @@
+import { beginRequest } from "./performance.js?v=1.6.4-9";
 // The system that routed the call and the voice on it are separate fields.
 // Keep the existing P25 filter values so saved searches continue to work.
 export const voiceModes = new Map([
@@ -82,12 +83,15 @@ function wavUrl(url) {
 export class RecordingMissing extends Error {}
 const missing = res => !res.redirected && (res.status === 404 || res.status === 410);
 async function fetchRecording(url, options) {
-  const first = await fetch(url, options);
-  const fallback = wavUrl(url);
-  if (!missing(first) || fallback === url) return first;
-  const second = await fetch(fallback, options);
-  if (missing(second)) throw new RecordingMissing("HTTP " + second.status);
-  return second;
+  const finishRequest = options.method === "HEAD" ? beginRequest() : null;
+  try {
+    const first = await fetch(url, options);
+    const fallback = wavUrl(url);
+    if (!missing(first) || fallback === url) return first;
+    const second = await fetch(fallback, options);
+    if (missing(second)) throw new RecordingMissing("HTTP " + second.status);
+    return second;
+  } finally { finishRequest?.(); }
 }
 
 export async function recordingExpired(url) {
@@ -100,13 +104,16 @@ export async function recordingExpired(url) {
 }
 
 export async function readRecording(url, signal, onBytes) {
-  const res = await fetchRecording(url, { cache: "no-store", signal });
-  if (res.status !== 200) throw new Error("HTTP " + res.status);
-  const data = await res.arrayBuffer();
-  onBytes?.(data.byteLength);
-  const format = formatOf(data);
-  rememberMetadata(url, data.byteLength, format);
-  return { data, format };
+  const finishRequest = beginRequest(true);
+  try {
+    const res = await fetchRecording(url, { cache: "no-store", signal });
+    if (res.status !== 200) throw new Error("HTTP " + res.status);
+    const data = await res.arrayBuffer();
+    onBytes?.(data.byteLength);
+    const format = formatOf(data);
+    rememberMetadata(url, data.byteLength, format);
+    return { data, format };
+  } finally { finishRequest(); }
 }
 
 export async function decodeRecording(ctx, url, signal, onBytes) {

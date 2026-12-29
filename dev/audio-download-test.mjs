@@ -43,8 +43,12 @@ try {
     s.player.addEventListener("playing",()=>plays.push(s.current.entry.path));
     s.player.addEventListener("error",()=>plays.push("error"));
   }, "http://127.0.0.1:"+server.address().port+"/");
+  await p.tap("#menuBtn");
+  await p.tap("#performanceBtn");
   await p.evaluate(()=>run("one","two","three","unused"));
   await wait(()=>requests.length===1);
+  await p.waitForFunction(()=>document.querySelector("#perf-downloads").textContent==="1");
+  assert(Number(await p.innerText("#perf-requests"))>=1);
   await p.evaluate(()=>{s.togglePause(); s.togglePause(); s.togglePause();});
   requests[0].end(wav.subarray(44));
   await p.evaluate(async()=>{ await s.player.audio.ready; s.togglePause(); });
@@ -81,6 +85,15 @@ try {
   await p.waitForFunction(()=>!s.current);
   assert.deepEqual(await p.evaluate(()=>plays),["one","one","retry"]);
   assert(await p.evaluate(()=>!s.player.audio && !s.player.buf && !s.player.stretched.size));
+  // Both calls ended before the first scheduled performance sample.
+  const [report]=await Promise.all([p.waitForEvent("download"), p.tap("#perfExport")]);
+  const {readFileSync}=await import("node:fs");
+  const current=JSON.parse(readFileSync(await report.path(),"utf8")).currentSession.current;
+  assert(current.peakAudio>0 && current.longestMs>0);
+  assert.equal(current.audioSources,0);
+  assert.equal(current.downloads,0);
+  assert.equal(current.audioTotal,0);
+  assert.equal(current.played,2);
   assert.deepEqual(errors,[]);
   console.log("PASS one request across pauses, same position and buffer, skip, replacement and stop cancel transfers");
 } finally {

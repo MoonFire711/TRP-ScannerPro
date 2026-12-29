@@ -1,14 +1,14 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.6.3-14";
+import { entryKey } from "./engine.js?v=1.6.4-9";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.6.3-14";
+} from "./app.js?v=1.6.4-9";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName;
@@ -31,7 +31,9 @@ function onHold(box, sel, fn, scroller = null) {
     fired = true;
     swallow = true;
     navigator.vibrate?.(40);
-    fn(el);
+    const target = el;
+    el = null;
+    fn(target);
   };
   const start = (ev, x, y) => {
     // A new press ends suppression of the previous hold, including taps on Q or the tower.
@@ -118,6 +120,7 @@ let afterSheetClose;
 function closeSheet(fromBack = false, afterClose) {
   if ($("sheet").hidden) return;
   $("sheet").hidden = true;
+  $("sheet").onclick = null;
   $("sheetBody").innerHTML = "";
   if (tgRenamed) afterTgRename();
   if (!fromBack && history.state?.sheet) {

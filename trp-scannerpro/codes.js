@@ -1,10 +1,11 @@
+import { beginRequest } from "./performance.js?v=1.6.4-9";
 // TRP ScannerPro: a full-screen reference card, ✕ or back closes it. Its contents come from an
 // optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
 // as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { $, openPanel, pref } from "./app.js?v=1.6.3-14";
-import { onHold, orderSheet, savedOrder } from "./lists.js?v=1.6.3-14";
-import { panels } from "./settings.js?v=1.6.3-14";
+import { $, openPanel, pref } from "./app.js?v=1.6.4-9";
+import { onHold, orderSheet, savedOrder } from "./lists.js?v=1.6.4-9";
+import { panels } from "./settings.js?v=1.6.4-9";
 
 const FILE = "radio-codes.txt";
 const MAX = 262144; // characters read at most
@@ -160,15 +161,26 @@ function initCodes() {
   document.body.append(el);
   panels.push("codesPanel");
   const body = el.querySelector(".codes");
+  new MutationObserver(() => {
+    if (!el.hidden || history.state?.lcdOnly) return;
+    ++asked;
+    pendingCodes?.abort();
+    $("codesOrder").onclick = null;
+    body.replaceChildren();
+  }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
   onHold(body, ".codes:not(.cd-single) .cd-toc a", toggleSection, body);
 }
 
-let asked = 0;
+let asked = 0, pendingCodes;
 async function loadCodes() {
   const n = ++asked;
+  pendingCodes?.abort();
+  const controller = pendingCodes = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  const finishRequest = beginRequest();
   let html;
   try {
-    const res = await fetch(FILE, { cache: "no-store" });
+    const res = await fetch(FILE, { cache: "no-store", signal: controller.signal });
     if (!res.ok || /html/i.test(res.headers.get("content-type") ?? "")) html = helpHtml(`No ${FILE} found`);
     else {
       const sections = parse(await res.text());
@@ -176,6 +188,10 @@ async function loadCodes() {
     }
   } catch {
     html = helpHtml(`Couldn't reach the recorder to read ${FILE}`);
+  } finally {
+    clearTimeout(timeout);
+    if (pendingCodes === controller) pendingCodes = null;
+    finishRequest();
   }
   if (n !== asked) return; // a newer opening's answer wins
   const body = $("codesPanel").querySelector(".panel-body");

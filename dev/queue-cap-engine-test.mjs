@@ -135,3 +135,34 @@ test("a paused Live Feed backlog beyond 100 resumes in order and keeps accepting
   assert.equal(s.waitingCount, 0);
   assert.equal(s.liveWaiting, false);
 });
+
+test("optional queue limit retains newest waiting calls across both buffers", async () => {
+  let finish;
+  const s = make(() => new Promise(resolve => { finish = resolve; }));
+  assert.equal(s.maxQueueSize, 0);
+  for (let i = 1; i <= 600; i++) s.offer(call(i));
+  assert.equal(s.waitingCount, 600);
+  s.setQueueLimit(500);
+  assert.equal(s.waitingCount, 500);
+  const firstRequest = finish;
+  s.setQueueLimit(250);
+  s.offer(call(601));
+  firstRequest(Array.from({length: 100}, (_, i) => call(101 + i)));
+  await flush();
+  assert.deepEqual([...s.waitingEntries()].map(e => e.path),
+    Array.from({length: 250}, (_, i) => String(352 + i)));
+  assert.equal(s.oldestWaiting, base + 353000);
+  s.setQueueLimit(0);
+  s.offer(call(602));
+  assert.equal(s.waitingCount, 251);
+});
+
+test("size limit leaves current call playing and drops the oldest waiting call", () => {
+  const s = make();
+  s.setQueueLimit(250);
+  s.togglePause();
+  for (let i = 1; i <= 252; i++) s.offer(call(i));
+  assert.equal(s.current.entry.path, "1");
+  assert.equal(s.waitingCount, 250);
+  assert.equal(s.queue[0].path, "3");
+});

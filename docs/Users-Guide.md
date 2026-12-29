@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.6.3 — User’s Guide
+# TRP ScannerPro v1.6.4 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -124,12 +124,12 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 
 - Choose **Default 12 key** (3 × 4), **Default 16 key** (4 × 4) or **Default 20 key** (4 × 5) under **Settings → Key Layouts**. New installations start with 12 keys. The three built-ins appear above your saved layouts and cannot be renamed or deleted.
 - Open **Settings → EDIT KEYS** or hold **KEY COLORS**. Choose **Arrange keys** in Additional Keys to move keys.
-- To mix colors, choose a color in the same menu and tap each active key you want to change. Choose **Color: Unlit** to remove a key’s glow. Choose Arrange keys to see both sections in the original keypad colors. Pick a color again to resume editing your mix.
+- Choose a color in Additional Keys to preview your saved mix. Tap active keys to apply it. Choose **Color: Unlit** to remove a key’s glow. In **Mixed** mode, **Arrange keys** temporarily shows all keys unlit. Your colors return when you exit.
 - Tap **SAVE** to keep your mix. Colors follow each key across layouts. Choose one color under **Key colors** to recolor the keypad, or **Mixed** to return to your saved colors.
 - **Additional Keys** appears above the keypad in portrait, to its left in phone landscape and to its right on desktop. **LIVE FEED** and **PAUSE** have dots in the corner. You can move them, but they must stay on the keypad.
 - To add a key, drag it to **+ Add** or tap it and then tap **+ Add**. A checkmark and outline show your selection. Tap the same key again to cancel.
 - **+ Add** fills the first gap. The keypad expands from 3 × 4 to 4 × 4 at the 13th key and to 4 × 5 at the 17th. At 20 keys, replace an existing key to use another.
-- To swap keys, drag one onto another or tap them in sequence. Moving keys within the active keypad preserves their colors. Added keys match the active keypad color. In Mixed mode, each key uses its own saved color.
+- To swap keys, drag one onto another or tap them in sequence. Colors follow the keys when you rearrange them.
 - To leave a gap, move a key to **Remove**. Empty trailing rows beyond the first 12 positions disappear. To hide the volume keys, remove them individually. The Settings volume slider still works.
 - Removing **HOLD SYS**, **HOLD TG** or **AVOID** may leave a filter active. Review the warning and choose **CLEAR & SAVE** to clear only the affected filters, or cancel to keep them.
 - **SAVE** updates a saved layout. Editing a built-in layout and saving creates or replaces **Custom**. Use **SAVE AS** to keep a separate favorite. If the arrangement already exists, the app shows its name.
@@ -311,10 +311,15 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - **Skip Silent Recordings** starts on. Automatic playback skips completely silent audio. Regular searches hide calls already confirmed silent on this device. Recordings the app hasn’t checked yet can still appear. Quiet speech still plays.
 - Tap **SEARCH** beside **Skip Silent Recordings** to see up to 100 recent detections with **Confirmed silent only** selected. Tap a result to play it manually. Autoplay is disabled for these results while skipping is on. **Call Details** labels them **Digital Silence**. Detection continues when skipping is off.
 - For calls missed while the app was closed, tap **SCAN LAST 24 HOURS**. Set Search filters first to narrow the scan. **QUICK SCAN** checks unusually small files and can miss WAV files or unknown sizes. **FULL SCAN** downloads every matching recording and can use hundreds of MB or more. Use Wi-Fi and keep ScannerPro open.
-- The scan shows progress and audio downloaded. **CANCEL** keeps matches found so far. **RECENT** returns to recent detections. ScannerPro checks audio without playing it and keeps only recording information.
+- The scan shows progress and data downloaded. **CANCEL** keeps matches found so far. Tap **RECENT** for recent detections or **LAST SCAN** to reopen the latest scan in this session without downloading audio again. Only recording information is kept.
 - Open **HISTORY COLUMNS** and drag the handles beside checked fields. Choose up to five fields on a phone or all 23 on a computer. **DEFAULTS** restores the original columns.
 - **EDIT KEYS** opens the keypad editor. You can also hold **KEY COLORS**. Switch saved layouts with **Key Layouts**.
-- **Maximum queue age** defaults to Unlimited. With a limit of 10, 5, 3 or 1 minute, the scanner skips older waiting recordings, including calls waiting while paused. It leaves history and Search recordings available. The limit is included in settings backups.
+- **Maximum queue age** skips waiting calls older than 1, 3, 5 or 10 minutes, including while paused.
+- **Maximum queue size** keeps the newest 250, 500, 1,000, 2,500 or 5,000 waiting calls. When full, the oldest waiting call drops out first. Lowering the limit asks for confirmation if calls would be dropped immediately.
+- Both limits default to **Unlimited**, apply only to waiting Live Feed calls and are included in settings backups.
+- Open **Settings → APP PERFORMANCE** to graph the last hour of activity. Choose a measure and the current session or up to five previous sessions by date and time. The graph samples every 30 seconds. Background activity can leave gaps.
+- Expand **Page elements** to see counts by section, including hidden screens. Counts show how many items the page contains. Their memory use varies. Browsers may report rounded JavaScript heap estimates or no memory reading. Player buffers and activity counts remain available.
+- **EXPORT DIAGNOSTICS** downloads a JSON report for the current and saved sessions. It includes device and browser categories, timing and measurements. Audio, transcripts and recording names are excluded.
 - **Sleep timer** accepts 1 to 1,440 minutes. Tap **START** to see **HH:MM:SS** remaining (90 minutes starts at 01:30:00). Tap **RESTART** to start over or **CANCEL** to stop the timer. Reloading cancels it.
 - At zero, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser prevents closing, a dark page appears. A suspended browser finishes shutdown when it wakes.
 - Enter a web address under **BLOTTER URL**. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows **OPEN BLOTTER**, tap it within five seconds.

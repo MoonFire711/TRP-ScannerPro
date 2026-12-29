@@ -1,8 +1,8 @@
 // Search choices are independent of the scanner's live selection. System names
 // can contain colons, so only the final colon separates the numeric TGID.
 import { escapeHtml as esc } from "/api/client.js";
-import { voiceModes } from "./recording.js?v=1.6.3-14";
-import { tgKey } from "./engine.js?v=1.6.3-14";
+import { voiceModes } from "./recording.js?v=1.6.4-9";
+import { tgKey } from "./engine.js?v=1.6.4-9";
 
 export function splitTalkgroup(key) {
   const i = key.lastIndexOf(":");
@@ -210,7 +210,11 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
   });
   find.addEventListener("input", () => { foldedMatches.clear(); filter(); options.scrollTop = 0; });
   bindPicker(box, desktop, filter);
-  return { render, applyRow, replaceIncluded, restore, scoped };
+  function release() {
+    catalog = new Map();
+    options.replaceChildren();
+  }
+  return { render, applyRow, replaceIncluded, restore, scoped, release };
 }
 
 // Keep the same fields mounted while the on-screen keyboard changes size.
