@@ -62,7 +62,9 @@ ok("number with hex", /\(hex [0-9A-F]+\)/.test(await p.textContent("#sheetBody")
 const units = await p.$$eval("#sheetBody .dt-unit", (x) => x.map((u) => u.textContent.replace(/\s+/g, " ").trim()));
 ok("units: each radio with its key-up times", units.length >= 1 && units.every((u) => /\d:\d\d/.test(u)), JSON.stringify(units));
 ok("units: your name and flag shown", units.some((u) => /Engine 7/.test(u) && /your name/.test(u)) && !!(await p.$("#sheetBody .dt-unit .tflag.f-blue")), JSON.stringify(units));
-const btns = await p.$$eval("#sheetBody .row-btns button", (x) => x.map((b) => b.textContent));
+const btns = await p.$$eval("#sheetBody .dt-actions button", (x) => x.map((b) => b.textContent));
+ok("Call actions are grouped above CALL", btns.includes("AVOID Talkgroup") &&
+  await p.isVisible(".dt-actions + .dt-head") && await p.locator(".dt-actions").evaluate(el=>el.scrollWidth<=el.clientWidth));
 ok("buttons: SEARCH THIS TALKGROUP, DOWNLOAD, CLOSE; no replay", btns.includes("SEARCH THIS TALKGROUP") && btns.includes("DOWNLOAD") && btns.includes("CLOSE") && !btns.some((t) => /REPLAY|PLAY/.test(t)), btns.join("|"));
 ok("the release played nothing", (await p.evaluate(() => document.querySelector("#history tr.now")?.dataset.i ?? null)) === playingBefore);
 await p.tap("#sheetBody [data-close-details]"); await p.waitForTimeout(400);

@@ -24,6 +24,16 @@ await p.waitForFunction(() => document.getElementById("g-lights").getBoundingCli
 const top = await p.$eval("#g-lights", (e) => e.getBoundingClientRect().top);
 ok("contents link scrolls to Lights", top < 120, String(top));
 ok("address unchanged", !(await p.evaluate(() => location.hash)));
+for (const width of [320,412,1440]) {
+  await p.setViewportSize({width,height:915});
+  ok("tables fit at "+width, await p.evaluate(()=>{
+    const tables=[...document.querySelectorAll(".guide table")];
+    return tables.length===4 && tables.every(t=>t.offsetWidth<=t.parentElement.clientWidth && t.scrollWidth<=t.clientWidth+1);
+  }));
+}
+await p.setViewportSize({width:412,height:915});
+await p.fill("#guideFind","Go back one level");
+ok("shortcut table is searchable", await p.isVisible('.guide-reference td mark'));
 await p.fill("#guideFind","PLAYBACK");
 const first = await p.innerText("#guideMatches");
 ok("first match", /^1\/\d+$/.test(first));

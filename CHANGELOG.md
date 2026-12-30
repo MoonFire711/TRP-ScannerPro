@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.8]
+
+- Choose **AVOID Talkgroup** in Call Details for 5, 10 or 30 minutes, 1 hour or until the app closes. It targets the selected recording even when another call is playing. Cancel or press Esc to return to that recording’s details.
+- Call Details puts Search, Mark, Download, Share (when supported) and Close beside the avoid controls under the timestamp.
+- Removed a faint 4,000 Hz tone some listeners heard between calls while Live Feed was on. The 30-second loop still supports lock-screen controls.
+- Look up desktop shortcuts, Call Details actions and additional keypad controls in the User’s Guide tables. The README links to the full screenshot gallery.
+
 ## [1.6.7]
 
 - **Unknown talkgroups** have their own section in SELECT TG and a label on the display. They are included by default. Tap the optional **UNKNOWN** key to toggle live and queued playback or hold it to search the archive. Saved scan lists still require manual updates.

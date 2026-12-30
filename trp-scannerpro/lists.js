@@ -1,21 +1,21 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.6.7-1";
+import { entryKey } from "./engine.js?v=1.6.8-4";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.6.7-1";
+} from "./app.js?v=1.6.8-4";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName, beforeScanList;
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
-import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.7-1";
-export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.7-1";
+import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.8-4";
+export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.8-4";
 
 // The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
 // a tap outside it and the back gesture (which leaves the screen under it open).
@@ -29,7 +29,11 @@ export function clearAvoidButton(key) {
 // the hold mustn't press whatever button of the box is under it (a tone, say). So the box takes no
 // click until a new press starts in it (or a key, for the keyboard).
 let sheetArmed = false;
-function openSheet(title, html, onClick) {
+// Nested views share one browser history entry. Desktop Escape can return to
+// the parent view without popping that entry.
+export let sheetEscape = null;
+function openSheet(title, html, onClick, onEscape = null) {
+  sheetEscape = onEscape;
   $("sheetTitle").textContent = title;
   $("sheetBody").innerHTML = html;
   sheetArmed = false;
@@ -55,6 +59,7 @@ let afterSheetClose;
 function closeSheet(fromBack = false, afterClose) {
   if ($("sheet").hidden) return;
   $("sheet").hidden = true;
+  sheetEscape = null;
   $("sheet").onclick = null;
   $("sheetBody").innerHTML = "";
   if (tgRenamed) afterTgRename();

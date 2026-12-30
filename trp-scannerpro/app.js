@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.7-1";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.7-1";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.7-1";
-import { StreamPlayer } from "./player.js?v=1.6.7-1";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.8-4";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.8-4";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.8-4";
+import { StreamPlayer } from "./player.js?v=1.6.8-4";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.6.7-1";
+} from "./search.js?v=1.6.8-4";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.7-1";
+} from "./layout.js?v=1.6.8-4";
 import {
-  pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.7-1";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.7-1";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.7-1";
-import { initPerformance, beginRequest } from "./performance.js?v=1.6.7-1";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.7-1";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.7-1";
-import { duration, pref } from "./ui-helpers.js?v=1.6.7-1";
-import { initCodes, openCodes } from "./codes.js?v=1.6.7-1";
+  pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
+} from "./lists.js?v=1.6.8-4";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.8-4";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.8-4";
+import { initPerformance, beginRequest } from "./performance.js?v=1.6.8-4";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.8-4";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.8-4";
+import { duration, pref } from "./ui-helpers.js?v=1.6.8-4";
+import { initCodes, openCodes } from "./codes.js?v=1.6.8-4";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.7-1";
+} from "./settings.js?v=1.6.8-4";
 
-const VERSION = "1.6.7";
+const VERSION = "1.6.8";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -2194,6 +2194,31 @@ const actions = {
     toast(beeps ? "Key beeps on" : "Key beeps off");
   },
 };
+// Capture the selected recording so a later transmission cannot change the target.
+export function openAvoidOptions(target, onReturn) {
+  openSheet("AVOID Talkgroup", `
+    <p class="sub">${target ? esc(tgName(target.record)) : "No talkgroup on display"}</p>
+    ${target ? `<div id="avoidTime" data-key="${esc(entryKey(target))}">${avoidStatus(entryKey(target))}</div>` : ""}
+    <div class="choices">${[5,10,30,60].map(m => `<button class="choice" data-minutes="${m}" ${target ? "" : "disabled"}>${m === 60 ? "1 hr" : m + " min"}</button>`).join("")}</div>
+    ${onReturn ? '<button class="choice" data-minutes="0">Until app closes</button>' : ""}
+    <div class="row-btns"><button class="small-key" data-clear-avoids>Clear all avoided</button>
+    <button class="small-key" data-cancel>Cancel</button></div>`, ev => {
+    const button = ev.target.closest("button");
+    if (!button) return;
+    if (button.hasAttribute("data-clear-avoids")) {
+      const n = scanner.clearAllAvoids();
+      toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
+    } else if (target && button.dataset.minutes) {
+      scanner.setAvoid(entryKey(target), Number(button.dataset.minutes));
+      toast(tgName(target.record) + (button.dataset.minutes === "0" ? " avoided until app closes" : " avoided for " + button.textContent));
+    }
+    if (!$("selectPanel").hidden) drawTalkgroups();
+    if (onReturn) onReturn();
+    else closeSheet();
+  }, onReturn);
+  return true;
+}
+
 // Long presses (0.6 s): AVOID opens options, SELECT TG turns every talkgroup back on,
 // HOLD SYS turns Screen backlight off on or off, HOLD TG turns Night mode on or off, REPLAY LAST goes 10 recordings back, SKIP NEXT 5 forward (history replay or search results; else one),
 // The tap that ends a long press does nothing else.
@@ -2221,28 +2246,7 @@ const holdActions = {
     toast(alertsOn ? "Alert tones on" : "Alert tones off");
     return true;
   },
-  avoid() {
-    const target = scanner.target;
-    openSheet("AVOID Options", `
-      <p class="sub">${target ? esc(tgName(target.record)) : "No talkgroup on display"}</p>
-      ${target ? `<div id="avoidTime" data-key="${esc(entryKey(target))}">${avoidStatus(entryKey(target))}</div>` : ""}
-      <div class="choices">${[5,10,30,60].map(m => `<button class="choice" data-minutes="${m}" ${target ? "" : "disabled"}>${m === 60 ? "1 hr" : m + " min"}</button>`).join("")}</div>
-      <div class="row-btns"><button class="small-key" data-clear-avoids>Clear all avoided</button>
-      <button class="small-key" data-cancel>Cancel</button></div>`, ev => {
-      const button = ev.target.closest("button");
-      if (!button) return;
-      if (button.hasAttribute("data-clear-avoids")) {
-        const n = scanner.clearAllAvoids();
-        toast(n ? `All avoids cleared (${n})` : "Nothing was avoided");
-      } else if (target && button.dataset.minutes) {
-        scanner.setAvoid(entryKey(target), Number(button.dataset.minutes));
-        toast(`${tgName(target.record)} avoided for ${button.textContent}`);
-      }
-      if (!$("selectPanel").hidden) drawTalkgroups();
-      closeSheet();
-    });
-    return true;
-  },
+  avoid: () => openAvoidOptions(scanner.target),
   select() {
     const n = talkgroupsOff();
     const list = loadedList(); // every talkgroup on also leaves a loaded scan list
@@ -2603,6 +2607,7 @@ document.addEventListener("keydown", ev => {
     if (!state?.sheet && !state?.panel && !state?.lcdOnly && !state?.egg) return;
     ev.preventDefault();
     if (ev.repeat) return;
+    if (state.sheet && sheetEscape) return sheetEscape();
     // A desktop filter shares Search's history entry. Close just the picker.
     const picker = document.querySelector("#searchPanel:not([hidden]) details.multi[open]");
     if (picker && !state.sheet) {
@@ -3316,16 +3321,23 @@ initLayout();
 // The anchor started when listening holds the lock-screen controls (player.js). If Android
 // pauses it (screen off, another app's sound), it's started again at once.
 function anchorWav() {
-  // 30 s at 8 kHz, 16-bit mono, alternating ±1: about -90 dB, nothing anyone can hear, but not
-  // the all-zero "silence" some browsers drop their media controls for. 30 s, because Chrome
-  // only shows lock-screen controls for media at least 5 s long.
-  const n = 8000 * 30;
-  const b = new Uint8Array(44 + n * 2);
+  // 30 s at 8 kHz, 24-bit mono: one steady level of 1/32768 (about -90 dB), not a tone. The level
+  // isn't the all-zero "silence" some browsers drop their media controls for, and a level that
+  // never changes makes no sound. (Before 1.6.8 it swapped sign on every sample: a 4,000 Hz tone a
+  // user could hear. Any wave this quiet is only steps between two values, and a phone's speaker
+  // can turn those steps into clicks.) It fades in and out over half a second, because Chrome
+  // leaves a short gap each time it loops; the fade needs 24 bits. 30 s, because Chrome only shows
+  // lock-screen controls for media at least 5 s long.
+  const rate = 8000, n = rate * 30, fade = rate / 2;
+  const b = new Uint8Array(44 + n * 3);
   const v = new DataView(b.buffer);
   const s = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
-  s(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, i % 2 ? 1 : -1, true);
+  s(0, "RIFF"); v.setUint32(4, 36 + n * 3, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 3, true); v.setUint16(32, 3, true); v.setUint16(34, 24, true); s(36, "data"); v.setUint32(40, n * 3, true);
+  for (let i = 0; i < n; i++) {
+    const edge = Math.min(1, i / fade, (n - 1 - i) / fade);
+    v.setUint16(44 + i * 3, Math.round(128 - 128 * Math.cos(Math.PI * edge)), true); // 0 to 256; the top byte stays 0
+  }
   return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
 }
 $("player").addEventListener("pause", () => setTimeout(() => scanner.nudge(), 300));

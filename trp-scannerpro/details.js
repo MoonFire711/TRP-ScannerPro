@@ -2,21 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.7-1";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.7-1";
+import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.8-4";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.8-4";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.7-1";
-import { avoidStatus, lookupTranscript } from "./app.js?v=1.6.7-1";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.8-4";
+import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.6.8-4";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.6.7-1";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.7-1";
-import { signalDetails } from "./signals.js?v=1.6.7-1";
-import { tgKey } from "./engine.js?v=1.6.7-1";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.7-1";
-import { searchFor } from "./search.js?v=1.6.7-1";
+} from "./app.js?v=1.6.8-4";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.8-4";
+import { signalDetails } from "./signals.js?v=1.6.8-4";
+import { tgKey } from "./engine.js?v=1.6.8-4";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.8-4";
+import { searchFor } from "./search.js?v=1.6.8-4";
 
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
@@ -196,7 +196,15 @@ function detailsHtml(e) {
   const type = r.system_type ? SYSTYPE[r.system_type] ?? String(r.system_type).toUpperCase() : "";
   return `<p class="dt-talkgroup">${esc(tgName(r))}<span id="dtAvoid">${avoidStatus(key)}</span></p>
     <p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
-    ${clearAvoidButton(key)}
+    <div class="row-btns dt-actions">
+      <button type="button" class="small-key" data-avoid-options>AVOID Talkgroup</button>
+      ${clearAvoidButton(key)}
+      <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
+      <button type="button" class="small-key" data-bookmark="${esc(e.path)}">${bookmarks.has(e.path) ? "UNMARK" : "MARK"}</button>
+      <button type="button" class="small-key" data-download>DOWNLOAD</button>
+      ${canShareAudio() ? '<button type="button" class="small-key" data-share>SHARE</button>' : ""}
+      <button type="button" class="small-key" data-close-details>CLOSE</button>
+    </div>
     <h4 class="dt-head">CALL</h4>
     ${row("Call number", callNumber(r))}
     ${scanner.duplicateCalls.has(e.path) ? row("Live Feed", "⧉ Skipped duplicate") : ""}
@@ -236,14 +244,7 @@ function detailsHtml(e) {
     <h4 class="dt-head">RECORDING QUALITY</h4>
     ${qualityHtml(r)}
     ${copiesHtml(r)}
-    ${signalDetails(r)}
-    <div class="row-btns">
-      <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
-      <button type="button" class="small-key" data-bookmark="${esc(e.path)}">${bookmarks.has(e.path) ? "UNMARK" : "MARK"}</button>
-      <button type="button" class="small-key" data-download>DOWNLOAD</button>
-      ${canShareAudio() ? '<button type="button" class="small-key" data-share>SHARE</button>' : ""}
-      <button type="button" class="small-key" data-close-details>CLOSE</button>
-    </div>`;
+    ${signalDetails(r)}`;
 }
 
 // Search opens once the box's own entry has left the back history, so the back gesture then
@@ -281,7 +282,10 @@ function openDetails(e) {
     const b = ev.target.closest("button");
     if (!b) return;
     const r = e.record;
-    if (b.matches("[data-refresh-transcript]")) {
+    if (b.matches("[data-avoid-options]")) {
+      beep();
+      openAvoidOptions(e, () => openDetails(e));
+    } else if (b.matches("[data-refresh-transcript]")) {
       const section = $("callTranscript");
       section.retryUntil = Date.now() + 60000;
       refreshTranscript(entry => entry === e);

@@ -31,6 +31,7 @@ Not needed on the server. These let you try the app without a real recorder.
   `node dev/queue-cap-engine-test.mjs`.
 - `skip-hold-engine-test.mjs`: SKIP NEXT's hold (+5) in the engine alone: `node dev/skip-hold-engine-test.mjs`.
 - `lists-alerts-engine-test.mjs`: scan lists (new talkgroups off while one is loaded) and alert tones in the engine alone: `node dev/lists-alerts-engine-test.mjs`.
+- `loop-tone-test.mjs` (1.6.8): the silent loop that keeps the lock screen controls holds one steady, very low level with smooth fades at its ends, so it makes no tone or clicks. Starts its own mock on 8093.
 - `speed-engine-test.mjs`: the pitch-keeping time-stretch alone (length, pitch and level at every speed, and how long a 60 s call takes): `node dev/speed-engine-test.mjs`.
 
 ### Queue and Search checks for 1.2.5

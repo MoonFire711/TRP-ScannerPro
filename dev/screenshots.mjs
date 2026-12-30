@@ -177,7 +177,14 @@ if (process.env.DOC_SHOTS) {
   await p.locator('#results tr[data-i="2"] td').nth(2).click({delay:800});
   await p.waitForSelector(".tg-search-actions");
   await p.screenshot({path:process.env.DOC_SHOTS+"/result-options.png"});
-  await p.tap(".tg-search-actions [data-cancel]");
+  await p.tap(".tg-search-actions [data-call-details]");
+  await p.waitForSelector(".dt-actions");
+  await p.waitForTimeout(500);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/call-details.png"});
+  await p.tap("[data-avoid-options]");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/avoid-talkgroup.png"});
+  await p.tap("#sheet [data-cancel]");
+  await p.tap("[data-close-details]");
   await p.waitForFunction(()=>!history.state?.sheet);
   await p.tap("#savedBtn");
   await p.waitForSelector("#sheetOrder .order-handle");
@@ -219,6 +226,10 @@ if (process.env.DOC_SHOTS) {
   await p.locator("#skipDuplicatesOpt").evaluate(el => el.scrollIntoView({block:"center"}));
   await p.screenshot({path:process.env.DOC_SHOTS+"/duplicates.png"});
   await p.tap("#guideBtn");
+  await p.click('a[href="#g-computer"]');
+  await p.waitForFunction(()=>document.getElementById("g-computer").getBoundingClientRect().top < 118);
+  await p.waitForTimeout(300);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/shortcuts.png"});
   await p.fill("#guideFind","Transcribe plugin");
   await p.waitForSelector(".guide mark");
   await p.screenshot({path:process.env.DOC_SHOTS+"/guide-search.png"});
@@ -266,7 +277,7 @@ if (process.env.DOC_SHOTS) {
 }
 await ctx.close();
 // The desktop layout: the scanner on the left, Search (Metro PD Dispatch ticked, with its patched
-// calls: Include patched calls is ticked at first) on the right, a patched call playing.
+// calls: patches included by default) on the right, a patched call playing.
 const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await d.goto(process.env.URL ?? "http://localhost:8099/"); await d.waitForTimeout(600);
 await d.evaluate(() => { localStorage.setItem("ts.tgBacklights", JSON.stringify({"metro:1001":"yellow"})); localStorage.setItem("ts.tgFlags", JSON.stringify({ "metro:1001": "red" })); localStorage.setItem("ts.unitNames", JSON.stringify({ "metro:1234567": { flag: "blue" } })); }); // 1.2.2: flags in Search

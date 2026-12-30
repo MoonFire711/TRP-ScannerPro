@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.6.7-1">
+<link rel="stylesheet" href="style.css?v=1.6.8-4">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -453,7 +453,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.6.7</h2>
+    <h2>User's Guide v1.6.8</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -465,7 +465,7 @@
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-bookmarks">Bookmarks</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Computer</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-call-details">Call Details</a><a href="#g-bookmarks">Bookmarks</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Keyboard shortcuts</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -526,6 +526,20 @@
       <li><b>SKIP NEXT</b> advances one entry. Hold it to advance five. <b>AVOID</b> skips further calls from that talkgroup. History keeps the playing row centered.</li>
       <li><b>REPLAY LAST</b> leaves Live Feed unchanged. During replay, tap <b>LIVE FEED</b> to catch up through the queue. Tap again to turn it off and empty the queue. Reopening the app clears History.</li>
     </ul>
+    <h3 id="g-call-details">Call Details</h3>
+    <p>Hold a History row or hold a Search result and choose CALL DETAILS. The buttons below the timestamp act on that recording.</p>
+    <table class="guide-reference" aria-label="Call Details actions">
+      <tr><th scope="col">Button</th><th scope="col">Action</th></tr>
+      <tr><th scope="row">AVOID Talkgroup</th><td>Skip this talkgroup for 5, 10 or 30 minutes, 1 hour or until the app closes. The choice applies to this recording’s system and talkgroup even if a different call is playing. Search playback ignores avoids.</td></tr>
+      <tr><th scope="row">CLEAR AVOID</th><td>Stop avoiding this talkgroup. Shown only while the avoid is active.</td></tr>
+      <tr><th scope="row">SEARCH THIS TALKGROUP</th><td>Find recordings for this talkgroup on the same system.</td></tr>
+      <tr><th scope="row">MARK / UNMARK</th><td>Add or remove a bookmark.</td></tr>
+      <tr><th scope="row">DOWNLOAD</th><td>Save the recording to your device.</td></tr>
+      <tr><th scope="row">SHARE</th><td>Send the audio file through a supported browser’s share menu.</td></tr>
+      <tr><th scope="row">CLOSE</th><td>Return to the previous screen.</td></tr>
+    </table>
+
+    <p>After choosing an avoid duration, tap CLEAR AVOID to undo it. Cancel or Esc returns to the same call without changing the avoid. Clear all avoided removes every active avoid.</p>
     <h3 id="g-bookmarks">Bookmarks</h3>
     <ul>
       <li>Tap <b>MARK</b> in Call Details or use the optional <b>MARK</b> key. Tap <b>UNMARK</b> to remove a bookmark. In Search, hold the play, stop or download button to toggle a bookmark. Hold elsewhere on the row for Call Details or talkgroup filters.</li>
@@ -569,23 +583,29 @@
       <li><b>CANCEL</b> or Back discards unsaved changes.</li>
     </ul>
     <p><b>Additional Keys</b></p>
-    <ul>
-      <li><b>KEY COLORS</b> follows the Key colors menu order. A saved mix comes after yellow, then the cycle returns to Unlit. Hold it for <b>Edit Keys</b>.</li>
-      <li><b>SETTINGS</b> opens the same menu as the gear icon. Hold it for the User’s Guide unless <b>USER'S GUIDE</b> is on the keypad.</li>
-      <li><b>CODES</b> opens Codes on a tap and Blotter on a hold. Check <b>Swap Codes and Blotter shortcuts</b> in Settings to put <b>BLOTTER</b> on top. Tap it for Blotter or hold it for Codes. Without a URL, the key always opens Codes on a tap.</li>
-      <li><b>DAY/NIGHT</b> switches display modes. Hold it to toggle <b>Screen backlight off</b>. It replaces the holds on <b>HOLD TG</b> and <b>HOLD SYS</b>.</li>
-      <li>Adding CODES, DAY/NIGHT or USER'S GUIDE hides the shortcuts it replaces, even in Additional Keys. Moving it back restores those labels immediately.</li>
-      <li><b>SPD +</b> and <b>SPD −</b> change playback speed by 0.2× per tap, from 0.6× to 2.0×.</li>
-      <li>Add <b>UNKNOWN</b> in <b>Settings → Edit Keys</b>. Tap to include or skip unknown talkgroups in Live Feed and the queue. Green means included, red means skipped. Hold to search for unknown calls.</li>
-      <li>Tap <b>SIGNALS</b> for signal settings. Hold it to find calls with any signal. In Search, choose <b>Groups / Tags / Signals → Signals → Any signal</b> for the same filter. <b>EDIT UNITS</b> opens Unit Names/Flags. <b>USER'S GUIDE</b> opens this guide.</li>
-      <li><b>KEY BEEP</b> toggles key sounds. Hold it to mute or restore alert tones.</li>
-      <li>Tap <b>SLEEP</b> for 5, 10, 15, 20, 30 or 45 minutes, 1 hour or 2 hours. Tap a preset to start or restart immediately, or enter minutes and tap <b>START</b>. <b>CLOSE</b> leaves the timer running. Hold <b>SLEEP</b> to cancel.</li>
-      <li><b>Sleep HH:MM:SS</b> appears on the second description line when no signal name is showing.</li>
-      <li>Tap <b>SCAN LISTS</b> to choose a list. Hold to cycle in saved order, including <b>No list</b> to restore the talkgroups you had on before loading a list. Edit and reorder lists in <b>SELECT TG → LISTS</b>.</li>
-      <li><b>MARK</b> bookmarks the displayed call and changes to <b>UNMARK</b>. Hold either to open bookmarks in Search, newest first.</li>
-      <li><b>TG STATS</b> shows the displayed talkgroup’s last 24 hours of recordings and your listening activity. Without a call store, recorder totals cover recent calls only. Hold for <b>Today’s Stats</b> across all talkgroups since local midnight. History replays add listening time without increasing the call count.</li>
-    </ul>
+    <table class="guide-reference" aria-label="Additional keys">
+      <tr><th scope="col">Key</th><th scope="col">Tap</th><th scope="col">Hold</th></tr>
+      <tr><th scope="row">CODES</th><td>Open Codes.</td><td>Open Blotter if configured.</td></tr>
+      <tr><th scope="row">DAY/NIGHT</th><td>Switch display modes.</td><td>Toggle Screen backlight off.</td></tr>
+      <tr><th scope="row">EDIT UNITS</th><td>Open Unit Names/Flags.</td><td>—</td></tr>
+      <tr><th scope="row">KEY BEEP</th><td>Toggle key sounds.</td><td>Mute or restore alert tones.</td></tr>
+      <tr><th scope="row">KEY COLORS</th><td>Cycle through Key colors in menu order.</td><td>Open Edit Keys.</td></tr>
+      <tr><th scope="row">MARK / UNMARK</th><td>Toggle a bookmark.</td><td>Show bookmarks in Search, newest first.</td></tr>
+      <tr><th scope="row">SCAN LISTS</th><td>Choose a list.</td><td>Cycle in saved order, including No list.</td></tr>
+      <tr><th scope="row">SETTINGS</th><td>Open Settings.</td><td>Open the guide unless USER’S GUIDE is on the keypad.</td></tr>
+      <tr><th scope="row">SIGNALS</th><td>Open signal settings.</td><td>Search for any signal.</td></tr>
+      <tr><th scope="row">SLEEP</th><td>Set or restart the sleep timer.</td><td>Cancel the timer.</td></tr>
+      <tr><th scope="row">SPD + / SPD −</th><td>Change speed by 0.2×, from 0.6× to 2.0×.</td><td>—</td></tr>
+      <tr><th scope="row">TG STATS</th><td>Show the talkgroup’s last 24 hours.</td><td>Show today’s listening across all talkgroups.</td></tr>
+      <tr><th scope="row">UNKNOWN</th><td>Include or skip unknown talkgroups in Live Feed and the queue.</td><td>Search unknown calls.</td></tr>
+      <tr><th scope="row">USER’S GUIDE</th><td>Open this guide.</td><td>—</td></tr>
+    </table>
 
+    <p>Add keys in Settings → Edit Keys. Adding CODES, DAY/NIGHT or USER’S GUIDE hides the shortcuts it replaces. Removing the key restores them. DAY/NIGHT replaces the holds on HOLD TG and HOLD SYS.</p>
+    <p>Swap Codes and Blotter shortcuts reverses the CODES actions when a Blotter URL is set. KEY COLORS includes a saved mix after yellow, then returns to Unlit. The UNKNOWN light is green when included and red when skipped.</p>
+    <p>SLEEP presets start immediately for 5, 10, 15, 20, 30 or 45 minutes, 1 hour or 2 hours. For a custom timer, enter minutes and tap START. CLOSE leaves the timer running. Sleep HH:MM:SS appears on the second description line unless a signal takes priority.</p>
+    <p>Edit lists in SELECT TG → LISTS. No list restores the selection you had before loading a list.</p>
+    <p>TG STATS includes recordings and listening activity. Without the call store, recorder totals cover recent calls only. Today’s Stats starts at local midnight. History replays add listening time without increasing the call count.</p>
     <h3 id="g-lights">Lights</h3>
     <table class="guide-lights">
       <tr><th>Light</th><th><i class="sw red"></i> Red</th><th><i class="sw green"></i> Green</th><th><i class="sw yellow"></i> Yellow</th></tr>
@@ -594,6 +614,7 @@
       <tr><td>HOLD SYS, HOLD TG</td><td>Not holding</td><td>Holding</td><td>Holding while LIVE FEED is red</td></tr>
       <tr><td>PAUSE</td><td>Off, even when idle</td><td>Paused</td><td></td></tr>
       <tr><td>AVOID</td><td>No talkgroups avoided</td><td>One or more talkgroups avoided</td><td></td></tr>
+      <tr><td>UNKNOWN</td><td>Skipped</td><td>Included</td><td></td></tr>
       <tr><td>SELECT TG</td><td>All talkgroups on</td><td>Some on, some off</td><td>Blinks when all are off. Solid yellow for any off while LIVE FEED is red</td></tr>
     </table>
     <p>When the <b>LIVE FEED</b> light is red, active <b>HOLD SYS</b>, <b>HOLD TG</b> and <b>SELECT TG</b> lights turn solid yellow. Red lights stay red. Normal colors and blinking return when Live Feed resumes. Your selections stay in place.</p>
@@ -813,14 +834,33 @@
       <li>Use <b>Install app</b> or <b>Add to Home screen</b> in the browser menu. On iPhone use Safari’s Share menu.</li>
       <li>Your talkgroup choices, volume, playback speed, key colors and settings are saved on this phone only.</li>
     </ul>
-    <h3 id="g-computer">On a computer</h3>
+    <h3 id="g-computer">Desktop keyboard shortcuts</h3>
+    <p>Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text fields and focused controls keep their usual keys. Use S, T and C to switch directly between panels.</p>
+    <table class="guide-reference" aria-label="Desktop keyboard shortcuts">
+      <tr><th scope="col">Key</th><th scope="col">Action</th></tr>
+      <tr><th scope="row">Enter / Return</th><td>Toggle Live Feed. In Search, keep results playing. Turning Live Feed off clears the queue.</td></tr>
+      <tr><th scope="row">P or Space</th><td>Pause or resume playback.</td></tr>
+      <tr><th scope="row">←</th><td>Replay the previous Search result during Search playback, otherwise the previous History call.</td></tr>
+      <tr><th scope="row">→</th><td>Skip to the next call.</td></tr>
+      <tr><th scope="row">↑</th><td>Increase playback speed by 0.2×.</td></tr>
+      <tr><th scope="row">↓</th><td>Decrease playback speed by 0.2×.</td></tr>
+      <tr><th scope="row">A</th><td>Avoid the displayed talkgroup or clear its avoid.</td></tr>
+      <tr><th scope="row">C</th><td>Open or close Codes.</td></tr>
+      <tr><th scope="row">F</th><td>Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode.</td></tr>
+      <tr><th scope="row">H</th><td>Return to History without interrupting playback.</td></tr>
+      <tr><th scope="row">K</th><td>Hide or show the on-screen keys.</td></tr>
+      <tr><th scope="row">L</th><td>Cycle through scan lists, including No list.</td></tr>
+      <tr><th scope="row">M</th><td>Mark or unmark the displayed recording.</td></tr>
+      <tr><th scope="row">N</th><td>Switch between day and night modes.</td></tr>
+      <tr><th scope="row">R</th><td>With keys hidden, move the display above History or back to the left.</td></tr>
+      <tr><th scope="row">S</th><td>Open or close Search.</td></tr>
+      <tr><th scope="row">T</th><td>Open or close Select Talkgroups.</td></tr>
+      <tr><th scope="row">Esc</th><td>Go back one level. From AVOID Talkgroup, return to Call Details if you opened it there.</td></tr>
+    </table>
+
+    <p>Clicking LIVE FEED while Search is open and playing results ends Search playback and returns to the queue or live audio. With idle Search or another panel open, the first click returns to History without changing playback, pause or the queue.</p>
+    <p>Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.</p>
     <ul>
-      <li>Desktop controls appear with a mouse and a window at least 1000 pixels wide. Use shortcuts outside text fields. Focused controls keep their usual keys.</li>
-      <li><b>K</b> hides or shows the keypad. Hiding starts with the display on the left. With keys hidden, <b>R</b> moves the display above History or back to the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.</li>
-      <li><b>S</b> toggles Search, <b>T</b> Select Talkgroups and <b>C</b> Codes. Switch directly between them. <b>Esc</b> backs out one level. <b>H</b> returns to History without stopping playback. <b>F</b> toggles filters in Search or expands and restores the display elsewhere.</li>
-      <li><b>Enter / Return</b> controls Live Feed. In Search it toggles live collection and leaves Search playback running. Turning collection off clears the queue. Clicking the on-screen <b>LIVE FEED</b> key while Search is open and playing results ends Search playback and returns to queued calls, then live audio. With idle Search or any other panel open, the first click returns to History without changing playback, pause or the queue.</li>
-      <li><b>P</b> or <b>Space</b> pauses or resumes. <b>↑ / ↓</b> change speed by 0.2×. <b>←</b> uses REPLAY LAST and <b>→</b> uses SKIP NEXT.</li>
-      <li><b>M</b> marks or unmarks the call. <b>A</b> toggles avoid. <b>L</b> cycles scan lists including No list. <b>N</b> switches day and night.</li>
       <li>Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Unit Names/Flags or the guide. The gear also toggles Settings.</li>
       <li>Desktop History and Search still lines have separate saved layouts with up to 25 fields each. Drag the divider to make room for long names.</li>
       <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.</li>
@@ -845,6 +885,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.6.7-1"></script>
+<script type="module" src="app.js?v=1.6.8-4"></script>
 </body>
 </html>

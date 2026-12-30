@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.6.7 — User’s Guide
+# TRP ScannerPro v1.6.8 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -58,6 +58,22 @@ If the recorder stops answering, the scanner waits between retries, up to 30 sec
 - Tap a radio to find its calls, or choose **SEARCH THIS TALKGROUP**. **DOWNLOAD** saves the recording. On supported devices, **SHARE** opens the share menu with the audio attached. Tap **CLOSE**, Back or outside the box to dismiss it.
 - **SKIP NEXT** advances one entry. Hold it to advance five. **AVOID** skips further calls from that talkgroup. History keeps the playing row centered.
 - **REPLAY LAST** leaves Live Feed unchanged. During replay, tap **LIVE FEED** to catch up through the queue. Tap again to turn it off and empty the queue. Reopening the app clears History.
+
+## Call Details
+
+Hold a History row or hold a Search result and choose CALL DETAILS. The buttons below the timestamp act on that recording.
+
+| Button | Action |
+| --- | --- |
+| AVOID Talkgroup | Skip this talkgroup for 5, 10 or 30 minutes, 1 hour or until the app closes. The choice applies to this recording’s system and talkgroup even if a different call is playing. Search playback ignores avoids. |
+| CLEAR AVOID | Stop avoiding this talkgroup. Shown only while the avoid is active. |
+| SEARCH THIS TALKGROUP | Find recordings for this talkgroup on the same system. |
+| MARK / UNMARK | Add or remove a bookmark. |
+| DOWNLOAD | Save the recording to your device. |
+| SHARE | Send the audio file through a supported browser’s share menu. |
+| CLOSE | Return to the previous screen. |
+
+After choosing an avoid duration, tap CLEAR AVOID to undo it. Cancel or Esc returns to the same call without changing the avoid. Clear all avoided removes every active avoid.
 
 ## Bookmarks
 
@@ -140,20 +156,32 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 
 **Additional Keys**
 
-- **KEY COLORS** follows the Key colors menu order. A saved mix comes after yellow, then the cycle returns to Unlit. Hold it for **Edit Keys**.
-- **SETTINGS** opens the same menu as the gear icon. Hold it for the User’s Guide unless **USER'S GUIDE** is on the keypad.
-- **CODES** opens Codes on a tap and Blotter on a hold. Check **Swap Codes and Blotter shortcuts** in Settings to put **BLOTTER** on top. Tap it for Blotter or hold it for Codes. Without a URL, the key always opens Codes on a tap.
-- **DAY/NIGHT** switches display modes. Hold it to toggle **Screen backlight off**. It replaces the holds on **HOLD TG** and **HOLD SYS**.
-- Adding CODES, DAY/NIGHT or USER'S GUIDE hides the shortcuts it replaces, even in Additional Keys. Moving it back restores those labels immediately.
-- **SPD +** and **SPD −** change playback speed by 0.2× per tap, from 0.6× to 2.0×.
-- Add **UNKNOWN** in **Settings → Edit Keys**. Tap to include or skip unknown talkgroups in Live Feed and the queue. Green means included, red means skipped. Hold to search for unknown calls.
-- Tap **SIGNALS** for signal settings. Hold it to find calls with any signal. In Search, choose **Groups / Tags / Signals → Signals → Any signal** for the same filter. **EDIT UNITS** opens Unit Names/Flags. **USER'S GUIDE** opens this guide.
-- **KEY BEEP** toggles key sounds. Hold it to mute or restore alert tones.
-- Tap **SLEEP** for 5, 10, 15, 20, 30 or 45 minutes, 1 hour or 2 hours. Tap a preset to start or restart immediately, or enter minutes and tap **START**. **CLOSE** leaves the timer running. Hold **SLEEP** to cancel.
-- **Sleep HH:MM:SS** appears on the second description line when no signal name is showing.
-- Tap **SCAN LISTS** to choose a list. Hold to cycle in saved order, including **No list** to restore the talkgroups you had on before loading a list. Edit and reorder lists in **SELECT TG → LISTS**.
-- **MARK** bookmarks the displayed call and changes to **UNMARK**. Hold either to open bookmarks in Search, newest first.
-- **TG STATS** shows the displayed talkgroup’s last 24 hours of recordings and your listening activity. Without a call store, recorder totals cover recent calls only. Hold for **Today’s Stats** across all talkgroups since local midnight. History replays add listening time without increasing the call count.
+| Key | Tap | Hold |
+| --- | --- | --- |
+| CODES | Open Codes. | Open Blotter if configured. |
+| DAY/NIGHT | Switch display modes. | Toggle Screen backlight off. |
+| EDIT UNITS | Open Unit Names/Flags. | — |
+| KEY BEEP | Toggle key sounds. | Mute or restore alert tones. |
+| KEY COLORS | Cycle through Key colors in menu order. | Open Edit Keys. |
+| MARK / UNMARK | Toggle a bookmark. | Show bookmarks in Search, newest first. |
+| SCAN LISTS | Choose a list. | Cycle in saved order, including No list. |
+| SETTINGS | Open Settings. | Open the guide unless USER’S GUIDE is on the keypad. |
+| SIGNALS | Open signal settings. | Search for any signal. |
+| SLEEP | Set or restart the sleep timer. | Cancel the timer. |
+| SPD + / SPD − | Change speed by 0.2×, from 0.6× to 2.0×. | — |
+| TG STATS | Show the talkgroup’s last 24 hours. | Show today’s listening across all talkgroups. |
+| UNKNOWN | Include or skip unknown talkgroups in Live Feed and the queue. | Search unknown calls. |
+| USER’S GUIDE | Open this guide. | — |
+
+Add keys in Settings → Edit Keys. Adding CODES, DAY/NIGHT or USER’S GUIDE hides the shortcuts it replaces. Removing the key restores them. DAY/NIGHT replaces the holds on HOLD TG and HOLD SYS.
+
+Swap Codes and Blotter shortcuts reverses the CODES actions when a Blotter URL is set. KEY COLORS includes a saved mix after yellow, then returns to Unlit. The UNKNOWN light is green when included and red when skipped.
+
+SLEEP presets start immediately for 5, 10, 15, 20, 30 or 45 minutes, 1 hour or 2 hours. For a custom timer, enter minutes and tap START. CLOSE leaves the timer running. Sleep HH:MM:SS appears on the second description line unless a signal takes priority.
+
+Edit lists in SELECT TG → LISTS. No list restores the selection you had before loading a list.
+
+TG STATS includes recordings and listening activity. Without the call store, recorder totals cover recent calls only. Today’s Stats starts at local midnight. History replays add listening time without increasing the call count.
 
 ## Lights
 
@@ -164,6 +192,7 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 | HOLD SYS, HOLD TG | Not holding | Holding | Holding while LIVE FEED is red |
 | PAUSE | Off, even when idle | Paused |  |
 | AVOID | No talkgroups avoided | One or more talkgroups avoided |  |
+| UNKNOWN | Skipped | Included |  |
 | SELECT TG | All talkgroups on | Some on, some off | Blinks when all are off. Solid yellow for any off while LIVE FEED is red |
 
 When the **LIVE FEED** light is red, active **HOLD SYS**, **HOLD TG** and **SELECT TG** lights turn solid yellow. Red lights stay red. Normal colors and blinking return when Live Feed resumes. Your selections stay in place.
@@ -383,14 +412,35 @@ The file is read fresh each time the screen opens, isn't kept on the phone, and 
 - Use **Install app** or **Add to Home screen** in the browser menu. On iPhone use Safari’s Share menu.
 - Your talkgroup choices, volume, playback speed, key colors and settings are saved on this phone only.
 
-## On a computer
+## Desktop keyboard shortcuts
 
-- Desktop controls appear with a mouse and a window at least 1000 pixels wide. Use shortcuts outside text fields. Focused controls keep their usual keys.
-- **K** hides or shows the keypad. Hiding starts with the display on the left. With keys hidden, **R** moves the display above History or back to the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.
-- **S** toggles Search, **T** Select Talkgroups and **C** Codes. Switch directly between them. **Esc** backs out one level. **H** returns to History without stopping playback. **F** toggles filters in Search or expands and restores the display elsewhere.
-- **Enter / Return** controls Live Feed. In Search it toggles live collection and leaves Search playback running. Turning collection off clears the queue. Clicking the on-screen **LIVE FEED** key while Search is open and playing results ends Search playback and returns to queued calls, then live audio. With idle Search or any other panel open, the first click returns to History without changing playback, pause or the queue.
-- **P** or **Space** pauses or resumes. **↑ / ↓** change speed by 0.2×. **←** uses REPLAY LAST and **→** uses SKIP NEXT.
-- **M** marks or unmarks the call. **A** toggles avoid. **L** cycles scan lists including No list. **N** switches day and night.
+Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text fields and focused controls keep their usual keys. Use S, T and C to switch directly between panels.
+
+| Key | Action |
+| --- | --- |
+| Enter / Return | Toggle Live Feed. In Search, keep results playing. Turning Live Feed off clears the queue. |
+| P or Space | Pause or resume playback. |
+| ← | Replay the previous Search result during Search playback, otherwise the previous History call. |
+| → | Skip to the next call. |
+| ↑ | Increase playback speed by 0.2×. |
+| ↓ | Decrease playback speed by 0.2×. |
+| A | Avoid the displayed talkgroup or clear its avoid. |
+| C | Open or close Codes. |
+| F | Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode. |
+| H | Return to History without interrupting playback. |
+| K | Hide or show the on-screen keys. |
+| L | Cycle through scan lists, including No list. |
+| M | Mark or unmark the displayed recording. |
+| N | Switch between day and night modes. |
+| R | With keys hidden, move the display above History or back to the left. |
+| S | Open or close Search. |
+| T | Open or close Select Talkgroups. |
+| Esc | Go back one level. From AVOID Talkgroup, return to Call Details if you opened it there. |
+
+Clicking LIVE FEED while Search is open and playing results ends Search playback and returns to the queue or live audio. With idle Search or another panel open, the first click returns to History without changing playback, pause or the queue.
+
+Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.
+
 - Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Unit Names/Flags or the guide. The gear also toggles Settings.
 - Desktop History and Search still lines have separate saved layouts with up to 25 fields each. Drag the divider to make room for long names.
 - A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.

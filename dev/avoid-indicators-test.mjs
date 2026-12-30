@@ -53,6 +53,26 @@ try {
   await p.evaluate(()=>{ columns.history=["tg"]; app.draw(); });
   assert(await struck("#history .c-tg"));
   const clear = "#sheetClearAvoid";
+  // Call Details belongs to the selected recording, even with another TG on display.
+  await p.evaluate(()=>details.openDetails(app.scanner.played[1]));
+  const options = "#sheet [data-avoid-options]";
+  assert.equal(await p.textContent(options),"AVOID Talkgroup");
+  assert.equal(await p.textContent('.keys [data-act="avoid"] .hold'),"Options");
+  await p.tap(options);
+  assert.equal(await p.textContent("#sheetTitle"),"AVOID Talkgroup");
+  assert.equal(await p.getAttribute("#avoidTime","data-key"),"county:1001");
+  await p.tap("#sheet [data-cancel]");
+  assert(await p.isHidden(clear));
+  await p.tap(options);
+  await p.tap('#sheet [data-minutes="10"]');
+  assert.equal(await p.innerText("#sheetTitle"),"Call Details");
+  assert(await p.evaluate(()=>app.scanner.avoidUntil.has("county:1001") && !app.scanner.avoidUntil.has("metro:1001")));
+  await p.tap(options);
+  await p.tap('#sheet [data-minutes="0"]');
+  assert.equal(await p.innerText("#dtAvoid"),"AVOIDED Until closed");
+  await p.tap(clear);
+  await p.waitForSelector(clear,{state:"hidden"});
+  assert.deepEqual(await p.evaluate(()=>[...app.scanner.avoided]),["metro:1001"]);
   await p.evaluate(()=>{
     app.scanner.avoided.add("county:501");
     details.openDetails(app.scanner.display);
@@ -131,6 +151,27 @@ try {
     app.draw();
   });
   const avoid=desktop.locator('.keys [data-act="avoid"]');
+  await desktop.evaluate(async()=>{
+    const src = document.querySelector('script[src*="app.js"]').src;
+    const {openDetails}=await import(src.replace("app.js","details.js"));
+    openDetails({...app.scanner.display,record:{...app.scanner.display.record,talkgroup:1002}});
+  });
+  const title = desktop.locator("#sheetTitle");
+  const original = await desktop.textContent(".dt-talkgroup");
+  await desktop.click("[data-avoid-options]");
+  assert.equal(await title.innerText(),"AVOID Talkgroup");
+  await desktop.keyboard.press("Escape");
+  await desktop.waitForSelector(".dt-talkgroup");
+  assert.equal(await title.innerText(),"Call Details");
+  assert.equal(await desktop.textContent(".dt-talkgroup"),original);
+  assert(await desktop.evaluate(()=>history.state.sheet && !app.scanner.avoided.size));
+  await desktop.keyboard.press("Escape");
+  await desktop.waitForSelector("#sheet",{state:"hidden"});
+  await avoid.click({delay:750});
+  await desktop.waitForSelector('#sheet [data-minutes="5"]');
+  await desktop.keyboard.press("Escape");
+  await desktop.waitForSelector("#sheet",{state:"hidden"});
+  console.log("PASS Escape returns to the same Call Details only for nested AVOID");
   const shortcut=desktop.locator(".avoided-grid "+tg);
   const regular=desktop.locator(".tg-grid:not(.avoided-grid) "+tg);
   const enabled=()=>desktop.evaluate(()=>app.scanner.isEnabled("metro:1001"));
