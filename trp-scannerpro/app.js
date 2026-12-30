@@ -5,31 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.4-9";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.4-9";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.4-9";
-import { StreamPlayer } from "./player.js?v=1.6.4-9";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.5-34";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.5-34";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.5-34";
+import { StreamPlayer } from "./player.js?v=1.6.5-34";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.6.4-9";
+} from "./search.js?v=1.6.5-34";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.4-9";
+} from "./layout.js?v=1.6.5-34";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.4-9";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.4-9";
-import { transcript, connectTranscripts, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.4-9";
-import { initPerformance, beginRequest } from "./performance.js?v=1.6.4-9";
-import { refreshSearchTranscript, search } from "./search.js?v=1.6.4-9";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.4-9";
-import { initCodes, openCodes } from "./codes.js?v=1.6.4-9";
+} from "./lists.js?v=1.6.5-34";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.5-34";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.5-34";
+import { initPerformance, beginRequest } from "./performance.js?v=1.6.5-34";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.5-34";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.5-34";
+import { duration, pref } from "./ui-helpers.js?v=1.6.5-34";
+import { initCodes, openCodes } from "./codes.js?v=1.6.5-34";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.4-9";
+} from "./settings.js?v=1.6.5-34";
 
-const VERSION = "1.6.4";
+const VERSION = "1.6.5";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -76,23 +77,6 @@ function rangeFill(el) {
   el.style.setProperty("--fill", String(Math.max(0, Math.min(1, f))));
 }
 document.addEventListener("input", (ev) => ev.target.matches?.('.menu input[type="range"]') && rangeFill(ev.target));
-const pref = {
-  get(k, d) {
-    try {
-      const v = localStorage.getItem(`ts.${k}`);
-      return v === null ? d : JSON.parse(v);
-    } catch {
-      return d;
-    }
-  },
-  set(k, v) {
-    try {
-      localStorage.setItem(`ts.${k}`, JSON.stringify(v));
-    } catch {
-      /* private mode */
-    }
-  },
-};
 let keysLocked = pref.get("keysLocked", false) === true; // PAUSE held: Lock Keys (below)
 {
   let had = false;
@@ -123,8 +107,8 @@ function applyRetro() {
   for (const c of RETRO.slice(1)) document.body.classList.toggle(`retro-${c}`, retro === c);
 }
 applyRetro();
-function nextRetro() {
-  retro = RETRO[(RETRO.indexOf(retro) + 1) % RETRO.length];
+function toggleRetro(color) {
+  retro = retro === color ? "" : color;
   if (retro) pref.set("retroLcd", retro);
   else {
     try { localStorage.removeItem("ts.retroLcd"); } catch { /* private mode */ }
@@ -367,8 +351,9 @@ const player = new StreamPlayer($("player"), anchorWav());
 export const recordingUrl = e => rec.callUrl(e, "m4a");
 function recordingInfo(e) {
   const r = e.record, date = startOf(r);
-  const name = (r.short_name + "-" + r.talkgroup + "-" + ymd(date) + "_" + hms(date).replaceAll(":", ""))
-    .replace(/[^a-zA-Z0-9_.-]/g, "_");
+  // TRP paths omit the extension. recordingFile adds the actual audio format.
+  const base = e.path?.split("/").pop() || r.talkgroup + "-" + ymd(date) + "_" + hms(date).replaceAll(":", "");
+  const name = [r.short_name, base].filter(Boolean).join("-").replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
   return { name, date, url: recordingUrl(e) };
 }
 let catchingUp = false;
@@ -519,6 +504,7 @@ export const lookupTranscript = connectTranscripts(rec, queryCalls, matches => {
 }, pref);
 scanner.needsTranscript = e => expectsTranscript(e) && !transcript(e);
 scanner.checkTranscript = lookupTranscript;
+scanner.onTranscriptTimeout = e => { if (rec.connected) transcriptTimedOut(e); };
 setInterval(() => {
   const wait = scanner.transcriptWait;
   if (!wait) return;
@@ -658,8 +644,9 @@ function tgInfo(system, talkgroup) {
   const t = rec.talkgroups(system).get(talkgroup) ?? heard[tgKey(system, talkgroup)];
   return t ?? null;
 }
-function tgName(r) {
-  return myTgName(tgKey(r.short_name, r.talkgroup)) || r.talkgroup_tag || tgInfo(r.short_name, r.talkgroup)?.alphaTag || patchName(r) || `TG ${r.talkgroup}`;
+function tgName(r, fallback = `TG ${r.talkgroup}`) {
+  return myTgName(tgKey(r.short_name, r.talkgroup)) || String(r.talkgroup_tag ?? "").trim() ||
+    String(tgInfo(r.short_name, r.talkgroup)?.alphaTag ?? "").trim() || patchName(r) || fallback;
 }
 // The talkgroup's description from the recorder's talkgroups file (1.2.0), for the display's line
 // under the name and the Description column.
@@ -1320,7 +1307,7 @@ async function recordedStats(box, r, from, to) {
       } while (cursor);
     } else rec.history.forEach(add);
     box.innerHTML = `<h4 class="dt-head">${store ? "Recorder" : "Recent calls only"}</h4>` +
-      statsRows([["Recorded calls", count], ["Airtime (min:sec)", dur(seconds)], ["Radio IDs", radios.size],
+      statsRows([["Recorded calls", count], ["Airtime", duration(seconds)], ["Radio IDs", radios.size],
         ["Last recorded", last ? mmdd(new Date(last)) + " " + hms(new Date(last)) : "—"]]);
   } catch {
     box.textContent = "Recorder statistics unavailable";
@@ -1885,7 +1872,7 @@ $("swapCodesBlotter").onchange = e => {
 const replacedHolds = new Set();
 function refreshKeyShortcuts() {
   for (const [act, id] of [["search", "settingsSearchBtn"], ["select", "settingsSelectBtn"], ["signals", "signalsBtn"]]) {
-    $(id).hidden = !!document.querySelector(`.keys [data-act="${act}"]`);
+    $(id).hidden = !$("hideKeys").checked && !!document.querySelector(`.keys [data-act="${act}"]`);
   }
   replacedHolds.clear();
   for (const [act, dedicated] of Object.entries({ live: "codes", holdSys: "dayNight", holdTg: "dayNight", orient: "codes", settings: "guide" })) {
@@ -1916,7 +1903,7 @@ function holdShortcut(act) {
   return blotterUrl ? "Blotter" : "";
 }
 function holdCodesOrBlotter(act) {
-  if (holdShortcut(act) === "Codes") openCodes();
+  if (holdShortcut(act) === "Codes") panelKey("codesPanel");
   else blotterPending = true; // Open on release for the browser's user gesture.
 }
 drawBlotter();
@@ -2035,11 +2022,26 @@ const actions = {
   dayNight: toggleNight,
   keyColors: cycleKeyStyle,
   sleep: () => showSleep(),
+  filtersOrDisplay() {
+    if (!$("searchPanel").hidden) return toggleFilters();
+    cancelTap();
+    if (history.state?.lcdOnly) leaveDisplay();
+    else expandDisplay();
+  },
   scanLists: pickScanList,
+  cycleLists,
+  openCodes: () => panelKey("codesPanel"),
   mark: () => toggleBookmark(scanner.display),
   stats: showTalkgroupStats,
-  settings: () => openPanel("menuPanel"),
+  settings: () => panelKey("menuPanel"),
+  searchLive: () => scanner.toggleSearchLive(),
   live: () => {
+    // The main key exits docked Search. Its in-panel label still toggles collection only.
+    if (document.body.classList.contains("desktop") && !$("searchPanel").hidden) {
+      closePanel("searchPanel");
+      scanner.jumpFromPlayback();
+      return true;
+    }
     const collecting = !scanner.liveFeed && scanner.current?.from === "search";
     const changed = scanner.toggleLiveFeed();
     if (collecting) toast("Live Feed on · Search continues");
@@ -2049,19 +2051,23 @@ const actions = {
   holdTg: () => scanner.holdTalkgroup(),
   replay: () => scanner.replay(),
   skip: () => scanner.skip(),
-  avoid: () => scanner.avoid(),
+  avoid: () => {
+    const changed = scanner.avoid();
+    if (changed) drawTalkgroups();
+    return changed;
+  },
   pause: () => scanner.togglePause(),
-  select: () => openPanel("selectPanel"),
-  search: () => openPanel("searchPanel"),
+  select: () => panelKey("selectPanel"),
+  search: () => panelKey("searchPanel"),
   orient: () => cycleOrientation(),
   volDown: () => (setVol(vol - 1), true),
   volUp: () => (setVol(vol + 1), true),
   speedUp: () => stepSpeed(1),
   speedDown: () => stepSpeed(-1),
-  codes: () => blotterOnTap() ? openBlotter(true) : openCodes(),
-  signals: () => openPanel("signalsPanel"),
-  units: () => openPanel("unitsPanel"),
-  guide: () => openPanel("guidePanel"),
+  codes: () => blotterOnTap() ? openBlotter(true) : panelKey("codesPanel"),
+  signals: () => panelKey("signalsPanel"),
+  units: () => panelKey("unitsPanel"),
+  guide: () => panelKey("guidePanel"),
   keyBeep() {
     setBeeps(!beeps);
     toast(beeps ? "Key beeps on" : "Key beeps off");
@@ -2073,6 +2079,8 @@ const actions = {
 // Chrome: a 0.6 s timer. Firefox on Android cancels the pointer at its own long-press point
 // (about 0.5 s) and fires "contextmenu" instead, so that counts as the long press too.
 const holdActions = {
+  speedUp: () => toggleRetro("green"),
+  speedDown: () => toggleRetro("amber"),
   // PAUSE held: Lock Keys on or off. While locked, the keys still move when pressed but do
   // nothing and give the low error beep; only holding PAUSE again unlocks. Kept after a restart.
   pause() {
@@ -2083,7 +2091,7 @@ const holdActions = {
   live: () => holdCodesOrBlotter("live"),
   orient: () => holdCodesOrBlotter("orient"),
   codes() {
-    if (blotterOnTap()) openCodes();
+    if (blotterOnTap()) panelKey("codesPanel");
     else blotterPending = true;
     return true;
   },
@@ -2148,6 +2156,7 @@ const holdActions = {
   scanLists: cycleLists,
   mark: () => searchFor({ bookmarks: true }) && openPanel("searchPanel"),
   stats: () => showListening(null),
+  signals: () => searchFor({ anySignal: true }) && openPanel("searchPanel"),
   settings: actions.guide,
 };
 function cycleKeyStyle() {
@@ -2188,6 +2197,7 @@ function longPress() {
   navigator.vibrate?.(40);
 }
 function runHold(act) {
+  if (act === "replay" && scanner.current?.from === "search") return stepSearch(-10, true);
   const ok = holdActions[act]() !== false;
   beep(ok);
   if (ok) setTimeout(() => beep(true), 90);
@@ -2221,29 +2231,28 @@ function holdEnd(ev) {
     openBlotter();
   }
 }
-const pairedKeys = ["holdTg", "orient"];
 for (const act of Object.keys(holdActions)) {
   const k = document.querySelector(`[data-act="${act}"]`);
-  const paired = pairedKeys.includes(act);
+  const timerOnly = ["holdTg", "orient", "speedUp", "speedDown"].includes(act);
   // For these keys touchstart/end own the timer. Android can send contextmenu
-  // and cancel the pointer before the second finger lands.
+  // and cancel the pointer before the hold timer fires.
   k.addEventListener("pointerdown", ev => {
-    if (!paired || ev.pointerType !== "touch") holdStart(ev);
+    if (!timerOnly || ev.pointerType !== "touch") holdStart(ev);
   });
   k.addEventListener("touchstart", holdStart, { passive: true });
   k.addEventListener("pointerup", holdEnd);
   k.addEventListener("pointercancel", ev => {
-    if (!paired || ev.pointerType !== "touch") clearTimeout(holdTimer);
+    if (!timerOnly || ev.pointerType !== "touch") clearTimeout(holdTimer);
   });
-  if (paired) k.addEventListener("touchcancel", () => {
+  if (timerOnly) k.addEventListener("touchcancel", () => {
     clearTimeout(holdTimer);
     blotterPending = false;
   });
   k.addEventListener("touchend", holdEnd);
   k.addEventListener("contextmenu", (ev) => {
-    if (paired) {
+    if (timerOnly) {
       ev.preventDefault();
-      return; // Only the timers decide between a single hold and a pair.
+      return;
     }
     if (!handlesHold(act)) return;
     ev.preventDefault(); // no long-press menu
@@ -2255,7 +2264,7 @@ for (const act of Object.keys(holdActions)) {
 
 // Touch is followed by touch events (Firefox cancels the pointer at its long-press point), a mouse
 // or pen by pointer events.
-function pairHold(pair, fire) {
+function bindVolumePair(pair) {
   const down = new Set();
   let timer = null;
   let swallow = new Set(); // their releases after the pair fired aren't taps
@@ -2263,15 +2272,14 @@ function pairHold(pair, fire) {
     swallow.delete(act); // A multi-touch release may never issue a click. Keep the next tap.
     down.add(act);
     if (!pair.every((a) => down.has(a))) return;
-    blotterPending = false;
-    clearTimeout(holdTimer); // neither key's own hold
-    holdKey = null;
+    volHoldEnd();
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!pair.every((a) => down.has(a)) || keysLocked || layoutEditing) return;
       swallow = new Set(pair);
       swallowKey = null;
-      fire();
+      if (runner) return;
+      startRunner();
       beep(true);
       setTimeout(() => beep(true), 90);
       navigator.vibrate?.(40);
@@ -2282,6 +2290,11 @@ function pairHold(pair, fire) {
     if (!down.delete(act)) return;
     clearTimeout(timer);
   };
+  window.addEventListener("blur", () => {
+    down.clear();
+    clearTimeout(timer);
+    volHoldEnd();
+  });
   for (const act of pair) {
     const k = document.querySelector(`[data-act="${act}"]`);
     k.addEventListener("touchstart", () => press(act), { passive: true });
@@ -2292,7 +2305,6 @@ function pairHold(pair, fire) {
       pointer = ev.pointerId;
       press(act);
     });
-    // Codes can cover ROTATE before the mouse or pen lifts.
     for (const e of ["pointerup", "pointercancel"]) document.addEventListener(e, ev => {
       if (ev.pointerId !== pointer) return;
       pointer = undefined;
@@ -2304,7 +2316,7 @@ function pairHold(pair, fire) {
     }, true);
   }
 }
-pairHold(pairedKeys, nextRetro);
+
 
 // VOL − / VOL + held: after 0.4 s the volume keeps stepping every 0.1 s until the key is let go
 // or it reaches 0 or 15. A tap is still one step (the click below).
@@ -2337,7 +2349,8 @@ function volHoldEnd() {
   clearInterval(volRepeat);
   volRepeat = null;
 }
-for (const act of ["volDown", "volUp"]) {
+const volumeKeys = ["volDown", "volUp"];
+for (const act of volumeKeys) {
   const k = document.querySelector(`[data-act="${act}"]`);
   // Touch ends with touchend: Firefox on Android cancels the pointer at its long-press point.
   k.addEventListener("pointerdown", volHoldStart);
@@ -2347,6 +2360,8 @@ for (const act of ["volDown", "volUp"]) {
   for (const e of ["touchend", "touchcancel"]) k.addEventListener(e, volHoldEnd);
   k.addEventListener("contextmenu", (ev) => ev.preventDefault()); // no long-press menu
 }
+
+bindVolumePair(volumeKeys);
 
 // The pressed look of every key follows the finger (or mouse button), not the browser's :active:
 // phones drop :active during a long press (so a held key looked let go) and can leave it on
@@ -2414,12 +2429,110 @@ for (const act of ["volDown", "volUp"]) {
 document.querySelector(".keys").addEventListener("click", (ev) => {
   const k = ev.target.closest(".key");
   if (!k) return;
-  if (keysLocked && !layoutEditing && k !== swallowKey && lockedSeq(k.dataset.act)) return;
   if (swallowKey) {
     const was = swallowKey;
     swallowKey = null;
     if (k === was) return; // the release after a long press is not a tap
   }
+  runTap(k.dataset.act);
+});
+
+const desktopShortcuts = new Map([
+  ["Enter", "live"], ["p", "pause"], [" ", "pause"],
+  ["m", "mark"], ["n", "dayNight"], ["c", "openCodes"], ["h", "history"], ["k", "hideKeys"], ["r", "displayPosition"], ["a", "avoid"],
+  ["l", "cycleLists"], ["t", "select"], ["s", "search"], ["f", "filtersOrDisplay"],
+  ["ArrowUp", "speedUp"], ["ArrowDown", "speedDown"],
+  ["ArrowLeft", "replay"], ["ArrowRight", "skip"],
+]);
+const playbackShortcuts = new Set(["live", "pause", "dayNight", "mark"]);
+const panelShortcuts = new Set(["search", "openCodes", "select"]);
+// A mouse click leaves buttons focused in Chrome. Don't let Enter or Space
+// repeat that click. Tab-focused controls keep native keyboard activation.
+let clickedButton = false;
+document.addEventListener("focusin", () => { clickedButton = false; });
+document.addEventListener("click", ev => {
+  clickedButton = ev.detail > 0 && ev.target.closest("button") === document.activeElement;
+}, true);
+
+// Let each overlay's normal Back handler clean up before dismissing the next.
+// Stop at the scanner, even if this tab has earlier browser history.
+let returningToHistory = false;
+function returnToHistory() {
+  const state = history.state;
+  returningToHistory = !!(state?.sheet || state?.panel || state?.egg || state?.lcdOnly) &&
+    (layoutEditing || egg || !$("sheet").hidden || document.body.classList.contains("lcd-only") ||
+      panels.some(id => !$(id).hidden));
+  if (!returningToHistory) return;
+  cancelGroupEdit();
+  history.back();
+}
+addEventListener("popstate", ev => {
+  if (!returningToHistory) return;
+  if (!ev.state) returningToHistory = false;
+  else setTimeout(returnToHistory, 0);
+}, true);
+
+document.addEventListener("keydown", ev => {
+  if (!DESKTOP_MQ.matches || ev.defaultPrevented || ev.isComposing ||
+      ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+  if (ev.key === "Escape") {
+    const state = history.state;
+    if (!state?.sheet && !state?.panel && !state?.lcdOnly && !state?.egg) return;
+    ev.preventDefault();
+    if (ev.repeat) return;
+    // A desktop filter shares Search's history entry. Close just the picker.
+    const picker = document.querySelector("#searchPanel:not([hidden]) details.multi[open]");
+    if (picker && !state.sheet) {
+      picker.open = false;
+      picker.querySelector("summary")?.focus({preventScroll:true});
+    } else {
+      // A just-hidden control can still receive the next key before the next frame.
+      if (ev.target.closest(".panel, #sheet, #layoutEditor")) ev.target.blur();
+      history.back();
+    }
+    return;
+  }
+  const act = desktopShortcuts.get(ev.key.length === 1 ? ev.key.toLowerCase() : ev.key);
+  if (!act) return;
+  if (act === "displayPosition" && (!$("hideKeys").checked || !document.body.classList.contains("desktop"))) return;
+  if (act === "history" || act === "hideKeys" || act === "displayPosition") {
+    if (ev.target.isContentEditable || ev.target.closest("textarea, select, input:not([type=checkbox],[type=radio],[type=range])")) return;
+    ev.preventDefault();
+    if (ev.repeat || returningToHistory || keysLocked) return;
+    if (act === "history") {
+      if (ev.target.closest(".panel, #sheet, #layoutEditor")) ev.target.blur();
+      returnToHistory();
+    } else if (!layoutEditing && $("sheet").hidden) {
+      if (act === "hideKeys") $("hideKeys").click();
+      else {
+        const position = $("displayPosition");
+        position.value = position.value === "left" ? "above" : "left";
+        position.dispatchEvent(new Event("change"));
+      }
+    }
+    return;
+  }
+  const playback = playbackShortcuts.has(act);
+  if (!playback && (layoutEditing || !$("sheet").hidden)) return;
+  const target = ev.target;
+  // Typing, native dropdowns and keyboard-driven button presses take priority.
+  if (target.isContentEditable || target.closest("textarea, select, input:not([type=checkbox],[type=radio],[type=range])")) return;
+  if (ev.key === "Enter" || ev.key === " ") {
+    if (target.closest("input, summary, a, [role=button], [role=slider], #deskSplit")) return;
+    if (target.closest("button") && (!clickedButton || target.closest("#sheet, #layoutEditor, form"))) return;
+  }
+  if (!playback && !panelShortcuts.has(act)) {
+    if (target.closest("input, summary, #deskSplit, .order-handle, [role=slider]")) return;
+    if (act !== "filtersOrDisplay" && panels.some(id => id !== "searchPanel" && !$(id).hidden)) return;
+  }
+  ev.preventDefault();
+  if (ev.repeat || returningToHistory || keysLocked) return;
+  firstTouch(ev);
+  // Keyboard Enter in Search mirrors the panel's live toggle, even during playback.
+  runTap(act === "live" && !$("searchPanel").hidden ? "searchLive" : act);
+});
+
+function runTap(act) {
   // Lock Keys: the key moved, but does nothing; a low error beep instead (PAUSE included: only a
   // long press of PAUSE unlocks).
   if (keysLocked && !layoutEditing) {
@@ -2428,34 +2541,20 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
   }
   // While the boot screen / stats show, one tap on SEARCH closes them, and one tap on PAUSE closes
   // them and plays on (PAUSE off).
-  if (egg && (k.dataset.act === "search" || k.dataset.act === "pause")) {
+  if (egg && (act === "search" || act === "pause")) {
     closeEgg();
-    if (k.dataset.act === "pause" && scanner.paused) scanner.togglePause();
+    if (act === "pause" && scanner.paused) scanner.togglePause();
     beep();
     scheduleDraw();
     return;
   }
-  runTap(k.dataset.act);
-});
-function runTap(act) {
+  if (act === "replay" && scanner.current?.from === "search") return stepSearch(-1, true);
   const ok = actions[act]?.() !== false;
   beep(ok);
   if (!ok) toast("No call to act on");
   scheduleDraw();
 }
 
-// Keys Locked: a run of locked key presses, the last 11 kept (whatever came before, however slow).
-const SEQ = ["volUp", "volUp", "volDown", "volDown", "replay", "skip", "replay", "skip", "holdSys", "holdTg", "live"];
-let seqKeys = [];
-function lockedSeq(act) {
-  seqKeys = [...seqKeys, act].slice(-SEQ.length);
-  if (seqKeys.join() !== SEQ.join() || runner) return false;
-  seqKeys = [];
-  startRunner();
-  beep(true);
-  setTimeout(() => beep(true), 90);
-  return true;
-}
 const RUN_TOP = ["....#####.......", "...#######......", "...#########....", "...##oooo....#..", "...#ooo#o....#..", "....ooooo...###.", ".....ooo....#o#.", "....#####...#o#.", "...#######oo###.", "...###o###..###.", "...#######......", "....#####......."];
 const RUN_LEGS = [
   ["....##..##......", "...##....##.....", "..##......##....", ".###......###..."],
@@ -2593,15 +2692,27 @@ function openPanel(id) {
   if (id === "signalsPanel" || id === "guidePanel") $(id).querySelector(".panel-body").scrollTop = 0;
   return true;
 }
+// Only keypad actions and the settings cog toggle a docked panel. Internal navigation can still
+// open an already visible panel, for example to show a different search.
+function panelKey(id) {
+  if (document.body.classList.contains("desktop") && !$(id).hidden) {
+    closePanel(id);
+    return true;
+  }
+  return id === "codesPanel" ? openCodes() : openPanel(id);
+}
+function closePanel(id) {
+  if (id === "selectPanel") cancelGroupEdit();
+  if (history.state?.panel) history.back();
+  else $(id).hidden = true;
+  dockSearch();
+  scheduleDraw();
+}
 document.addEventListener("click", (ev) => {
   const c = ev.target.closest("[data-close]");
   if (c) {
     beep();
-    if (c.dataset.close === "selectPanel") cancelGroupEdit();
-    if (history.state?.panel) history.back(); // closes it through popstate
-    else $(c.dataset.close).hidden = true;
-    dockSearch();
-    scheduleDraw();
+    closePanel(c.dataset.close);
   }
 });
 // Keep only the timestamps TRP supplies, capped like its greeting. A missing
@@ -2660,7 +2771,7 @@ function showRecorderStatus() {
     online && rec.phase?.error && row("Error", rec.phase.error),
     online && rec.phase?.restartNeeded && row("Restart required", "Yes"),
     row("Last recording seen", newestAt ? ymd(last) + " " + hms(last) : "None"),
-    newestAt > 0 && age >= 0 && row("Time since start", Math.floor(age/3600) + ":" + pad(Math.floor(age/60)%60) + ":" + pad(age%60)),
+    newestAt > 0 && age >= 0 && row("Time since start", duration(age)),
     online && lost != null && row("Lost calls (30 min)", lost === 200 ? "200+" : lost),
     online && '<h4 class="dt-head">RECORDER WARNINGS</h4><div id="recWarnings" class="dt-dim">Checking…</div>',
     '<div class="row-btns"><button class="small-key" data-refresh>REFRESH</button><button class="small-key" data-done>CLOSE</button></div>'
@@ -2672,7 +2783,7 @@ function showRecorderStatus() {
 }
 $("recorderStatusBtn").onclick = () => (beep(), showRecorderStatus());
 
-$("menuBtn").onclick = () => (beep(), openPanel("menuPanel"));
+$("menuBtn").onclick = () => (beep(), actions.settings());
 
 for (const [id, action] of [
   ["settingsSearchBtn", actions.search], ["settingsSelectBtn", actions.select],
@@ -2925,12 +3036,13 @@ function drawTalkgroups() {
       continue;
     }
     function talkgroupButton(t, showTime = false) {
-      const state = scanner.avoided.has(t.key) ? "avoid" : scanner.isEnabled(t.key) ? "on" : "off";
+      const enabled = scanner.isEnabled(t.key);
+      const state = scanner.avoided.has(t.key) ? "avoid" : enabled ? "on" : "off";
       const tint = tgBacklight(t.key);
       const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
       const tag = editingTgs ? "label" : "button";
       const check = editingTgs ? `<input type="checkbox"${editingTgs.has(t.key) ? " checked" : ""}>` : "";
-      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? " · avoided" : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
+      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? (enabled ? " · avoided" : " · off · avoided") : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
     }
     const avoided = list.filter(t => scanner.avoided.has(t.key)).sort(compareTalkgroups);
     if (avoided.length) {
@@ -2972,12 +3084,13 @@ $("tgList").addEventListener("click", (ev) => {
     pref.set("tgCollapsed", [...collapsed]); // no beep: folding isn't a scanner key
   } else if (b.dataset.tg) {
     const k = b.dataset.tg;
-    if (scanner.avoided.has(k)) scanner.clearAvoid(k);
+    // The shortcut never changes the underlying selection or active scan list.
+    if (b.closest(".avoided-grid")) scanner.clearAvoid(k);
     else setTalkgroupsEnabled([k], !scanner.isEnabled(k));
     beep(scanner.isEnabled(k));
   } else if (b.dataset.set) {
     // Green: all of the tag's (or group's) talkgroups go off. Yellow or red: all come on, and,
-    // as a tap on an avoided talkgroup does, any avoided ones among them are let back.
+    // and turning the group on clears its avoids.
     const v = talkgroupSet(b);
     if (v) {
       const turnOn = !v.keys.every((k) => scanner.isEnabled(k) && !scanner.avoided.has(k));
@@ -3156,6 +3269,7 @@ for (const [id, containers] of Object.entries({
 }
 const stopDiagnostics = initPerformance({
   version: VERSION, openSheet, closeSheet, player, current: () => scanner.current,
+  playback: () => scanner.paused ? "Paused" : player.playing ? "Playing" : scanner.liveFeed ? "Listening" : "Idle",
   counts: () => ({
     history: scanner.historyRows.length, queue: scanner.waitingCount,
     results: search?.rows.length ?? 0, bookmarks: bookmarks.size
@@ -3347,7 +3461,7 @@ function showImpact(ev) {
 initLists(openDetails);
 // ---------- a history line held: the recording's details (details.js, 1.2.3) ----------
 initDetails();
-initCodes();
+initCodes({ openPanel, panels, orderSheet });
 // ---------- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) (settings.js) ----------
 initBackup();
 // ---------- opening ----------

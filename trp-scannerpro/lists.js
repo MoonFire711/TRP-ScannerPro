@@ -1,86 +1,21 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.6.4-9";
+import { entryKey } from "./engine.js?v=1.6.5-34";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.6.4-9";
+} from "./app.js?v=1.6.5-34";
 
 // Set when app.js calls the init function below.
-let scanLists, scanListName;
+let scanLists, scanListName, beforeScanList;
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
-// A press held 0.6 s on `sel` inside `box` calls onHold(element). Sliding (scrolling) isn't a
-// hold, and the release after a hold taps nothing. Firefox on Android ends the touch at its own
-// long-press point and sends "contextmenu": that counts as the hold too.
-function onHold(box, sel, fn, scroller = null) {
-  const HOLD_MS = 600;
-  let timer = null, at = null, el = null, fired = false, swallow = false;
-  const cancel = () => {
-    clearTimeout(timer);
-    timer = null;
-    el = null;
-  };
-  const fire = () => {
-    timer = null;
-    if (!el) return;
-    fired = true;
-    swallow = true;
-    navigator.vibrate?.(40);
-    const target = el;
-    el = null;
-    fn(target);
-  };
-  const start = (ev, x, y) => {
-    // A new press ends suppression of the previous hold, including taps on Q or the tower.
-    fired = false;
-    swallow = false;
-    if (box.id === "lcd" && ev.target.closest?.("#qualityBtn, #queueBtn, #searchProgress")) return;
-    const t = ev.target.closest?.(sel);
-    if (!t || !box.contains(t)) return;
-    clearTimeout(timer);
-    el = t;
-    at = { x, y };
-    timer = setTimeout(fire, HOLD_MS);
-  };
-  const move = (x, y) => timer && Math.hypot(x - at.x, y - at.y) > 10 && cancel();
-  const released = () => setTimeout(() => (swallow = false), 300);
-  box.addEventListener("touchstart", (ev) => (ev.touches.length === 1 ? start(ev, ev.touches[0].clientX, ev.touches[0].clientY) : cancel()), { passive: true });
-  box.addEventListener("touchmove", (ev) => move(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
-  for (const e of ["touchend", "touchcancel"]) box.addEventListener(e, (ev) => {
-    if (timer) cancel();
-    else if (fired) {
-      if (ev.cancelable) ev.preventDefault();
-      released();
-    }
-  });
-  box.addEventListener("pointerdown", (ev) => ev.pointerType !== "touch" && ev.button === 0 && start(ev, ev.clientX, ev.clientY));
-  box.addEventListener("pointermove", (ev) => ev.pointerType !== "touch" && move(ev.clientX, ev.clientY));
-  box.addEventListener("pointerup", (ev) => {
-    if (ev.pointerType === "touch") return;
-    if (timer) cancel();
-    else if (fired) released();
-  });
-  scroller?.addEventListener("scroll", () => timer && cancel(), { passive: true });
-  box.addEventListener("contextmenu", (ev) => {
-    if (!ev.target.closest?.(sel)) return;
-    ev.preventDefault();
-    if (timer && !fired) {
-      clearTimeout(timer);
-      fire();
-    }
-  });
-  document.addEventListener("click", (ev) => {
-    if (!swallow || !box.contains(ev.target)) return;
-    swallow = false;
-    ev.stopImmediatePropagation();
-    ev.preventDefault();
-  }, { capture: true });
-}
+import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.5-34";
+export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.5-34";
 
 // The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
 // a tap outside it and the back gesture (which leaves the screen under it open).
@@ -258,6 +193,7 @@ function talkgroupsOff() {
 function saveLists() {
   pref.set("scanLists", scanLists);
   pref.set("scanListName", scanListName);
+  pref.set("beforeScanList", scanner.only ? beforeScanList : null);
 }
 function loadedList() {
   if (!scanner.only) return null; // ALL ON (or SELECT TG held) left the list
@@ -268,8 +204,12 @@ function loadedList() {
 function drawListName() {
   $("listName").textContent = loadedList()?.name ?? "";
 }
-function leaveList() {
-  const off = knownKeys().filter((k) => !scanner.isEnabled(k));
+function leaveList(restore = false) {
+  // Manual edits and deletion keep the current selection. Older active lists
+  // have no snapshot, so keep their selection when returning to No list too.
+  const off = restore && beforeScanList ? beforeScanList : knownKeys().filter((k) => !scanner.isEnabled(k));
+  beforeScanList = null;
+  pref.set("beforeScanList", null);
   scanListName = null;
   pref.set("scanListName", null);
   scanner.setSelection(null, off);
@@ -316,7 +256,10 @@ export function enableRowOrder(items, save, box = $("sheetOrder"), label = item 
     handle.setAttribute("aria-label", "Move " + label(items[i]));
     row.prepend(handle);
     handle.onkeydown = ev => {
-      if (ev.key === "Escape" && drag) return finish(false);
+      if (ev.key === "Escape" && drag) {
+        ev.preventDefault();
+        return finish(false);
+      }
       if (!["ArrowUp","ArrowDown"].includes(ev.key) || drag) return;
       ev.preventDefault();
       const index = rows.indexOf(row);
@@ -385,15 +328,6 @@ export function enableRowOrder(items, save, box = $("sheetOrder"), label = item 
 }
 
 // Keep new entries in their original order after any saved, still available entries.
-export function savedOrder(key, ids) {
-  return applySavedOrder(pref.get(key, []), ids);
-}
-export function applySavedOrder(saved, ids) {
-  const remaining = new Set(ids);
-  const first = Array.isArray(saved) ? saved.filter(id => remaining.delete(id)) : [];
-  return first.concat([...remaining]);
-}
-
 export function orderSheet(title, ids, label, apply, note = "") {
   const rows = ids.map(id => `<div class="order-row"><span>${esc(label(id))}</span></div>`).join("");
   openSheet(title, `<p class="sub">Drag the handles to reorder. ${esc(note)}</p>
@@ -422,10 +356,12 @@ function listRows(editable) {
     })
     .join("");
 }
+function noListRow() {
+  return `<div class="list-row${loadedList() ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b></button></div>`;
+}
 function drawLists() {
-  const l = loadedList();
   const rows = listRows(true);
-  const none = `<div class="list-row${l ? "" : " loaded"}"><button type="button" class="pick" data-none><b>No list</b></button></div>`;
+  const none = noListRow();
   return `<p class="sub">Tap a list to load it. While one is loaded, talkgroups heard for the first time come in off.</p><div id="sheetOrder">${rows || `<p class="sub">No lists yet.</p>`}</div>${none}<div class="save-as"><input type="text" id="listNew" maxlength="30" placeholder="New list name" autocomplete="off" enterkeyhint="done"><button type="button" class="small-key" data-save>SAVE AS</button></div><div class="row-btns"><button type="button" class="small-key" data-done>DONE</button></div>`;
 }
 function listsChanged() {
@@ -435,9 +371,19 @@ function listsChanged() {
   $("sheetBody").innerHTML = drawLists();
   orderLists();
 }
+function activateList(name, on) {
+  // Capture once when leaving No list, never while switching saved lists.
+  if (!scanner.only) beforeScanList = [...scanner.disabled];
+  scanner.setSelection(on);
+  scanListName = name;
+}
 function loadList(x) {
-  scanner.setSelection(x.on);
-  scanListName = x.name;
+  if (!x) {
+    if (scanner.only) leaveList(true);
+    toast("No list");
+    return;
+  }
+  activateList(x.name, x.on);
   toast("Scan list: " + x.name);
 }
 function switchList(x) {
@@ -448,17 +394,16 @@ function switchList(x) {
 }
 function cycleLists() {
   if (!scanLists.length) return toast("No saved scan lists");
-  switchList(scanLists[(scanLists.indexOf(loadedList()) + 1) % scanLists.length]);
+  switchList(scanLists[scanLists.indexOf(loadedList()) + 1] ?? null);
 }
 function pickScanList() {
-  const rows = listRows(false) || '<p class="sub">No saved lists. Create one in Select Talkgroups → LISTS.</p>';
+  const rows = scanLists.length ? listRows(false) + noListRow() : '<p class="sub">No saved lists. Create one in Select Talkgroups → LISTS.</p>';
   openSheet("Scan lists", rows + '<div class="row-btns"><button type="button" class="small-key" data-done>CLOSE</button></div>', ev => {
     const button = ev.target.closest("button");
     if (!button) return;
     if (button.hasAttribute("data-done")) return closeSheet();
-    const list = scanLists[button.dataset.load];
-    if (!list) return;
-    switchList(list);
+    if (!button.matches("[data-load], [data-none]")) return;
+    switchList(scanLists[button.dataset.load] ?? null);
     beep();
     closeSheet();
   });
@@ -473,14 +418,12 @@ function openLists() {
       loadList(scanLists[Number(d.load)]);
       beep();
     } else if (d.none !== undefined) {
-      leaveList();
+      loadList(null);
       beep();
-      toast("No scan list: new talkgroups come in on");
     } else if (d.update !== undefined) {
       const x = scanLists[Number(d.update)];
       x.on = currentOn();
-      if (!scanner.only) scanner.setSelection(x.on);
-      scanListName = x.name;
+      activateList(x.name, x.on);
       beep();
       toast(`Saved into ${x.name}`);
     } else if (d.rename !== undefined) {
@@ -507,8 +450,7 @@ function openLists() {
       if (have && !confirm(`Replace the list "${name}" with the talkgroups on now?`)) return;
       if (have) have.on = on;
       else scanLists.push({ name, on });
-      scanner.setSelection(on);
-      scanListName = name;
+      activateList(name, on);
       beep();
       toast(`Saved and loaded: ${name}`);
     } else return;
@@ -637,6 +579,8 @@ function initLists(openDetails) {
   // SAVE AS or UPDATE is pressed; changing which talkgroups are on leaves the list.
   scanLists = (Array.isArray(pref.get("scanLists", [])) ? pref.get("scanLists", []) : []).filter((l) => l && typeof l.name === "string" && Array.isArray(l.on));
   scanListName = pref.get("scanListName", null);
+  const previous = pref.get("beforeScanList", null);
+  beforeScanList = scanner.only && Array.isArray(previous) ? previous.filter(k => typeof k === "string") : null;
   $("sheetBody").addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && ev.target.id === "listNew") ev.target.blur();
   });

@@ -89,7 +89,7 @@ try {
   const [report]=await Promise.all([p.waitForEvent("download"), p.tap("#perfExport")]);
   const {readFileSync}=await import("node:fs");
   const current=JSON.parse(readFileSync(await report.path(),"utf8")).currentSession.current;
-  assert(current.peakAudio>0 && current.longestMs>0);
+  assert(current.peakWorkspace>0 && current.peakAudio>current.peakWorkspace && current.longestMs>0);
   assert.equal(current.audioSources,0);
   assert.equal(current.downloads,0);
   assert.equal(current.audioTotal,0);

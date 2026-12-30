@@ -115,6 +115,15 @@ ok("desktop hold restores columns", await columns() && await desktop.locator(".c
 await desktop.getByLabel("Show one section at a time").check();
 await desktop.click('.cd-toc a[href="#cd-s1"]');
 ok("desktop single section uses two columns", await columns());
+ok("phone has no separate tab control", !await p.isVisible("#codesTab"));
+const [tab] = await Promise.all([desktop.context().waitForEvent("page"),desktop.click("#codesTab")]);
+await tab.waitForSelector("#cd-s1");
+ok("Codes tab opens independently with saved selection", await tab.evaluate(() =>
+  !window.opener && !document.querySelector(".keys") && document.querySelector(".cd-sec:not([hidden]) h3").id === "cd-s1" &&
+  !performance.getEntriesByType("resource").some(r=>/\/(app|player|engine)\.js/.test(r.name))));
+await tab.click('.cd-toc a[href="#cd-s0"]');
+ok("tab navigates independently", await tab.isVisible("#cd-s0") && await desktop.isVisible("#cd-s1"));
+await tab.close();
 await desktop.setViewportSize({ width: 850, height: 800 });
 await desktop.waitForSelector("body:not(.desktop)");
 ok("narrow window returns to one column", !await columns());

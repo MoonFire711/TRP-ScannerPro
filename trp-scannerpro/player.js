@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.6.4-9";
+import { decodeRecording } from "./recording.js?v=1.6.5-34";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -59,7 +59,8 @@ export class StreamPlayer extends EventTarget {
     this.speedNow = 1; // the speed the call playing now started at
     this.audio = null; // only the current call, including a download paused before playback
     this.buf = null; // the call as decoded (1x)
-    this.stretched = new Map(); // speed -> the call time-stretched to it
+    this.stretched = new Map(); // at most one converted speed for the current call
+    this.processingBytes = 0;
     this.asleep = false; // sleep() unloads the anchor until wake()
     this.anchorHeld = false; // the anchor is paused for the app's PAUSE
     this.pauseLoop = null;
@@ -199,9 +200,16 @@ export class StreamPlayer extends EventTarget {
     if (r === this._rate) return;
     const pos = this.playing ? this.position : null;
     this._rate = r;
+    if (!this.stretched.has(r)) this.stretched.clear();
     if (pos === null || !this.buf || !this.src) return;
+    const leadEnd = this.startCtx;
     this._releaseSource("src");
-    this._start(this.token, pos);
+    try {
+      this._start(this.token, pos, leadEnd);
+    } catch (err) {
+      this.stop();
+      this.dispatchEvent(Object.assign(new Event("error"), {detail:err}));
+    }
   }
 
   // A source is single-use. Pause and speed changes can still reuse its decoded audio.
@@ -222,23 +230,34 @@ export class StreamPlayer extends EventTarget {
     return Math.min(this.duration, this.offset + Math.max(0, this.ctx.currentTime - this.startCtx) * this.speedNow);
   }
 
-  /** The decoded call stretched to the current speed (made once per speed per call). */
+  // Fill the final AudioBuffer directly. A single scheduled source keeps playback
+  // continuous even if the browser suspends JavaScript while the phone is locked.
   _bufferFor(rate) {
+    const cached = this.stretched.get(rate);
+    if (cached) return cached;
+    this.stretched.clear();
     if (rate === 1) return this.buf;
-    let b = this.stretched.get(rate);
-    if (!b) {
-      const chans = [];
-      for (let c = 0; c < this.buf.numberOfChannels; c++) chans.push(this.buf.getChannelData(c));
-      const out = timeStretch(chans, this.buf.sampleRate, rate);
-      b = this.ctx.createBuffer(out.length, Math.max(1, out[0].length), this.buf.sampleRate);
-      out.forEach((d, c) => b.copyToChannel(d, c));
-      this.stretched.set(rate, b);
+    const {numberOfChannels, sampleRate, length} = this.buf;
+    const channels = Array.from({length:numberOfChannels}, (_, i) => this.buf.getChannelData(i));
+    const output = this.ctx.createBuffer(numberOfChannels, Math.max(1, Math.round(length / rate)), sampleRate);
+    const dest = channels.map((_, i) => output.getChannelData(i));
+    this.stretched.set(rate, output);
+    try {
+      timeStretch(channels, sampleRate, rate, dest, bytes => {
+        this.processingBytes = bytes;
+        this.onBufferChange?.();
+      });
+    } catch (err) {
+      this.stretched.clear();
+      throw err;
+    } finally {
+      this.processingBytes = 0;
     }
-    return b;
+    return output;
   }
 
-  /** Start the decoded call `at` seconds in (1x time) at the current speed, `delay` seconds from now. */
-  _start(token, at, delay = 0) {
+  /** Start at the original call position, after any scheduled alert. */
+  _start(token, at, earliest = 0) {
     const rate = this._rate;
     const src = this.ctx.createBufferSource();
     src.buffer = this._bufferFor(rate);
@@ -256,7 +275,7 @@ export class StreamPlayer extends EventTarget {
     };
     this.offset = Math.min(at, Math.max(0, this.duration - 0.05));
     this.speedNow = rate;
-    this.startCtx = this.ctx.currentTime + delay;
+    this.startCtx = Math.max(this.ctx.currentTime, earliest);
     src.start(this.startCtx, Math.min(this.offset / rate, Math.max(0, src.buffer.duration - 0.05)));
     this.playing = true;
   }
@@ -317,8 +336,11 @@ export class StreamPlayer extends EventTarget {
       this.resume();
       this.buf = buf;
       this.duration = buf.duration;
-      let delay = 0;
+      // Finish processing before the alert starts, so a slow conversion
+      // cannot leave silence between the alert and the voice.
+      let earliest = 0;
       if (lead) {
+        this._bufferFor(this._rate);
         const t = this.ctx.createBufferSource();
         t.buffer = lead;
         this.leadSrc = t;
@@ -326,10 +348,11 @@ export class StreamPlayer extends EventTarget {
           if (this.leadSrc === t) this._releaseSource("leadSrc", true);
         };
         t.connect(this.gain);
-        t.start();
-        delay = lead.duration;
+        const when = this.ctx.currentTime;
+        t.start(when);
+        earliest = when + lead.duration;
       }
-      this._start(token, at, delay);
+      this._start(token, at, earliest);
       this.dispatchEvent(Object.assign(new Event("playing"), { silent: this.audio.silent }));
     } catch (err) {
       if (token !== this.token) return;
@@ -357,9 +380,11 @@ export class StreamPlayer extends EventTarget {
  * @param {Float32Array[]} chans  one array per channel
  * @param {number} sr  sample rate
  * @param {number} rate  speed: 2 = twice as fast (half as long), 0.5 = half speed
+ * @param {Float32Array[]} [dest] zeroed output channels
+ * @param {(bytes:number)=>void} [onWorkspace] temporary typed-array allocation
  * @returns {Float32Array[]}
  */
-export function timeStretch(chans, sr, rate) {
+export function timeStretch(chans, sr, rate, dest, onWorkspace) {
   const len = chans[0].length;
   const outLen = Math.max(1, Math.round(len / rate));
   const N = Math.max(16, Math.round(0.03 * sr) & ~1); // slice length
@@ -369,30 +394,50 @@ export function timeStretch(chans, sr, rate) {
   const D = Math.max(1, Math.round(sr / 4000)); // coarse search on every D-th sample
   const win = new Float32Array(N);
   for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
-  // Mono guide for lining slices up, padded with silence so the search never runs off the ends,
-  // plus a copy at about 4 kHz for a quick coarse search.
+  // Half-overlap repeats the same weights every hop after the first.
+  const norm = new Float32Array(Hs);
+  for (let i = 0; i < Hs; i++) norm[i] = win[i + Hs] + win[i];
+
+  // A rolling guide spans five seconds of INPUT on long, speed-adjusted
+  // calls. Keep the WSOLA phase, overlap and previous alignment across
+  // boundaries. Padding includes both searches and the preceding slice.
+  const span = rate !== 1 && len > 30 * sr ? 5 * sr : len;
   const pad = tol + N + D;
-  const mono = new Float32Array(len + 2 * pad);
-  for (const c of chans) for (let i = 0; i < len; i++) mono[pad + i] += c[i] / chans.length;
-  const dLen = Math.ceil(mono.length / D);
-  const lowr = new Float32Array(dLen);
-  for (let i = 0, j = 0; j < dLen; i += D, j++) lowr[j] = mono[i];
+  // Below 1x, the previous slice's natural continuation can run up to
+  // one extra hop beyond the right edge of the next alignment search.
+  const extra = span < len && rate < 1 ? Hs : 0;
+  const guide = new Float32Array(span + 2 * pad + extra);
+  const coarse = new Float32Array(Math.ceil(guide.length / D));
+  let mono, lowr;
+  onWorkspace?.(win.byteLength + norm.byteLength + guide.byteLength + coarse.byteLength);
   const Nd = Math.floor(N / D);
-  const out = chans.map(() => new Float32Array(outLen + N));
-  const norm = new Float32Array(outLen + N);
-  let prev = 0; // where the last slice was taken from
+  const out = dest ?? chans.map(() => new Float32Array(outLen));
+  let prev = 0, origin = -Infinity;
   for (let k = 0, o = 0; o < outLen; k++, o += Hs) {
     const ideal = Math.round(k * Ha);
+    if (ideal >= origin + span) {
+      // Align down to keep the 4 kHz guide on the original sample grid.
+      origin = Math.floor(ideal / D) * D;
+      const start = Math.max(0, origin - pad);
+      const end = Math.min(len, origin + span + pad + extra);
+      mono = guide.subarray(0, len - origin + 2 * pad);
+      lowr = coarse.subarray(0, Math.ceil(mono.length / D));
+      mono.fill(0);
+      for (const c of chans) {
+        for (let i = start, j = start - origin + pad; i < end; i++, j++) mono[j] += c[i] / chans.length;
+      }
+      for (let i = 0, j = 0; i < mono.length; i += D, j++) lowr[j] = mono[i];
+    }
     let src = ideal;
     if (k > 0) {
-      const want = prev + Hs + pad; // what would follow the last slice naturally (padded index)
+      const want = prev + Hs + pad - origin; // what would follow the last slice naturally (padded index)
       const lo = Math.max(-tol, -ideal);
       // coarse: every D-th lag on the 4 kHz copy
       let best = 0,
         bestV = -Infinity;
       const w0 = Math.round(want / D);
       for (let d = lo; d <= tol; d += D) {
-        const b0 = Math.round((ideal + d + pad) / D);
+        const b0 = Math.round((ideal + d + pad - origin) / D);
         let v = 0;
         for (let i = 0; i < Nd; i++) v += lowr[w0 + i] * lowr[b0 + i];
         if (v > bestV) (bestV = v), (best = d);
@@ -402,7 +447,7 @@ export function timeStretch(chans, sr, rate) {
         const c0 = best;
         bestV = -Infinity;
         for (let d = Math.max(lo, c0 - D + 1); d <= Math.min(tol, c0 + D - 1); d++) {
-          const b0 = ideal + d + pad;
+          const b0 = ideal + d + pad - origin;
           let v = 0;
           for (let i = 0; i < N; i += 4) v += mono[want + i] * mono[b0 + i];
           if (v > bestV) (bestV = v), (best = d);
@@ -410,20 +455,17 @@ export function timeStretch(chans, sr, rate) {
       }
       src = ideal + best;
     }
+    const count = Math.min(N, outLen - o, len - src);
     for (let c = 0; c < chans.length; c++) {
-      const x = chans[c],
-        y = out[c];
-      for (let i = 0; i < N; i++) {
-        const j = src + i;
-        if (j >= 0 && j < len) y[o + i] += x[j] * win[i];
+      const x = chans[c], y = out[c];
+      for (let i = 0; i < count; i++) y[o + i] += x[src + i] * win[i];
+      // Only the first half is final. The following slice will add to the tail.
+      const weights = k ? norm : win;
+      for (let i = 0; i < Hs && o + i < outLen; i++) {
+        if (weights[i] > 1e-3) y[o + i] /= Math.max(weights[i], 0.5);
       }
     }
-    for (let i = 0; i < N; i++) norm[o + i] += win[i];
     prev = src;
   }
-  return out.map((y) => {
-    const r = y.subarray(0, outLen);
-    for (let i = 0; i < outLen; i++) if (norm[i] > 1e-3) r[i] /= Math.max(norm[i], 0.5);
-    return r.slice();
-  });
+  return out;
 }

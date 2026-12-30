@@ -1,9 +1,10 @@
 // Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.6.4-9";
-import { entryKey } from "./engine.js?v=1.6.4-9";
-import { $, catchUpFaster, playbackSpeed, beep, dur, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.4-9";
-import { openSheet, closeSheet } from "./lists.js?v=1.6.4-9";
+import { returnToSearch } from "./search.js?v=1.6.5-34";
+import { duration } from "./ui-helpers.js?v=1.6.5-34";
+import { entryKey } from "./engine.js?v=1.6.5-34";
+import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.5-34";
+import { openSheet, closeSheet } from "./lists.js?v=1.6.5-34";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -16,7 +17,7 @@ function groupRows(groups) {
 
 export function showQueueAge() {
   const oldest = scanner.oldestWaiting;
-  const age = Number.isFinite(oldest) ? dur((Date.now() - oldest) / 1000) : "";
+  const age = Number.isFinite(oldest) ? duration((Date.now() - oldest) / 1000) : "";
   setText("queueAge", scanner.liveFeed ? age : "");
   $("queueBtn").disabled = !scanner.liveFeed;
   const label = !scanner.liveFeed ? "Live off" : "Playback queue, " + scanner.waitingCount +
@@ -33,7 +34,7 @@ export function showQueueAge() {
     groups.set(key, item);
   }
   const html = row("Waiting recordings", scanner.waitingCount) +
-    row("Estimated playback", dur(Math.ceil(seconds / playbackSpeed()))) +
+    row("Estimated playback", duration(Math.ceil(seconds / playbackSpeed()))) +
     row("Oldest finished", age ? hms(new Date(oldest)) : "—") + row("Time behind", age || "—") +
     (groups.size ? '<div class="dt-head">WAITING BY TALKGROUP</div>' : "");
   const groupHtml = groupRows(groups);
@@ -111,7 +112,7 @@ function searchSummary() {
   if (current?.from !== "search") return null;
   const count = run ? upcoming[run.next] : 0;
   const remaining = Math.max(0, (current.entry.record.call_length || 0) - scanner.position);
-  const time = dur(Math.ceil((remaining + (run ? secondsLeft[run.next] : 0)) / speed));
+  const time = duration(Math.ceil((remaining + (run ? secondsLeft[run.next] : 0)) / speed));
   return { count, time };
 }
 

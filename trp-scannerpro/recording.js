@@ -1,4 +1,6 @@
-import { beginRequest } from "./performance.js?v=1.6.4-9";
+import { beginRequest } from "./performance.js?v=1.6.5-34";
+export const callNumber = r => Number.isSafeInteger(r.call_num) && r.call_num >= 0 ? String(r.call_num) : "";
+
 // The system that routed the call and the voice on it are separate fields.
 // Keep the existing P25 filter values so saved searches continue to work.
 export const voiceModes = new Map([

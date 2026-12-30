@@ -14,11 +14,21 @@ const closeCols = async () => { await p.click('[data-close="columnsPanel"]'); aw
 await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeout(1200);
 await p.tap('[data-act="search"]'); await p.waitForSelector('#results tr[data-i="2"]', { state:"attached", timeout:15000 });
 ok("default headings", (await heads()).join() === "Date,Time,TG Name,Unit names,Dur", (await heads()).join());
+const nameCells = await p.evaluate(async()=>{
+  const url = document.querySelector('script[src*="app.js"]').src;
+  const {COL,cellHtml} = await import(url.replace("app.js","search.js"));
+  return [undefined, "", "  ", "Dispatch"].map(talkgroup_tag=>{
+    const r={short_name:"metro",talkgroup:987654,talkgroup_tag};
+    return [COL.name.get(r),cellHtml(COL.name,r)];
+  });
+});
+ok("TG Name uses the numeric TGID when unnamed",nameCells.every(([text,html],i)=>
+  text===(i===3?"Dispatch":"987654") && text===html),JSON.stringify(nameCells));
 await openCols();
 ok("COLUMNS opens over Search", !(await p.$eval("#columnsPanel", x => x.hidden)) && await p.$eval("#searchPanel", x => x.hidden));
 for (const list of ["still","strip"]) {
   const ids = await p.$$eval("#"+list+"Cols .col-row", rows => rows.map(r=>r.dataset.id).join());
-  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,voice,tg,desc,transcript,tag,group,signal,freq,emergency,quality,badFrames,lostFrames,size,bookmark,timeSec", ids);
+  ok(list+" column order", ids === (list === "still" ? "date,time,name,unitNames,len,system" : "date,time,name,system,len,unitNames") + ",units,site,type,voice,tg,callNum,desc,transcript,tag,group,signal,freq,emergency,quality,badFrames,lostFrames,size,bookmark,timeSec", ids);
 }
 ok("still defaults", (await ticked("still")).join() === "date,time,name,unitNames,len");
 ok("strip defaults", (await ticked("strip")).join() === "date,time,name,system,len,unitNames");

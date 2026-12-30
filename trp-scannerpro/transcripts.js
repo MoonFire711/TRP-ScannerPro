@@ -1,11 +1,13 @@
-import { beginRequest } from "./performance.js?v=1.6.4-9";
+import { beginRequest } from "./performance.js?v=1.6.5-34";
 // TRP sends transcripts separately after a call concludes. Keep text in memory only.
-import { tgKey } from "./engine.js?v=1.6.4-9";
+import { completedMs, tgKey } from "./engine.js?v=1.6.5-34";
 
 const recent = new Map();
 const pending = new Set();
 const lastCheck = new Map();
 const learned = new Map();
+const checked = new WeakSet();
+const MISS_LIMIT = 3;
 const WEEK = 7 * 86400000;
 let saveTimer, saveLearned;
 const textOf = p => p?.kind === "transcript" && typeof p.data?.text === "string" ? p.data.text.trim() : "";
@@ -23,21 +25,41 @@ function bounded(map, key, value, limit) {
   while (map.size > limit) map.delete(map.keys().next().value);
 }
 
-function learn(record) {
-  if (!record?.short_name || record.talkgroup == null) return;
-  const key = tgKey(record.short_name, record.talkgroup);
-  const now = Date.now();
-  if (now - (learned.get(key) || 0) < 3600000) return;
-  bounded(learned, key, now, 2000);
+function saveState(key, state) {
+  bounded(learned, key, state, 2000);
   if (!saveTimer) saveTimer = setTimeout(() => {
     saveTimer = null;
     saveLearned?.();
   }, 500);
 }
 
+// Listen clients cannot read plugin settings. Live products are fresh evidence,
+// but replaying or searching older calls must never undo a suspension.
+function learn(record, live = false) {
+  if (!record?.short_name || record.talkgroup == null) return;
+  const key = tgKey(record.short_name, record.talkgroup);
+  const state = learned.get(key);
+  const now = Date.now();
+  const seen = live ? now : Math.min(completedMs({record}), now);
+  if (!Number.isFinite(seen) || now - seen >= WEEK) return;
+  if (!live && state && seen <= state.time) return;
+  if (state && !state.misses && seen - state.time < 3600000) return;
+  saveState(key, {time: seen, misses: 0});
+}
+
+export function transcriptTimedOut(e) {
+  // Count only distinct waits with a successful metadata lookup. Network
+  // failures, skipped calls and short calls provide no evidence.
+  if (!checked.delete(e) || transcript(e)) return;
+  const key = tgKey(e.record.short_name, e.record.talkgroup);
+  const state = learned.get(key);
+  if (!state || state.misses >= MISS_LIMIT) return;
+  saveState(key, {time: Date.now(), misses: state.misses + 1});
+}
+
 export function expectsTranscript(e) {
-  const seen = learned.get(tgKey(e.record.short_name, e.record.talkgroup));
-  return !!seen && Date.now() - seen < WEEK;
+  const state = learned.get(tgKey(e.record.short_name, e.record.talkgroup));
+  return !!state && state.misses < MISS_LIMIT && Date.now() - state.time < WEEK;
 }
 
 export function transcript(e) {
@@ -45,9 +67,9 @@ export function transcript(e) {
 }
 
 let notify;
-function remember(id, path, text, record) {
+function remember(id, path, text, record, live = false) {
   if (!text || !(id || path)) return;
-  learn(record);
+  learn(record, live);
   if ((id && recent.get(id) === text) || (path && recent.get(path) === text)) return;
   for (const key of [id, path]) if (key) bounded(recent, key, text, 600);
   notify?.(e => !!e && ((id && id === e.record?.transmission_id) || (path && path === e.path)));
@@ -71,13 +93,16 @@ export function learnTranscripts(entries) {
 
 export function connectTranscripts(rec, query, changed, pref) {
   notify = changed;
-  for (const [key, time] of Object.entries(pref.get("transcribedTgs", {}) || {})) {
-    if (Number.isFinite(time) && Date.now() - time < WEEK) bounded(learned, key, time, 2000);
+  for (const [key, value] of Object.entries(pref.get("transcribedTgs", {}) || {})) {
+    // Earlier builds stored just the last learned timestamp.
+    const {time, misses} = typeof value === "number" ? {time: value, misses: 0} : value || {};
+    if (Number.isFinite(time) && Date.now() - time < WEEK && Number.isInteger(misses) &&
+        misses >= 0 && misses <= MISS_LIMIT) bounded(learned, key, {time, misses}, 2000);
   }
   saveLearned = () => pref.set("transcribedTgs", Object.fromEntries(learned));
   rec.on("product", p => {
     const record = p.call ?? rec.history.find(e => e.record.transmission_id === p.transmission_id)?.record;
-    remember(p.transmission_id, p.call?.path, textOf(p), record);
+    remember(p.transmission_id, p.call?.path, textOf(p), record, true);
   });
   rec.subscribe?.(["product"]);
   return async (e, manual = false) => {
@@ -99,6 +124,7 @@ export function connectTranscripts(rec, query, changed, pref) {
           if (response.ok) data = await response.json();
         } finally { finishRequest(); }
       }
+      if (data) checked.add(e);
       if (!transcript(e)) remember(e.record.transmission_id, e.path, embedded(data), e.record);
     } catch { /* Older recorders can lack transcript metadata. */ }
     finally {

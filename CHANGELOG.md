@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.5]
+
+- **Desktop shortcuts** control playback, panels, scan lists, bookmarks and display options. See the [keyboard reference](https://github.com/MoonFire711/TRP-ScannerPro#desktop-keyboard-shortcuts). Enter keeps Search open. Clicking LIVE FEED in Search returns to queued and live calls.
+- **Hide keys** in Display Options gives History more room until reload. On desktop, press K to hide or show keys and R to move the display above or beside History. Resize either layout with the divider.
+- **Codes** reorders shortcuts and their text together. Introductory text stays first. Desktop users can open formatted Codes in a separate tab without starting another scanner.
+- Hold **SIGNALS** to search for any signal. During Search playback, **REPLAY LAST** plays the previous result. Long queue and Search times now show days, hours, minutes and seconds.
+- History and Search offer an optional **Call number** column and show IDs for missing talkgroup and unit names. Downloads and shares keep recorder filenames prefixed by the system short name. Duplicate names get a suffix.
+- **AVOIDED TALKGROUPS** updates while open. Tap a duplicate to clear the avoid or hold to edit. Cycling scan lists now includes **No list** to restore your earlier selection.
+- Transcript waits stop after three full waits with successful checks but no transcript for a talkgroup. A new transcript reactivates waiting.
+- Reduced temporary audio memory use at nonstandard speeds for recordings longer than 30 seconds. **App Performance** includes more playback diagnostics.
+
 ## [1.6.4]
 
 - **Settings → APP PERFORMANCE** graphs the last hour of activity and lets you review up to five previous sessions. Inspect page elements, playback buffers, queue size and browser memory readings where available. **EXPORT DIAGNOSTICS** saves a JSON report without audio or call details.

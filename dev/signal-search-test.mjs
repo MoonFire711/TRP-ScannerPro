@@ -68,7 +68,7 @@ try {
   await p.tap("#tagPick summary");
   assert.equal(await p.getAttribute("#tagPick [data-tab=signal]","aria-pressed"),"true");
   assert.ok(await p.locator("#tagPick .tg-tabs").evaluate(el=>el.scrollWidth<=el.clientWidth));
-  const searchOrder = () => p.locator('#tagPick input[name="signal"]').evaluateAll(inputs=>inputs.map(i=>JSON.parse(i.value)).filter(([sys])=>sys==="metro").map(([,id])=>id));
+  const searchOrder = () => p.locator('#tagPick input[name="signal"]:not([value="any"])').evaluateAll(inputs=>inputs.map(i=>JSON.parse(i.value)).filter(([sys])=>sys==="metro").map(([,id])=>id));
   assert.deepEqual(await searchOrder(),["b","a","c"]);
   await p.tap("#tagPick .multi-find");
   await p.tap("#tagPick [data-done]");
@@ -83,6 +83,38 @@ try {
   await results(["0","1"]);
   await p.tap("#tagPick .multi-clear");
   await results(["0","1","2"]);
+  await p.tap("#tagPick [data-done]");
+  await p.tap('[data-close="searchPanel"]');
+  await p.waitForSelector("#searchPanel",{state:"hidden"});
+  await p.waitForSelector("#menuPanel");
+  await p.selectOption("#quickLayout","Default 20 key");
+  await p.tap('[data-close="menuPanel"]');
+  await p.waitForSelector("#menuPanel",{state:"hidden"});
+  await p.evaluate(async()=>{
+    const {entries}=await app.rec.queryCalls({});
+    entries.push({path:"3",record:{...entries[1].record,signals:[]}},
+      {path:"4",record:{...entries[1].record,signals:["retired"]}});
+  });
+  const key=p.locator('.keys [data-act="signals"]');
+  assert.equal(await key.locator("small").innerText(),"Search Signals");
+  assert(await key.evaluate(k => k.scrollWidth <= k.clientWidth + 1), "Search Signals fits the 20-key layout");
+  await key.tap();
+  await p.waitForSelector("#signalsPanel");
+  await p.tap('[data-close="signalsPanel"]');
+  await p.waitForSelector("#signalsPanel",{state:"hidden"});
+  await key.click({delay:750});
+  await p.waitForSelector("#searchPanel");
+  await results(["0","1","2","4"]);
+  await p.tap("#filterToggle");
+  assert.equal(await p.textContent("#tagPick summary"),"Any signal");
+  await p.tap("#tagPick summary");
+  await p.locator('.signal-system input[value=' + JSON.stringify(JSON.stringify(["metro","b"])) + ']').check();
+  await results(["2"]);
+  await p.locator('#tagPick input[value="any"]').check();
+  await results(["0","1","2","4"]);
+  await p.tap("#tagPick .multi-clear");
+  await results(["0","1","2","3","4"]);
+  console.log("PASS SIGNALS tap, hold, any signal, retired IDs and clear");
   assert.deepEqual(errors,[]);
   console.log("PASS signal colors, shortcut and multi-system filtering");
 } finally { await browser.close(); }

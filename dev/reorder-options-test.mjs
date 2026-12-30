@@ -25,7 +25,7 @@ try {
   const back=async()=>{await p.goBack();await p.waitForTimeout(220);};
   const names=sel=>p.locator(sel).allTextContents();
   const stored=k=>p.evaluate(key=>JSON.parse(localStorage.getItem("ts."+key)),k);
-  await p.route("**/radio-codes.txt",r=>r.fulfill({contentType:"text/plain",body:"# North\nA\tAlpha\n# South\nB\tBeta\n# West\nC\tGamma"}));
+  await p.route("**/radio-codes.txt",r=>r.fulfill({contentType:"text/plain",body:"Reference notes\n# North\nA\tAlpha\n# South\nB\tBeta\n# West\nC\tGamma"}));
   await p.goto(process.env.URL??"http://localhost:8099/");
   await ready();
   await p.evaluate(()=>{
@@ -34,7 +34,8 @@ try {
     set("keyOrder",keys);
     set("keyLayouts",[{name:"Day",order:keys.slice().reverse()}]);
     set("activeLayout","Custom");
-    set("codesHidden",[1]);
+    set("codesHidden",[2]);
+    set("codesOrder",[0,1,2,3]); // Legacy order includes the untitled introduction.
   });
   await p.reload();await ready();
   const edit=async()=>{await p.tap("#menuBtn");await p.tap("#layoutBtn");await p.tap("#layoutOrder");};
@@ -56,15 +57,19 @@ try {
   assert.deepEqual(await systems(),before);
   await back();
   await p.tap('.keys [data-act="codes"]');
-  await p.tap("#codesOrder");await reorder();await done();
+  await p.tap("#codesOrder");
+  assert.deepEqual(await names("#sheetOrder .order-row span"),["North","South","West"]);
+  await reorder();await done();
   assert.deepEqual(await names(".cd-toc a"),["South","North","West"]);
-  assert.deepEqual(await names(".cd-sec h3"),["North","South","West"]);
+  assert.deepEqual(await names(".cd-sec h3"),["South","North","West"]);
+  assert.deepEqual(await names(".cd-sec .cd-row span"),["Beta","Alpha","Gamma"]);
+  assert.equal(await p.innerText(".cd-sec:first-child"),"Reference notes");
   assert.equal(await p.innerText(".cd-hidden"),"South");
   const north=await p.locator(".cd-toc a").nth(1).boundingBox();
   await touch("touchStart",{x:north.x+12,y:north.y+12});
   await p.waitForFunction(()=>document.querySelectorAll(".cd-hidden").length===2);
   await touch("touchEnd");
-  assert.deepEqual((await stored("codesHidden")).sort(),[0,1]);
+  assert.deepEqual((await stored("codesHidden")).sort(),[1,2]);
   await p.check(".cd-mode input");
   await p.tap(".cd-toc a:first-child");
   assert.equal(await p.textContent(".cd-sec:visible h3"),"South");
@@ -85,6 +90,7 @@ try {
   assert.equal(await p.textContent(".cd-sec:visible h3"),"South");
   await p.uncheck(".cd-mode input");
   assert.deepEqual(await names(".cd-hidden"),["South","North"]);
+  assert.deepEqual(await names(".cd-sec h3"),["South","North","West"]);
   await back();
   await p.tap("#menuBtn");
   await p.click("#backupRestoreBtn");
@@ -93,7 +99,7 @@ try {
   const file=fs.readFileSync(await download.path());
   const backup=JSON.parse(file).settings;
   assert.deepEqual(backup.tgSystemOrder,before);
-  assert.deepEqual(backup.codesOrder,[1,0,2]);
+  assert.deepEqual(backup.codesOrder,[2,1,3]);
   assert.equal(backup.customLayoutIndex,1);
   assert.equal(backup["cols.history"][0],"time");
   await p.evaluate(()=>localStorage.clear());
@@ -102,7 +108,7 @@ try {
   await ready();
   assert.deepEqual(await names("#quickLayout option"),expected);
   assert.deepEqual(await stored("tgSystemOrder"),before);
-  assert.deepEqual(await stored("codesOrder"),[1,0,2]);
+  assert.deepEqual(await stored("codesOrder"),[2,1,3]);
   assert.equal((await stored("cols.history"))[0],"time");
   assert.deepEqual(errors,[]);
   console.log("PASS touch, pinned defaults, layout Save/Cancel, systems, code shortcuts, columns and backup");

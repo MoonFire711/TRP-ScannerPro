@@ -1,23 +1,23 @@
-import { beginRequest } from "./performance.js?v=1.6.4-9";
+import { beginRequest } from "./performance.js?v=1.6.5-34";
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.4-9";
-import { lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.4-9";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.4-9";
-import { createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.4-9";
-import { tgKey } from "./engine.js?v=1.6.4-9";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.4-9";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.4-9";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.4-9";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.5-34";
+import { callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.5-34";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.5-34";
+import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.5-34";
+import { tgKey } from "./engine.js?v=1.6.5-34";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.5-34";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.5-34";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.5-34";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.4-9";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.5-34";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.4-9";
+} from "./app.js?v=1.6.5-34";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -125,7 +125,7 @@ function openSearch() {
 // From a history line's details box (1.2.3): Search set to one system and one talkgroup or one
 // radio. The other filters reset and Search loads afresh when it opens.
 let fresh = false;
-function searchFor({ system, signal = null, talkgroup = null, unit = "", bookmarks = false, silent = false }) {
+function searchFor({ system, signal = null, anySignal = false, talkgroup = null, unit = "", bookmarks = false, silent = false }) {
   if (system && !searchSystems().includes(system)) {
     toast("This system is no longer configured.");
     return false;
@@ -137,6 +137,7 @@ function searchFor({ system, signal = null, talkgroup = null, unit = "", bookmar
   for (const d of document.querySelectorAll("details.multi")) d.open = false;
   if (system) locations.scope.set(system, null);
   fillSearchSelects();
+  if (anySignal) categories.chooseSignal(ANY_SIGNAL);
   if (signal != null && !categories.chooseSignal(signalKey(system, signal))) {
     toast("This signal is no longer configured.");
     return false;
@@ -398,7 +399,11 @@ function matches(f, e) {
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
   if (r.encrypted && !r.decrypted) return false;
-  if (f.signals.size && !callSignals(r).some(s => f.signals.has(signalKey(r.short_name, s.id)))) return false;
+  if (f.signals.size) {
+    const matches = callSignals(r);
+    if (!matches.length || (!f.signals.has(ANY_SIGNAL) &&
+        !matches.some(s => f.signals.has(signalKey(r.short_name, s.id))))) return false;
+  }
   // Bookmarks and recent calls are filtered on this device.
   if (f.bookmarks || f.silent || !rec.capabilities.includes("calls")) {
     if (f.system && r.short_name !== f.system) return false;
@@ -1170,21 +1175,25 @@ export function returnToSearch() {
 
 // Always navigate in playback order, independent of the displayed sort order.
 // Keep the last result on this search so single-play can step again after it ends.
-function stepSearch(delta) {
+export function stepSearch(delta, usePlaybackList = false) {
+  // The main keypad follows the playing list even if Search now shows different filters.
+  const saved = usePlaybackList && playbackResults.get(scanner.search ?? scanner.current);
+  const results = saved?.results ?? search;
   const path = scanner.current?.from === "search" ? scanner.current.entry.path : search?.lastPlayed;
-  const index = search?.rows.findIndex(e => e.path === path) ?? -1;
+  const index = results?.rows.findIndex(e => e.path === path) ?? -1;
   if (index < 0) {
     beep(false);
     toast("Play a result in this list first");
     return;
   }
-  playSearchRow(index, delta);
+  playSearchRow(index, delta, saved);
 }
 
-function playSearchRow(i, delta = 0) {
-  const e = search.rows[i];
+function playSearchRow(i, delta = 0, origin = null) {
+  const results = origin?.results ?? search;
+  const e = results.rows[i];
   if (!e) return;
-  const list = [...search.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
+  const list = [...results.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
   const here = list.indexOf(e);
   const start = Math.max(0, Math.min(list.length - 1, here + delta));
   if (delta && start === here) {
@@ -1200,8 +1209,8 @@ function playSearchRow(i, delta = 0) {
   searchStarted = true;
   // All remaining results in this view would be skipped. Avoid downloading
   // each again and preserve the usual autoplay preference for other searches.
-  scanner.playSearchFrom(list, start, { autoplay: autoplay && !silentReview() });
-  const saved = {results:search, fields:[...new FormData(form)], status:$("searchStatus").textContent};
+  scanner.playSearchFrom(list, start, { autoplay: autoplay && !(results.f.silent && scanner.skipSilent) });
+  const saved = origin || {results:search, fields:[...new FormData(form)], status:$("searchStatus").textContent};
   playbackResults.set(scanner.search ?? scanner.current, saved);
   beep();
   markSearchPlaying();
@@ -1267,6 +1276,7 @@ function searchSoon(ms) {
 }
 // FILTER folds the whole form (From through RESET) away. While folded, the button shows how many
 // filters are set, so a filtered list is never mistaken for everything.
+export function toggleFilters() { showFilters(form.hidden); }
 function showFilters(open) {
   $("searchPanel").scrollTop = 0;
   if (!open) exitDownloadMode();
@@ -1301,28 +1311,22 @@ function countFilters() {
 // The fields a search line can show. get() gives the still line's cell; strip() (when set) the text
 // for the playing line's scrolling strip, where there are no column headings.
 const unitIds = (r) => [...new Set((r.srcList?.length ? r.srcList.map((s) => s.src) : [r.src]).filter((u) => u > 0))];
-// The names (aliases) of the radios heard on a call, as the display shows them under TGID: the tag
-// the recording carries, or the recorder's unit list. Units with no name are left out.
-const unitNames = (r) => {
+// Use the same labels for column sizing, History and both Search lines.
+function unitNames(r, html = false) {
   const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
-  const names = list.filter((u) => u.src > 0).map((u) => unitLabel(r.short_name, u));
-  return [...new Set(names.filter(Boolean))];
-};
-// The Unit names cell with flags (1.2.2): each flagged radio's flag before its name, and a flagged
-// radio with no name shown by its unit ID, so its flag isn't lost.
-function unitNamesHtml(r) {
-  const list = r.srcList?.length ? r.srcList : [{ src: r.src }];
-  const seen = new Set();
-  const out = [];
+  const radios = new Map();
   for (const u of list) {
     if (!(u.src > 0)) continue;
-    const f = unitFlag(r.short_name, u.src);
-    const name = unitLabel(r.short_name, u) || (f ? String(u.src) : "");
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-    out.push(flagHtml(f) + esc(name));
+    const id = String(u.src);
+    // A later transmission may supply a name missing from the first.
+    if (!radios.get(id)) radios.set(id, String(unitLabel(r.short_name, u)).trim());
   }
-  return out.join(", ");
+  const labels = new Map();
+  for (const [id, name] of radios) {
+    const label = name || `UID:${id}`;
+    if (!labels.has(label)) labels.set(label, html ? flagHtml(unitFlag(r.short_name, id)) + esc(label) : label);
+  }
+  return [...labels.values()].join(", ");
 }
 const mhz = (f) => (f / 1e6).toFixed(5).replace(/0$/, "");
 function outlinedName(name, color) {
@@ -1333,22 +1337,25 @@ function outlinedName(name, color) {
 function signalNamesHtml(record) {
   return callSignals(record).map(({ name, color }) => outlinedName(name, color)).join(", ");
 }
+const columnTgName = r => tgName(r, String(r.talkgroup ?? ""));
 function talkgroupNameHtml(r) {
   const color = tgBacklight(tgKey(r.short_name ?? "", r.talkgroup));
-  return flagHtml(tgFlag(r.short_name, r.talkgroup)) + outlinedName(tgName(r), color);
+  return flagHtml(tgFlag(r.short_name, r.talkgroup)) + outlinedName(columnTgName(r), color);
 }
 const COLUMNS = [
   { id: "date", label: "Date (mm/dd)", head: "Date", get: (r, d) => mmdd(d) },
   { id: "time", label: "Time (hh:mm)", head: "Time", get: (r, d) => hm(d) },
-  { id: "name", label: "Talkgroup name (alpha tag)", head: "TG Name", get: (r) => tgName(r), html: talkgroupNameHtml },
+  { id: "name", label: "Talkgroup name (alpha tag)", head: "TG Name", get: columnTgName, html: talkgroupNameHtml },
   { id: "system", label: "System", head: "System", get: (r) => r.short_name },
   { id: "len", label: "Length", head: "Dur", get: (r) => dur(r.call_length) },
-  { id: "unitNames", label: "Unit Names", head: "Unit names", get: (r) => unitNames(r).join(", "), html: unitNamesHtml },
+  { id: "unitNames", label: "Unit Names", head: "Unit names", get: (r) => unitNames(r), html: (r) => unitNames(r, true) },
   { id: "units", label: "Unit IDs", head: "Units", get: (r) => unitIds(r).join(", "), strip: (r) => (unitIds(r).length ? `U: ${unitIds(r).join(", ")}` : "") },
   { id: "site", label: "Site", head: "Site", get: (r) => (r.site ?? "") === "" ? "" : String(r.site) },
   { id: "type", label: "System type", head: "Type", get: displayType },
   { id: "voice", label: "Voice mode", head: "Voice", get: r => recordedVoice(r)?.label ?? r.voice_mode ?? "" },
   { id: "tg", label: "TGID", head: "TGID", get: (r) => String(r.talkgroup) },
+  { id: "callNum", label: "Call number", head: "Call #", get: callNumber,
+    strip: r => callNumber(r) ? "Call #" + callNumber(r) : "" },
   { id: "desc", label: "Description", head: "Desc", get: (r) => tgDesc(r) },
   { id: "transcript", label: "Transcript", head: "Transcript", get: (r,d,e) => transcript(e) },
   { id: "tag", label: "Tag", head: "Tag", get: (r) => tgTag(r) },
@@ -1388,7 +1395,7 @@ const cellHtml = (c, r, d, e) => (c.html ? c.html(r, d, e) : esc(String(c.get(r,
 // so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
 const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
 // Keep compact fields and the playback button readable. Text fields share the rest.
-const fixedWidths = { bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, lostFrames: 41, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 58, voice: 72, tg: 47 };
+const fixedWidths = { bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, lostFrames: 41, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 58, voice: 72, tg: 47, callNum: 57 };
 const priorities = {};
 const priorityKey = list => colKey(list) + ".priority";
 function loadPriority(list) {
@@ -1430,7 +1437,9 @@ function sizeColumns(list) {
   const widths = {...fixedWidths};
   const entries = history ? scanner.historyRows : search?.rows ?? [];
   const hasTg = ids.includes("tg"), hasType = ids.includes("type");
-  if (hasTg || hasType) for (const {record} of entries) {
+  const hasCallNum = ids.includes("callNum");
+  if (hasTg || hasType || hasCallNum) for (const {record} of entries) {
+    if (hasCallNum) widths.callNum = Math.max(widths.callNum, callNumber(record).length * 7.3 + 13);
     if (hasTg) widths.tg = Math.max(widths.tg, Math.min(10, String(record.talkgroup).length) * 7.3 + 13);
     if (hasType && displayType(record).length > 6) widths.type = 72;
   }
@@ -1438,7 +1447,7 @@ function sizeColumns(list) {
   table.classList.toggle("weighted", active);
   if (!active) {
     for (const th of heads) th.style.removeProperty("width");
-    for (const id of ["badFrames", "lostFrames", "type", "tg"]) {
+    for (const id of ["badFrames", "lostFrames", "type", "tg", "callNum"]) {
       const i = ids.indexOf(id);
       if (i >= 0) heads[i + offset].style.width = widths[id] + "px";
     }
@@ -1798,7 +1807,7 @@ function initSearch() {
   });
   $("filterToggle").onclick = () => {
     beep();
-    showFilters(form.hidden);
+    toggleFilters();
   };
   form.addEventListener("input", countFilters);
   form.addEventListener("change", countFilters);

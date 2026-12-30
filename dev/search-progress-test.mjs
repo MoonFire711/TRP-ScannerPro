@@ -104,6 +104,43 @@ try {
   await expect("jumpQueue","JUMP TO LIVE");
   assert.deepEqual(await playing(),["waiting",0]);
   await p.tap("#closeQueue");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  await finish();
+  await p.setViewportSize({width:320,height:568});
+  await p.evaluate(()=>{
+    const slider = document.getElementById("speedSlider");
+    slider.value = 1;
+    slider.dispatchEvent(new Event("input"));
+  });
+  for (const [seconds,expected] of [[3599,"59:59"],[3600,"0:01:00:00"],[86399,"0:23:59:59"],[86400,"1:00:00:00"],[183845,"2:03:04:05"]]) {
+    await p.evaluate(seconds=>{
+      const e = app.rec.history[0];
+      app.scanner.playSearchFrom([seconds-1,1].map((call_length,i)=>({
+        path:"long"+i,record:{...e.record,call_length}
+      })),0);
+      app.scanner.player.lastPos = 0;
+      app.draw();
+    },seconds);
+    await expect("searchTime",expected);
+  }
+  await details();
+  await expect("searchEstimate","2:03:04:05");
+  await p.tap("#searchDismiss");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  await p.evaluate(()=>{
+    const {rec,scanner,draw}=app;
+    const now = Date.now();
+    Date.now = () => now;
+    const record = {...rec.history[0].record,stop_time_ms:now-90061000,call_length:90};
+    for(let i=0;i<1100;i++) scanner.offer({record,path:"queue"+i},false);
+    draw();
+  });
+  await expect("queueAge","1:01:01:01");
+  await p.tap("#queueBtn");
+  await p.waitForSelector("#queueTotals");
+  assert.match(await p.innerText("#queueTotals"),/1:03:30:00/);
+  assert.match(await p.innerText("#queueTotals"),/1:01:01:01/);
+  console.log("PASS day and hour boundaries, queue age and playback estimates");
   assert.deepEqual(errors,[]);
   console.log("PASS S timer, position, return, pause, dynamic jump, queue order and handoff");
 } finally { await browser.close(); }

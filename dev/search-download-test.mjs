@@ -58,7 +58,7 @@ try {
   assert(await save.isHidden());
   await pick.nth(3).tap();
   const wav = await download();
-  assert.match(wav.suggestedFilename(),/\.wav$/);
+  assert.match(wav.suggestedFilename(),/^[^0-9].*-\d+-\d+-\d+\.wav$/);
   assert.equal((await readFile(await wav.path())).toString("ascii",0,4),"RIFF");
   await pick.first().tap();
   await pick.nth(3).tap();
@@ -77,8 +77,9 @@ import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
  assert len(set(z.namelist()))==2 and z.testzip() is None
  assert all(n.endswith(".wav") and z.read(n).startswith(b"RIFF") for n in z.namelist())
+ assert z.namelist()[1]==sys.argv[3]
  assert z.read(z.namelist()[1])==open(sys.argv[2],"rb").read()
-`,await zip.path(),await wav.path()]);
+`,await zip.path(),await wav.path(),wav.suggestedFilename()]);
   await pick.first().tap();
   await p.tap("#filterToggle");
   assert(!await mode.isChecked());

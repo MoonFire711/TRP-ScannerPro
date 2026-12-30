@@ -9,6 +9,8 @@ try {
     p.on("pageerror",e=>errors.push(e.message));
     p.setDefaultTimeout(5000);
     await p.addInitScript(mode=>{
+      // Simulate a tab that never reported its exit.
+      if(mode==="precise") addEventListener("pagehide", e=>e.stopImmediatePropagation(), true);
       if(mode==="denied") Object.defineProperty(document,"wasDiscarded",{value:true});
       const set = window.setInterval, now = Date.now;
       let delta=0;
@@ -104,6 +106,8 @@ try {
       const data = JSON.parse(localStorage.getItem("ts.performance"));
       if (legacy) {
         delete data.started;
+        delete data.lastEvent;
+        delete data.lastPlayback;
         for (const row of data.samples) { delete row.peakAudio; delete row.breakdown; }
         localStorage.setItem("ts.performance", JSON.stringify(data));
         return "Last saved session";
@@ -133,6 +137,17 @@ try {
     assert(!JSON.stringify(data).includes("Mozilla/"));
     assert.equal(data.currentSession.launch,mode==="denied" ? "Browser discard" : "Reload");
     assert(data.previousSession.samples.at(-1).elements>0);
+    const sessionText = await p.textContent("#perfLaunch");
+    if (mode==="precise") {
+      assert.match(sessionText,/possible interruption/);
+      assert(["visible","hidden"].includes(data.previousSession.lastEvent));
+    } else if(mode==="none") {
+      assert.equal(data.previousSession.lastEvent,null);
+      assert.doesNotMatch(sessionText,/possible interruption/);
+    } else {
+      assert.equal(data.previousSession.lastEvent,"pagehide");
+      assert.match(sessionText,/Page exit recorded/);
+    }
     await p.tap("#perfElements summary");
     assert.equal(await p.isVisible("#perfParts"),mode!=="none");
     for(const row of [data.currentSession.current,...data.previousSession.samples]) {

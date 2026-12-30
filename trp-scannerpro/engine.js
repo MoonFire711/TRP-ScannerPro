@@ -201,7 +201,10 @@ export class Scanner {
     if (!this.transcriptWaitStarts.has(entry)) this.transcriptWaitStarts.set(entry, now);
     const since = this.transcriptWaitStarts.get(entry);
     const deadline = since + this.transcriptWaitMs;
-    if (!(deadline > now)) return false;
+    if (!(deadline > now)) {
+      this.onTranscriptTimeout?.(entry);
+      return false;
+    }
     if (this.transcriptWait?.entry !== entry) {
       this._cancelTranscriptWait();
       const wait = this.transcriptWait = { entry, deadline };

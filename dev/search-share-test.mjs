@@ -66,5 +66,17 @@ try {
   assert.match(await p.textContent("#toast"),/up to 10/);
   assert.equal(requests,3);
   assert.equal(downloads,0);
+  const names = await p.evaluate(async () => {
+    const url = document.querySelector('script[src*="app.js"]').src;
+    const {recordingInfo} = await import(url);
+    const {shareFiles} = await import(url.replace("app.js","downloads.js"));
+    const files = ["one/Call 12", "two/Call 12-2", "three/Call 12", "four/call 12", "five/Call 12"].map((path,i) => {
+      const info = recordingInfo({path, record:{short_name:i===4?"South":"North",start_time:1}});
+      return new File(["data"], info.name + ".m4a", {type:"audio/mp4"});
+    });
+    await shareFiles(files, () => {});
+    return window.shares.at(-1).files.map(f=>f.name);
+  });
+  assert.deepEqual(names, ["North-Call 12.m4a","North-Call 12-2.m4a","North-Call 12-3.m4a","North-call 12-4.m4a","South-Call 12.m4a"]);
   console.log("PASS Chromium file types, multi-file sharing, expired tap, cancel, retry, limit and no downloads");
 } finally { await b.close(); }

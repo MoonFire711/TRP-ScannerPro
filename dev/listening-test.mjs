@@ -54,6 +54,7 @@ try {
   assert.match(await p.textContent("#sleepLeft"),/00:0[23]:/);
   await hold(key("sleep"));
   assert.equal(await p.textContent("#sleepLeft"),"Off");
+  await p.evaluate(()=>app.scanner.setEnabled(["county:502"],false));
   await p.tap(key("scanLists"));
   const editing = "#sheet [data-update], #sheet [data-rename], #sheet [data-del], #sheet [data-save], #listNew";
   for (const [i, name] of ["First","Second"].entries()) {
@@ -73,10 +74,16 @@ try {
   assert(await p.isVisible("#listNew"));
   await close();
   await close();
-  for(const name of ["First","Second","First"]){
+  await load();
+  for(const name of ["","First","Second","","First"]){
     await hold(key("scanLists"));
+    if (!name) assert.deepEqual(await p.evaluate(()=>[app.scanner.only,...app.scanner.disabled]),[null,"county:502"]);
     assert.equal(await p.textContent("#listName"),name);
   }
+  await p.tap(key("scanLists"));
+  await p.tap("#sheet [data-none]");
+  await p.waitForFunction(()=>!history.state?.sheet);
+  assert.deepEqual(await p.evaluate(()=>[app.scanner.only,...app.scanner.disabled]),[null,"county:502"]);
   console.log("PASS timer and list shortcuts");
   await p.evaluate(()=>{
     const e=app.rec.history[0];

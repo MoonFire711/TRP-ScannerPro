@@ -194,7 +194,11 @@ try {
     assert.equal(await current(),path);
     assert.equal(await p.evaluate(()=>app.scanner.current.from),"search");
   };
-  await p.tap("#searchLast");
+  const previous = await result(7);
+  await close();
+  await key("replay");
+  assert.equal(await current(),previous);
+  await open();
   await playing(7);
   await finish();
   await playing(6);
@@ -202,6 +206,15 @@ try {
   await playing(16);
   await p.uncheck("#autoplay");
   await p.tap("#searchLast");
+  await playing(17);
+  await close();
+  await hold('[data-act="replay"]');
+  await open();
+  await playing(27);
+  await p.tap('#results tr[data-i="16"] .play-btn');
+  await close();
+  await key("replay");
+  await open();
   await playing(17);
   assert(await p.evaluate(()=>!app.scanner.search));
   await finish();
@@ -217,6 +230,10 @@ try {
   await p.tap("#filterToggle");
   await p.tap('#results tr[data-i="0"] .play-btn');
   await p.tap("#searchLast");
+  await playing(0);
+  await close();
+  await key("replay");
+  await open();
   await playing(0);
   await p.tap("#searchSkip");
   await playing(1);
@@ -243,4 +260,100 @@ try {
   await desktop.click("#filterToggle");
   assert(await desktop.isVisible(".search-bar .search-summary"));
   console.log("PASS desktop expanded and collapsed Search controls");
+  const desktopKey = act => desktop.locator('.keys [data-act="'+act+'"]');
+  const closed = id => desktop.waitForSelector("#"+id,{state:"hidden"});
+  await desktop.evaluate(async () => {
+    window.app = await import(document.querySelector('script[src*="app.js"]').src);
+    const {scanner} = app;
+    scanner.player.play = () => scanner.player.dispatchEvent(new Event("playing"));
+    scanner.player.stop = () => 1;
+    window.finishCall = () => scanner.player.dispatchEvent(new Event("ended"));
+  });
+  await desktop.click("#results .play-btn");
+  await desktopKey("search").click();
+  await closed("searchPanel");
+  const state = () => desktop.evaluate(() => {
+    const s = app.scanner;
+    return [s.liveFeed, s.current?.from, s.waitingCount];
+  });
+  assert.deepEqual(await state(), [false, "search", 0]);
+  // With panels closed, the first press collects while Search keeps playing.
+  await desktopKey("live").click();
+  assert.deepEqual(await state(), [true, "search", 0]);
+  const offer = path => desktop.evaluate(path => app.scanner.offer({...app.rec.history[0],path}),path);
+  const goLive = async () => {
+    await desktopKey("live").click();
+    await closed("searchPanel");
+    assert.equal(await desktop.evaluate(()=>app.scanner.search),null);
+  };
+  await offer("first");
+  await offer("second");
+  await desktopKey("search").click();
+  await goLive();
+  assert.deepEqual(await state(),[true,"live",1]);
+  assert.equal(await desktop.evaluate(()=>app.scanner.current.entry.path),"first");
+  await desktop.evaluate(()=>finishCall());
+  assert.equal(await desktop.evaluate(()=>app.scanner.current.entry.path),"second");
+  await desktop.evaluate(()=>finishCall());
+  assert.deepEqual(await state(),[true,undefined,0]);
+  // Even with no Search playback, leave a paused queue intact and resume it.
+  await desktopKey("pause").click();
+  await offer("paused");
+  await desktopKey("search").click();
+  await goLive();
+  assert.equal(await desktop.evaluate(()=>app.scanner.current.entry.path),"paused");
+  await desktopKey("live").click();
+  await desktopKey("search").click();
+  await desktop.click('#results tr[data-i="3"] .play-btn');
+  assert.deepEqual(await state(),[false,"search",0]);
+  await goLive();
+  assert.deepEqual(await state(),[true,undefined,0]);
+  await desktopKey("search").click();
+  await goLive();
+  assert.deepEqual(await state(),[true,undefined,0]);
+  await desktop.click("#menuBtn");
+  await desktopKey("live").click();
+  assert(await desktop.isVisible("#menuPanel"));
+  assert.deepEqual(await state(),[false,undefined,0]);
+  await desktop.click("#menuBtn");
+  await closed("menuPanel");
+  console.log("PASS desktop Live Feed exits only Search and drains queued calls before live");
+  await desktop.evaluate(()=>localStorage.setItem("ts.activeLayout",JSON.stringify("Default 20 key")));
+  await desktop.reload();
+  await desktop.waitForSelector("body.desktop");
+  for (const act of ["search","select","signals","codes"]) {
+    await desktopKey(act).click();
+    await desktop.waitForSelector("#"+act+"Panel");
+    if (act==="select") await desktop.click("#tgGroupEdit");
+    await desktopKey(act).click();
+    await closed(act+"Panel");
+    assert.equal(await desktop.evaluate(()=>history.state?.panel),undefined);
+  }
+  await desktopKey("select").click();
+  await desktopKey("search").click();
+  await closed("selectPanel");
+  await desktop.waitForSelector("#searchPanel");
+  await desktopKey("search").click();
+  await closed("searchPanel");
+  await desktop.evaluate(()=>{
+    localStorage.setItem("ts.activeLayout",JSON.stringify("Custom"));
+    localStorage.setItem("ts.keyOrder",JSON.stringify(["live","pause","search","select","guide","units","settings","signals","codes","skip","replay","orient"]));
+  });
+  await desktop.reload();
+  await desktop.waitForSelector("body.desktop");
+  const cog = desktop.locator("#menuBtn");
+  for (const [key,id] of [[desktopKey("units"),"unitsPanel"],[desktopKey("guide"),"guidePanel"],
+      [desktopKey("settings"),"menuPanel"],[cog,"menuPanel"]]) {
+    await key.click();
+    await desktop.waitForSelector("#"+id);
+    await key.click();
+    await closed(id);
+  }
+  await cog.click();
+  await desktopKey("settings").click();
+  await closed("menuPanel");
+  await desktopKey("settings").click();
+  await cog.click();
+  await closed("menuPanel");
+  console.log("PASS desktop panel toggles, switching panels and continuing Search playback");
 } finally { await browser.close(); }

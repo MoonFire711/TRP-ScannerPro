@@ -118,5 +118,46 @@ try {
   await p.waitForSelector('.keys [data-act="avoid"] .led.off', {state:"attached"});
   assert.equal(await avoidLight(), "led off");
   assert.deepEqual(errors,[]);
+  const desktop = await browser.newPage({viewport:{width:1440,height:900}});
+  desktop.setDefaultTimeout(5000);
+  desktop.on("pageerror", e=>errors.push(e.message));
+  await desktop.goto(p.url());
+  await desktop.waitForFunction(async()=>{
+    window.app=await import(document.querySelector('script[src*="app.js"]').src);
+    return app.rec.connected && app.rec.history.length;
+  });
+  await desktop.evaluate(()=>{
+    app.scanner.display={path:"example",record:{short_name:"metro",talkgroup:1001,call_length:5}};
+    app.draw();
+  });
+  const avoid=desktop.locator('.keys [data-act="avoid"]');
+  const shortcut=desktop.locator(".avoided-grid "+tg);
+  const regular=desktop.locator(".tg-grid:not(.avoided-grid) "+tg);
+  const enabled=()=>desktop.evaluate(()=>app.scanner.isEnabled("metro:1001"));
+  await desktop.click('.keys [data-act="select"]');
+  await regular.waitFor();
+  await avoid.click();
+  await shortcut.waitFor();
+  await avoid.click();
+  await shortcut.waitFor({state:"detached"});
+  await avoid.click();
+  await shortcut.click({delay:750});
+  await desktop.waitForSelector("#tgNameBox");
+  await desktop.click(".sheet-tg [data-cancel]");
+  await desktop.waitForFunction(()=>!history.state?.sheet);
+  await shortcut.click();
+  assert(await enabled());
+  assert.equal(await desktop.locator(".avoided-grid").count(),0);
+  assert(!await desktop.locator("#tgSystems").getByText("AVOIDED TALKGROUPS").count());
+  await avoid.click();
+  await regular.click();
+  assert(!await enabled());
+  await shortcut.click();
+  assert(!await enabled());
+  assert.equal(await desktop.locator(".avoided-grid").count(),0);
+  await regular.click();
+  assert(await enabled());
+  assert.deepEqual(errors,[]);
+  console.log("PASS desktop Avoid updates, duplicate clearing, long press and separate selection");
   console.log("PASS avoided names, TGID fallback, system isolation, details and clearing");
 } finally { await browser.close(); }

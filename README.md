@@ -4,7 +4,7 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.4** — Open **Settings → APP PERFORMANCE** to review activity and memory readings across sessions. Set **Maximum queue size** to limit waiting calls, or leave it unlimited.
+**New in v1.6.5** — Use [desktop keyboard shortcuts](#desktop-keyboard-shortcuts), hide the keypad for more History, search for any signal and open Codes in its own desktop tab.
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -21,10 +21,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.4, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.5, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.4 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.5 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -40,9 +40,34 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
 - In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
 - Tap the clock for seven seconds of light. Double-tap it to toggle the expanded landscape display.
-- Use **Settings → EDIT KEYS** to arrange keys on a 12, 16 or 20 key layout. Arrange keys in your current colors. Pick a color under **Additional Keys** to preview your saved mix, tap active keys to recolor them, then **SAVE**. Preview **Dim key colors** in Edit Keys or change it directly in Settings. It applies to every layout.
-- Settings shows **SEARCH**, **SELECT TALKGROUPS** and **SIGNALS** only when their matching keys are absent.
+- Use **Settings → EDIT KEYS** to arrange keys on a 12, 16 or 20 key layout. Mixed layouts use Unlit while arranging keys. Pick a color under **Additional Keys** to preview your saved mix, tap active keys to recolor them, then **SAVE**. Preview **Dim key colors** in Edit Keys or change it directly in Settings. It applies to every layout.
+- Settings shows **SEARCH**, **SELECT TALKGROUPS** and **SIGNALS** only when their matching keys are hidden or absent.
 - In **Settings → USER’S GUIDE**, type in **Find in guide** and use the arrows to step through matches. You can also [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
+- Hold **SIGNALS** to find all calls with a signal. During Search playback, **REPLAY LAST** goes to the previous result.
+- Hold **SCAN LISTS** to cycle saved lists and **No list**, which restores the selection you used before loading a list.
+- In **Settings → DISPLAY OPTIONS**, check **Hide keys** for more History until reload. On phones, History stays below in portrait and moves to the right in landscape.
+
+## Desktop keyboard shortcuts
+
+Use a mouse and a window at least 1000 pixels wide. Shortcuts leave typing and focused controls alone.
+
+| Key | Action |
+| --- | --- |
+| Enter / Return | LIVE FEED. In Search, toggle collection without interrupting Search playback. Turning it off clears the queue. |
+| P or Space | Pause or resume |
+| ← / → | Replay last / skip next |
+| ↑ / ↓ | Increase / decrease speed by 0.2× |
+| S / T / C | Toggle or switch between Search, Select Talkgroups and Codes |
+| Esc / H | Back one level / return to History |
+| F | Toggle filters in Search or switch the main display in and out of full screen elsewhere |
+| K / R | Hide or show keys / move the display above or left of History while keys are hidden |
+| N | Toggle night mode |
+| M / A | Mark or unmark the call / avoid or unavoid its talkgroup |
+| L | Cycle scan lists, including No list |
+
+Clicking the on-screen **LIVE FEED** key with Search open closes Search, ends Search playback and plays queued calls before going live. Click a panel’s own key again to close it.
+
+Each time you hide keys, the display starts on the left. Drag the divider to resize, use arrow keys when it has focus or double-click to reset. Backups include both divider sizes.
 
 ### Background playback
 
@@ -55,8 +80,8 @@ Lock-screen and headset buttons pause, resume, skip and replay. While active in 
 ## Startup, transcripts and backups
 
 - **Settings → Startup History** loads up to 100 recent calls from enabled talkgroups without playing them. **Start with LIVE FEED on** starts collecting calls after the recorder connects. If your browser requires a tap for audio, incoming calls queue until you tap. Both options default to off.
-- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. The recorder needs the TRP **Transcribe plugin** configured and enabled for those talkgroups. Read the full text in Call Details or add **Transcript** to History and Search. Each transcript wait starts when the call is next to play. Set **Minimum recording length** to match your plugin so shorter calls play immediately. Tap **SKIP NEXT** while waiting to hear that call immediately.
-- Hold **AVOID** for timed options. Check remaining time under **AVOIDED TALKGROUPS** in SELECT TG. Closing the app clears avoids.
+- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. The recorder needs the TRP **Transcribe plugin** configured and enabled for those talkgroups. Read the full text in Call Details or add **Transcript** to History and Search. Each wait starts at the front of the queue. After three full waits with successful checks but no transcript for a talkgroup, waits stop until a new transcript appears. Set **Minimum recording length** to match your plugin so shorter calls play immediately. Tap **SKIP NEXT** while waiting to hear that call immediately.
+- Hold **AVOID** for timed options. Check remaining time under **AVOIDED TALKGROUPS** in SELECT TG. Tap a duplicate there to clear the avoid. Closing the app clears avoids.
 - **Settings → BACKUP/RESTORE** downloads JSON or shares the same data as text. To offer a backup to other devices, place `scannerpro-backup.json` or `scannerpro-backup.txt` beside `index.html` on the recorder. **LOAD FROM SERVER** tries JSON first and uses text only when JSON is missing. Confirm to replace settings and merge bookmarks. Changes do not sync automatically.
 - **Privacy** — Anyone who can read the server file can see the full backup, including bookmark details and any Blotter URL. Only host it where everyone with access is trusted.
 
@@ -108,6 +133,14 @@ All examples use simulated calls.
 |---|---|
 | ![Default 16 key layout](docs/button-layout.png) | ![Editing two talkgroups](docs/group-edit.png) |
 
+### More room for History with keys hidden
+
+![Desktop display above History](docs/desktop-history.png)
+
+![Landscape phone with History on the right](docs/landscape-history.png)
+
+### Full-screen display
+
 ![Expanded landscape display](docs/landscape.png)
 
 ## How the talkgroup file is used
@@ -147,7 +180,7 @@ Other things to know:
 Tap **CODES** or hold **BLOTTER** if the shortcuts are swapped. Without the dedicated key, hold **LIVE FEED** for Codes, or hold **ROTATE** if the shortcuts are swapped.
 Unlock the keys first. The app ships without a codes file.
 
-With two or more named sections, tap **REORDER** and drag the handles to arrange the shortcuts. Tap **DONE**. The file and section contents keep their original order. Check **Show one section at a time** to switch sections by tapping their shortcuts. With it unchecked, tap to jump, hold to hide, or hold a red shortcut to restore it. Desktop Codes uses two columns.
+With two or more named sections, tap **REORDER**, drag the handles and tap **DONE**. Shortcuts and their text move together. Introductory text stays first and the file stays unchanged. Check **Show one section at a time** to switch sections. Otherwise, tap a shortcut to jump, hold to hide or hold a red shortcut to restore it. On desktop, **OPEN IN NEW TAB** opens just the formatted Codes in a separate tab.
 
 Create a plain text file named `radio-codes.txt` in the app's folder in the
 recorder's interfaces directory, next to `index.html`. With no file, the screen explains how to

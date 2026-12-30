@@ -1,4 +1,4 @@
-import { recordingFile } from "./recording.js?v=1.6.4-9";
+import { recordingFile } from "./recording.js?v=1.6.5-34";
 
 // Assemble a standard, uncompressed ZIP locally. Only fetch selected recordings,
 // one at a time. Blob parts let the browser manage the completed files.
@@ -13,9 +13,32 @@ function crc32(bytes) {
   return (crc ^ -1) >>> 0;
 }
 
+// Different date folders can contain the same basename. Keep names unique
+// even on case-insensitive filesystems and when a numbered name already exists.
+function batchNames() {
+  const next = new Map();
+  const key = name => name.normalize("NFC").toLowerCase();
+  return name => {
+    const original = key(name);
+    let n = next.get(original) || 1;
+    if (n === 1) {
+      next.set(original, 2);
+      return name;
+    }
+    const dot = name.lastIndexOf(".");
+    let candidate;
+    do {
+      candidate = name.slice(0, dot) + "-" + n++ + name.slice(dot);
+    } while (next.has(key(candidate)));
+    next.set(original, n);
+    next.set(key(candidate), 2);
+    return candidate;
+  };
+}
+
 async function archive(files, progress, cached) {
   const parts = [], directory = [];
-  const encoder = new TextEncoder();
+  const encoder = new TextEncoder(), uniqueName = batchNames();
   const tooLarge = () => { throw new Error("ZIP too large. Select fewer recordings."); };
   if (files.length >= 65535) tooLarge();
   let offset = 0, size = 0;
@@ -27,8 +50,7 @@ async function archive(files, progress, cached) {
     } catch {
       throw new Error("Recording " + (i + 1) + " unavailable. ZIP not saved.");
     }
-    // Numbering also distinguishes calls with identical system, TG and second.
-    const name = encoder.encode((i + 1) + "-" + audio.name);
+    const name = encoder.encode(uniqueName(audio.name));
     if (name.length > 65535 || offset + size + audio.size + 76 + 2 * name.length >= 0xffffffff) tooLarge();
     const d = file.date;
     const local = new DataView(new ArrayBuffer(30));
@@ -106,17 +128,17 @@ export async function prepareShare(files, progress) {
   return attachments;
 }
 
-function shareAttachment(file, i, files) {
+function shareAttachment(file, name) {
   const type = file.type === "audio/mp4" && (chromium || canShareType("call.m4a", "audio/x-m4a"))
     ? "audio/x-m4a" : file.type;
-  const name = files.length > 1 ? (i + 1) + "-" + file.name : file.name;
   if (type === file.type && name === file.name) return file;
   return new File([file], name, { type, lastModified: file.lastModified });
 }
 
 // Only pass attachments to the share sheet. Recording URLs can contain credentials.
 export async function shareFiles(files, notify) {
-  const payload = { files: files.map(shareAttachment) };
+  const uniqueName = batchNames();
+  const payload = { files: files.map(file => shareAttachment(file, uniqueName(file.name))) };
   if (!navigator.canShare(payload)) {
     notify(files.length > 1 ? "Cannot share these files together. Download the ZIP." : "Cannot share this file. Use DOWNLOAD.");
     return false;

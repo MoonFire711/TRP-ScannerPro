@@ -84,6 +84,14 @@ await p.waitForSelector('#history .c-name [data-backlight="cyan"]');
 await p.waitForSelector('#history .c-signal [data-backlight="green"]');
 await p.screenshot({path:out+"/main.png"});
 if (process.env.DOC_SHOTS) {
+  await p.evaluate(()=>document.getElementById("hideKeys").click());
+  await p.setViewportSize({width:915,height:412});
+  await p.waitForSelector("body.landscape.hide-keys");
+  await p.waitForTimeout(350);
+  await p.screenshot({path:process.env.DOC_SHOTS+"/landscape-history.png"});
+  await p.setViewportSize({width:412,height:915});
+  await p.evaluate(()=>document.getElementById("hideKeys").click());
+  await p.waitForSelector("body:not(.landscape):not(.hide-keys)");
   await p.route("**/api/v1/problems", r=>r.fulfill({json:{problems:[]}}));
   await p.tap("#recorderStatusBtn");
   await p.waitForFunction(()=>document.getElementById("recWarnings")?.textContent==="None reported");
@@ -269,4 +277,14 @@ await d.click("#filterToggle"); await d.waitForTimeout(800);
 await d.locator("#results tr[data-i]", { hasText: "Patch:" }).first().locator("button.play-btn").click(); await d.waitForTimeout(400);
 for (let i = 0; i < 200 && !/0:01\s*\/\s*0:04/.test(await d.evaluate(() => document.querySelector(".face")?.textContent ?? "")); i++) await d.waitForTimeout(50);
 await d.screenshot({ path: `${out}/desktop.png` }); console.log("wrote desktop.png");
+if (process.env.DOC_SHOTS) {
+  await d.evaluate(()=>document.activeElement.blur());
+  await d.keyboard.press("h");
+  await d.waitForSelector("#searchPanel",{state:"hidden"});
+  await d.keyboard.press("k");
+  await d.keyboard.press("r");
+  await d.waitForSelector("body.display-above");
+  await d.waitForTimeout(400);
+  await d.screenshot({path:process.env.DOC_SHOTS+"/desktop-history.png"});
+}
 await b.close();

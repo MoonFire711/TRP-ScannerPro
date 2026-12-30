@@ -1,3 +1,4 @@
+import { duration } from "./ui-helpers.js?v=1.6.5-34";
 // Keep numeric samples only. No recorder metadata or references to completed calls.
 const STORAGE = "ts.performance", ARCHIVE = STORAGE + ".older";
 let requests = 0, downloads = 0;
@@ -17,6 +18,13 @@ export function beginRequest(audio = false) {
 const browsers = ["Edge", "Opera", "Firefox", "Chrome", "Safari", "Other"];
 const systems = ["Android", "iOS/iPadOS", "ChromeOS", "Windows", "macOS", "Linux", "Other"];
 const launches = ["Browser discard", "Reload", "Back/forward", "Navigation", "Unknown"];
+const lifecycle = {
+  visible: "Last seen on screen",
+  hidden: "Last seen in background",
+  pagehide: "Page exit recorded",
+  cached: "Page cached by browser"
+};
+const playbackStates = ["Paused", "Playing", "Listening", "Idle"];
 function environment() {
   const ua = navigator.userAgent;
   const browser = [/Edg(e|A|iOS)?\//, /OPR\//, /Firefox|FxiOS/, /Chrome|CriOS/, /Safari/].findIndex(r => r.test(ua));
@@ -36,7 +44,7 @@ function audioUsage(player) {
   let speedBytes = 0;
   for (const buffer of player.stretched.values()) speedBytes += audioBytes(buffer);
   const decodedBytes = player.audio?.decodedBytes ?? audioBytes(player.buf);
-  const audioTotal = decodedBytes + speedBytes + audioBytes(player.pauseLoop?.buffer) + audioBytes(player.leadSrc?.buffer);
+  const audioTotal = decodedBytes + speedBytes + (player.processingBytes || 0) + audioBytes(player.pauseLoop?.buffer) + audioBytes(player.leadSrc?.buffer);
   const audioSources = Number(!!player.src) + Number(!!player.leadSrc) + Number(!!player.pauseLoop);
   return {decodedBytes, speedBytes, audioTotal, audioSources};
 }
@@ -45,7 +53,7 @@ const metrics = {
   memory: "Memory", queue: "Queued calls", history: "History rows",
   results: "Search results", bookmarks: "Bookmarks", played: "Calls played",
   decodedBytes: "Decoded call", speedBytes: "Speed conversion", audioTotal: "Player buffers",
-  peakAudio: "Peak player buffers", audioSources: "Active player sources", elements: "Page elements",
+  peakWorkspace: "Peak speed workspace", peakAudio: "Peak player buffers", audioSources: "Active player sources", elements: "Page elements",
   downloads: "Recording downloads", requests: "Network requests", longestMs: "Longest call played"
 };
 const sections = {
@@ -103,14 +111,9 @@ function useAudio(session) {
 function format(key, n) {
   if (!valid(n)) return "—";
   if (key === "longestMs") return (n / 1000).toFixed(1) + " s";
-  if (["memory","decodedBytes","speedBytes","audioTotal","peakAudio"].includes(key)) return mb(n);
+  if (["memory","decodedBytes","speedBytes","audioTotal","peakWorkspace","peakAudio"].includes(key)) return mb(n);
   return n.toLocaleString();
 }
-function duration(sec) {
-  return [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60]
-    .map(n => String(n).padStart(2, "0")).join(":");
-}
-
 // Whitelist fields read back from browser storage before displaying or exporting.
 function readSession(data) {
   try {
@@ -135,6 +138,8 @@ function readSession(data) {
       version:data.version, source:data.source, peak:valid(data.peak) ? data.peak : null, samples,
       browser:browsers.includes(data.browser) ? data.browser : "Unknown",
       os:systems.includes(data.os) ? data.os : "Unknown",
+      lastEvent:typeof data.lastEvent === "string" && Object.hasOwn(lifecycle, data.lastEvent) ? data.lastEvent : null,
+      lastPlayback:playbackStates.includes(data.lastPlayback) ? data.lastPlayback : null,
       launch:launches.includes(data.launch) ? data.launch : "Unknown"
     }};
   } catch { return null; }
@@ -149,18 +154,19 @@ function savedSessions() {
   return sessions.filter((item,i) => sessions.findIndex(x => x.started === item.started) === i).slice(0,5);
 }
 
-export function initPerformance({version, openSheet, closeSheet, player, current, counts}) {
+export function initPerformance({version, openSheet, closeSheet, player, current, counts, playback}) {
   const saved = savedSessions();
   let archived = false;
   const started = Date.now(), seen = new WeakSet();
   const live = {version, ...environment(), source:"none", peak:null, samples:[]};
-  let peakAudio = 0, longestMs = 0;
+  let peakAudio = 0, peakWorkspace = 0, longestMs = 0;
   // Observe allocations synchronously so short calls between samples still set peaks.
   player.onBufferChange = () => {
+    peakWorkspace = Math.max(peakWorkspace, player.processingBytes || 0);
     peakAudio = Math.max(peakAudio, audioUsage(player).audioTotal);
   };
   function activity() {
-    return {...counts(), played, ...audioUsage(player), peakAudio, longestMs, downloads, requests,
+    return {...counts(), played, ...audioUsage(player), peakAudio, peakWorkspace, longestMs, downloads, requests,
       ...elementCounts()};
   }
   let played = 0, stopped = false, measuring = false, storageOK = true;
@@ -176,6 +182,31 @@ export function initPerformance({version, openSheet, closeSheet, player, current
       longestMs = Math.max(longestMs, Math.round((player.duration || 0) * 1000));
     }
   });
+  // An absent pagehide is a clue only. A suspended tab or another open
+  // scanner can also leave behind a session without an exit notification.
+  let pageAway = false;
+  function noteLifecycle(ev) {
+    // Chrome may fire visibilitychange after pagehide. Preserve the exit
+    // marker until this document actually returns from the browser cache.
+    if (ev?.type === "pageshow") pageAway = false;
+    if (pageAway) return;
+    if (ev?.type === "pagehide") pageAway = true;
+    live.lastEvent = ev?.type === "pagehide" ? (ev.persisted ? "cached" : "pagehide") :
+      document.hidden ? "hidden" : "visible";
+    live.lastPlayback = playback?.() ?? null;
+  }
+  function onLifecycle(ev) {
+    if (stopped || !archived) return;
+    try {
+      // Don't overwrite a newer tab or resurrect a cleared session.
+      const stored = JSON.parse(localStorage.getItem(STORAGE));
+      if (stored?.started !== started) return;
+      noteLifecycle(ev);
+      stored.lastEvent = live.lastEvent;
+      stored.lastPlayback = live.lastPlayback;
+      localStorage.setItem(STORAGE, JSON.stringify(stored));
+    } catch { storageOK = false; }
+  }
   function persist() {
     if (stopped) return;
     // Keep the local start time out of exported diagnostics.
@@ -185,6 +216,7 @@ export function initPerformance({version, openSheet, closeSheet, player, current
         if (saved.length) localStorage.setItem(ARCHIVE, JSON.stringify(saved.map(s => ({...s.session, started:s.started}))));
         archived = true;
       }
+      noteLifecycle();
       localStorage.setItem(STORAGE, JSON.stringify({...live, started}));
       storageOK = true;
     }
@@ -234,6 +266,7 @@ export function initPerformance({version, openSheet, closeSheet, player, current
   }
   function snapshot() {
     const row = live.samples.at(-1);
+    noteLifecycle();
     return {...live, current:{seconds:seconds(), ...activity()}, lastMemoryBytes:row?.memory ?? null};
   }
   function download() {
@@ -288,7 +321,11 @@ export function initPerformance({version, openSheet, closeSheet, player, current
     el("perfMetric").value = metric;
     el("perfSource").textContent = selected.source === "none" && measuring && selected === live ? "Measuring page memory…" : sources[selected.source];
     if (selected.source === "rounded") el("perfSource").textContent += " · " + heapRange(last?.memory);
-    el("perfLaunch").textContent = "Session start: " + selected.launch;
+    const interrupted = selected.lastEvent === "visible" || selected.lastEvent === "hidden";
+    const ending = selected === live || !selected.lastEvent ? "" :
+      " · " + lifecycle[selected.lastEvent] + (selected.lastPlayback ? " · " + selected.lastPlayback : "") +
+      (interrupted ? " · No exit recorded (possible interruption)" : "");
+    el("perfLaunch").textContent = "Session start: " + selected.launch + ending;
     for (const option of el("perfMetric").options) {
       option.disabled = selected !== live && !valid(last[option.value]);
     }
@@ -329,8 +366,8 @@ export function initPerformance({version, openSheet, closeSheet, player, current
         <svg id="perfGraph" viewBox="0 0 320 78" aria-hidden="true"></svg>
         <div id="perfRange"></div><p id="perfNote"></p>
         <details><summary>About these readings</summary>
-          <p>Player buffers estimate decoded call audio, speed copies, the pause loop and active alerts. Peak includes short calls between samples. Sources count active playback, alert and pause buffer nodes.</p>
-          <p>Requests include recording downloads, metadata checks and recorder queries. The persistent connection is excluded. A reload alone does not confirm a crash.</p>
+          <p>Player buffers estimate decoded audio, the current speed copy, the pause loop and alerts. Peak includes temporary speed processing arrays and short calls between samples. Browser and decoder memory are excluded. Sources count active playback, alert and pause buffer nodes.</p>
+          <p>Requests include recording downloads, metadata checks and recorder queries. The persistent connection is excluded. An unrecorded exit can indicate an interruption, a suspended page or another open tab. It does not confirm a crash.</p>
           <p>Export includes this session and up to five prior sessions with browser and OS family. No start dates, URLs or call details.</p>
         </details>
         <div class="row-btns"><button class="small-key" id="perfExport">EXPORT DIAGNOSTICS</button><button class="small-key" data-cancel>CLOSE</button></div>
@@ -351,10 +388,16 @@ export function initPerformance({version, openSheet, closeSheet, player, current
       else if (selected === live && !document.hidden) render(false);
     }, 1000);
   };
+  addEventListener("pagehide", onLifecycle);
+  addEventListener("pageshow", onLifecycle);
+  document.addEventListener("visibilitychange", onLifecycle);
   sample();
   const timer = setInterval(sample, 30000);
   return () => {
     stopped = true;
+    removeEventListener("pagehide", onLifecycle);
+    removeEventListener("pageshow", onLifecycle);
+    document.removeEventListener("visibilitychange", onLifecycle);
     player.onBufferChange = null;
     clearInterval(timer);
     clearInterval(uiTimer);

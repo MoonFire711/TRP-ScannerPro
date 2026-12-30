@@ -14,14 +14,18 @@ try {
       const {scanner,rec,draw} = await import(document.querySelector('script[src*="app.js"]').src);
       scanner.toggleLiveFeed();
       scanner.togglePause();
-      for (let i=0; i<1174; i++) scanner.offer({...rec.history[0],path:String(i)});
+      const record = {...rec.history[0].record, stop_time_ms:Date.now()-90061000};
+      for (let i=0; i<1174; i++) scanner.offer({record,path:String(i)});
       scanner.played = scanner.queue.slice();
       draw();
       const bounds = sel => document.querySelector(sel).getBoundingClientRect();
       const history = bounds(".history-wrap"), keys = bounds(".keys");
       return document.getElementById("queue").textContent === "Q:1174" &&
         (history.bottom <= keys.top + 1 || history.right <= keys.left + 1) &&
-        bounds("#queueBtn").right <= bounds("#lcd").right;
+        document.getElementById("queueAge").textContent.startsWith("1:01:01:") &&
+        ["#queueAge","#queue"].every(id=>bounds(id).left >= bounds("#qualityBtn").right &&
+          bounds(id).right <= bounds("#lcd").right && bounds(id).bottom <= bounds(".lcd-top").bottom+1) &&
+        (bounds("#queueAge").right <= bounds("#queue").left || bounds("#queueAge").top >= bounds("#queue").bottom-1);
     });
     assert.ok(ok, "history and controls fit " + width);
     await p.tap("#queueBtn");

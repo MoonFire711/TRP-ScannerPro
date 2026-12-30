@@ -1,8 +1,8 @@
 // Search choices are independent of the scanner's live selection. System names
 // can contain colons, so only the final colon separates the numeric TGID.
 import { escapeHtml as esc } from "/api/client.js";
-import { voiceModes } from "./recording.js?v=1.6.4-9";
-import { tgKey } from "./engine.js?v=1.6.4-9";
+import { voiceModes } from "./recording.js?v=1.6.5-34";
+import { tgKey } from "./engine.js?v=1.6.5-34";
 
 export function splitTalkgroup(key) {
   const i = key.lastIndexOf(":");
@@ -436,6 +436,8 @@ export function createLocations(box, desktop, systemLabel, changed) {
   return {scope, render, reset, restore};
 }
 
+// Individual signal keys are JSON pairs. This choice also covers retired IDs.
+export const ANY_SIGNAL = "any";
 export function createCategories(box, desktop, changed) {
   const {options, filter, clear, select, summary, find} = picker(box, desktop, "GROUPS / TAGS / SIGNALS", "Find a group, tag or signal",
     '<div class="tg-tabs"><button type="button" data-tab="group">GROUPS</button><button type="button" data-tab="tag">TAGS</button><button type="button" data-tab="signal">SIGNALS</button></div>');
@@ -461,7 +463,7 @@ export function createCategories(box, desktop, changed) {
     const previous = new Set([...options.querySelectorAll("input:checked")].map(c=>JSON.stringify([c.name,c.value])));
     options.innerHTML = [["group",groups],["tag",tags]].map(([name,values]) =>
       `<section data-kind="${name}">${values.map(v=>check(name,v,v)).join("")}</section>`).join("") +
-      '<section data-kind="signal">' + signals.map(({label,choices}) =>
+      '<section data-kind="signal">' + check("signal", ANY_SIGNAL, "Any signal") + signals.map(({label,choices}) =>
         `<div class="signal-system" data-find="${esc(label)}"><h4>${esc(label)}</h4>${choices.map(c=>check("signal",c.value,c.name)).join("")}</div>`).join("") + '</section>';
     for (const c of options.querySelectorAll("input")) c.checked = previous.has(JSON.stringify([c.name,c.value]));
     sync();
@@ -472,10 +474,21 @@ export function createCategories(box, desktop, changed) {
     options.scrollTop = 0;
     sync();
   };
-  options.onchange = sync;
+  options.onchange = ({target}) => {
+    if (target.name === "signal" && target.checked) {
+      for (const c of options.querySelectorAll('input[name="signal"]:checked')) {
+        if (target.value === ANY_SIGNAL || c.value === ANY_SIGNAL) c.checked = c === target;
+      }
+    }
+    sync();
+  };
   for (const button of [select,clear]) button.onclick = () => {
-    for (const c of options.querySelectorAll('input[name="'+current+'"]')) {
-      if (button === clear || !c.parentElement.hidden) c.checked = button === select;
+    const inputs = options.querySelectorAll('input[name="'+current+'"]');
+    // SELECT ALL keeps selecting the visible named signals when available.
+    const named = current === "signal" && [...inputs].some(c => c.value !== ANY_SIGNAL && !c.parentElement.hidden);
+    for (const c of inputs) {
+      if (named && c.value === ANY_SIGNAL) c.checked = false;
+      else if (button === clear || !c.parentElement.hidden) c.checked = button === select;
     }
     sync();
     changed();

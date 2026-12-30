@@ -1,11 +1,11 @@
-import { beginRequest } from "./performance.js?v=1.6.4-9";
+import { beginRequest } from "./performance.js?v=1.6.5-34";
 // TRP ScannerPro: a full-screen reference card, ✕ or back closes it. Its contents come from an
 // optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
 // as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { $, openPanel, pref } from "./app.js?v=1.6.4-9";
-import { onHold, orderSheet, savedOrder } from "./lists.js?v=1.6.4-9";
-import { panels } from "./settings.js?v=1.6.4-9";
+import { pref, onHold, savedOrder } from "./ui-helpers.js?v=1.6.5-34";
+const $ = id => document.getElementById(id);
+let scannerUI;
 
 const FILE = "radio-codes.txt";
 const MAX = 262144; // characters read at most
@@ -46,7 +46,7 @@ function codesHtml(sections) {
   const linked = sections.filter((s) => s.title).length > 1;
   const toc = linked ? `<label class="cd-mode"><input type="checkbox"> Show one section at a time</label>
     <nav class="cd-toc" aria-label="Code sections">${sections.map((s, i) =>
-      `<a href="#cd-s${i}"${s.title ? "" : " hidden"}>${esc(s.title || "Section " + (i + 1))}</a>`).join("")}</nav>` : "";
+      s.title ? `<a href="#cd-s${i}" data-section="${i}">${esc(s.title)}</a>` : "").join("")}</nav>` : "";
   return toc + '<div class="cd-pages">' + sections.map((s, i) => {
     const wide = s.items.some((it) => (it.type === "row" || it.type === "head") && it.code.length > 6);
     const items = s.items.map((it) => it.type === "note"
@@ -62,12 +62,13 @@ function markHidden(link, hidden) {
   link.setAttribute("aria-expanded", String(!hidden));
 }
 
+const blocksByLink = new WeakMap();
 function toggleSection(link) {
   const body = link.closest(".codes");
   if (!body || body.classList.contains("cd-single")) return;
-  const section = $(link.hash.slice(1)).closest(".cd-sec");
-  section.hidden = !section.hidden;
-  markHidden(link, section.hidden);
+  const hide = !link.classList.contains("cd-hidden");
+  for (const section of blocksByLink.get(link)) section.hidden = hide;
+  markHidden(link, hide);
   const positions = [...body.querySelectorAll(".cd-toc a")].flatMap(a =>
     a.classList.contains("cd-hidden") ? [Number(a.dataset.section)] : []);
   pref.set("codesHidden", positions);
@@ -79,39 +80,52 @@ function setupSections(body) {
   const mode = body.querySelector(".cd-mode input");
   if (!mode) return;
   const pages = body.querySelector(".cd-pages");
-  const sections = [...pages.children];
-  const links = [...body.querySelectorAll(".cd-toc a")];
-  // Shortcut order is independent of the file positions used for hiding and selection.
   const nav = body.querySelector(".cd-toc");
-  links.forEach((link, i) => { link.dataset.section = i; });
-  const arrange = ids => nav.replaceChildren(...ids.map(i => links[i]));
+  // Keep original file positions for saved orders, hidden sections and selection.
+  const links = new Map([...nav.children].map(link => [Number(link.dataset.section), link]));
   const order = savedOrder("codesOrder", links.keys());
-  arrange(order);
-  $("codesOrder").hidden = false;
-  $("codesOrder").onclick = () => orderSheet("Code shortcuts", order, i => links[i].textContent, next => {
+  const intro = [], groups = new Map();
+  let group = intro;
+  // An untitled block after a heading travels with the preceding named section.
+  [...pages.children].forEach((section, i) => {
+    if (links.has(i)) {
+      group = [];
+      groups.set(i, group);
+    }
+    group.push(section);
+  });
+  const saved = pref.get("codesSection", null);
+  let current = links.has(saved) ? saved : order[0];
+
+  function arrange(ids) {
+    nav.replaceChildren(...ids.map(i => links.get(i)));
+    pages.replaceChildren(...intro, ...ids.flatMap(i => groups.get(i)));
+    display(ids);
+  }
+  if (scannerUI) $("codesOrder").hidden = false;
+  if (scannerUI) $("codesOrder").onclick = () => scannerUI.orderSheet("Code sections", order, i => links.get(i).textContent, next => {
     pref.set("codesOrder", next);
     arrange(next);
-  }, "Only the shortcuts move. The file stays unchanged.");
-  const saved = pref.get("codesSection", 0);
-  let current = Number.isInteger(saved) && sections[saved] ? saved : 0;
+  }, "Shortcuts and sections move together. The file stays unchanged.");
 
-  function display() {
+  function display(ids = order) {
     body.classList.toggle("cd-single", mode.checked);
     const positions = pref.get("codesHidden", []);
     const hidden = new Set(Array.isArray(positions) ? positions : []);
-    sections.forEach((section, i) => {
-      section.hidden = mode.checked ? i !== current : hidden.has(i) && !!section.querySelector("h3");
+    for (const section of intro) section.hidden = mode.checked && current !== ids[0];
+    links.forEach((link, i) => {
+      const hide = mode.checked ? i !== current : hidden.has(i);
+      for (const section of groups.get(i)) section.hidden = hide;
       if (mode.checked) {
-        links[i].classList.remove("cd-hidden");
-        links[i].removeAttribute("title");
-        links[i].removeAttribute("aria-expanded");
-      } else markHidden(links[i], section.hidden);
-      links[i].hidden = !mode.checked && !section.querySelector("h3");
-      if (mode.checked && i === current) links[i].setAttribute("aria-current", "true");
-      else links[i].removeAttribute("aria-current");
+        link.classList.remove("cd-hidden");
+        link.removeAttribute("title");
+        link.removeAttribute("aria-expanded");
+      } else markHidden(link, hide);
+      if (mode.checked && i === current) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
     });
     pages.scrollTop = body.scrollTop = 0;
-    if (mode.checked) links[current].scrollIntoView({ block: "nearest" });
+    if (mode.checked) links.get(current).scrollIntoView({ block: "nearest" });
   }
 
   mode.checked = pref.get("codesSingle", false) === true;
@@ -120,16 +134,18 @@ function setupSections(body) {
     display();
   };
   links.forEach((link, i) => {
+    const sections = groups.get(i);
+    blocksByLink.set(link, sections);
     link.onclick = ev => {
       ev.preventDefault();
-      if (!mode.checked && sections[i].hidden) return;
+      if (!mode.checked && sections[0].hidden) return;
       current = i;
       pref.set("codesSection", i);
       if (mode.checked) display();
-      else sections[i].querySelector("h3")?.scrollIntoView({ block: "start" });
+      else sections[0].querySelector("h3")?.scrollIntoView({ block: "start" });
     };
   });
-  display();
+  arrange(order);
 }
 
 const EXAMPLE = "# Sample Codes\n10-4\tAcknowledged\n10-20\tLocation\n\n# Sample Town Units\nUnits you may hear on the town's dispatch channel:\n!Label\tAgency\n7Kilo\tSample Town Police\n9Lima\tSample Town Fire";
@@ -151,15 +167,16 @@ function helpHtml(why) {
   </div>`;
 }
 
-function initCodes() {
+function initCodes(ui) {
+  scannerUI = ui;
   const el = document.createElement("div");
   el.id = "codesPanel";
   el.className = "overlay panel";
   el.hidden = true;
-  el.innerHTML = `<div class="panel-head"><h2>Codes</h2><button type="button" id="codesOrder" class="small-key" hidden>REORDER</button><button class="icon-btn close" data-close="codesPanel" aria-label="Close">✕</button></div>
+  el.innerHTML = `<div class="panel-head"><h2>Codes</h2><a class="small-key" id="codesTab" href="./codes.html" target="_blank" rel="noopener">OPEN IN NEW TAB</a><button type="button" id="codesOrder" class="small-key" hidden>REORDER</button><button class="icon-btn close" data-close="codesPanel" aria-label="Close">✕</button></div>
     <div class="panel-body codes"></div>`;
   document.body.append(el);
-  panels.push("codesPanel");
+  ui.panels.push("codesPanel");
   const body = el.querySelector(".codes");
   new MutationObserver(() => {
     if (!el.hidden || history.state?.lcdOnly) return;
@@ -204,8 +221,15 @@ function openCodes() {
   const body = $("codesPanel").querySelector(".panel-body");
   body.classList.remove("cd-single");
   body.innerHTML = `<p class="panel-note">Loading…</p>`;
-  openPanel("codesPanel");
+  scannerUI.openPanel("codesPanel");
   body.scrollTop = 0;
+  loadCodes();
+}
+
+// codes.html loads only the reference card. No recorder connection or audio session.
+if (document.body.classList.contains("codes-tab")) {
+  const body = $("codesPanel").querySelector(".codes");
+  onHold(body, ".codes:not(.cd-single) .cd-toc a", toggleSection, body);
   loadCodes();
 }
 

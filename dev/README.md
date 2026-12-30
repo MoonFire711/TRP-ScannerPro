@@ -183,3 +183,7 @@ Start the mock with `EVERY=9999999` and use a fresh browser context per test.
 - Run the recording, signal matches, transcript wait, queue actions, queue cap and Search playback engine tests with Node.
 - With the mock recorder and `EVERY=9999999`, check recorder status, lost frames, quality, voice mode, startup audio, transcript waiting, reverse History, History reuse, signal diagnostics and search, mixed keys, display options and the guide.
 - Set `DOC_SHOTS` to include Recorder Status, Recording Quality and the Edit Keys color picker.
+
+### v1.6.5 release checks
+
+Run `node --test dev/{long-audio,player-cleanup,speed-engine,silence-engine,transcript-learning,transcript-wait-engine}-test.mjs` in Bash or Zsh. With the mock recorder running, use the keyboard, desktop-panel-keys, hide-keys, search-checkbox, guide and performance browser tests. Run radio-codes-test only against a disposable app copy with APP pointing to that folder with a trailing slash. Set DOC_SHOTS to a separate output directory for the documentation screenshots, including both hidden-key layouts.

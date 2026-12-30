@@ -1,9 +1,9 @@
 // TRP ScannerPro: rotation (ROTATE, the rotation lock, fullscreen), the desktop layout and its
 // divider, and fitting the app to the screen. Moved out of app.js with the code unchanged.
-import { form } from "./search.js?v=1.6.4-9";
+import { form } from "./search.js?v=1.6.5-34";
 import {
   $, DESKTOP_MQ, pref, scheduleDraw, toast
-} from "./app.js?v=1.6.4-9";
+} from "./app.js?v=1.6.5-34";
 
 // Set when app.js calls the init function below.
 let orient, IS_PHONE, IS_IOS, CAN_FULL, fullscreenOn, needsTapForLock, scanPref;
@@ -113,7 +113,7 @@ function restoreOrientation() {
   restore.catch(() => {}).finally(remeasure);
 }
 
-let deskZoom = 1;
+let deskZoom = 1, scanKey, stacked = false;
 function layout() {
   // The layout follows the screen as it actually is, so nothing overlaps even if a lock fails.
   // Firefox on Android can keep innerWidth and innerHeight from before a turn while the visual
@@ -127,6 +127,20 @@ function layout() {
   const desktop = !expanded && DESKTOP_MQ.matches;
   const landscape = !desktop && w > h && Math.min(w, h) < 700;
   document.body.classList.toggle("desktop", desktop);
+  const hidden = $("hideKeys").checked;
+  stacked = desktop && hidden && $("displayPosition").value === "above";
+  document.body.classList.toggle("hide-keys", hidden);
+  // Keep enough room for the clock, meter and queue in the narrower left column.
+  if (landscape && hidden && !expanded) {
+    document.body.style.setProperty("--compact-lcd", String(Math.min(1, w * 0.5 / 340)));
+  }
+  document.body.classList.toggle("display-above", stacked);
+  $("displayPositionRow").hidden = !desktop || !hidden;
+  const key = stacked ? "deskScanAbove" : hidden ? "deskScanLeft" : "deskScan";
+  if (scanKey !== key) {
+    scanKey = key;
+    scanPref = pref.get(key, null);
+  }
   // Desktop: the app fills the window's width (8px margins), up to 2400px on ultrawide screens, where
   // it stays centered. It's drawn at its normal size; the browser's own zoom makes it larger or
   // smaller, and the divider sizes the display and keys. (--desk-z stays 1: it was an automatic
@@ -155,11 +169,18 @@ function scanLimits() {
   const k = Number(root.style.getPropertyValue("--scan-k")) || 1;
   const s = deskZoom * k;
   const top = $("lcd").getBoundingClientRect().top;
+  const app = $("app").getBoundingClientRect();
+  if ($("hideKeys").checked) {
+    const height = ($("lcd").getBoundingClientRect().height + $("soundAsk").getBoundingClientRect().height) / s;
+    // Leave space for History and the panels that open over it.
+    const byHeight = (app.bottom - top - (stacked ? 280 : 32)) / height;
+    const byWidth = (app.width - (stacked ? 24 : 522)) / 440;
+    return { min: 1, max: Math.max(1, Math.floor(Math.min(byHeight, byWidth) * 100) / 100) };
+  }
   const keys = [...document.querySelectorAll(".keys .key")];
   const bottom = keys.length ? Math.max(...keys.map((x) => x.getBoundingClientRect().bottom)) : top;
   const perScale = (bottom - top) / s; // the display, the sound line and the keys at 1x
   const byHeight = (root.clientHeight - 10 - top) / perScale;
-  const app = $("app").getBoundingClientRect();
   const byWidth = (app.width - (24 + 18 + 480) * deskZoom) / 440;
   return { min: 1, max: Math.max(1, Math.floor(Math.min(byHeight, byWidth) * 100) / 100) };
 }
@@ -170,6 +191,9 @@ function applyScan() {
     root.style.removeProperty("--scan-k");
     return;
   }
+  split.setAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
+  split.setAttribute("aria-label", $("hideKeys").checked ? "Display size" : "Size of the display and keys");
+  split.title = "Drag " + (stacked ? "up or down" : "left or right") + " to resize. Double-click to reset.";
   const want = typeof scanPref === "number" && Number.isFinite(scanPref) ? scanPref : deskZoom;
   // Twice: the first pass measures the scanner at its old size, the second checks the new one.
   for (let i = 0; i < 2; i++) {
@@ -188,8 +212,8 @@ function setScan(v, save) {
   if (v != null) scanPref = scanNow; // kept as it's shown, within what fits
   if (save) {
     if (scanPref == null) {
-      try { localStorage.removeItem("ts.deskScan"); } catch {}
-    } else pref.set("deskScan", Math.round(scanPref * 100) / 100);
+      try { localStorage.removeItem("ts." + scanKey); } catch {}
+    } else pref.set(scanKey, Math.round(scanPref * 100) / 100);
   }
   dockSearch();
   scheduleDraw();
@@ -217,7 +241,8 @@ function dockSearch() {
   if (!docked) return;
   const lcd = $("lcd").getBoundingClientRect();
   if (document.body.classList.contains("landscape")) {
-    s.setProperty("--dock-top", `${Math.round(lcd.top)}px`);
+    const top = $("hideKeys").checked ? $("app").getBoundingClientRect().top : lcd.top;
+    s.setProperty("--dock-top", `${Math.round(top)}px`);
     s.setProperty("--dock-left", `${Math.round(lcd.right + 10)}px`);
   } else {
     s.setProperty("--dock-top", `${Math.round(lcd.bottom + 8)}px`);
@@ -379,21 +404,29 @@ function initLayout() {
   // It's kept within what fits: at least 1x so it stays readable, and no larger than lets every key
   // stay on screen and leaves the right-hand panel 480px of room. --scan-k scales the display and keys
   // on top of the app's zoom.
-  scanPref = pref.get("deskScan", null);
+  // Always start with the keypad accessible, including after a settings restore.
+  $("hideKeys").checked = false;
+  $("displayPosition").value = "left";
+  try {
+    localStorage.removeItem("ts.hideKeys");
+    localStorage.removeItem("ts.displayPosition");
+  } catch {}
   {
     const split = $("deskSplit");
     let drag = null;
     split.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0) return;
       ev.preventDefault();
-      drag = { x: ev.clientX, s: scanNow };
+      const height = $("lcd").getBoundingClientRect().height + $("soundAsk").getBoundingClientRect().height;
+      drag = { start: stacked ? ev.clientY : ev.clientX, s: scanNow, unit: stacked ? height / scanNow : 440 };
       split.setPointerCapture(ev.pointerId);
       split.classList.add("dragging");
       document.body.classList.add("split-dragging");
     });
     split.addEventListener("pointermove", (ev) => {
       if (!drag) return;
-      setScan(drag.s + (ev.clientX - drag.x) / 440, false); // the scanner is 440px wide at 1x
+      const pos = stacked ? ev.clientY : ev.clientX;
+      setScan(drag.s + (pos - drag.start) / drag.unit, false);
     });
     const end = () => {
       if (!drag) return;
@@ -407,7 +440,7 @@ function initLayout() {
     split.addEventListener("lostpointercapture", end);
     split.addEventListener("dblclick", () => setScan(null, true)); // back to the automatic size
     split.addEventListener("keydown", (ev) => {
-      const step = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[ev.key];
+      const step = { ArrowLeft: -0.05, ArrowDown: stacked ? 0.05 : -0.05, ArrowRight: 0.05, ArrowUp: stacked ? -0.05 : 0.05 }[ev.key];
       if (step) setScan(scanNow + step, true);
       else if (ev.key === "Home") setScan(1, true);
       else if (ev.key === "End") setScan(99, true);
