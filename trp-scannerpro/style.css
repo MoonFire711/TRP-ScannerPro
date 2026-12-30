@@ -331,9 +331,14 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 #tgSort { max-width: 390px; margin: 6px auto 10px; color: #badeff; font-size: 13px; }
 .sys-head + .tg-grid { margin-top: 8px; }
 .tag-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  border: 0; cursor: pointer; min-height: 34px;
   margin: 10px 0 5px; padding: 4px 8px; background: #263341; border-radius: 5px;
   font-size: 14px; font-weight: 700; color: #c4c9d0; text-transform: uppercase; letter-spacing: .06em; overflow-wrap: anywhere;
 }
+.tag-head::before { content: "▾"; flex: none; color: #badeff; }
+.tag-head[aria-expanded="false"]::before { transform: rotate(-90deg); }
+.tag-head[aria-expanded="false"] + .tg-grid { display: none; }
 .tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .tg-btn { position: relative; text-align: left; padding: 8px 8px 8px 26px; border-radius: 10px; border: 1px solid #2c3036; background: #1b1e22; cursor: pointer; min-height: 44px; }
 .tg-btn[data-backlight] {
@@ -1286,6 +1291,8 @@ label.tg-btn { padding-right: 32px; }
 .multi .multi-head { flex: none; position: static; }
 .tg-options { overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: 36px; }
 .tg-options .tg-system { position: sticky; top: 0; z-index: 1; }
+#tgPick .unknown-only input { width: auto; }
+#tgPick .unknown-only { white-space: nowrap; display: flex; align-items: center; flex-direction: row; gap: 6px; cursor: pointer; color: #badeff; font-size: 13px; padding: 2px 0; min-height: 24px; width: fit-content; }
 .tg-tabs, .tg-picker-title { width: 100%; display: flex; gap: 6px; align-items: center; }
 .tg-picker-title { display: none; justify-content: space-between; font-size: 14px; font-weight: bold; letter-spacing: .06em; }
 .tg-tabs button, .tg-system { color: #b9c3cf; background: #272c33; padding: 8px 4px; border: 1px solid #404751; border-radius: 6px; font-size: 12px; font-weight: 700; }

@@ -43,7 +43,7 @@ try {
     await tap('#locationPick [data-system="metro"] [data-site="Site 1"]');
     await tap("#searchPanel h2");
     await p.fill('[name="unit"]',"1234567");
-    await p.uncheck('[name="patched"]');
+    await p.check('[name="excludePatched"]');
     await tap("#tgPick summary");
     await tap('#tgPick [data-mode="exclude"]');
     assert(await p.isHidden("#useEnabled"));

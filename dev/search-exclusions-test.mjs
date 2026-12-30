@@ -68,7 +68,7 @@ try {
   await tap("#sheet [data-exclude]");
   await results("county/b metro/fire");
   await tap("#filterToggle");
-  await p.uncheck('[name="patched"]');
+  await p.check('[name="excludePatched"]');
   await results("county/b metro/fire");
   await p.check('[name="bookmarks"]');
   await results("county/b metro/fire");
@@ -97,7 +97,7 @@ try {
   await results("county/b metro/fire");
   assert.equal(await p.textContent(summary),"2 selected · 2 excluded");
   await tap(header);
-  await p.check('[name="patched"]');
+  await p.uncheck('[name="excludePatched"]');
   await results("county/b metro/fire");
   await tap("#saveFilters");
   await p.fill("#presetName","Two systems");

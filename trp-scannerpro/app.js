@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.6-4";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.6-4";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.6-4";
-import { StreamPlayer } from "./player.js?v=1.6.6-4";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.7-1";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.7-1";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.7-1";
+import { StreamPlayer } from "./player.js?v=1.6.7-1";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.6.6-4";
+} from "./search.js?v=1.6.7-1";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.6-4";
+} from "./layout.js?v=1.6.7-1";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.6-4";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.6-4";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.6-4";
-import { initPerformance, beginRequest } from "./performance.js?v=1.6.6-4";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.6-4";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.6-4";
-import { duration, pref } from "./ui-helpers.js?v=1.6.6-4";
-import { initCodes, openCodes } from "./codes.js?v=1.6.6-4";
+} from "./lists.js?v=1.6.7-1";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.7-1";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.7-1";
+import { initPerformance, beginRequest } from "./performance.js?v=1.6.7-1";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.7-1";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.7-1";
+import { duration, pref } from "./ui-helpers.js?v=1.6.7-1";
+import { initCodes, openCodes } from "./codes.js?v=1.6.7-1";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.6-4";
+} from "./settings.js?v=1.6.7-1";
 
-const VERSION = "1.6.6";
+const VERSION = "1.6.7";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -519,6 +519,24 @@ rec.on("change", () => scheduleDraw());
 
 // Talkgroups seen in recordings that the talkgroup file doesn't list (kept on this phone).
 const heard = pref.get("heard", {});
+// The recorder directory is authoritative, including ignored rows and edits.
+// Local aliases never make a TG known. Keep learned patch supergroups separate.
+scanner.isUnknown = r => !!r.short_name && Number.isSafeInteger(r.talkgroup) && r.talkgroup > 0 &&
+  !isPatched(r) && !currentPatches.has(tgKey(r.short_name, r.talkgroup)) &&
+  !heard[tgKey(r.short_name, r.talkgroup)]?.patched &&
+  !rec.talkgroups(r.short_name).has(r.talkgroup);
+
+let pendingTgRefresh = false;
+function refreshOpenTalkgroups() {
+  if ($("selectPanel").hidden || pendingTgRefresh) return;
+  pendingTgRefresh = true;
+  requestAnimationFrame(() => {
+    pendingTgRefresh = false;
+    drawTalkgroups();
+  });
+}
+rec.on("talkgroups", refreshOpenTalkgroups);
+rec.on("talkgroupEdited", refreshOpenTalkgroups);
 // Radios named in the calls this phone has seen (saved as ts.unitDir: unitKey → the name on the
 // call), so Search can find a radio by name long after its calls left the recent list. Newest
 // kept, UNIT_DIR_MAX at most (about 40 bytes each). Not in the backup; RESET APP clears it.
@@ -566,6 +584,7 @@ function learnTalkgroup(e, onlyPatched = false) {
       heard[k].patched = true;
       historyRevision++;
       pref.set("heard", heard);
+      refreshOpenTalkgroups();
     }
     return;
   }
@@ -576,6 +595,7 @@ function learnTalkgroup(e, onlyPatched = false) {
   if (keys.length > 3000) delete heard[keys[0]];
   historyRevision++;
   pref.set("heard", heard);
+  refreshOpenTalkgroups();
 }
 
 // ---------- patches (1.2.0) ----------
@@ -587,12 +607,105 @@ function learnTalkgroup(e, onlyPatched = false) {
 // app sees: "system:talkgroup" → { supergroup: last seen (ms) }. Newest kept, PATCH_DIR_MAX
 // talkgroups at most. Not in the backup; RESET APP clears it.
 const PATCH_DIR_MAX = 3000;
+// Keep current assignments separate from the historical patch index used by Search.
+// Only live reports and recent recorder history can populate Select TG.
+const currentPatches = new Map();
+const patchReports = new Map();
+const patchFallbackMs = 30 * 60_000;
+let patchTopics = [], watchingSince = 0;
+scanner.isTemporaryPatch = key => currentPatches.has(key);
+
+function clearPatchChoice(key) {
+  scanner.patchChoices.delete(key);
+  if (scanner.avoided.has(key)) scanner.clearAvoid(key);
+  if (scanner.holdTg === key) scanner.holdTg = null;
+}
+function forgetPatch(key) {
+  currentPatches.delete(key);
+  clearPatchChoice(key);
+  refreshOpenTalkgroups();
+  scheduleDraw();
+}
+function trackPatch(system, talkgroup, members, at, reported = false) {
+  if (!system || !Number.isSafeInteger(talkgroup) || talkgroup <= 0 ||
+      rec.talkgroups(system).has(talkgroup) || !Number.isFinite(at)) return;
+  const key = tgKey(system, talkgroup);
+  const previous = currentPatches.get(key);
+  if (!reported && (at < Date.now() - patchFallbackMs || at <= (previous?.at ?? 0) ||
+      Date.now() - (patchReports.get(system) ?? 0) < 5000)) return;
+  const ids = [...new Set(members.filter(id => Number.isSafeInteger(id) && id > 0 && id !== talkgroup))].sort((a,b) => a-b);
+  const signature = ids.join(",");
+  if (previous?.signature === signature) {
+    previous.at = at;
+    previous.missing = null;
+    return;
+  }
+  if (previous) clearPatchChoice(key);
+  currentPatches.set(key, {system, talkgroup, ids, signature, at, missing: null});
+  refreshOpenTalkgroups();
+  scheduleDraw();
+}
+function watchPatches() {
+  const topics = $("selectPanel").hidden ? [] : (rec.config?.systems ?? [])
+    .filter(s => s.enabled !== false && s.shortName).map(s => "decode:" + s.shortName);
+  if (topics.join("\n") === patchTopics.join("\n")) return;
+  patchTopics = topics;
+  watchingSince = Date.now();
+  patchReports.clear();
+  rec.subscribe?.(topics);
+}
+new MutationObserver(watchPatches).observe($("selectPanel"), {attributes:true, attributeFilter:["hidden"]});
+rec.on("config", watchPatches);
+rec.on("connection", up => {
+  patchReports.clear();
+  watchingSince = Date.now();
+  if (up) watchPatches();
+});
+rec.on("decodeDetail", ({system, patches}) => {
+  if (!patchTopics.includes("decode:" + system) || !rec.connected || !Array.isArray(patches)) return;
+  const id = value => value?.talkgroup ?? value;
+  if (patches.some(p => !Number.isSafeInteger(id(p?.supergroup)) || !Array.isArray(p.members))) return;
+  const now = Date.now();
+  const continuous = now - (patchReports.get(system) ?? 0) < 5000;
+  patchReports.set(system, now);
+  const present = new Set();
+  for (const patch of patches) {
+    const tg = id(patch.supergroup);
+    present.add(tg);
+    trackPatch(system, tg, patch.members.map(id), now, true);
+  }
+  // Count confirmed absence, never a closed panel, missing reports or disconnection.
+  for (const [key, p] of currentPatches) {
+    if (p.system !== system || present.has(p.talkgroup)) continue;
+    if (!continuous || p.missing == null) p.missing = now;
+    if (now - p.missing >= 30_000) forgetPatch(key);
+  }
+});
+function expireOldPatches() {
+  if (!rec.connected || !currentPatches.size) return;
+  const now = Date.now();
+  if (patchTopics.length && now - watchingSince < 5000) return;
+  for (const [key, p] of currentPatches) {
+    if (now - (patchReports.get(p.system) ?? 0) < 5000) continue;
+    if (now - p.at >= patchFallbackMs) forgetPatch(key);
+  }
+}
+setInterval(expireOldPatches, 5000);
+function dropListedPatches() {
+  for (const [key, p] of currentPatches) {
+    if (rec.talkgroups(p.system).has(p.talkgroup)) forgetPatch(key);
+  }
+}
+rec.on("talkgroups", dropListedPatches);
+rec.on("talkgroupEdited", dropListedPatches);
+
 const patchDir = objPref("patchDir");
 function learnPatches(entries, fromStore = false) {
   let changed = false;
   for (const e of entries) {
     const r = e.record;
     if (!isPatched(r) || !r.short_name) continue;
+    if (!fromStore) trackPatch(r.short_name, r.talkgroup, r.patched_talkgroups, startMs(e));
     learnTalkgroup(e, fromStore);
     const t = startMs(e) || Date.now();
     for (const tg of r.patched_talkgroups) {
@@ -1188,6 +1301,7 @@ function drawKeys() {
   led("holdTg", scanner.holdTg && activeColor);
   led("pause", scanner.paused);
   led("avoid", scanner.avoided.size > 0);
+  led("unknown", scanner.playUnknown);
   drawSelectLight(standby);
   setText("orientLabel", { auto: "AUTO", portrait: "PORTRAIT", landscape: "LANDSCAPE" }[orient]);
 }
@@ -1628,7 +1742,8 @@ function fitGroupTag() {
 function drawGroupTag(record) {
   const group = record ? tgGroup(record).trim() : "GROUP";
   const tag = record ? tgTag(record).trim() : "TAG";
-  const text = group && tag && group.toUpperCase() !== tag.toUpperCase()
+  const text = record && scanner.isUnknown(record) ? "Unknown Talkgroup" :
+    group && tag && group.toUpperCase() !== tag.toUpperCase()
     ? group + " · " + tag : group || tag;
   if ($("tag").textContent === text) return;
   setText("tag", text);
@@ -2067,6 +2182,11 @@ const actions = {
   speedDown: () => stepSpeed(-1),
   codes: () => blotterOnTap() ? openBlotter(true) : panelKey("codesPanel"),
   signals: () => panelKey("signalsPanel"),
+  unknown: () => {
+    playUnknown.click();
+    toast(scanner.playUnknown ? "Unknown talkgroups included" : "Unknown talkgroups excluded");
+    return true;
+  },
   units: () => panelKey("unitsPanel"),
   guide: () => panelKey("guidePanel"),
   keyBeep() {
@@ -2157,6 +2277,7 @@ const holdActions = {
   scanLists: cycleLists,
   mark: () => searchFor({ bookmarks: true }) && openPanel("searchPanel"),
   stats: () => showListening(null),
+  unknown: () => searchFor({ unknownOnly: true }) && openPanel("searchPanel"),
   signals: () => searchFor({ anySignal: true }) && openPanel("searchPanel"),
   settings: actions.guide,
 };
@@ -2693,6 +2814,7 @@ function openPanel(id) {
   $(id).hidden = false;
   if (id === "selectPanel") {
     $("tgFilter").value = "";
+    foldedMatches.clear();
     setGroupEdit(false);
     $("tgList").scrollTop = 0;
   }
@@ -2829,13 +2951,17 @@ function talkgroupRecorded(sys, t) {
   return true;
 }
 
+// The patch master switch masks individual choices without changing them.
+function selectedForLive(t, sys) {
+  return (!t.patched || scanner.playPatched) && scanner.isEnabled(tgKey(sys, t.talkgroup));
+}
 function drawSelectLight(standby) {
-  if (!scanner.only && !scanner.disabled.size) return led("select", false);
+  if (!scanner.only && !scanner.disabled.size && !scanner.patchChoices.size && (scanner.playPatched || !currentPatches.size)) return led("select", false);
   // Use the full selection across systems, without sorting names on every redraw.
   let on = false, off = false;
   for (const sys of systemShortNames()) {
     for (const t of systemTalkgroups(sys, true)) {
-      if (scanner.isEnabled(tgKey(sys, t.talkgroup))) on = true;
+      if (selectedForLive(t, sys)) on = true;
       else off = true;
       if (on && off) return led("select", standby ? "some" : true);
     }
@@ -2843,9 +2969,9 @@ function drawSelectLight(standby) {
   led("select", off ? "some" : false, off && !standby);
 }
 
-// withPatched (Search, 1.2.0): heard supergroups that carried a patch are listed even when the
+// List heard patch supergroups in Select TG and Search even when the
 // recorder doesn't record unknown talkgroups, as it records them while a listed talkgroup is patched in.
-function* systemTalkgroups(sys, recordedOnly, withPatched = false) {
+function* systemTalkgroups(sys, recordedOnly, archive = false) {
   if (recordedOnly && !systemRecords(sys)) return;
   const known = rec.talkgroups(sys);
   for (const t of known.values()) {
@@ -2853,19 +2979,25 @@ function* systemTalkgroups(sys, recordedOnly, withPatched = false) {
   }
   const unknownOk = !recordedOnly || recordingRule(sys, "recordUnknown", true);
   for (const h of Object.values(heard)) {
-    if ((unknownOk || (withPatched && h.patched)) && h.system === sys && !known.has(h.talkgroup)) {
+    if (h.system !== sys || known.has(h.talkgroup) || currentPatches.has(tgKey(sys, h.talkgroup))) continue;
+    if (h.patched ? archive : unknownOk) {
       yield { ...h, heardOnly: true, patched: !!h.patched };
     }
   }
+  for (const p of currentPatches.values()) {
+    if (p.system !== sys || known.has(p.talkgroup)) continue;
+    const members = p.ids.map(id => myTgName(tgKey(sys,id)) || known.get(id)?.alphaTag || id).join(" + ");
+    yield {talkgroup:p.talkgroup, heardOnly:true, patched:true, alphaTag:archive ? "" : members};
+  }
 }
 
-function allTalkgroups(recordedOnly = false, withPatched = false, systems = systemShortNames()) {
+function allTalkgroups(recordedOnly = false, systems = systemShortNames(), archive = false) {
   // alphaTag: the name shown (yours, when set); recorderTag: the recorder's own name.
   const out = new Map(); // system → [{ key, talkgroup, alphaTag, recorderTag, tag, group }]
-  const named = (o) => ({ ...o, recorderTag: o.alphaTag, alphaTag: myTgName(o.key) || o.alphaTag });
+  const named = (o) => ({ ...o, recorderTag: o.alphaTag, alphaTag: o.patched ? o.alphaTag : myTgName(o.key) || o.alphaTag });
   for (const sys of systems) {
     const list = [];
-    for (const t of systemTalkgroups(sys, recordedOnly, withPatched)) {
+    for (const t of systemTalkgroups(sys, recordedOnly, archive)) {
       list.push(named({ key: tgKey(sys, t.talkgroup), talkgroup: t.talkgroup, alphaTag: t.alphaTag, tag: t.tag, group: t.group,
         ...(t.heardOnly ? { heardOnly: true, patched: t.patched } : {}) }));
     }
@@ -2945,11 +3077,18 @@ function setGroupEdit(active) {
   drawGroupSelection();
   drawTalkgroups();
 }
+const playUnknown = $("playUnknown");
+playUnknown.checked = scanner.playUnknown = pref.get("playUnknown", true) !== false;
+playUnknown.onchange = () => {
+  pref.set("playUnknown", playUnknown.checked);
+  scanner.setPlayUnknown(playUnknown.checked);
+};
 const playPatched = $("playPatched");
 playPatched.checked = scanner.playPatched = pref.get("playPatched", true) !== false;
 playPatched.onchange = () => {
   pref.set("playPatched", playPatched.checked);
   scanner.setPlayPatched(playPatched.checked);
+  drawTalkgroups();
 };
 $("tgGroupEdit").onclick = () => setGroupEdit(!editingTgs);
 $("tgEdit").onclick = () => {
@@ -2972,15 +3111,23 @@ $("tgList").addEventListener("change", ev => {
 
 // Systems folded away in Select Talkgroups (remembered on this phone).
 const collapsed = new Set(pref.get("tgCollapsed", []));
+const foldedSections = new Set(pref.get("tgFoldedSections", []));
+// Searching reveals matches without changing the normal section layout.
+const foldedMatches = new Set();
 // Sort only the rendered list. Selection, scan lists and playback are independent.
 const tgCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const tgSort = $("tgSort");
 const savedSort = pref.get("tgSort", "az");
 let tgOrder = ["group", "tag"].includes(savedSort) ? savedSort : "az";
-const tgCategory = t => tgOrder === "az" ? "" : (t[tgOrder] ?? "").trim();
+const patchedSection = Symbol("patched");
+const unknownSection = Symbol("unknown");
+const tgCategory = t => t.patched ? patchedSection : t.heardOnly ? unknownSection :
+  tgOrder === "az" ? "" : (t[tgOrder] ?? "").trim();
 function compareTalkgroups(a, b) {
   const left = tgCategory(a), right = tgCategory(b);
   if (left !== right) {
+    if (left === unknownSection || right === unknownSection) return left === unknownSection ? 1 : -1;
+    if (left === patchedSection || right === patchedSection) return left === patchedSection ? 1 : -1;
     if (!left || !right) return left ? -1 : 1;
     return tgCollator.compare(left, right) || left.localeCompare(right);
   }
@@ -3038,7 +3185,7 @@ function drawTalkgroups() {
   for (const [sys, list] of all) {
     // The light and count always cover the whole system, even when ON/OFF targets matches.
     const system = full.get(sys);
-    const on = system.filter((t) => scanner.isEnabled(t.key) && !scanner.avoided.has(t.key)).length;
+    const on = system.filter((t) => selectedForLive(t, sys) && !scanner.avoided.has(t.key)).length;
     const light = on === system.length ? "on" : on === 0 ? "off" : "some";
     // Collapsed systems show only their bar; while the filter box has text, every match shows.
     const shut = collapsed.has(sys) && !filtering;
@@ -3050,26 +3197,40 @@ function drawTalkgroups() {
       continue;
     }
     function talkgroupButton(t, showTime = false) {
-      const enabled = scanner.isEnabled(t.key);
-      const state = scanner.avoided.has(t.key) ? "avoid" : enabled ? "on" : "off";
+      const enabled = selectedForLive(t, sys);
+      const blocked = t.patched && !scanner.playPatched;
+      const state = blocked ? "off" : scanner.avoided.has(t.key) ? "avoid" : enabled ? "on" : "off";
+      if (t.patched) {
+        const name = t.alphaTag || "Patch " + t.talkgroup;
+        return `<button class="tg-btn" data-tg="${esc(t.key)}" data-temporary title="${esc(name)}"${editingTgs || blocked ? " disabled" : ""}><i class="dot ${state}"></i><b>${esc(name)}</b><span>${t.talkgroup} · temporary</span></button>`;
+      }
       const tint = tgBacklight(t.key);
       const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
       const tag = editingTgs ? "label" : "button";
       const check = editingTgs ? `<input type="checkbox"${editingTgs.has(t.key) ? " checked" : ""}>` : "";
-      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || `TG ${t.talkgroup}`)}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? (enabled ? " · avoided" : " · off · avoided") : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
+      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || (t.patched ? `Patch ${t.talkgroup}` : `TG ${t.talkgroup}`))}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? (enabled ? " · avoided" : " · off · avoided") : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
+    }
+    function heading(kind, title, category = "") {
+      const key = JSON.stringify([sys, kind, category]);
+      const folded = (filtering ? foldedMatches : foldedSections).has(key);
+      return `<button type="button" class="tag-head${kind === "group" || kind === "tag" ? "" : " " + kind + "-head"}" data-section="${esc(key)}" aria-expanded="${!folded}">${esc(title)}</button>`;
     }
     const avoided = list.filter(t => scanner.avoided.has(t.key)).sort(compareTalkgroups);
     if (avoided.length) {
-      html += `<div class="tag-head">AVOIDED TALKGROUPS</div><div class="tg-grid avoided-grid">${avoided.map(t => talkgroupButton(t, true)).join("")}</div>`;
+      html += `${heading("avoided", "AVOIDED TALKGROUPS")}<div class="tg-grid avoided-grid">${avoided.map(t => talkgroupButton(t, true)).join("")}</div>`;
     }
     let lastCategory = null;
     for (const t of list.sort(compareTalkgroups)) {
       const category = tgCategory(t);
       if (category !== lastCategory) {
         if (lastCategory !== null) html += "</div>";
-        if (tgOrder !== "az") {
+        if (category === patchedSection) {
+          html += heading("patched", "PATCHED TALKGROUPS");
+        } else if (category === unknownSection) {
+          html += heading("unknown", "UNKNOWN TALKGROUPS");
+        } else if (tgOrder !== "az") {
           const title = category || (tgOrder === "group" ? "No Group" : "No Tag");
-          html += `<div class="tag-head">${esc(title)}</div>`;
+          html += heading(tgOrder, title, category);
         }
         html += '<div class="tg-grid">';
         lastCategory = category;
@@ -3087,6 +3248,15 @@ $("tgList").addEventListener("click", (ev) => {
   const b = head && !ev.target.closest("[data-sys-on], [data-sys-off]") ? head.querySelector(".chev") : ev.target.closest("button");
   if (!b) return;
   if (b.id === "systemOrder") return;
+  if (b.dataset.section) {
+    const folds = $("tgFilter").value.trim() ? foldedMatches : foldedSections;
+    const key = b.dataset.section;
+    if (folds.has(key)) folds.delete(key);
+    else folds.add(key);
+    b.setAttribute("aria-expanded", String(!folds.has(key)));
+    if (folds === foldedSections) pref.set("tgFoldedSections", [...folds]);
+    return;
+  }
   if (tgSort.contains(b)) {
     if (tgOrder === b.value) return;
     tgOrder = b.value;
@@ -3099,6 +3269,7 @@ $("tgList").addEventListener("click", (ev) => {
   } else if (b.dataset.tg) {
     const k = b.dataset.tg;
     // The shortcut never changes the underlying selection or active scan list.
+    if (editingTgs) return;
     if (b.closest(".avoided-grid")) scanner.clearAvoid(k);
     else setTalkgroupsEnabled([k], !scanner.isEnabled(k));
     beep(scanner.isEnabled(k));
@@ -3120,7 +3291,10 @@ $("tgList").addEventListener("click", (ev) => {
   }
   drawTalkgroups();
 });
-$("tgFilter").addEventListener("input", drawTalkgroups);
+$("tgFilter").addEventListener("input", () => {
+  foldedMatches.clear();
+  drawTalkgroups();
+});
 $("tgAllOn").onclick = () => {
   setTalkgroupsEnabled([...visibleTalkgroups().values()].flat().map((t) => t.key), true);
   beep();

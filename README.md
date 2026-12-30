@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.6** — Hear a dispatch once when it goes out on several talkgroups. [Skip duplicate recordings](#skip-duplicate-recordings) is optional and starts off.
+**New in v1.6.7** — Monitor unknown talkgroups, see active patches and fold sections in SELECT TG. Search can find unknown talkgroups or exclude patched calls, and loads automatically when TRP connects.
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  After 3 weeks of working on it, it's now at v1.6.6 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  After 3 weeks of working on it, it's now at v1.6.7 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.6, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.7, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.6 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.7 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -177,10 +177,9 @@ Other things to know:
 - The same tag or group name on more than one system makes one key that covers all of them.
 - Tag and group names must match exactly (letters, spaces and punctuation) to be counted as the
   same, though upper and lower case only change the sort order.
-- Talkgroups not in the file are recorded only when TRP's `recordUnknown` is on. The app then adds
-  each one it hears to Select Talkgroups, marked "heard", using the names the call carried.
-  Except patch supergroups: TRP records one while a talkgroup in the file is patched into it, even
-  with `recordUnknown` off. The app lists those in Search (not Select Talkgroups) once it has seen one.
+- With TRP’s `recordUnknown` enabled, ScannerPro lists unlisted IDs it hears under **UNKNOWN TALKGROUPS**. Use **Unknown Talkgroups Included** or the optional **UNKNOWN** key to toggle live and queued playback. Hold the key to search the archive. Saved scan lists still require manual updates.
+- **PATCHED TALKGROUPS** shows temporary patch IDs even when `recordUnknown` is off. ScannerPro requests active patches only while SELECT TG is open. Without live patch reports it uses the last 30 minutes of recorder traffic.
+- Tap a section heading to collapse or expand it. Filtering reveals matches without changing saved folds.
 - Search lists configured systems, including disabled systems that may still have recordings.
 - TRP sends a changed file (or a talkgroup edited on its page) to the app straight away. Select
   Talkgroups and Search show it the next time you open them.

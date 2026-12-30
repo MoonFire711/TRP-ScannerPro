@@ -1,23 +1,23 @@
-import { beginRequest } from "./performance.js?v=1.6.6-4";
+import { beginRequest } from "./performance.js?v=1.6.7-1";
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.6-4";
-import { callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.6-4";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.6-4";
-import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.6-4";
-import { tgKey } from "./engine.js?v=1.6.6-4";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.6-4";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.6-4";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.6-4";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.7-1";
+import { callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.7-1";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.7-1";
+import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.7-1";
+import { tgKey } from "./engine.js?v=1.6.7-1";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.7-1";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.7-1";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.7-1";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.6-4";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.7-1";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.6-4";
+} from "./app.js?v=1.6.7-1";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -40,7 +40,7 @@ function fillSearchSelects() {
   const systems = searchSystems();
   displayedSystems = systems;
   fillSites(systems);
-  const all = allTalkgroups(true, true, systems); // only talkgroups the recorder records, as in SELECT TG, and patch supergroups (1.2.0)
+  const all = allTalkgroups(true, systems, true); // only talkgroups the recorder records, as in SELECT TG, and patch supergroups (1.2.0)
   const {scope} = locations;
   tgFilter.render(all, systems);
   const tags = new Set();
@@ -94,6 +94,7 @@ export function releaseFinishedSearch() {
 }
 function closeResults() {
   if (!searchClosed()) return;
+  if (search) search.waitingForRecorder = false;
   tgFilter.release();
   clearTimeout(searchTimer);
   exitDownloadMode();
@@ -125,7 +126,7 @@ function openSearch() {
 // From a history line's details box (1.2.3): Search set to one system and one talkgroup or one
 // radio. The other filters reset and Search loads afresh when it opens.
 let fresh = false;
-function searchFor({ system, signal = null, anySignal = false, talkgroup = null, unit = "", bookmarks = false, duplicates = false, silent = false }) {
+function searchFor({ system, signal = null, anySignal = false, unknownOnly = false, talkgroup = null, unit = "", bookmarks = false, duplicates = false, silent = false }) {
   if (system && !searchSystems().includes(system)) {
     toast("This system is no longer configured.");
     return false;
@@ -135,6 +136,7 @@ function searchFor({ system, signal = null, anySignal = false, talkgroup = null,
   syncDates();
   for (const c of form.querySelectorAll('input[name="talkgroup"], input[name="tag"], input[name="group"], input[name="signal"]')) c.checked = false;
   for (const d of document.querySelectorAll("details.multi")) d.open = false;
+  form.unknownOnly.checked = unknownOnly;
   if (system) locations.scope.set(system, null);
   fillSearchSelects();
   if (anySignal) categories.chooseSignal(ANY_SIGNAL);
@@ -158,8 +160,12 @@ function useEnabledTalkgroups(openSearchPanel) {
   const systems = searchSystems();
   const selected = systems.filter(sys => locations.scope.has(sys));
   const enabled = [];
-  for (const list of allTalkgroups(true, false, selected.length ? selected : systems).values()) {
-    for (const {key} of list) if (scanner.isEnabled(key)) enabled.push(key);
+  for (const list of allTalkgroups(true, selected.length ? selected : systems).values()) {
+    for (const t of list) {
+      if (!scanner.playPatched && t.patched) continue;
+      if (!scanner.playUnknown && t.heardOnly && !t.patched) continue;
+      if (scanner.isEnabled(t.key)) enabled.push(t.key);
+    }
   }
   if (!enabled.length) {
     beep(false);
@@ -214,9 +220,19 @@ function savedSearches() {
       pair.every((v) => typeof v === "string"))) : [];
 }
 
+// Preserve the original positive flag in saved searches and backups.
+function snapshotFields() {
+  const values = new FormData(form);
+  values.delete("excludePatched");
+  if (!form.excludePatched.checked) values.set("patched", "on");
+  return [...values];
+}
+
 function restoreFields(fields) {
   form.reset();
   const values = new URLSearchParams(fields);
+  if (!values.has("patched")) values.set("excludePatched", "on");
+  values.delete("patched");
   values.delete("download");
   const systems = searchSystems();
   if (!locations.restore(values, systems)) return false;
@@ -316,7 +332,7 @@ function showSaved() {
       const i = update != null ? Number(update) : rows.findIndex((r) => r.name.toLowerCase() === name.toLowerCase());
       if (i >= 0 && !confirm("Replace the filters saved as " + rows[i].name + "?")) return;
       const next = rows.slice();
-      next[i < 0 ? rows.length : i] = { name, fields: [...new FormData(form)] };
+      next[i < 0 ? rows.length : i] = { name, fields: snapshotFields() };
       if (writeSaved(next)) {
         closeSheet();
         toast(update != null ? "Search updated" : "Search saved");
@@ -325,7 +341,7 @@ function showSaved() {
       const i = Number(button.dataset.remove);
       if (confirm("Delete " + rows[i].name + "?") && writeSaved(rows.filter((_, j) => i !== j))) showSaved();
     } else if (button.dataset.load != null) {
-      const before = [...new FormData(form)];
+      const before = snapshotFields();
       const saved = rows[Number(button.dataset.load)];
       if (!restoreFields(saved.fields)) {
         restoreFields(before);
@@ -363,14 +379,13 @@ function readFilters() {
     groups: fd.getAll("group"),
     voiceMode: f.voiceMode,
     minLen: f.minLen ? Number(f.minLen) : 0,
+    unknownOnly: !!f.unknownOnly,
     bookmarks: !!f.bookmarks,
     duplicates: !!f.duplicates,
     silent: !!f.silent,
     scan: f.silent ? archiveScan : null,
     emergency: !!f.emergency,
-    // Include patched calls (1.2.0, ticked at first): a ticked talkgroup's calls made while it was
-    // patched into another talkgroup (recorded on that supergroup) are found too.
-    patched: !!f.patched,
+    patched: !f.excludePatched,
     asc: f.sort === "asc",
   };
 }
@@ -382,13 +397,15 @@ function hideSilent(f, path) {
 function matches(f, e) {
   if (hideSilent(f, e.path)) return false;
   const r = e.record;
+  if (!f.patched && isPatched(r)) return false;
+  if (f.unknownOnly && !scanner.isUnknown(r)) return false;
   if (f.voiceMode && recordedVoice(r)?.label !== f.voiceMode) return false;
-  // Exclusion vetoes the entire call, even when patch expansion is off.
+  // Excluding any member vetoes the whole patch.
   if (f.excluded.size && [r.talkgroup, ...(r.patched_talkgroups ?? [])]
       .some(tg => f.excluded.has(tgKey(r.short_name, tg)))) return false;
   if (!tgHit(f, r)) return false;
-  // Ticked tags and groups together: a call passes with any one of them (with Include patched
-  // calls, a patched call passes with any of its talkgroups' tags and groups too).
+  // Ticked tags and groups together: a call passes with any one of them (when patches are
+  // included, a patched call passes with any of its talkgroups' tags and groups too).
   const tagOk = (tg) => {
     const x = tg === r.talkgroup ? r : { short_name: r.short_name, talkgroup: tg };
     return f.tags.includes(tgTag(x)) || f.groups.includes(tgGroup(x));
@@ -418,11 +435,11 @@ function matches(f, e) {
   return true;
 }
 
-// The call's talkgroup, and with Include patched calls every talkgroup patched with it.
+// The call's talkgroup, and when patches are included every talkgroup patched with it.
 function patchMembers(f, r) {
   return f.patched && isPatched(r) ? [r.talkgroup, ...r.patched_talkgroups.filter((tg) => tg !== r.talkgroup)] : [r.talkgroup];
 }
-// No talkgroup ticked, or the call is on one of them (or, with Include patched calls, one of them
+// No talkgroup ticked, or the call is on one of them (or, when patches are included, one of them
 // was patched with it).
 function tgHit(f, r) {
   return !f.included.size || patchMembers(f, r).some(tg => f.included.has(tgKey(r.short_name, tg)));
@@ -794,7 +811,7 @@ async function fetchMatches(f, state, maxPages) {
 // the ticked talkgroups picked out, so a talkgroup with older calls could show only its newest few
 // until MORE was pressed many times. `state` carries each talkgroup's place for MORE.
 async function fetchMulti(f, state, want, maxPages) {
-  // With Include patched calls, the supergroups the ticked talkgroups were patched into are asked
+  // When patches are included, the supergroups the ticked talkgroups were patched into are asked
   // for too; their calls pass only while a ticked talkgroup was in the patch (matches).
   const tgs = f.talkgroups.length ? [...f.talkgroups, ...(f.sgs ?? [])] : [undefined];
   const us = f.units ?? [undefined];
@@ -859,6 +876,14 @@ async function fetchMulti(f, state, want, maxPages) {
   return { rows: out, checked, next: more ? st : undefined };
 }
 
+// TRP announces archive support at the end of its greeting. Until then an
+// empty capabilities list does not mean this recorder only has recent calls.
+function waitForRecorder(s) {
+  s.waitingForRecorder = true;
+  $("searchStatus").textContent = "Waiting for recorder…";
+  if (rec.connected) searchSoon(0); // reconnected while the failed query settled
+}
+
 async function runSearch(more = false) {
   if (searchClosed() || (more && !search)) return;
   const status = $("searchStatus");
@@ -872,7 +897,9 @@ async function runSearch(more = false) {
       s0 = search;
       $("results").innerHTML = "";
       $("searchMore").hidden = true;
-      const store = !f.bookmarks && !f.duplicates && !f.silent && rec.capabilities.includes("calls");
+      const localOnly = f.bookmarks || f.duplicates || f.silent;
+      if (!localOnly && !rec.connected) return waitForRecorder(search);
+      const store = !localOnly && rec.capabilities.includes("calls");
       if (f.unitName) {
         // Unit names: the radios they match, at most UNIT_NAME_MAX in all (fewer with several
         // talkgroups ticked, as each radio is asked for in each talkgroup). Several names
@@ -942,7 +969,9 @@ async function runSearch(more = false) {
     drawResults();
     showResultCount(s);
   } catch (err) {
-    if (s0 === search) status.textContent = `Search failed: ${err.message}`;
+    if (s0 !== search || searchClosed()) return;
+    if (!more && err.message === "Recorder disconnected") return waitForRecorder(s0);
+    status.textContent = `Search failed: ${err.message}`;
   } finally {
     if (s0 === search) $("searchMore").disabled = false;
   }
@@ -1157,7 +1186,7 @@ export function returnToSearch() {
   const saved = playbackResults.get(scanner.search ?? scanner.current);
   if (saved && search !== saved.results) {
     clearTimeout(searchTimer);
-    const before = [...new FormData(form)];
+    const before = snapshotFields();
     if (!restoreFields(saved.fields)) {
       restoreFields(before);
       fresh = true;
@@ -1212,7 +1241,7 @@ function playSearchRow(i, delta = 0, origin = null) {
   // All remaining results in this view would be skipped. Avoid downloading
   // each again and preserve the usual autoplay preference for other searches.
   scanner.playSearchFrom(list, start, { autoplay: autoplay && !(results.f.silent && scanner.skipSilent) });
-  const saved = origin || {results:search, fields:[...new FormData(form)], status:$("searchStatus").textContent};
+  const saved = origin || {results:search, fields:snapshotFields(), status:$("searchStatus").textContent};
   playbackResults.set(scanner.search ?? scanner.current, saved);
   beep();
   markSearchPlaying();
@@ -1296,13 +1325,15 @@ function countFilters() {
   $("silentFilter").hidden = !form.silent.checked;
   const set = new Set();
   const onlySystem = searchSystems().length === 1;
-  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && k !== "patched" && !(k === "system" && onlySystem)) set.add(k);
+  for (const [k, v] of new FormData(form)) if (v !== "" && !(k === "sort" && v === "desc") && !(k === "system" && onlySystem)) set.add(k);
   for (const name of ["talkgroup", "exclude"]) if (!tgFilter.scoped(name).length) set.delete(name);
-  if (!form.patched.checked) set.add("patched"); // ticked at first: unticked is the filter
+  for (const input of [form.emergency, form.bookmarks, form.excludePatched]) {
+    input.closest("label").classList.toggle("filter-active", set.has(input.name));
+  }
   for (const label of form.querySelectorAll(":scope > label:not(.check)")) {
     label.classList.toggle("filter-active", set.has(label.control.name));
   }
-  for (const [id, ...keys] of [["tgPick","talkgroup","exclude"], ["tagPick","tag","group","signal"], ["locationPick","system","site","voiceMode"]]) {
+  for (const [id, ...keys] of [["tgPick","talkgroup","exclude","unknownOnly"], ["tagPick","tag","group","signal"], ["locationPick","system","site","voiceMode"]]) {
     $(id).parentElement.classList.toggle("filter-active", keys.some(k => set.has(k)));
   }
   const n = set.size;
@@ -1611,7 +1642,7 @@ function initSearch() {
     changed();
   });
   categories = createCategories($("tagPick"), DESKTOP_MQ, changed);
-  tgFilter = createTalkgroupFilter(form, {systemLabel, tgInfo, desktop: DESKTOP_MQ, changed, scope: locations.scope});
+  tgFilter = createTalkgroupFilter(form, {systemLabel, tgInfo, isUnknown: scanner.isUnknown, desktop: DESKTOP_MQ, changed, scope: locations.scope});
   $("useEnabled").onclick = () => useEnabledTalkgroups(false);
   $("tgSearchEnabled").onclick = () => useEnabledTalkgroups(true);
   form.addEventListener("reset", () => {
@@ -1853,6 +1884,12 @@ function initSearch() {
   function refreshSignalResults() {
     if (search && (cols.still.includes("signal") || cols.strip.includes("signal"))) drawResults();
   }
+  rec.on("connection", up => {
+    if (!up || !search?.waitingForRecorder || searchClosed()) return;
+    fillSearchSelects();
+    countFilters();
+    searchSoon(0); // one request with the latest filters, even after repeated reconnects
+  });
   rec.on("config", () => {
     if ($("searchPanel").hidden) return;
     const filteringSignals = form.querySelector('input[name="signal"]:checked');

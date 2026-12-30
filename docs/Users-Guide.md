@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.6.6 — User’s Guide
+# TRP ScannerPro v1.6.7 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -146,6 +146,7 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 - **DAY/NIGHT** switches display modes. Hold it to toggle **Screen backlight off**. It replaces the holds on **HOLD TG** and **HOLD SYS**.
 - Adding CODES, DAY/NIGHT or USER'S GUIDE hides the shortcuts it replaces, even in Additional Keys. Moving it back restores those labels immediately.
 - **SPD +** and **SPD −** change playback speed by 0.2× per tap, from 0.6× to 2.0×.
+- Add **UNKNOWN** in **Settings → Edit Keys**. Tap to include or skip unknown talkgroups in Live Feed and the queue. Green means included, red means skipped. Hold to search for unknown calls.
 - Tap **SIGNALS** for signal settings. Hold it to find calls with any signal. In Search, choose **Groups / Tags / Signals → Signals → Any signal** for the same filter. **EDIT UNITS** opens Unit Names/Flags. **USER'S GUIDE** opens this guide.
 - **KEY BEEP** toggles key sounds. Hold it to mute or restore alert tones.
 - Tap **SLEEP** for 5, 10, 15, 20, 30 or 45 minutes, 1 hour or 2 hours. Tap a preset to start or restart immediately, or enter minutes and tap **START**. **CLOSE** leaves the timer running. Hold **SLEEP** to cancel.
@@ -171,9 +172,14 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 
 ## Select Talkgroups
 
-- Leave **Patched Talkgroups Included** checked to hear patched calls. Uncheck it to stop a live patch, remove queued patches and skip future ones. Search keeps its own **Include patched calls** filter. History replay is unchanged.
-- **Filter** by name, number, group, tag, system or description. Matching talkgroups appear even in folded systems. Groups and tags hide while you type.
-- Under **Sort by**, choose **A–Z** (default), **GROUPS** or **TAGS**. Shaded headings divide groups and tags. Unassigned talkgroups appear last. Sorting works while filtering and editing.
+- When TRP records unknown talkgroups, unlisted IDs heard on each system appear under **UNKNOWN TALKGROUPS**. The display shows **Unknown Talkgroup** on the group line. A local name does not change how ScannerPro classifies the ID.
+- Leave **Unknown Talkgroups Included** checked to hear them. Uncheck to stop the current unknown live call and skip queued and incoming unknown calls. History and Search still play them. Update saved scan lists manually to include new IDs.
+- Backups include the two inclusion switches, learned IDs and folded sections. Temporary patch selections are not saved.
+- Leave **Patched Talkgroups Included** checked to hear patched calls. Uncheck it to stop live patches, clear queued patches and disable patch buttons. Their lights turn red. Recheck to restore individual selections for active patches. Search keeps its own **Exclude patched calls** filter. History replay is unchanged.
+- Unlisted patch IDs appear under PATCHED TALKGROUPS above UNKNOWN TALKGROUPS. Tap a patch to switch it on or off temporarily. The switch resets when its members change or the patch expires. Temporary IDs cannot be customized or saved in scan lists.
+- While Select TG is open, ScannerPro checks current patches and removes an ID after TRP reports it absent for 30 seconds. Without live patch reports, entries expire 30 minutes after the last transmission. Searching older recordings never reactivates a patch.
+- **Filter** by name, number, group, tag, system or description. Matching talkgroups appear even in folded systems and sections. Groups and tags hide while you type.
+- Under **Sort by**, choose **A–Z** (default), **GROUPS** or **TAGS**. Shaded headings divide groups and tags. Unassigned talkgroups appear last. Tap any section heading to fold or expand it without changing playback. ScannerPro remembers folded sections for each system.
 - With multiple systems, tap **REORDER SYSTEMS** below the sort controls. Drag the handles and tap **DONE**. This changes the display order only.
 - Tap **SEARCH CALLS FOR ENABLED** beside GROUP EDIT to open Search with the enabled talkgroups. It uses the full listening selection, including an active Scan List, even if you typed a filter here. Temporary HOLD and AVOID settings have no effect.
 - Beside **Search results**, **ON** and **OFF** affect only matches in that system. Its count and light still cover the whole system. **ALL ON** and **ALL OFF** affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.
@@ -215,10 +221,11 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 
 **Search controls**
 
+- If you open Search before TRP connects, **Waiting for recorder…** appears. Set your filters while you wait. Results load automatically when the recorder connects.
 - Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them. If Search warns that the recording archive is unavailable, results are limited to recent calls.
 - **SAVED** lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.
 - Tap **FILTER** to show or hide filters. The yellow number counts active filters. Hold **FILTER** to reset them even when hidden.
-- Active filter values turn green. Checkboxes show their own state. Expand filters to move playback controls and progress below **RESET** on the left and **SAVE SEARCH** on the right.
+- Active filter values turn green, including Emergency only and Bookmarks only when checked. Expand filters to move playback controls and progress below **RESET** on the left and **SAVE SEARCH** on the right.
 - **⚙ COLUMNS** sets scroll speed and the fields on each Search line. Drag the handles beside checked fields to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 25 fields.
 - Enable **Voice mode** in History or Search columns to see how each call was transmitted. It is off by default and can appear alongside **System type**.
 - **Quality** shows the percentage of clean voice frames. **Bad Frames** (Err) counts damaged frames. Lost Frames (Lost) counts missing frames when TRP reports them. **Audio Size** shows the file size when available. **Emergency** (Emerg) replaces Status and shows a red beacon for emergency calls. **Bookmark** (Mark) identifies saved calls. These fields are also available in History.
@@ -243,7 +250,8 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Open **System / Site → Voice mode** beside **CLEAR** to filter by the recorded voice. A Phase II system can carry Phase I calls. **All voice modes** includes unidentified calls.
 - In **Groups/Tags/Signals**, calls can match any selected group or tag. Open **SIGNALS** to find names grouped by system. Select one or more signals to require a match to at least one of them in addition to your other filters. **CLEAR** removes choices on the current tab.
 - In **Talkgroups**, choose **INCLUDE** or **EXCLUDE**. Find a talkgroup by system, name, TGID or description. No system selection is required. The same TGID on another system remains independent.
-- Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. An excluded talkgroup blocks the entire call, even as a patch member and even when **Include patched calls** is off.
+- In **Talkgroups**, check **Unknown talkgroups only** to show unlisted IDs and find recordings whose talkgroup ID is absent from that system’s current directory. Search checks the archive even when the picker is empty. Identified patches are excluded. Uncheck to restore previous talkgroup selections.
+- Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. Excluding any member of a patch blocks the entire call.
 - In Talkgroups or Groups/Tags/Signals, type to narrow the list. **SELECT ALL** adds matches. **CLEAR** includes hidden selections on that tab. **Show selected only** hides unchecked items until you close the list.
 - Tap an open filter again to close it. On phones, typing expands the list and adds **DONE**. Android Back closes an open filter before leaving Search.
 - With the find box empty, **INCLUDE → USE ENABLED** copies your listening selection. Like **SEARCH CALLS FOR ENABLED**, it replaces both talkgroup tabs within System / Site and keeps other filters. Empty selections change nothing. This snapshot neither follows later edits nor saves a search.
@@ -251,7 +259,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - **Min length (s)** sets the shortest call to show. **Sort** sets the direction. With both dates blank, **Oldest first** starts at the earliest available match and **Newest first** starts at the latest.
 - **Emergency only** limits results to emergency calls. Search excludes encrypted calls without decoded audio.
 - Check **Bookmarks only** to filter marked calls by date, system or other criteria. Use **Download mode** to save selected files before the recorder deletes them.
-- **Include patched calls** starts on. It finds calls filed under a patch involving your selected talkgroups. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as **Patch (number)**. Uncheck to search only the selected talkgroups directly.
+- **Exclude patched calls** starts unchecked. Check it to hide all patched recordings. The label turns green. When unchecked, a search for a talkgroup also finds calls filed under its patches. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as **Patch (number)**.
 - Open **SAVED** or **SAVE SEARCH** to name and save your filters, including exclusions. Tap a saved name to run it. If a saved filter is unavailable, the current search stays unchanged.
 - Hold a saved name to rename it. Tap **SAVE** to keep the new name or **CANCEL** to discard it. The filters and list position stay the same.
 - Tap **UPDATE** beside a name and confirm to replace its filters with your current choices. Drag the handles to reorder saved searches. Changes to the order save immediately.

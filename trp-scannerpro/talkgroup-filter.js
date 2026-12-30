@@ -1,8 +1,8 @@
 // Search choices are independent of the scanner's live selection. System names
 // can contain colons, so only the final colon separates the numeric TGID.
 import { escapeHtml as esc } from "/api/client.js";
-import { voiceModes } from "./recording.js?v=1.6.6-4";
-import { tgKey } from "./engine.js?v=1.6.6-4";
+import { voiceModes } from "./recording.js?v=1.6.7-1";
+import { tgKey } from "./engine.js?v=1.6.7-1";
 
 export function splitTalkgroup(key) {
   const i = key.lastIndexOf(":");
@@ -12,7 +12,7 @@ export function splitTalkgroup(key) {
 // Unnamed so this view setting never becomes a recording filter or saved field.
 const onlySelected = '<label class="only-selected"><input type="checkbox"> Show selected only</label>';
 
-export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, changed, scope }) {
+export function createTalkgroupFilter(form, { systemLabel, tgInfo, isUnknown, desktop, changed, scope }) {
   const box = form.querySelector("#tgPick");
   const list = box.querySelector(".multi-list");
 
@@ -21,8 +21,13 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
   const foldedMatches = new Set();
   let mode = "talkgroup";
   let catalog = new Map();
-  const scoped = name => [...choices[name]].filter(key =>
-    !scope.size || scope.has(splitTalkgroup(key).system));
+  // Keep known selections for when the user switches back, but don't let
+  // hidden choices constrain the unknown-only search or its selection counts.
+  const scoped = name => [...choices[name]].filter(key => {
+    const {system, talkgroup} = splitTalkgroup(key);
+    return (!scope.size || scope.has(system)) &&
+      (!unknown.checked || isUnknown({short_name: system, talkgroup}));
+  });
 
   list.innerHTML = `
     <div class="multi-head">
@@ -31,6 +36,7 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
         <button type="button" data-mode="talkgroup"></button>
         <button type="button" data-mode="exclude"></button>
       </div>
+      <label class="unknown-only"><input type="checkbox" name="unknownOnly"> Unknown talkgroups only</label>
       <input type="search" class="multi-find" placeholder="Find name, ID, system or description" enterkeyhint="done"
         autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a talkgroup">
       <div class="multi-actions">
@@ -45,13 +51,16 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
   const options = list.querySelector(".tg-options");
   const find = list.querySelector(".multi-find");
   const selected = list.querySelector(".only-selected input");
+  const unknown = form.unknownOnly;
   const enabled = list.querySelector("#useEnabled");
   const select = list.querySelector(".multi-select");
   const clear = list.querySelector(".multi-clear");
 
   function summary() {
     const inc = scoped("talkgroup").length, exc = scoped("exclude").length;
-    box.querySelector("summary").textContent = inc
+    box.querySelector("summary").textContent = unknown.checked
+      ? "Unknown only" + (inc ? " · " + inc + " selected" : "") + (exc ? " · " + exc + " excluded" : "")
+      : inc
       ? inc + " selected" + (exc ? " · " + exc + " excluded" : "")
       : exc ? "All except " + exc : "All talkgroups";
     for (const button of list.querySelectorAll("[data-mode]")) {
@@ -78,10 +87,13 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
       section.hidden = !count;
       matches += count;
     }
-    enabled.hidden = mode !== "talkgroup" || words.length > 0;
+    enabled.hidden = unknown.checked || mode !== "talkgroup" || words.length > 0;
     select.hidden = !words.length;
     select.disabled = selected.checked || !matches;
-    list.querySelector(".find-none").hidden = !!matches;
+    const empty = list.querySelector(".find-none");
+    empty.hidden = !!matches;
+    empty.textContent = unknown.checked && !words.length && !selected.checked
+      ? "No unknown talkgroups listed. Search still checks archived recordings." : "No match";
   }
 
   function render(all = catalog, systems) {
@@ -107,7 +119,9 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
       const name = systemLabel(sys);
       html.push(`<section data-system="${esc(sys)}">`);
       if (scope.size !== 1) html.push(`<button type="button" class="tg-system">${esc(name)}</button>`);
-      const sorted = [...rows.values()].map(t => ({
+      const visible = [...rows.values()].filter(t =>
+        !unknown.checked || isUnknown({short_name: sys, talkgroup: t.talkgroup}));
+      const sorted = visible.map(t => ({
         ...t, label: t.alphaTag || (t.patched ? "Patch" : "TG")
       })).sort((a,b) => a.label.localeCompare(b.label, undefined, {numeric:true, sensitivity:"base"}) || a.talkgroup - b.talkgroup);
       for (const t of sorted) {
@@ -141,7 +155,7 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
   function applyRow(record, exclude) {
     const key = tgKey(record.short_name, record.talkgroup);
     mode = exclude ? "exclude" : "talkgroup";
-    if (!exclude) choices.talkgroup.clear();
+    if (!exclude) { choices.talkgroup.clear(); unknown.checked = false; }
     choose(key, true);
     render();
   }
@@ -178,6 +192,7 @@ export function createTalkgroupFilter(form, { systemLabel, tgInfo, desktop, chan
   }
 
   list.addEventListener("change", ev => {
+    if (ev.target === unknown) return render();
     if (!ev.target.dataset.key) return;
     choose(ev.target.dataset.key, ev.target.checked);
     summary();

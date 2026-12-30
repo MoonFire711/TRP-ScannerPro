@@ -1,4 +1,4 @@
-import { duration } from "./ui-helpers.js?v=1.6.6-4";
+import { duration } from "./ui-helpers.js?v=1.6.7-1";
 // Keep numeric samples only. No recorder metadata or references to completed calls.
 const STORAGE = "ts.performance", ARCHIVE = STORAGE + ".older";
 let requests = 0, downloads = 0;

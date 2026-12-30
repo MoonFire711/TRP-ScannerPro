@@ -1,6 +1,6 @@
 // Call Details only. The copy action uses the same rows, even in closed panels.
 import { escapeHtml as esc } from "/api/client.js";
-import { signalDiagnostics } from "./signal-matches.js?v=1.6.6-4";
+import { signalDiagnostics } from "./signal-matches.js?v=1.6.7-1";
 
 const finite = Number.isFinite;
 const fixed = n => n.toFixed(2);

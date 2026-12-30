@@ -73,6 +73,8 @@ export class Scanner {
     this.blocked = false; // a call is waiting for the first tap to start sound
     this.liveFeed = false;
     this.playPatched = true;
+    this.playUnknown = true;
+    this.isUnknown = () => false; // Supplied by the recorder directory in app.js.
     this.skipSilent = false;
     this.skipDuplicates = false;
     this.preferredTgs = new Set();
@@ -91,6 +93,8 @@ export class Scanner {
     this.disabled = new Set(this._loadSelection()); // tgKeys turned off in Select Talkgroups (saved)
     // A scan list loaded (Select TG > LISTS): only these tgKeys are on, so talkgroups heard for the
     // first time come in off. null: no list, and only `disabled` are off (new talkgroups come in on).
+    this.patchChoices = new Map(); // temporary switches never enter persisted selections
+    this.isTemporaryPatch = () => false;
     this.only = this._loadOnly();
     this.queue = []; // entries waiting, oldest first
     this.transcriptWait = null;
@@ -179,9 +183,18 @@ export class Scanner {
 
   setPlayPatched(on) {
     this.playPatched = on;
+    this._refreshLiveFilters(on);
+  }
+
+  setPlayUnknown(on) {
+    this.playUnknown = on;
+    this._refreshLiveFilters(on);
+  }
+
+  _refreshLiveFilters(on) {
     if (!on) {
       this._filterQueue();
-      if (this.current?.from === "live" && isPatched(this.current.entry.record)) {
+      if (this.current?.from === "live" && !this.allowed(this.current.entry)) {
         this._stop();
         this._kick();
       }
@@ -190,7 +203,11 @@ export class Scanner {
   }
 
   allowed(e, live = true) {
-    if (live && !this.playPatched && (e.patched || isPatched(e.record))) return false;
+    if (live) {
+      if (e.patched || isPatched(e.record)) {
+        if (!this.playPatched) return false;
+      } else if (!this.playUnknown && this.isUnknown(e.record)) return false;
+    }
     const r = e.record;
     if (r.encrypted && !r.decrypted) return false;
     const k = entryKey(e);
@@ -862,11 +879,21 @@ export class Scanner {
   // ---- Select Talkgroups ----
 
   isEnabled(k) {
+    if (this.patchChoices.has(k)) return this.patchChoices.get(k);
     return this.only ? this.only.has(k) : !this.disabled.has(k);
   }
 
   setEnabled(keys, on) {
     for (const k of keys) {
+      if (this.isTemporaryPatch(k)) {
+        if (!this.playPatched) continue; // bulk ON/OFF skips disabled patch buttons
+        this.patchChoices.set(k, on);
+        if (on) {
+          this.avoidUntil.delete(k);
+          this.avoided.delete(k);
+        }
+        continue;
+      }
       if (on) {
         this.disabled.delete(k);
         this.only?.add(k);
@@ -887,6 +914,7 @@ export class Scanner {
   }
 
   enableAll() {
+    this.patchChoices.clear();
     this.disabled.clear();
     this.only = null; // every talkgroup on also leaves a loaded scan list
     this._saveSelection();
@@ -898,6 +926,7 @@ export class Scanner {
    * With `on` null: no list; `off` (tgKeys) are turned off and new talkgroups come in on, as usual.
    */
   setSelection(on, off = []) {
+    this.patchChoices.clear();
     this.only = on ? new Set(on) : null;
     this.disabled = new Set(on ? [] : off);
     this._saveSelection();

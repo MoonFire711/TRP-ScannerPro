@@ -1,21 +1,21 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.6.6-4";
+import { entryKey } from "./engine.js?v=1.6.7-1";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.6.6-4";
+} from "./app.js?v=1.6.7-1";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName, beforeScanList;
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
-import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.6-4";
-export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.6-4";
+import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.7-1";
+export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.7-1";
 
 // The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
 // a tap outside it and the back gesture (which leaves the screen under it open).
@@ -80,6 +80,10 @@ function tgByKey(k) {
 }
 function pickTgAlert(k, record) {
   const t = tgByKey(k);
+  if (t?.patched || scanner.isTemporaryPatch(k) || (record?.patched_talkgroups?.length >= 2 && !rec.talkgroups(record.short_name).has(record.talkgroup))) {
+    toast("Temporary patch IDs cannot be customized.");
+    return;
+  }
   const sys = k.split(":")[0];
   const description = (record ? tgDesc(record) : tgInfo(sys, t?.talkgroup)?.description)?.trim();
   const theirs = t?.recorderTag || "";
@@ -192,7 +196,7 @@ function afterTgRename() {
   const btn = [...$("tgList").querySelectorAll(".tg-btn")].find((b) => b.dataset.tg === k);
   centerRow($("tgList"), btn);
 }
-const knownKeys = () => [...allTalkgroups(true).values()].flat().map((t) => t.key);
+const knownKeys = () => [...allTalkgroups(true).values()].flat().filter(t => !t.patched).map((t) => t.key);
 function talkgroupsOff() {
   if (!scanner.only) return scanner.disabled.size;
   return knownKeys().filter((k) => !scanner.only.has(k)).length;
@@ -222,12 +226,12 @@ function leaveList(restore = false) {
   scanner.setSelection(null, off);
 }
 export function setTalkgroupsEnabled(keys, on) {
-  const changed = scanner.only && keys.some((k) => scanner.isEnabled(k) !== on);
+  const changed = scanner.only && keys.some((k) => !scanner.isTemporaryPatch(k) && scanner.isEnabled(k) !== on);
   scanner.setEnabled(keys, on);
   if (changed) leaveList();
 }
 function currentOn() {
-  return scanner.only ? [...scanner.only] : knownKeys().filter((k) => scanner.isEnabled(k));
+  return scanner.only ? [...scanner.only].filter(k => !scanner.isTemporaryPatch(k)) : knownKeys().filter((k) => scanner.isEnabled(k));
 }
 // Only the handle takes over touch scrolling. Keep the controls and any typed name
 // in place, and commit the order once on release (or an arrow key).

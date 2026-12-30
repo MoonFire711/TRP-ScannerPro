@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.6.6-4">
+<link rel="stylesheet" href="style.css?v=1.6.7-1">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -119,6 +119,7 @@
       <button class="key" data-act="speedDown">SPD −</button>
       <button class="key" data-act="codes"><span id="codesLabel">CODES</span><small class="hold" id="codesHint" hidden>Blotter</small></button>
       <button class="key" data-act="signals">SIGNALS<small class="hold">Search Signals</small></button>
+      <button class="key" data-act="unknown"><i class="led"></i>UNKNOWN<small class="hold">Search</small></button>
       <button class="key" data-act="units">EDIT UNITS</button>
       <button class="key" data-act="guide">USER'S GUIDE</button>
       <button class="key" data-act="keyBeep">KEY BEEP<small class="hold">Alert Tones</small></button>
@@ -172,6 +173,7 @@
     <button class="small-key" id="tgGroupEdit">GROUP EDIT</button>
   </div>
   <label class="patch-option"><input type="checkbox" id="playPatched" checked> Patched Talkgroups Included</label>
+  <label class="patch-option"><input type="checkbox" id="playUnknown" checked> Unknown Talkgroups Included</label>
   <div id="tgList" class="panel-body">
     <div id="tgCategories"></div>
     <div id="tgSort" class="tg-tabs" role="group" aria-labelledby="tgSortLabel">
@@ -226,7 +228,7 @@
     <label>Min length (s) <input type="number" name="minLen" inputmode="numeric" min="0"></label>
     <label>Sort <select name="sort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
     <label class="check"><input type="checkbox" name="emergency"> Emergency only</label>
-    <label class="check"><input type="checkbox" name="patched" checked> Include patched calls</label>
+    <label class="check"><input type="checkbox" name="excludePatched"> Exclude patched calls</label>
     <label class="check"><input type="checkbox" name="bookmarks"> Bookmarks only</label>
     <label class="check"><input type="checkbox" name="download"> Download mode</label>
     <label class="check" id="duplicateFilter" hidden><input type="checkbox" name="duplicates"> Skipped duplicates only</label>
@@ -451,7 +453,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.6.6</h2>
+    <h2>User's Guide v1.6.7</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -574,6 +576,7 @@
       <li><b>DAY/NIGHT</b> switches display modes. Hold it to toggle <b>Screen backlight off</b>. It replaces the holds on <b>HOLD TG</b> and <b>HOLD SYS</b>.</li>
       <li>Adding CODES, DAY/NIGHT or USER'S GUIDE hides the shortcuts it replaces, even in Additional Keys. Moving it back restores those labels immediately.</li>
       <li><b>SPD +</b> and <b>SPD −</b> change playback speed by 0.2× per tap, from 0.6× to 2.0×.</li>
+      <li>Add <b>UNKNOWN</b> in <b>Settings → Edit Keys</b>. Tap to include or skip unknown talkgroups in Live Feed and the queue. Green means included, red means skipped. Hold to search for unknown calls.</li>
       <li>Tap <b>SIGNALS</b> for signal settings. Hold it to find calls with any signal. In Search, choose <b>Groups / Tags / Signals → Signals → Any signal</b> for the same filter. <b>EDIT UNITS</b> opens Unit Names/Flags. <b>USER'S GUIDE</b> opens this guide.</li>
       <li><b>KEY BEEP</b> toggles key sounds. Hold it to mute or restore alert tones.</li>
       <li>Tap <b>SLEEP</b> for 5, 10, 15, 20, 30 or 45 minutes, 1 hour or 2 hours. Tap a preset to start or restart immediately, or enter minutes and tap <b>START</b>. <b>CLOSE</b> leaves the timer running. Hold <b>SLEEP</b> to cancel.</li>
@@ -598,9 +601,14 @@
 
     <h3 id="g-select-talkgroups">Select Talkgroups</h3>
     <ul>
-      <li>Leave <b>Patched Talkgroups Included</b> checked to hear patched calls. Uncheck it to stop a live patch, remove queued patches and skip future ones. Search keeps its own <b>Include patched calls</b> filter. History replay is unchanged.</li>
-      <li><b>Filter</b> by name, number, group, tag, system or description. Matching talkgroups appear even in folded systems. Groups and tags hide while you type.</li>
-      <li>Under <b>Sort by</b>, choose <b>A–Z</b> (default), <b>GROUPS</b> or <b>TAGS</b>. Shaded headings divide groups and tags. Unassigned talkgroups appear last. Sorting works while filtering and editing.</li>
+      <li>When TRP records unknown talkgroups, unlisted IDs heard on each system appear under <b>UNKNOWN TALKGROUPS</b>. The display shows <b>Unknown Talkgroup</b> on the group line. A local name does not change how ScannerPro classifies the ID.</li>
+      <li>Leave <b>Unknown Talkgroups Included</b> checked to hear them. Uncheck to stop the current unknown live call and skip queued and incoming unknown calls. History and Search still play them. Update saved scan lists manually to include new IDs.</li>
+      <li>Backups include the two inclusion switches, learned IDs and folded sections. Temporary patch selections are not saved.</li>
+      <li>Leave <b>Patched Talkgroups Included</b> checked to hear patched calls. Uncheck it to stop live patches, clear queued patches and disable patch buttons. Their lights turn red. Recheck to restore individual selections for active patches. Search keeps its own <b>Exclude patched calls</b> filter. History replay is unchanged.</li>
+      <li>Unlisted patch IDs appear under PATCHED TALKGROUPS above UNKNOWN TALKGROUPS. Tap a patch to switch it on or off temporarily. The switch resets when its members change or the patch expires. Temporary IDs cannot be customized or saved in scan lists.</li>
+      <li>While Select TG is open, ScannerPro checks current patches and removes an ID after TRP reports it absent for 30 seconds. Without live patch reports, entries expire 30 minutes after the last transmission. Searching older recordings never reactivates a patch.</li>
+      <li><b>Filter</b> by name, number, group, tag, system or description. Matching talkgroups appear even in folded systems and sections. Groups and tags hide while you type.</li>
+      <li>Under <b>Sort by</b>, choose <b>A–Z</b> (default), <b>GROUPS</b> or <b>TAGS</b>. Shaded headings divide groups and tags. Unassigned talkgroups appear last. Tap any section heading to fold or expand it without changing playback. ScannerPro remembers folded sections for each system.</li>
       <li>With multiple systems, tap <b>REORDER SYSTEMS</b> below the sort controls. Drag the handles and tap <b>DONE</b>. This changes the display order only.</li>
       <li>Tap <b>SEARCH CALLS FOR ENABLED</b> beside GROUP EDIT to open Search with the enabled talkgroups. It uses the full listening selection, including an active Scan List, even if you typed a filter here. Temporary HOLD and AVOID settings have no effect.</li>
       <li>Beside <b>Search results</b>, <b>ON</b> and <b>OFF</b> affect only matches in that system. Its count and light still cover the whole system. <b>ALL ON</b> and <b>ALL OFF</b> affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.</li>
@@ -642,10 +650,11 @@
     <h3 id="g-search">Search</h3>
     <p><b>Search controls</b></p>
     <ul>
+      <li>If you open Search before TRP connects, <b>Waiting for recorder…</b> appears. Set your filters while you wait. Results load automatically when the recorder connects.</li>
       <li>Search opens below the display (beside it in landscape, with the history still under the display), so you can watch the call playing while you search. Opening FILTER or COLUMNS covers the display until you close them. If Search warns that the recording archive is unavailable, results are limited to recent calls.</li>
       <li><b>SAVED</b> lists searches on this device. Tap a name to run it again with current dates, or tap DELETE to remove it.</li>
       <li>Tap <b>FILTER</b> to show or hide filters. The yellow number counts active filters. Hold <b>FILTER</b> to reset them even when hidden.</li>
-      <li>Active filter values turn green. Checkboxes show their own state. Expand filters to move playback controls and progress below <b>RESET</b> on the left and <b>SAVE SEARCH</b> on the right.</li>
+      <li>Active filter values turn green, including Emergency only and Bookmarks only when checked. Expand filters to move playback controls and progress below <b>RESET</b> on the left and <b>SAVE SEARCH</b> on the right.</li>
       <li><b>⚙ COLUMNS</b> sets scroll speed and the fields on each Search line. Drag the handles beside checked fields to reorder them. Phones and tablets allow five still fields. Desktop lists and the scrolling line allow all 25 fields.</li>
       <li>Enable <b>Voice mode</b> in History or Search columns to see how each call was transmitted. It is off by default and can appear alongside <b>System type</b>.</li>
       <li><b>Quality</b> shows the percentage of clean voice frames. <b>Bad Frames</b> (Err) counts damaged frames. Lost Frames (Lost) counts missing frames when TRP reports them. <b>Audio Size</b> shows the file size when available. <b>Emergency</b> (Emerg) replaces Status and shows a red beacon for emergency calls. <b>Bookmark</b> (Mark) identifies saved calls. These fields are also available in History.</li>
@@ -670,7 +679,8 @@
       <li>Open <b>System / Site → Voice mode</b> beside <b>CLEAR</b> to filter by the recorded voice. A Phase II system can carry Phase I calls. <b>All voice modes</b> includes unidentified calls.</li>
       <li>In <b>Groups/Tags/Signals</b>, calls can match any selected group or tag. Open <b>SIGNALS</b> to find names grouped by system. Select one or more signals to require a match to at least one of them in addition to your other filters. <b>CLEAR</b> removes choices on the current tab.</li>
       <li>In <b>Talkgroups</b>, choose <b>INCLUDE</b> or <b>EXCLUDE</b>. Find a talkgroup by system, name, TGID or description. No system selection is required. The same TGID on another system remains independent.</li>
-      <li>Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. An excluded talkgroup blocks the entire call, even as a patch member and even when <b>Include patched calls</b> is off.</li>
+      <li>In <b>Talkgroups</b>, check <b>Unknown talkgroups only</b> to show unlisted IDs and find recordings whose talkgroup ID is absent from that system’s current directory. Search checks the archive even when the picker is empty. Identified patches are excluded. Uncheck to restore previous talkgroup selections.</li>
+      <li>Leave INCLUDE empty to search all talkgroups except those excluded. Selecting a talkgroup on one tab removes it from the other. Excluding any member of a patch blocks the entire call.</li>
       <li>In Talkgroups or Groups/Tags/Signals, type to narrow the list. <b>SELECT ALL</b> adds matches. <b>CLEAR</b> includes hidden selections on that tab. <b>Show selected only</b> hides unchecked items until you close the list.</li>
       <li>Tap an open filter again to close it. On phones, typing expands the list and adds <b>DONE</b>. Android Back closes an open filter before leaving Search.</li>
       <li>With the find box empty, <b>INCLUDE → USE ENABLED</b> copies your listening selection. Like <b>SEARCH CALLS FOR ENABLED</b>, it replaces both talkgroup tabs within System / Site and keeps other filters. Empty selections change nothing. This snapshot neither follows later edits nor saves a search.</li>
@@ -678,7 +688,7 @@
       <li><b>Min length (s)</b> sets the shortest call to show. <b>Sort</b> sets the direction. With both dates blank, <b>Oldest first</b> starts at the earliest available match and <b>Newest first</b> starts at the latest.</li>
       <li><b>Emergency only</b> limits results to emergency calls. Search excludes encrypted calls without decoded audio.</li>
       <li>Check <b>Bookmarks only</b> to filter marked calls by date, system or other criteria. Use <b>Download mode</b> to save selected files before the recorder deletes them.</li>
-      <li><b>Include patched calls</b> starts on. It finds calls filed under a patch involving your selected talkgroups. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as <b>Patch (number)</b>. Uncheck to search only the selected talkgroups directly.</li>
+      <li><b>Exclude patched calls</b> starts unchecked. Check it to hide all patched recordings. The label turns green. When unchecked, a search for a talkgroup also finds calls filed under its patches. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as <b>Patch (number)</b>.</li>
       <li>Open <b>SAVED</b> or <b>SAVE SEARCH</b> to name and save your filters, including exclusions. Tap a saved name to run it. If a saved filter is unavailable, the current search stays unchanged.</li>
       <li>Hold a saved name to rename it. Tap <b>SAVE</b> to keep the new name or <b>CANCEL</b> to discard it. The filters and list position stay the same.</li>
       <li>Tap <b>UPDATE</b> beside a name and confirm to replace its filters with your current choices. Drag the handles to reorder saved searches. Changes to the order save immediately.</li>
@@ -835,6 +845,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.6.6-4"></script>
+<script type="module" src="app.js?v=1.6.7-1"></script>
 </body>
 </html>

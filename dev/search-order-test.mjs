@@ -48,7 +48,7 @@ try {
   console.log("PASS all 8005 calls in order, 500 at a time and final five");
   await p.click("#filterToggle");
   await p.click("#locationPick summary"); await p.check('#locationPick [name="system"][value="metro"]'); await p.click("#searchPanel h2");
-  await p.uncheck('[name="patched"]');
+  await p.check('[name="excludePatched"]');
   await p.click("#tgPick summary");
   for(const tg of [1001,1002]) await p.check('#tgPick [value="'+tg+'"]');
   await p.click("#searchPanel .panel-head h2");

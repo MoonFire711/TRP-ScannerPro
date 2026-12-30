@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.7]
+
+- **Unknown talkgroups** have their own section in SELECT TG and a label on the display. They are included by default. Tap the optional **UNKNOWN** key to toggle live and queued playback or hold it to search the archive. Saved scan lists still require manual updates.
+- **Patched talkgroups** show current members when TRP reports them. Temporary buttons reset when memberships change or patches expire. Turning off **Patched Talkgroups Included** disables these buttons and turns their lights red. Older recorders use a 30-minute inactivity limit.
+- Fold sections in **SELECT TG** independently by system. Filtering reveals matching talkgroups. Backups include folded sections and playback preferences.
+- **Search** can find unknown talkgroups and exclude patched calls even without a talkgroup selection. **Exclude patched calls** starts unchecked. Existing saved searches keep their previous choices. Active filters turn green.
+- Search now waits for the recorder when opened during startup and retries an interrupted initial search after reconnection.
+
 ## [1.6.6]
 
 - **Skip duplicate recordings** is off by default. Enable it in Settings to play one copy of a likely multi-talkgroup dispatch in Live Feed and the queue. The three-second comparison starts when the first eligible copy arrives. Matching uses timing and radio IDs, so occasional false matches are possible.

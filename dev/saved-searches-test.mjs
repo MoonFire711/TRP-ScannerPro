@@ -33,7 +33,7 @@ try {
   await p.selectOption('[name="period"]', "60");
   await p.fill('[name="unit"]', "1234567");
   await p.check('[name="emergency"]');
-  await p.uncheck('[name="patched"]');
+  await p.check('[name="excludePatched"]');
   const dates = () => p.evaluate(() => {
     const form = document.querySelector('[name="period"]').form;
     return [form.from.value, form.to.value];
@@ -67,7 +67,7 @@ try {
   assert.equal(await p.inputValue('[name="unit"]'), "1234567");
   assert.equal(await p.locator("#tgPick input:checked").count(), 2);
   assert.ok(await p.isChecked('[name="emergency"]'));
-  assert.ok(!await p.isChecked('[name="patched"]'));
+  assert.ok(await p.isChecked('[name="excludePatched"]'));
   await p.evaluate(async () => {
     const {rec} = await import(document.querySelector('script[src*="app.js"]').src);
     const query = rec.queryCalls.bind(rec);
@@ -78,7 +78,7 @@ try {
   assert.equal(await color("#locationPick summary"),green);
   assert.equal(await color("#tgPick summary"),green);
   assert.notEqual(await color('[name="sort"]'),green);
-  assert.notEqual(await color('label:has(> [name="emergency"])'),green);
+  assert.equal(await color('label:has(> [name="emergency"])'),green);
   assert.deepEqual(await dateColors(), Array(2).fill("rgb(150, 157, 166)"));
   for (const range of ["today","yesterday","15","60","360","1440","10080","43200"]) {
     await p.evaluate(() => { window.lastQuery = null; });
@@ -100,7 +100,7 @@ try {
   await p.selectOption('[name="period"]', "");
   assert.deepEqual(await dates(), ["",""]);
   assert.notEqual(await color('[name="period"]'),green);
-  assert.equal(await p.locator("#searchForm .filter-active").count(),3);
+  assert.equal(await p.locator("#searchForm .filter-active").count(),5);
   assert.deepEqual(await dateColors(), customColors);
   await p.fill('[name="from"]', "2026-01-01T10:15");
   assert.deepEqual(await dates(), ["2026-01-01T10:15",""]);
