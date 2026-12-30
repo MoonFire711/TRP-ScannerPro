@@ -2,7 +2,26 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {});
 try {
-  const p = await browser.newPage({viewport:{width:915,height:412},isMobile:true,hasTouch:true});
+  const desktop = await browser.newPage({viewport:{width:520,height:900}});
+  desktop.setDefaultTimeout(5000);
+  await desktop.goto(process.env.URL ?? "http://localhost:8099/");
+  await desktop.waitForFunction(async()=> (await import(document.querySelector('script[src*="app.js"]').src)).rec.connected);
+  await desktop.dblclick("#clock");
+  await desktop.waitForSelector("body.lcd-only");
+  for (const [width,height] of [[520,900],[1300,800],[1050,1200],[420,880]]) {
+    await desktop.setViewportSize({width,height});
+    await desktop.waitForFunction(()=>{
+      const rect=document.querySelector("#lcd").getBoundingClientRect();
+      return Math.abs(rect.width-innerWidth+16)<2 && Math.abs(rect.height-innerHeight+16)<2;
+    });
+    assert.equal(await desktop.locator("#app").evaluate(el=>getComputedStyle(el).transform),"none");
+  }
+  await desktop.dblclick("#clock");
+  await desktop.waitForSelector("body:not(.lcd-only) .keys");
+  await desktop.close();
+  console.log("PASS upright desktop LCD on entry, resize and exit");
+  const p = await browser.newPage({viewport:{width:915,height:412},isMobile:true,hasTouch:true,
+    userAgent:"Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"});
   p.setDefaultTimeout(4500);
   const errors = [];
   p.on("pageerror",e=>errors.push(e.message));

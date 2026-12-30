@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.5-34";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.5-34";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.5-34";
-import { StreamPlayer } from "./player.js?v=1.6.5-34";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.6-4";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.6-4";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.6-4";
+import { StreamPlayer } from "./player.js?v=1.6.6-4";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.6.5-34";
+} from "./search.js?v=1.6.6-4";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.5-34";
+} from "./layout.js?v=1.6.6-4";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.5-34";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.5-34";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.5-34";
-import { initPerformance, beginRequest } from "./performance.js?v=1.6.5-34";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.5-34";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.5-34";
-import { duration, pref } from "./ui-helpers.js?v=1.6.5-34";
-import { initCodes, openCodes } from "./codes.js?v=1.6.5-34";
+} from "./lists.js?v=1.6.6-4";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.6-4";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.6-4";
+import { initPerformance, beginRequest } from "./performance.js?v=1.6.6-4";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.6-4";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.6-4";
+import { duration, pref } from "./ui-helpers.js?v=1.6.6-4";
+import { initCodes, openCodes } from "./codes.js?v=1.6.6-4";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.5-34";
+} from "./settings.js?v=1.6.6-4";
 
-const VERSION = "1.6.5";
+const VERSION = "1.6.6";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -382,6 +382,9 @@ const scanner = new Scanner({
 });
 
 scanner.silentCalls = readStoredCalls("silentCalls");
+scanner.skipDuplicates = pref.get("skipDuplicates", false) === true;
+const preferred = pref.get("preferredTgs", []);
+scanner.preferredTgs = new Set(Array.isArray(preferred) ? preferred.filter(k => typeof k === "string") : []);
 scanner.skipSilent = pref.get("skipSilent", true) !== false;
 scanner.onSilentSkip = e => {
   const minute = listeningMinute(e.record);
@@ -1093,6 +1096,10 @@ function syncHistoryRows(body, ids) {
       row.innerHTML = ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], e.record, d, e)}</td>`).join("");
     }
     historyRows.set(e, row);
+    const duplicate = scanner.duplicateCalls.has(e.path);
+    row.classList.toggle("duplicate", duplicate);
+    if (duplicate) row.title = "Skipped duplicate";
+    else row.removeAttribute("title");
     row.classList.toggle("avoided", scanner.avoided.has(entryKey(e)));
     row.dataset.i = i;
     return row;
@@ -2036,12 +2043,6 @@ const actions = {
   settings: () => panelKey("menuPanel"),
   searchLive: () => scanner.toggleSearchLive(),
   live: () => {
-    // The main key exits docked Search. Its in-panel label still toggles collection only.
-    if (document.body.classList.contains("desktop") && !$("searchPanel").hidden) {
-      closePanel("searchPanel");
-      scanner.jumpFromPlayback();
-      return true;
-    }
     const collecting = !scanner.liveFeed && scanner.current?.from === "search";
     const changed = scanner.toggleLiveFeed();
     if (collecting) toast("Live Feed on · Search continues");
@@ -2434,7 +2435,7 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
     swallowKey = null;
     if (k === was) return; // the release after a long press is not a tap
   }
-  runTap(k.dataset.act);
+  runTap(k.dataset.act, true);
 });
 
 const desktopShortcuts = new Map([
@@ -2462,9 +2463,10 @@ function returnToHistory() {
   returningToHistory = !!(state?.sheet || state?.panel || state?.egg || state?.lcdOnly) &&
     (layoutEditing || egg || !$("sheet").hidden || document.body.classList.contains("lcd-only") ||
       panels.some(id => !$(id).hidden));
-  if (!returningToHistory) return;
+  if (!returningToHistory) return false;
   cancelGroupEdit();
   history.back();
+  return true;
 }
 addEventListener("popstate", ev => {
   if (!returningToHistory) return;
@@ -2532,12 +2534,23 @@ document.addEventListener("keydown", ev => {
   runTap(act === "live" && !$("searchPanel").hidden ? "searchLive" : act);
 });
 
-function runTap(act) {
+function runTap(act, fromKeypad = false) {
   // Lock Keys: the key moved, but does nothing; a low error beep instead (PAUSE included: only a
   // long press of PAUSE unlocks).
   if (keysLocked && !layoutEditing) {
     beep(false);
     return;
+  }
+  // Only the on-screen desktop key doubles as Home. Enter still controls playback.
+  if (fromKeypad && act === "live" && document.body.classList.contains("desktop")) {
+    if (returningToHistory) return;
+    // Jump only when the visible panel owns the current Search playback.
+    const leaveSearch = !$("searchPanel").hidden && $("sheet").hidden && scanner.current?.from === "search";
+    if (returnToHistory()) {
+      if (leaveSearch) scanner.jumpFromPlayback();
+      beep();
+      return;
+    }
   }
   // While the boot screen / stats show, one tap on SEARCH closes them, and one tap on PAUSE closes
   // them and plays on (PAUSE off).
@@ -2787,6 +2800,7 @@ $("menuBtn").onclick = () => (beep(), actions.settings());
 
 for (const [id, action] of [
   ["settingsSearchBtn", actions.search], ["settingsSelectBtn", actions.select],
+  ["duplicateSearchBtn", () => searchFor({ duplicates: true }) && actions.search()],
   ["silentSearchBtn", () => searchFor({ silent: true }) && actions.search()]
 ]) {
   $(id).onclick = () => {
@@ -3271,7 +3285,7 @@ const stopDiagnostics = initPerformance({
   version: VERSION, openSheet, closeSheet, player, current: () => scanner.current,
   playback: () => scanner.paused ? "Paused" : player.playing ? "Playing" : scanner.liveFeed ? "Listening" : "Idle",
   counts: () => ({
-    history: scanner.historyRows.length, queue: scanner.waitingCount,
+    duplicates: scanner.duplicateCount, history: scanner.historyRows.length, queue: scanner.waitingCount,
     results: search?.rows.length ?? 0, bookmarks: bookmarks.size
   })
 });

@@ -1,4 +1,4 @@
-import { duration } from "./ui-helpers.js?v=1.6.5-34";
+import { duration } from "./ui-helpers.js?v=1.6.6-4";
 // Keep numeric samples only. No recorder metadata or references to completed calls.
 const STORAGE = "ts.performance", ARCHIVE = STORAGE + ".older";
 let requests = 0, downloads = 0;
@@ -51,7 +51,7 @@ function audioUsage(player) {
 const LIMIT = 121, WINDOW = 3600;
 const metrics = {
   memory: "Memory", queue: "Queued calls", history: "History rows",
-  results: "Search results", bookmarks: "Bookmarks", played: "Calls played",
+  results: "Search results", bookmarks: "Bookmarks", played: "Calls played", duplicates: "Skipped duplicates",
   decodedBytes: "Decoded call", speedBytes: "Speed conversion", audioTotal: "Player buffers",
   peakWorkspace: "Peak speed workspace", peakAudio: "Peak player buffers", audioSources: "Active player sources", elements: "Page elements",
   downloads: "Recording downloads", requests: "Network requests", longestMs: "Longest call played"

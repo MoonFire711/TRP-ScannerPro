@@ -124,6 +124,8 @@ await p.evaluate(() => {
   localStorage.setItem("ts.alertTgs", JSON.stringify({ "metro:2001": "chirp", "county:501": "double" }));
   localStorage.setItem("ts.tgNames", JSON.stringify({ "metro:2002": "Fireground" })); // 1.2.0: a talkgroup of yours
   localStorage.setItem("ts.scanLists", JSON.stringify([{ name: "Fire & EMS", on: ["metro:2001", "metro:2002", "county:501"] }]));
+  localStorage.setItem("ts.skipDuplicates", "true");
+  localStorage.setItem("ts.preferredTgs", JSON.stringify(["metro:2001"]));
   localStorage.setItem("ts.scanListName", JSON.stringify("Fire & EMS"));
   localStorage.setItem("ts.only", JSON.stringify(["metro:2001", "metro:2002", "county:501"]));
 });
@@ -154,6 +156,7 @@ await p.mouse.down();
 await p.waitForSelector(".sheet-tg");
 await p.mouse.up();
 await p.waitForTimeout(450);
+if (!await p.isChecked("#preferTg")) throw Error("Expected a preferred talkgroup");
 await p.screenshot({path:out+"/talkgroup.png"});
 if (process.env.DOC_SHOTS) {
   await p.evaluate(() => { history.replaceState(null, ""); localStorage.setItem("ts.signalFlash", "false"); });
@@ -213,6 +216,8 @@ if (process.env.DOC_SHOTS) {
   await p.evaluate(()=>history.replaceState(null, ""));
   await p.reload();
   await p.tap("#menuBtn");
+  await p.locator("#skipDuplicatesOpt").evaluate(el => el.scrollIntoView({block:"center"}));
+  await p.screenshot({path:process.env.DOC_SHOTS+"/duplicates.png"});
   await p.tap("#guideBtn");
   await p.fill("#guideFind","Transcribe plugin");
   await p.waitForSelector(".guide mark");

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.6]
+
+- **Skip duplicate recordings** is off by default. Enable it in Settings to play one copy of a likely multi-talkgroup dispatch in Live Feed and the queue. The three-second comparison starts when the first eligible copy arrives. Matching uses timing and radio IDs, so occasional false matches are possible.
+- Hold a talkgroup in **SELECT TG** to mark it preferred while skipping is enabled. ScannerPro chooses the longest preferred copy, otherwise the longest eligible copy. Ties go to the first received. If playback fails or the recording is silent, ScannerPro tries another eligible copy. Backups include both settings.
+- **⧉** identifies skipped copies in History and Call Details. Tap **SEARCH** beside the setting to review up to 100 skipped copies this session. App Performance shows the total. History replay and regular Search still let you play individual recordings.
+- **Desktop LIVE FEED** returns to History without interrupting playback or clearing the queue. If Search is open and playing results, the key ends Search playback and plays queued calls before live audio. Enter and phone controls are unchanged.
+- Fixed the expanded display rotating sideways in narrow desktop windows.
+
 ## [1.6.5]
 
 - **Desktop shortcuts** control playback, panels, scan lists, bookmarks and display options. See the [keyboard reference](https://github.com/MoonFire711/TRP-ScannerPro#desktop-keyboard-shortcuts). Enter keeps Search open. Clicking LIVE FEED in Search returns to queued and live calls.

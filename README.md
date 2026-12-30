@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.5** — Use [desktop keyboard shortcuts](#desktop-keyboard-shortcuts), hide the keypad for more History, search for any signal, and open Codes in its own desktop tab.
+**New in v1.6.6** — Hear a dispatch once when it goes out on several talkgroups. [Skip duplicate recordings](#skip-duplicate-recordings) is optional and starts off.
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  After 3 weeks of working on it, it's now at v1.6.5 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  After 3 weeks of working on it, it's now at v1.6.6 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.5, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.6, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.5 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.6.6 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -41,13 +41,21 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - Open **SELECT TG** to choose talkgroups or save scan lists. Tap **SEARCH CALLS FOR ENABLED** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight.
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
 - In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
-- Tap the clock for seven seconds of light. Double-tap it to toggle the expanded landscape display.
+- Tap the clock for seven seconds of light. Double-tap it to expand or restore the display. Desktop windows stay upright even when narrow.
 - Use **Settings → EDIT KEYS** to arrange keys on a 12, 16 or 20 key layout. Mixed layouts use Unlit while arranging keys. Pick a color under **Additional Keys** to preview your saved mix, tap active keys to recolor them, then **SAVE**. Preview **Dim key colors** in Edit Keys or change it directly in Settings. It applies to every layout.
 - Settings shows **SEARCH**, **SELECT TALKGROUPS** and **SIGNALS** only when their matching keys are hidden or absent.
 - In **Settings → USER’S GUIDE**, type in **Find in guide** and use the arrows to step through matches. You can also [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
 - Hold **SIGNALS** to find all calls with a signal. During Search playback, **REPLAY LAST** goes to the previous result.
 - Hold **SCAN LISTS** to cycle saved lists and **No list**, which restores the selection you used before loading a list.
 - In **Settings → DISPLAY OPTIONS**, check **Hide keys** for more History until reload. On phones, History stays below in portrait and moves to the right in landscape.
+
+## Skip duplicate recordings
+
+Enable **Settings → Skip duplicate recordings** to compare incoming Live Feed calls for three seconds. Time already spent in the queue counts. Matching uses recording details and can occasionally group unrelated calls. ScannerPro never deletes recordings.
+
+Hold a talkgroup in **SELECT TG**, check **Prefer when duplicate recordings are detected** and save. The longest preferred copy wins. With no preferred match, the longest copy wins. Ties go to the first received.
+
+Look for **⧉** in History or Call Details. Tap **SEARCH** beside the setting to review the last 100 skipped copies this session. See the [User’s Guide](docs/Users-Guide.md) for matching rules and fallback playback.
 
 ## Desktop keyboard shortcuts
 
@@ -67,7 +75,7 @@ Use a mouse and a window at least 1000 pixels wide. Shortcuts leave typing and f
 | M / A | Mark or unmark the call / avoid or unavoid its talkgroup |
 | L | Cycle scan lists, including No list |
 
-Clicking the on-screen **LIVE FEED** key with Search open closes Search, ends Search playback and plays queued calls before going live. Click a panel’s own key again to close it.
+Click the on-screen **LIVE FEED** key while Search is open and playing results to end Search playback and go to queued calls, then live audio. With idle Search or any other panel open, the first click returns to History without changing playback, pause or the queue. Click a panel’s own key again to close it.
 
 Each time you hide keys, the display starts on the left. Drag the divider to resize, use arrow keys when it has focus or double-click to reset. Backups include both divider sizes.
 
@@ -107,9 +115,9 @@ All examples use simulated calls.
 |---|---|
 | ![Display options](docs/display-options.png) | ![Backup and restore choices](docs/backup-restore.png) |
 
-| Select Talkgroups | Talkgroup settings |
-|---|---|
-| ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Talkgroup settings](trp-scannerpro/screenshots/talkgroup.png) |
+| Skip duplicate recordings | Select Talkgroups | Preferred talkgroup |
+|---|---|---|
+| ![Duplicate setting and Search shortcut](docs/duplicates.png) | ![Select Talkgroups](trp-scannerpro/screenshots/select.png) | ![Preferred copy in the talkgroup editor](trp-scannerpro/screenshots/talkgroup.png) |
 
 | Mixed colors on the Default 20 key layout | Signal settings |
 |---|---|

@@ -1,21 +1,21 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.6.5-34";
+import { entryKey } from "./engine.js?v=1.6.6-4";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.6.5-34";
+} from "./app.js?v=1.6.6-4";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName, beforeScanList;
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
-import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.5-34";
-export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.5-34";
+import { onHold, savedOrder } from "./ui-helpers.js?v=1.6.6-4";
+export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.6.6-4";
 
 // The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
 // a tap outside it and the back gesture (which leaves the screen under it open).
@@ -111,6 +111,7 @@ function editTgPreferences(keys, name, header, onSaved) {
   };
   openSheet(name, `<div class="sheet-tg"${group ? "" : ` data-tg="${esc(k)}"`}>
     ${header}
+    ${!group && scanner.skipDuplicates ? `<label class="check"><input id="preferTg" type="checkbox" ${scanner.preferredTgs.has(k) ? "checked" : ""}> Prefer when duplicate recordings are detected</label>` : ""}
     <label class="field">ALERT TONE</label><p class="sub">A tone plays just before its calls.</p>${toneChoices(tone)}
     <label class="field">FLAG</label><p class="sub">A flag before its name in the history and Search, and on the display.</p>${flagChoices(flag)}
     <label class="field" id="backlightLabel">BACKLIGHT</label>
@@ -158,6 +159,12 @@ function editTgPreferences(keys, name, header, onSaved) {
       }
       const newName = save ? $("tgNameBox").value : "";
       if (myTgName(k) !== String(newName).trim().slice(0, 40)) tgRenamed = k; // redrawn and centered as it closes
+      const prefer = $("preferTg");
+      if (prefer) {
+        if (save && prefer.checked) scanner.preferredTgs.add(k);
+        else scanner.preferredTgs.delete(k);
+        pref.set("preferredTgs", [...scanner.preferredTgs]);
+      }
       setTgName(k, newName);
       setTgAlert(k, save ? tone : "");
       setTgFlag(k, save ? flag : "");

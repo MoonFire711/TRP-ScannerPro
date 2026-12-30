@@ -22,6 +22,28 @@ export function completedMs(e) {
   return r.stop_time_ms || r.stop_time * 1000 || startMs(e) + (Number(r.call_length) || 0) * 1000;
 }
 const REPLAY_STEP_MS = 1500;
+const COPY_WAIT_MS = 3000;
+
+// Multi-select dispatches may have no patch marker. Match recorded audio spans,
+// never arrival times. Missing or ambiguous identifiers must not suppress a call.
+function signature(e) {
+  const r = e.record;
+  const unit = r.srcList?.length ? r.srcList[0]?.src : r.src;
+  const start = startMs(e);
+  const length = r.call_length_ms ?? Math.round(r.call_length * 1000);
+  if (!r.short_name || !Number.isSafeInteger(r.talkgroup) || r.talkgroup <= 0 ||
+      !Number.isSafeInteger(unit) || unit <= 0 || !Number.isFinite(start) || start <= 0 ||
+      !Number.isFinite(length) || length <= 0 || e.patched || r.patched_talkgroups?.length) return null;
+  // A precise stop may precede the nominal audio end (e.g. padded audio).
+  const end = r.stop_time_ms > start ? Math.min(start + length, r.stop_time_ms) : start + length;
+  return {system:r.short_name, tg:r.talkgroup, unit, start, end, length};
+}
+
+function sameDispatch(a,b) {
+  return a && b && a.system === b.system && a.unit === b.unit && a.tg !== b.tg &&
+    Math.abs(a.start - b.start) <= 1500 && Math.abs(a.length - b.length) <= 1000 &&
+    a.start < b.end && b.start < a.end;
+}
 
 export class Scanner {
   /**
@@ -52,6 +74,14 @@ export class Scanner {
     this.liveFeed = false;
     this.playPatched = true;
     this.skipSilent = false;
+    this.skipDuplicates = false;
+    this.preferredTgs = new Set();
+    this.duplicateCalls = new Map();
+    this.duplicateCount = 0;
+    this._groups = new WeakMap(); // queue representative -> copies in arrival order
+    this._arrivals = new WeakMap();
+    this._recentDispatches = [];
+    this._copyTimer = null;
     this.silentCalls = new Map(); // Local metadata only. No audio buffers.
     this.paused = false;
     this.holdSys = null; // a system's short name
@@ -69,7 +99,7 @@ export class Scanner {
     this.transcriptWaitStarts = new WeakMap();
     this.current = null; // { entry, from: "live" | "replay" | "search", queued?, resumeAt? }
     this.display = null; // the entry the screen shows (stays after it ends)
-    this.played = []; // entries listened to, newest first
+    this.played = []; // newest played entry first, skipped copies immediately behind it
     this.startupRows = []; // display and explicit replay only, never the live deduplication list
     this.endedAt = null; // seconds into `display` where it stopped (for the talk time after it ends)
     this._seen = new Set();
@@ -92,6 +122,7 @@ export class Scanner {
       const cur = this.current;
       if (!cur?.pending || this.paused) return;
       this._rememberSilence(cur.entry);
+      this._retryCopy(cur);
       this.current = null;
       this.blocked = false;
       this.onSilentSkip?.(cur.entry);
@@ -129,6 +160,12 @@ export class Scanner {
         setTimeout(() => {
           if (this._playId === id && this.current === cur && !this.paused) this._play(cur);
         }, Math.min(15000, 3000 * cur.tries));
+        return;
+      }
+      if (this._retryCopy(cur)) {
+        this.current = null;
+        this._kick();
+        this.onChange();
         return;
       }
       this.onError("Couldn't play that recording");
@@ -282,6 +319,131 @@ export class Scanner {
     this.onChange();
   }
 
+  setSkipDuplicates(on) {
+    if (this.skipDuplicates === on) return;
+    this.skipDuplicates = on;
+    clearTimeout(this._copyTimer);
+    this._recentDispatches = [];
+    // Rebuild only the full playback buffer. Compact overflow groups on refill.
+    const entries = this.queue.flatMap(e => this._copies(e));
+    if (!on && this.current?.pending && this._groups.has(this.current.entry)) {
+      const current = this.current.entry;
+      entries.unshift(...this._copies(current).filter(e => e !== current));
+      this._groups.delete(current);
+    }
+    this.queue = [];
+    this._cancelTranscriptWait();
+    for (const e of entries) {
+      this._groups.delete(e);
+      this._enqueue(e);
+    }
+    this._trimQueueSize();
+    this._kick();
+    this.onChange();
+  }
+
+  _copies(e) { return this._groups.get(e) ?? [e]; }
+
+  _choose(copies) {
+    // Never sort the source array: its order breaks exact ties.
+    const winner = copies.reduce((best,e) => {
+      const preferred = this.preferredTgs.has(entryKey(e));
+      if (preferred !== this.preferredTgs.has(entryKey(best))) return preferred ? e : best;
+      return signature(e).length > signature(best).length ? e : best;
+    });
+    if (copies.length > 1) this._groups.set(winner, copies);
+    else this._groups.delete(winner);
+    return winner;
+  }
+
+  _enqueue(e, received = Date.now()) {
+    if (this.skipDuplicates) {
+      this._arrivals.set(e, received);
+      const sig = signature(e);
+      if (sig) {
+        const i = this.queue.findIndex(q => this._copies(q).every(other => sameDispatch(sig, signature(other))));
+        if (i >= 0) {
+          const first = this.queue[i];
+          const copies = this._copies(first);
+          this._groups.delete(first);
+          copies.push(e);
+          const winner = this.queue[i] = this._choose(copies);
+          if (this._fresh.has(first)) this._fresh.add(winner);
+          if (this.transcriptWait?.entry === first && winner !== first) this._cancelTranscriptWait();
+          return;
+        }
+      }
+    }
+    if (this.queue.length >= QUEUE_MAX) this._defer(e);
+    else this.queue.push(e);
+  }
+
+  _waitForCopies(e) {
+    const first = this._copies(e)[0];
+    const remaining = this._arrivals.get(first) + COPY_WAIT_MS - Date.now();
+    if (!(remaining > 0)) return false;
+    clearTimeout(this._copyTimer);
+    this._copyTimer = setTimeout(() => {
+      this._copyTimer = null;
+      this._kick();
+      this.onChange();
+    }, remaining);
+    return true;
+  }
+
+  _eligible(e) {
+    return (!this.maxAge || completedMs(e) >= Date.now() - this.maxAge * 1000) && this.allowed(e);
+  }
+
+  _retryCopy(cur) {
+    if (!cur.pending || cur.from !== "live" || !this.skipDuplicates || !this.liveFeed) return false;
+    const others = this._copies(cur.entry).filter(e => e !== cur.entry && this._eligible(e));
+    if (!others.length) return false;
+    this._groups.delete(cur.entry);
+    this._arrivals.set(others[0], Date.now() - COPY_WAIT_MS);
+    this.queue.unshift(this._choose(others));
+    return true;
+  }
+
+  _rememberDuplicates(entries) {
+    for (const e of entries) {
+      this.duplicateCount++;
+      this.duplicateCalls.set(e.path, e);
+      if (this.duplicateCalls.size > PLAYED_KEEP) this.duplicateCalls.delete(this.duplicateCalls.keys().next().value);
+    }
+  }
+
+  // Only a successful audio start establishes a winner. Retain small signatures
+  // for copies whose recorder notification arrives after playback started.
+  _commitDispatch(e) {
+    const copies = this._copies(e);
+    this._groups.delete(e);
+    if (signature(e)) {
+      this._recentDispatches.unshift({path:e.path, signatures:copies.map(signature)});
+      this._recentDispatches.length = Math.min(PLAYED_KEEP, this._recentDispatches.length);
+    }
+    const skipped = copies.filter(other => other !== e && this._eligible(other));
+    this._rememberDuplicates(skipped);
+    return skipped;
+  }
+
+  _lateCopy(e) {
+    const copies = this._copies(e);
+    const signatures = copies.map(signature);
+    if (!signatures[0]) return false;
+    const group = this._recentDispatches.find(g =>
+      signatures.every(c => g.signatures.every(sig => sameDispatch(c, sig))));
+    if (!group) return false;
+    group.signatures.push(...signatures);
+    this._groups.delete(e);
+    this._rememberDuplicates(copies);
+    const rows = this.played.slice();
+    const i = rows.findIndex(row => row.path === group.path);
+    rows.splice(i < 0 ? 1 : i + 1, 0, ...copies);
+    this.played = rows.slice(0, PLAYED_KEEP);
+    return true;
+  }
+
   /** A recording just finished on the recorder. */
   offer(e, kick = true) {
     if (this._seen.has(e.path) || this._overflow.has(e.path)) return;
@@ -290,11 +452,15 @@ export class Scanner {
     if (!this.allowed(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
     // A long pause or a large search can outlast the rolling cache.
     if (this._recent.length === SEEN_MAX && (this.current?.entry.path === e.path ||
-        this.queue.some((q) => q.path === e.path) || this.played.some((q) => q.path === e.path))) return;
+        this.queue.some(q => this._copies(q).some(copy => copy.path === e.path)) || this.played.some((q) => q.path === e.path))) return;
     if (kick && !this.waitingForAudio && !this.current && !this.paused && !this.waitingCount && !this.history && !this.search) this._fresh.add(e);
-    if (this._overflow.size || this.queue.length >= QUEUE_MAX) {
-      this._defer(e);
-    } else this.queue.push(e);
+    // Once a copy has started, a late notification can be recorded immediately.
+    if (this.skipDuplicates && this.current?.from === "live" && !this.current.pending && this._lateCopy(e)) {
+      if (kick) this.onChange();
+      return;
+    }
+    if (this._overflow.size) this._defer(e);
+    else this._enqueue(e);
     this._trimQueueSize();
     if (this._overflow.size) this._refill();
     if (kick) {
@@ -336,9 +502,15 @@ export class Scanner {
   // No unit lists, error intervals or audio in overflow. A path uniquely identifies
   // a recording even when several calls overlap or have identical start times.
   _defer(e) {
+    if (this._groups.has(e)) {
+      const copies = this._groups.get(e);
+      this._groups.delete(e);
+      for (const copy of copies) this._defer(copy);
+      return;
+    }
     const { short_name, talkgroup, talkgroup_tag, call_length } = e.record;
     const stop_time_ms = completedMs(e);
-    this._overflow.set(e.path, { path: e.path, patched: isPatched(e.record), record: {
+    this._overflow.set(e.path, { received: this._arrivals.get(e) ?? Date.now(), path: e.path, patched: isPatched(e.record), record: {
       short_name, talkgroup, talkgroup_tag, call_length, start_time_ms: startMs(e), stop_time_ms
     } });
     if (this._overflow.size === 1 || this._oldestOverflow !== Infinity) {
@@ -362,7 +534,12 @@ export class Scanner {
   }
 
   _keepWaiting(keep) {
-    this.queue = this.queue.filter(keep);
+    this.queue = this.queue.flatMap(e => {
+      if (!this._groups.has(e)) return keep(e) ? [e] : [];
+      const copies = this._copies(e).filter(keep);
+      this._groups.delete(e);
+      return copies.length ? [this._choose(copies)] : [];
+    });
     for (const e of this._overflow.values()) if (!keep(e)) this._removeDeferred(e);
     if (!this._overflow.size) this._clearRetry();
     if (this.transcriptWait && this.queue[0] !== this.transcriptWait.entry) this.refreshTranscriptWait();
@@ -379,6 +556,8 @@ export class Scanner {
   }
 
   _resetWaiting() {
+    clearTimeout(this._copyTimer);
+    this._recentDispatches = [];
     this._cancelTranscriptWait();
     this.queue = [];
     this._overflow.clear();
@@ -803,11 +982,25 @@ export class Scanner {
     }
     if (!this.liveFeed || this.waitingForAudio) return;
     while (this.queue.length) {
-      const e = this.queue[0];
-      if ((this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000) || !this.allowed(e)) {
+      let e = this.queue[0];
+      if (this._groups.has(e)) {
+        const copies = this._copies(e).filter(c => this._eligible(c));
+        this._groups.delete(e);
+        if (copies.length) e = this.queue[0] = this._choose(copies);
+      }
+      if (!this._eligible(e)) {
         this.queue.shift();
         this._cancelTranscriptWait();
         continue;
+      }
+      if (this.skipDuplicates) {
+        if (this._lateCopy(e)) {
+          this.queue.shift();
+          this._cancelTranscriptWait();
+          this._refill();
+          continue;
+        }
+        if (this._waitForCopies(e)) return;
       }
       if (!bypassTranscript && this._awaitTranscript(e)) return;
       this.queue.shift();
@@ -861,7 +1054,7 @@ export class Scanner {
         const e = byPath.get(ref.path);
         if (!e) missing++;
         else if (completedMs(e) >= cutoff && this.allowed(e)) {
-          this.queue.push(e);
+          this._enqueue(e, ref.received);
         }
       }
       if (missing) this.onError(missing === 1 ? "1 queued call no longer available" : missing + " queued calls no longer available");
@@ -926,13 +1119,19 @@ export class Scanner {
     if (from === "search") {
       const pending = this._overflow.get(e.path);
       if (pending) this._removeDeferred(pending);
-      const i = this.queue.findIndex(q => q.path === e.path);
-      if (i >= 0) this.queue.splice(i, 1);
+      const i = this.queue.findIndex(q => this._copies(q).some(copy => copy.path === e.path));
+      if (i >= 0) {
+        const q = this.queue[i];
+        const remaining = this._copies(q).filter(copy => copy.path !== e.path);
+        this._groups.delete(q);
+        if (remaining.length) this.queue[i] = this._choose(remaining);
+        else this.queue.splice(i, 1);
+      }
       this._remember(e.path);
     }
     // Only automatically advanced calls wait for the silence decision. A tap
     // always plays, including the first Search selection with AUTOPLAY on.
-    this.current = { entry: e, from, pending: automatic && this.skipSilent };
+    this.current = { entry: e, from, pending: automatic && (this.skipSilent || (from === "live" && this.skipDuplicates)) };
     if (from === "live") this.current.queued = !this._fresh.delete(e);
     if (!this.current.pending) this._present(this.current);
     this._play(this.current);
@@ -946,7 +1145,10 @@ export class Scanner {
     this.display = e;
     this.endedAt = null;
     if (from !== "replay") {
-      this.played = [e, ...this.played.filter((p) => p.path !== e.path)].slice(0, PLAYED_KEEP);
+      const skipped = from === "live" && this.skipDuplicates ? this._commitDispatch(e) : [];
+      const paths = skipped.length ? new Set(skipped.map(item => item.path)) : null;
+      const previous = this.played.filter(p => p.path !== e.path && !paths?.has(p.path));
+      this.played = [e, ...skipped, ...previous].slice(0, PLAYED_KEEP);
       this._replayIdx = 0;
     }
   }
@@ -958,7 +1160,7 @@ export class Scanner {
     // An alert tone (flagged talkgroup or unit) plays just before a call that starts from the top.
     const lead = at === 0 && this.leadFor ? this.leadFor(cur.entry) : null;
     if (lead) cur.alert = true;
-    this.player.play(this.urlFor(cur.entry), at, lead, cur.pending);
+    this.player.play(this.urlFor(cur.entry), at, lead, cur.pending && (this.skipSilent || this._groups.has(cur.entry)));
   }
 
   _stop() {

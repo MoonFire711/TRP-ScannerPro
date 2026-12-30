@@ -187,3 +187,7 @@ Start the mock with `EVERY=9999999` and use a fresh browser context per test.
 ### v1.6.5 release checks
 
 Run `node --test dev/{long-audio,player-cleanup,speed-engine,silence-engine,transcript-learning,transcript-wait-engine}-test.mjs` in Bash or Zsh. With the mock recorder running, use the keyboard, desktop-panel-keys, hide-keys, search-checkbox, guide and performance browser tests. Run radio-codes-test only against a disposable app copy with APP pointing to that folder with a trailing slash. Set DOC_SHOTS to a separate output directory for the documentation screenshots, including both hidden-key layouts.
+
+### v1.6.6 release checks
+
+Run `node --test dev/duplicates-engine-test.mjs` for the timing, preference, fallback and queue cases. With the mock recorder at `EVERY=9999999`, run `duplicates-test.mjs` for preferences, backup restore, History, Call Details, Search and App Performance. Use `search-playback-test.mjs` and `desktop-panel-keys-test.mjs` for desktop LIVE FEED and keyboard behavior. Use `landscape-display-test.mjs` to check upright desktop resizing and phone rotation.

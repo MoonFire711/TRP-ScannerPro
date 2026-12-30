@@ -1,23 +1,23 @@
-import { beginRequest } from "./performance.js?v=1.6.5-34";
+import { beginRequest } from "./performance.js?v=1.6.6-4";
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.6.5-34";
-import { callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.5-34";
-import { quality, frameTotals, openDetails } from "./details.js?v=1.6.5-34";
-import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.5-34";
-import { tgKey } from "./engine.js?v=1.6.5-34";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.5-34";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.5-34";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.5-34";
+import { scanDay, scanState } from "./silent-scan.js?v=1.6.6-4";
+import { callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.6.6-4";
+import { quality, frameTotals, openDetails } from "./details.js?v=1.6.6-4";
+import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.6.6-4";
+import { tgKey } from "./engine.js?v=1.6.6-4";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.6.6-4";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.6.6-4";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.6.6-4";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.5-34";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.6.6-4";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.6.5-34";
+} from "./app.js?v=1.6.6-4";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -125,7 +125,7 @@ function openSearch() {
 // From a history line's details box (1.2.3): Search set to one system and one talkgroup or one
 // radio. The other filters reset and Search loads afresh when it opens.
 let fresh = false;
-function searchFor({ system, signal = null, anySignal = false, talkgroup = null, unit = "", bookmarks = false, silent = false }) {
+function searchFor({ system, signal = null, anySignal = false, talkgroup = null, unit = "", bookmarks = false, duplicates = false, silent = false }) {
   if (system && !searchSystems().includes(system)) {
     toast("This system is no longer configured.");
     return false;
@@ -144,6 +144,7 @@ function searchFor({ system, signal = null, anySignal = false, talkgroup = null,
   }
   if (talkgroup != null) tgFilter.applyRow({short_name: system, talkgroup}, false);
   if (bookmarks) form.bookmarks.checked = true;
+  if (duplicates) form.duplicates.checked = true;
   if (silent) form.silent.checked = true;
   if (unit) form.unit.value = String(unit);
   countFilters();
@@ -363,6 +364,7 @@ function readFilters() {
     voiceMode: f.voiceMode,
     minLen: f.minLen ? Number(f.minLen) : 0,
     bookmarks: !!f.bookmarks,
+    duplicates: !!f.duplicates,
     silent: !!f.silent,
     scan: f.silent ? archiveScan : null,
     emergency: !!f.emergency,
@@ -405,7 +407,7 @@ function matches(f, e) {
         !matches.some(s => f.signals.has(signalKey(r.short_name, s.id))))) return false;
   }
   // Bookmarks and recent calls are filtered on this device.
-  if (f.bookmarks || f.silent || !rec.capabilities.includes("calls")) {
+  if (f.bookmarks || f.duplicates || f.silent || !rec.capabilities.includes("calls")) {
     if (f.system && r.short_name !== f.system) return false;
     if (f.unit != null && !(r.srcList ?? []).some((s) => s.src === f.unit)) return false;
     if (f.unitName && !unitNameHit(f, r)) return false;
@@ -732,14 +734,14 @@ async function startDayScan(quick) {
 }
 
 function matchingLocalCalls(f) {
-  const source = f.silent ? (f.scan?.found ?? scanner.silentCalls) : bookmarks;
+  const source = f.duplicates ? scanner.duplicateCalls : f.silent ? (f.scan?.found ?? scanner.silentCalls) : bookmarks;
   const rows = [...source.values()].filter(e => (!f.bookmarks || bookmarks.has(e.path)) && matches(f, e));
   rows.sort((a,b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
   return f.asc ? rows : rows.reverse();
 }
 export function refreshBookmarks(expired) {
   if (!search) return;
-  if (search.f.bookmarks || search.f.silent) {
+  if (search.f.bookmarks || search.f.duplicates || search.f.silent) {
     search.rows = matchingLocalCalls(search.f);
     showResultCount(search);
   }
@@ -753,12 +755,12 @@ export function refreshBookmarks(expired) {
   drawResults();
 }
 function showResultCount(s) {
-  const noun = s.f.silent ? "confirmed silent call" : s.f.bookmarks ? "bookmark" : "result";
+  const noun = s.f.duplicates ? "skipped duplicate" : s.f.silent ? "confirmed silent call" : s.f.bookmarks ? "bookmark" : "result";
   $("searchStatus").textContent = `${s.rows.length} ${noun}${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " · Recording archive unavailable. Showing recent calls only." : ""}${s.note}`;
 }
 
 async function fetchMatches(f, state, maxPages) {
-  if (f.bookmarks || f.silent) return { rows: matchingLocalCalls(f) };
+  if (f.bookmarks || f.duplicates || f.silent) return { rows: matchingLocalCalls(f) };
   if (!rec.capabilities.includes("calls")) {
     const rows = rec.history.filter(e => matches(f, e));
     return { rows: f.asc ? rows.reverse() : rows, local: true };
@@ -870,7 +872,7 @@ async function runSearch(more = false) {
       s0 = search;
       $("results").innerHTML = "";
       $("searchMore").hidden = true;
-      const store = !f.bookmarks && !f.silent && rec.capabilities.includes("calls");
+      const store = !f.bookmarks && !f.duplicates && !f.silent && rec.capabilities.includes("calls");
       if (f.unitName) {
         // Unit names: the radios they match, at most UNIT_NAME_MAX in all (fewer with several
         // talkgroups ticked, as each radio is asked for in each talkgroup). Several names
@@ -1164,7 +1166,7 @@ export function returnToSearch() {
     }
     search = saved.results;
     archiveScan = search.f.scan;
-    if (search.f.bookmarks || search.f.silent) {
+    if (search.f.bookmarks || search.f.duplicates || search.f.silent) {
       search.rows = matchingLocalCalls(search.f);
       showResultCount(search);
     } else $("searchStatus").textContent = saved.status;
@@ -1290,6 +1292,7 @@ function showFilters(open) {
   $("filterToggle").classList.toggle("open", open);
 }
 function countFilters() {
+  $("duplicateFilter").hidden = !form.duplicates.checked;
   $("silentFilter").hidden = !form.silent.checked;
   const set = new Set();
   const onlySystem = searchSystems().length === 1;

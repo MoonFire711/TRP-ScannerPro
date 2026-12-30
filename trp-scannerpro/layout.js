@@ -1,9 +1,9 @@
 // TRP ScannerPro: rotation (ROTATE, the rotation lock, fullscreen), the desktop layout and its
 // divider, and fitting the app to the screen. Moved out of app.js with the code unchanged.
-import { form } from "./search.js?v=1.6.5-34";
+import { form } from "./search.js?v=1.6.6-4";
 import {
   $, DESKTOP_MQ, pref, scheduleDraw, toast
-} from "./app.js?v=1.6.5-34";
+} from "./app.js?v=1.6.6-4";
 
 // Set when app.js calls the init function below.
 let orient, IS_PHONE, IS_IOS, CAN_FULL, fullscreenOn, needsTapForLock, scanPref;
@@ -151,7 +151,9 @@ function layout() {
   document.documentElement.style.setProperty("--desk-z", String(deskZoom));
   document.documentElement.style.setProperty("--desk-w", `${(deskW / deskZoom).toFixed(2)}px`);
   document.body.classList.toggle("landscape", landscape);
-  document.body.classList.toggle("lcd-sideways", expanded && w < h);
+  // A tall desktop window still has an upright display. Android tablets can report mobile=false.
+  const rotateLCD = IS_PHONE || IS_IOS || /Android/i.test(navigator.userAgent);
+  document.body.classList.toggle("lcd-sideways", expanded && rotateLCD && w < h);
   document.body.classList.toggle("lcd-only", expanded);
   if (expanded) {
     const face = document.querySelector(".face");

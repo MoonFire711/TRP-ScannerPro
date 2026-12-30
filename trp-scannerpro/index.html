@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.6.5-34">
+<link rel="stylesheet" href="style.css?v=1.6.6-4">
 </head>
 <body class="keys-unlit">
 <div id="app">
@@ -229,6 +229,7 @@
     <label class="check"><input type="checkbox" name="patched" checked> Include patched calls</label>
     <label class="check"><input type="checkbox" name="bookmarks"> Bookmarks only</label>
     <label class="check"><input type="checkbox" name="download"> Download mode</label>
+    <label class="check" id="duplicateFilter" hidden><input type="checkbox" name="duplicates"> Skipped duplicates only</label>
     <label class="check" id="silentFilter" hidden><input type="checkbox" name="silent"> Confirmed silent only</label>
     <div class="search-buttons">
       <button type="button" id="searchReset" class="small-key">RESET</button>
@@ -399,6 +400,11 @@
       <button type="button" class="small-key" id="silentSearchBtn" aria-label="Search confirmed silent recordings">SEARCH</button>
     </div>
     <p id="skipSilentNote" class="panel-note">Skip silent calls during automatic playback and hide confirmed silent recordings from regular Search results. Tap SEARCH here to review recent detections or scan the last 24 hours.</p>
+    <div class="silent-setting">
+      <label class="check"><input id="skipDuplicatesOpt" type="checkbox" aria-describedby="skipDuplicatesNote"> Skip duplicate recordings</label>
+      <button type="button" class="small-key" id="duplicateSearchBtn" aria-label="Search skipped duplicates">SEARCH</button>
+    </div>
+    <p id="skipDuplicatesNote" class="panel-note">Adds a 3-second delay to compare incoming Live Feed calls. SEARCH shows copies skipped this session.</p>
     <div class="settings-buttons">
       <button id="displayOptionsBtn" class="small-key guide-btn">DISPLAY OPTIONS</button>
       <button id="settingsSearchBtn" class="small-key guide-btn">SEARCH</button>
@@ -445,7 +451,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.6.5</h2>
+    <h2>User's Guide v1.6.6</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -497,7 +503,7 @@
 
     <h3 id="g-landscape">Full-screen landscape</h3>
     <ul>
-      <li><b>Double-tap the clock or a blank area</b> of the main display in portrait or landscape. The display fills the screen in landscape, hiding the keypad and History. Playback continues.</li>
+      <li><b>Double-tap the clock or a blank area</b> of the main display in portrait or landscape. The display fills the screen and hides the keypad and History. Phones turn to landscape. Desktop windows stay upright at any width. Playback continues.</li>
       <li>Tap the signal meter, talkgroup name, unit name, <b>Q</b> or <b>S</b> to use its usual shortcut. Hold the display for <b>Call Details</b>. Close the popup to return to the expanded display.</li>
       <li><b>Double-tap the clock or a blank area again</b> or use the Back button or back gesture to return to the previous layout. If a popup is open, Back closes it first. Your <b>ROTATE</b> setting stays the same.</li>
       <li>In standard landscape, the icon and app name sit above the keypad beside the recorder light and Settings. This leaves more room for History below the display.</li>
@@ -528,7 +534,7 @@
     <h3 id="g-keys">Keys</h3>
     <p>The keys are listed from left to right, one row at a time, in the Default 12 key layout. Use <b>Settings → EDIT KEYS</b> to rearrange them.</p>
     <dl class="guide-keys">
-      <dt>LIVE FEED</dt><dd>Tap to toggle Live Feed. Turning it off clears the queue. When nothing is playing, paused or waiting, the silent loop stops and media controls clear. During Search playback, tap once if Live Feed is off to start collecting calls. Tap while Live Feed is on to leave Search for the queue or live audio. During history replay, tap to catch up immediately.<br>Hold for Codes, or Blotter if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
+      <dt>LIVE FEED</dt><dd>From History, tap to toggle Live Feed. Turning it off clears the queue. When nothing is playing, paused or waiting, the silent loop stops and media controls clear. During Search playback, tap once if Live Feed is off to start collecting calls. Tap while Live Feed is on to leave Search for the queue or live audio. During history replay, tap to catch up immediately.<br>Hold for Codes, or Blotter if swapped in Settings. Adding <b>CODES</b> disables this hold.</dd>
       <dt>HOLD SYS</dt><dd><b>Tap:</b> play only the system on screen; calls from other systems are dropped. Tap again to release.<br><b>Hold:</b> toggle automatic lighting unless <b>DAY/NIGHT</b> is on the keypad.</dd>
       <dt>HOLD TG</dt><dd><b>Tap:</b> play only the talkgroup on screen. Tap again to release.<br><b>Hold:</b> toggle Night mode unless <b>DAY/NIGHT</b> is on the keypad.</dd>
       <dt>PAUSE</dt><dd>Tap to pause or resume. With <b>LIVE FEED</b> on, new calls queue while paused. With it off, you can pause History or Search playback, but no new calls queue and PAUSE is unavailable when idle. Lock-screen controls follow PAUSE. Hold <b>PAUSE</b> to lock or unlock the keys. The lock survives reopening. Settings, History double-taps and phone media controls still work.</dd>
@@ -613,7 +619,7 @@
       <li>For an avoided talkgroup, <b>CLEAR AVOID</b> appears in its editor and in <b>Call Details</b>. It clears that avoid immediately, leaves the window open and preserves unsaved edits. Search results omit the strikethrough.</li>
       <li>Tap the displayed talkgroup name or hold it in <b>SELECT TG</b>. Choose a <b>BACKLIGHT</b> color and tap <b>SAVE</b>. Its toggle gains a matching outline. Save <b>Default</b> to remove the color without changing the flag or tone.</li>
       <li><b>Hold a talkgroup</b> to edit its local name, alert tone, flag and backlight. Leave the name blank to use the recorder’s name. Choose Chirp, Double chirp or Warble to preview an alert. A bell marks the tone, which plays before calls you hear.</li>
-      <li>Tap <b>SAVE</b> to keep your choices. <b>CLEAR</b> removes all four. <b>CANCEL</b>, Back or a tap outside discards unsaved changes.</li>
+      <li>Tap <b>SAVE</b> to keep your choices. <b>CLEAR</b> resets the fields shown, including any visible duplicate preference. <b>CANCEL</b>, Back or a tap outside discards unsaved changes.</li>
     </ul>
 
     <h3 id="g-signals">Signals and backlights</h3>
@@ -653,7 +659,7 @@
       <li>Tap <b>PAUSE</b> or <b>RESUME</b> to control playback just like the main PAUSE key. Tap <b>Q</b> to manage the queue.</li>
       <li>After playing a result, tap <b>LAST</b> for the previous older call or <b>SKIP</b> for the next newer call in the loaded results. Hold LAST to go back 10 or SKIP to go forward 5. These work in either sort order. With <b>AUTOPLAY</b> off, only the selected call plays.</li>
       <li>Tap <b>Live Feed On</b> or <b>Live Feed Off</b> to switch live collection without interrupting Search. Turning it off clears the waiting queue, even while paused. Turn it on to collect new calls for playback after Search.</li>
-      <li>During Search playback, tap the main <b>LIVE FEED</b> key once if Live Feed is off to collect new calls without interrupting Search. If Live Feed is already on, tapping the key ends Search playback and plays the queue, then live calls.</li>
+      <li>With the Search panel closed during Search playback, tap the main <b>LIVE FEED</b> key once if Live Feed is off to collect new calls without interrupting Search. If Live Feed is already on, tapping the key ends Search playback and plays the queue, then live calls.</li>
     </ul>
     <p><b>Filters</b></p>
     <ul>
@@ -738,6 +744,12 @@
       <li><b>SIGNALS</b> sets signal colors, flicker and diagnostics. See Signals and backlights above.</li>
       <li><b>Skip Silent Recordings</b> starts on. Automatic playback skips completely silent audio. Regular searches hide calls already confirmed silent on this device. Recordings the app hasn’t checked yet can still appear. Quiet speech still plays.</li>
       <li>Tap <b>SEARCH</b> beside <b>Skip Silent Recordings</b> to see up to 100 recent detections with <b>Confirmed silent only</b> selected. Tap a result to play it manually. Autoplay is disabled for these results while skipping is on. <b>Call Details</b> labels them <b>Digital Silence</b>. Detection continues when skipping is off.</li>
+      <li><b>Skip duplicate recordings</b> is off by default. Enable it in Settings if you hear one dispatch on several talkgroups. It adds a <b>3-second delay</b> from the first eligible copy’s arrival. Time spent waiting in the queue counts, so queued calls have no extra gap once the three seconds have passed.</li>
+      <li>ScannerPro compares recording details without downloading each copy. Calls must be on different talkgroups in the same system, have the same first radio ID, overlap, start within 1.5 seconds and differ in length by no more than 1 second. Patched calls and calls missing the required details stay separate. Matching is an estimate, so unrelated calls can occasionally match.</li>
+      <li>To favor a talkgroup, hold it in <b>SELECT TG</b>, check <b>Prefer when duplicate recordings are detected</b> and tap <b>SAVE</b>. This option appears only while skipping is enabled. Turning skipping off keeps preferences. Backups include both settings.</li>
+      <li>Live Feed and the queue use the longest eligible preferred copy, or the longest eligible copy if none are preferred. Ties go to the first received. Holds, avoids and scan lists still apply. A lone call plays normally. If the selected copy is silent or unavailable, ScannerPro tries another eligible copy. Late copies cannot replace audio already playing.</li>
+      <li><b>⧉</b> marks skipped copies in History and Call Details. History replay and regular Search still let you play individual copies. Only the played copy triggers alerts and counts toward listening statistics.</li>
+      <li>Tap <b>SEARCH</b> beside the setting for up to 100 recently skipped copies. Uncheck <b>Skipped duplicates only</b> to return to regular results. <b>APP PERFORMANCE → Skipped duplicates</b> shows the session total. Restarting clears the review list and starts a new count.</li>
       <li>For calls missed while the app was closed, tap <b>SCAN LAST 24 HOURS</b>. Set Search filters first to narrow the scan. <b>QUICK SCAN</b> checks unusually small files and can miss WAV files or unknown sizes. <b>FULL SCAN</b> downloads every matching recording and can use hundreds of MB or more. Use Wi-Fi and keep ScannerPro open.</li>
       <li>The scan shows progress and data downloaded. <b>CANCEL</b> keeps matches found so far. Tap <b>RECENT</b> for recent detections or <b>LAST SCAN</b> to reopen the latest scan in this session without downloading audio again. Only recording information is kept.</li>
       <li>Open <b>HISTORY COLUMNS</b> and drag the handles beside checked fields. Choose up to five fields on a phone or all 25 on a computer. <b>DEFAULTS</b> restores the original columns.</li>
@@ -796,7 +808,7 @@
       <li>Desktop controls appear with a mouse and a window at least 1000 pixels wide. Use shortcuts outside text fields. Focused controls keep their usual keys.</li>
       <li><b>K</b> hides or shows the keypad. Hiding starts with the display on the left. With keys hidden, <b>R</b> moves the display above History or back to the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.</li>
       <li><b>S</b> toggles Search, <b>T</b> Select Talkgroups and <b>C</b> Codes. Switch directly between them. <b>Esc</b> backs out one level. <b>H</b> returns to History without stopping playback. <b>F</b> toggles filters in Search or expands and restores the display elsewhere.</li>
-      <li><b>Enter / Return</b> controls Live Feed. In Search it toggles live collection and leaves Search playback running. Turning collection off clears the queue. Clicking the on-screen <b>LIVE FEED</b> key with Search open closes Search, ends Search playback and plays queued calls before live calls.</li>
+      <li><b>Enter / Return</b> controls Live Feed. In Search it toggles live collection and leaves Search playback running. Turning collection off clears the queue. Clicking the on-screen <b>LIVE FEED</b> key while Search is open and playing results ends Search playback and returns to queued calls, then live audio. With idle Search or any other panel open, the first click returns to History without changing playback, pause or the queue.</li>
       <li><b>P</b> or <b>Space</b> pauses or resumes. <b>↑ / ↓</b> change speed by 0.2×. <b>←</b> uses REPLAY LAST and <b>→</b> uses SKIP NEXT.</li>
       <li><b>M</b> marks or unmarks the call. <b>A</b> toggles avoid. <b>L</b> cycles scan lists including No list. <b>N</b> switches day and night.</li>
       <li>Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Unit Names/Flags or the guide. The gear also toggles Settings.</li>
@@ -823,6 +835,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.6.5-34"></script>
+<script type="module" src="app.js?v=1.6.6-4"></script>
 </body>
 </html>

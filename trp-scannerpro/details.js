@@ -2,21 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.5-34";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.5-34";
+import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.6-4";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.6-4";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.5-34";
-import { avoidStatus, lookupTranscript } from "./app.js?v=1.6.5-34";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.6-4";
+import { avoidStatus, lookupTranscript } from "./app.js?v=1.6.6-4";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.6.5-34";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.5-34";
-import { signalDetails } from "./signals.js?v=1.6.5-34";
-import { tgKey } from "./engine.js?v=1.6.5-34";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.5-34";
-import { searchFor } from "./search.js?v=1.6.5-34";
+} from "./app.js?v=1.6.6-4";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.6-4";
+import { signalDetails } from "./signals.js?v=1.6.6-4";
+import { tgKey } from "./engine.js?v=1.6.6-4";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.6-4";
+import { searchFor } from "./search.js?v=1.6.6-4";
 
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
@@ -199,6 +199,7 @@ function detailsHtml(e) {
     ${clearAvoidButton(key)}
     <h4 class="dt-head">CALL</h4>
     ${row("Call number", callNumber(r))}
+    ${scanner.duplicateCalls.has(e.path) ? row("Live Feed", "⧉ Skipped duplicate") : ""}
     ${row("Date", esc(day))}
     ${r.clock_off === true || r.clock_off === 1 ? '<p class="dt-clock-warning">Recorder clock warning. Call times may be inaccurate.</p>' : ""}
     ${row("Start", esc(hms(start)))}

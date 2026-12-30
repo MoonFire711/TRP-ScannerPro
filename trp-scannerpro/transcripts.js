@@ -1,6 +1,6 @@
-import { beginRequest } from "./performance.js?v=1.6.5-34";
+import { beginRequest } from "./performance.js?v=1.6.6-4";
 // TRP sends transcripts separately after a call concludes. Keep text in memory only.
-import { completedMs, tgKey } from "./engine.js?v=1.6.5-34";
+import { completedMs, tgKey } from "./engine.js?v=1.6.6-4";
 
 const recent = new Map();
 const pending = new Set();

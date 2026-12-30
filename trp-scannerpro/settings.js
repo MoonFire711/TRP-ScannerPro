@@ -1,19 +1,19 @@
-import { beginRequest } from "./performance.js?v=1.6.5-34";
+import { beginRequest } from "./performance.js?v=1.6.6-4";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.6.5-34";
+import { drawResults, search } from "./search.js?v=1.6.6-4";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.6.5-34";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.5-34";
+} from "./layout.js?v=1.6.6-4";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.6-4";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.6.5-34";
+} from "./app.js?v=1.6.6-4";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -26,6 +26,7 @@ function drawMenu() {
   rangeFill($("speedSlider"));
   $("beepsOpt").checked = !beeps; // "Key Beeps off": ticked means no beeps
   $("alertsOpt").checked = !alertsOn; // the box is "Alert Tones off"
+  $("skipDuplicatesOpt").checked = scanner.skipDuplicates;
   $("skipSilentOpt").checked = scanner.skipSilent;
   $("awakeOpt").checked = awake;
   $("backlightOffOpt").checked = backlightOff;
@@ -53,6 +54,7 @@ const BACKUP_KEYS = {
   deskScanLeft: "number?", deskScanAbove: "number?", startLive: "boolean", displayClock: "boolean", displayFrequency: "boolean",
   displayTgid: "boolean", displayUid: "boolean", displayVolume: "boolean",
   startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number", transcriptMin: "number",
+  skipDuplicates: "boolean", preferredTgs: "array",
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object", signalOrder: "object",
   codesSingle: "boolean", codesSection: "number", codesHidden: "array", codesOrder: "array", tgSystemOrder: "array", customLayoutIndex: "number",
@@ -718,6 +720,10 @@ function initMenu() {
     pref.set("showTranscripts", transcripts.checked);
     scheduleDraw();
   };
+  $("skipDuplicatesOpt").onchange = e => {
+    scanner.setSkipDuplicates(e.target.checked);
+    pref.set("skipDuplicates", scanner.skipDuplicates);
+  };
   $("skipSilentOpt").addEventListener("change", e => {
     scanner.skipSilent = e.target.checked;
     pref.set("skipSilent", scanner.skipSilent);
@@ -828,7 +834,7 @@ function showBackupSetup() {
 
 async function exportSettings(share) {
   beep();
-  const settings = { skipSilent: scanner.skipSilent, bookmarks: [...bookmarks.values()] };
+  const settings = { skipDuplicates: scanner.skipDuplicates, preferredTgs: [...scanner.preferredTgs], skipSilent: scanner.skipSilent, bookmarks: [...bookmarks.values()] };
   for (const k of Object.keys(BACKUP_KEYS)) {
     try {
       const raw = localStorage.getItem(`ts.${k}`);

@@ -179,6 +179,8 @@ tr.now .outlined-name { box-shadow: 0 0 0 1px #15171a99; }
 .history .c-len { width: 4.2em; text-align: right; }
 .history .c-freq { width: 6.6em; }
 .history tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
+#history tr.duplicate td:first-child { position: relative; padding-left: 16px; }
+#history tr.duplicate td:first-child::before { content: "⧉"; position: absolute; left: 1px; }
 .history tr.empty td { color: transparent; border-top-color: transparent; } /* placeholder rows before calls arrive: no lines */
 
 /* ---- keys: backlit black faces with a glowing rim, raised. Color set by the Key style menu ---- */
@@ -1343,8 +1345,8 @@ label.tg-btn { padding-right: 32px; }
 
 .silent-setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .silent-setting .small-key { padding: 8px 10px; font-size: 12px; }
-#silentFilter { grid-column: 1 / -1; color: #badeff; }
-#silentFilter[hidden] { display: none; }
+#duplicateFilter, #silentFilter { grid-column: 1 / -1; color: #badeff; }
+#duplicateFilter[hidden], #silentFilter[hidden] { display: none; }
 
 #locationPick .voice-mode { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 6px; color: #badeff; white-space: nowrap; }
 #locationPick .voice-mode select { flex: 1; padding: 5px; font-size: 13px; }
