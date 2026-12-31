@@ -32,6 +32,9 @@ button { font: inherit; color: inherit; }
   background: radial-gradient(120% 80% at 50% 0%, var(--body-1), var(--body-2) 70%);
 }
 
+/* Keep the background and allow sizing while the saved keypad replaces the initial grid. */
+#app.starting > * { visibility: hidden; }
+
 /* ---- top strip ---- */
 .brand { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
 .brand-icon { width: 26px; height: 26px; border-radius: 6px; }
@@ -77,7 +80,7 @@ button { font: inherit; color: inherit; }
 .lcd-status > span:empty { display: none; }
 .lcd-link:not(:empty) + .spd { display: none; } /* NO LINK / REC IDLE takes the spot; SPD comes back with the link */
 .queue { font-weight: 700; }
-.queue.draining, .search-q.draining { animation: q-blink 1s steps(2) infinite; } /* the queue is playing down */
+body:not(.steady-counts) .queue.draining, .search-q.draining { animation: q-blink 1s steps(2) infinite; } /* the queue is playing down */
 @keyframes q-blink { 50% { opacity: .2; } }
 .system { font-size: 16px; font-weight: 700; text-transform: uppercase; }
 #searchProgress, .systype, .lcd-status, #vol { margin-left: auto; }
@@ -125,10 +128,9 @@ button { font: inherit; color: inherit; }
 .lcd-named > button:enabled { cursor: pointer; }
 .lcd-named > button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 .tgname { font-size: 28px; font-weight: 800; line-height: 1.15; }
-.lcd-ids { gap: 0; container-type: inline-size; }
-#startupMessage { flex: 0 0 100%; text-align: center; font-size: min(14px, 5.4cqw); }
-.lcd-ids, .lcd-freq { font-size: 14px; }
-.unitname { font-size: 15px; font-weight: 700; }
+.lcd-ids { gap: 0; }
+.lcd-ids, .lcd-freq, .display-id { font-size: 14px; }
+.unitname { font-size: 16px; font-weight: 700; }
 .lcd-row .display-id { flex: none; margin-left: auto; padding-left: 8px; }
 .lcd-row.lcd-unit-id { font-size: 16px; }
 /* drawDesc fits whole words into two fixed rows, reserving room for TGID. */
@@ -247,6 +249,7 @@ body.dim-keys:not(.keys-unlit) .key:not([data-key-color="unlit"]) small {
 }
 /* indicator lights sit just above their key */
 .led { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); width: 20px; height: 6px; border-radius: 3px; background: #4a0d0d; box-shadow: inset 0 1px 1px #000; pointer-events: none; }
+.no-key-leds .key .led { display: none; }
 .led.off { background: var(--led-red); box-shadow: 0 0 6px var(--led-red), inset 0 1px 1px rgba(255,255,255,.4); }
 .led.on { background: var(--led-green); box-shadow: 0 0 7px var(--led-green), inset 0 1px 1px rgba(255,255,255,.5); }
 .led.searching { animation: blink 1s steps(2) infinite; }

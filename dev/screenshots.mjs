@@ -28,7 +28,7 @@ await p.goto(process.env.URL ?? "http://localhost:8099/"); await p.waitForTimeou
 // 1.2.2: flags on Metro PD Dispatch (red) and County EMS (green), and on Unit 12 (blue) in Metro,
 // so the display, the history and Select TG show them.
 await p.evaluate(() => {
-  localStorage.setItem("ts.keyStyle", JSON.stringify("mixed"));
+  localStorage.setItem("ts.keyStyle", JSON.stringify("unlit"));
   localStorage.setItem("ts.keyMix", JSON.stringify({
     live:"green",holdSys:"cyan",holdTg:"cyan",select:"green",pause:"orange",avoid:"red",keyColors:"purple",dayNight:"purple",
     codes:"yellow",keyBeep:"yellow",replay:"blue",skip:"blue",settings:"yellow",signals:"yellow",speedUp:"cyan",speedDown:"cyan",
@@ -67,7 +67,14 @@ const useLayout = async count => {
   await p.waitForFunction(n => !history.state?.panel && document.querySelectorAll(".keys > .key").length === n, count);
 };
 await useLayout(20);
+// Reserve mixed colors for Night mode and the Edit Keys preview.
+const keyStyle = style => p.evaluate(async style => {
+  const {applyKeyStyle} = await import(document.querySelector('script[src*="app.js"]').src);
+  applyKeyStyle(style);
+}, style);
+await keyStyle("mixed");
 await night(true); await shot("night-mode.png"); await night(false);
+await keyStyle("unlit");
 await useLayout(12);
 await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
 await p.evaluate(async () => {

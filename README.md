@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.7.0** — Choose what appears on the LCD, watch speech and tones on a live audio spectrum, and give History more room by clearing the top keypad rows. [See the new display options](docs/Screenshots.md#display-options).
+**New in v1.7.1** — Start with your saved keypad, keep Q and S steady, or hide the key LEDs. Hold a group in **SELECT TG** to edit its talkgroups together. [See Display Options](docs/Screenshots.md#display-options).
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.0 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.1 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.0, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.1, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.7.0 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.7.1 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -38,7 +38,7 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 ## Quick start
 
 - Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting. **CATCH UP** temporarily raises slower speeds to 1.4×. **LIVE OFF** replaces Q when the feed is off.
-- Open **SELECT TG** to choose talkgroups or save scan lists. Use **Show Groups** and **Show Tags** to hide either section. Tap **SEARCH ENABLED CALLS** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight.
+- Open **SELECT TG** to choose talkgroups or save scan lists. Use **Show Groups** and **Show Tags** to hide either section. Tap **SEARCH ENABLED CALLS** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight. Hold a group or tag to set flags, tones or backlights in bulk.
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
 - In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
 - Tap the clock for seven seconds of light. Double-tap it to expand or restore the display. Desktop windows stay upright even when narrow.
@@ -47,7 +47,7 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - In **Settings → USER’S GUIDE**, type in **Find in guide** and use the arrows to step through matches. You can also [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
 - Hold **SIGNALS** to find all calls with a signal. During Search playback, **REPLAY LAST** goes to the previous result.
 - Hold **SCAN LISTS** to cycle saved lists and **No list**, which restores the selection you used before loading a list.
-- Open **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. Choose from 23 **Main display items**. **Audio Spectrum** replaces the meter or appears behind the text with **Background view**.
+- Open **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. Choose from 23 **Main display items**. **Audio spectrum** replaces the meter or appears behind the text with **Background view**.
 - In **Settings → DISPLAY OPTIONS**, check **Hide keys** for more History until reload. On phones, History stays below in portrait and moves to the right in landscape.
 
 ## Skip duplicate recordings
@@ -107,7 +107,7 @@ Lock-screen and headset buttons pause, resume, skip and replay. While active in 
 
 [View all screenshots](docs/Screenshots.md) · Examples use simulated calls.
 
-| Audio Spectrum in Background view | Night mode with 20 keys |
+| Audio spectrum in Background view | Night mode with 20 keys |
 |---|---|
 | ![Spectrum behind the recording details](docs/spectrum-background.png) | ![Night mode and mixed key colors](trp-scannerpro/screenshots/night-mode.png) |
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.1]
+
+- The saved keypad now appears without a flash of the 12-key layout. Startup labels show where the talkgroup description, IDs, unit name, recording time and site will appear.
+- In **Settings → DISPLAY OPTIONS**, check **Disable blinking Q & S** to keep both main counters steady or **Remove key LEDs** to hide the lights above the keys. Both options start unchecked and are included in backups.
+- Hold a group in **SELECT TG** to edit alert tones, flags and backlights for all its talkgroups, just as you can with a tag. A tap still turns the group on or off.
+- Unit names are larger. UID and TGID now use the same text size.
+- Display Options now uses the labels **Backlight off**, **Audio spectrum** and **Disable custom backlights**.
+
 ## [1.7.0]
 
 - Choose among 23 **Main display items** in **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. All items start checked. LIVE OFF, NO LINK and REC IDLE remain visible when applicable.

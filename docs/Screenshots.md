@@ -6,7 +6,7 @@ All examples use simulated calls.
 
 | Live Feed | Call Details | Avoid a talkgroup |
 |---|---|---|
-| ![Default 12 keys](../trp-scannerpro/screenshots/main.png) | ![Recording actions above CALL](call-details.png) | ![Timed and session options](avoid-talkgroup.png) |
+| ![Default 12 keys with unlit key faces](../trp-scannerpro/screenshots/main.png) | ![Recording actions above CALL](call-details.png) | ![Timed and session options](avoid-talkgroup.png) |
 
 <img src="shortcuts.png" width="340" alt="Desktop keyboard shortcuts in the User’s Guide">
 
@@ -20,11 +20,11 @@ All examples use simulated calls.
 
 | Startup display | Find in guide |
 |---|---|
-| ![Version and LIVE OFF at startup](startup.png) | ![Finding the Transcribe plugin requirement](guide-search.png) |
+| ![Startup placeholders, version and LIVE OFF](startup.png) | ![Finding the Transcribe plugin requirement](guide-search.png) |
 
 ### Display options
 
-| Audio Spectrum | Background view | Main display items |
+| Audio spectrum | Background view | Main display items |
 |---|---|---|
 | ![Frequency bars above the call](spectrum.png) | ![Spectrum behind the recording details](spectrum-background.png) | ![Main display checkboxes](display-items.png) |
 

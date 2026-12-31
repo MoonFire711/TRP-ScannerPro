@@ -15,10 +15,10 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.7.0-1">
+<link rel="stylesheet" href="style.css?v=1.7.1-8">
 </head>
 <body class="keys-unlit">
-<div id="app">
+<div id="app" class="starting">
   <header class="brand">
     <img src="icons/icon-192.png" alt="" class="brand-icon">
     <span class="brand-name">TRP ScannerPro</span>
@@ -51,7 +51,6 @@
       <div class="lcd-row lcd-named"><span id="tgflag" class="lcd-flag tgflag" hidden></span><button type="button" id="tgname" class="tgname" title="Edit talkgroup name, alert tone, flag and backlight" disabled>TALKGROUP</button></div>
       <div id="descRow" class="lcd-row lcd-desc"><span id="tgdesc" class="tgdesc"></span></div>
       <div class="lcd-row lcd-ids">
-        <span id="startupMessage"></span>
         <span id="descNext" class="tgdesc"></span>
         <span id="sleepLine" hidden></span>
         <span id="signalLine" hidden>
@@ -340,13 +339,15 @@
   </div>
   <div class="panel-body menu">
     <label>Backlight timeout <select id="backlightTimeoutOpt"><option value="0">0 seconds</option><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="always">Always on</option></select></label>
-    <label class="check"><input id="backlightOffOpt" type="checkbox"> Screen backlight off</label>
-    <label class="check"><input id="disableCustomBacklights" type="checkbox"> Disable Custom Backlights</label>
+    <label class="check"><input id="backlightOffOpt" type="checkbox"> Backlight off</label>
+    <label class="check"><input id="disableCustomBacklights" type="checkbox"> Disable custom backlights</label>
+    <label class="check"><input id="disableQueueBlink" type="checkbox"> Disable blinking Q &amp; S</label>
     <label class="check"><input id="nightOpt" type="checkbox"> Night mode</label>
     <label class="check"><input id="reverseHistory" type="checkbox"> Reverse history flow</label>
-    <label class="check"><input type="checkbox" id="audioSpectrum"> Audio Spectrum</label>
+    <label class="check"><input type="checkbox" id="audioSpectrum"> Audio spectrum</label>
     <label class="check" id="spectrumBackgroundRow" hidden><input type="checkbox" id="spectrumBackground"> Background view</label>
     <label class="check"><input id="hideKeys" type="checkbox" autocomplete="off"> Hide keys</label>
+    <label class="check"><input id="removeKeyLeds" type="checkbox"> Remove key LEDs</label>
     <label id="displayPositionRow">Main display
       <select id="displayPosition">
         <option value="left">Left of History</option>
@@ -478,7 +479,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.7.0</h2>
+    <h2>User's Guide v1.7.1</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -501,9 +502,10 @@
 
     <h3 id="g-display">Display</h3>
     <ul>
-      <li><b>Tap the clock or a blank area once</b> to light the display for seven seconds. This works in every layout, even with <b>Screen backlight off</b> checked, and leaves your settings unchanged.</li>
+      <li><b>Tap the clock or a blank area once</b> to light the display for seven seconds. This works in every layout, even with <b>Backlight off</b> checked, and leaves your settings unchanged.</li>
       <li>Each launch picks one of 50 messages for the TGID line. The first recording replaces it with the talkgroup number.</li>
       <li>The display shows the system, talkgroup name and description, TGID, unit name and UID, frequency, talk time and recording time. <b>FREQ</b> shortens to <b>F</b> on narrow screens.</li>
+      <li>At startup, the saved keypad appears first. <b>TG DESCRIPTION</b>, <b>TGID 0</b>, <b>UNIT NAME</b>, <b>UID 0</b> and <b>REC TIME · SITE</b> mark the fields that the first call will fill. Display options also apply to these placeholders.</li>
       <li>Above the talkgroup name, <b>Group · Tag</b> scrolls if needed. A single name appears without a dot. Identical names appear once.</li>
       <li>Tap the light beside Settings for Recorder Status. Check the connection and last recording seen. When available, the panel also shows warnings and up to 200 lost calls from the last 30 minutes of the current run. Tap REFRESH to update.</li>
       <li>Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.</li>
@@ -611,7 +613,7 @@
     <table class="guide-reference" aria-label="Additional keys">
       <tr><th scope="col">Key</th><th scope="col">Tap</th><th scope="col">Hold</th></tr>
       <tr><th scope="row">CODES</th><td>Open Codes.</td><td>Open Blotter if configured.</td></tr>
-      <tr><th scope="row">DAY/NIGHT</th><td>Switch display modes.</td><td>Toggle Screen backlight off.</td></tr>
+      <tr><th scope="row">DAY/NIGHT</th><td>Switch display modes.</td><td>Toggle Backlight off.</td></tr>
       <tr><th scope="row">DISPLAY OPTIONS</th><td>Open Display Options directly.</td><td>—</td></tr>
       <tr><th scope="row">EDIT UNITS</th><td>Open Unit Names/Flags.</td><td>—</td></tr>
       <tr><th scope="row">KEY BEEP</th><td>Toggle key sounds.</td><td>Mute or restore alert tones.</td></tr>
@@ -665,7 +667,7 @@
       <li>While selecting talkgroups in <b>GROUP EDIT</b>, tap <b>CANCEL</b> or use Back to leave Group Edit. Back again closes Select Talkgroups.</li>
       <li>Open <b>SCAN LISTS</b> (<b>LISTS</b> on narrow phones) and use <b>SAVE AS</b> to name the talkgroups currently on. Tap a name to load the list. Newly heard talkgroups start off while a list is active. Drag the handles to change the list order without changing what you hear.</li>
       <li>Manually changing which talkgroups are on switches to <b>No list</b>. Your current choices stay in place and newly heard talkgroups start on. Saved lists stay unchanged. To replace one with your current choices, tap <b>UPDATE</b> beside its name. This also loads it. Use <b>RENAME</b> or <b>DELETE</b> to manage lists.</li>
-      <li>Hold a <b>tag</b> to edit every talkgroup under it. Choose an alert tone, flag or backlight and tap <b>SAVE</b>. Each choice replaces existing values across the tag. Untouched fields and names stay unchanged. <b>CLEAR</b> followed by <b>SAVE</b> removes all three settings.</li>
+      <li>Hold a <b>group</b> or <b>tag</b> to edit all its talkgroups across systems, including disabled ones. Choose an alert tone, flag or backlight and tap <b>SAVE</b>. Names, listening states and unselected settings stay unchanged. <b>CLEAR</b> followed by <b>SAVE</b> removes all three settings.</li>
       <li><b>Groups and tags</b> keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.</li>
       <li>Groups appear when the recorder’s talkgroups.csv includes group names.</li>
       <li>Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.</li>
@@ -684,10 +686,10 @@
       <li>Drag the handles to reorder signals within a system. Search uses the same order. New signals appear last in a custom list. <b>RESET ORDER</b> restores that system’s TRP order. Sorting does not change matching or backlight priority.</li>
       <li>Hold a signal name to start a fresh Search for that signal on its system. This replaces the current filters. Identical names on other systems stay separate.</li>
       <li>History and Search outline each signal and talkgroup in its own color, regardless of which lights the display. Flags are independent.</li>
-      <li><b>Backlight priority</b> starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. <b>Screen backlight off</b> keeps the display dim until you tap it.</li>
+      <li><b>Backlight priority</b> starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. <b>Backlight off</b> keeps the display dim until you tap it.</li>
       <li>The playing row in History follows the custom display color. The display and highlight stay steady while the next recording is checked for silence. When a signal flickers, the row stays steady. If the display switches to a talkgroup color, the row follows.</li>
       <li>After a call ends, the display keeps its last custom color as it dims. Tap the clock to relight it in that color. The next recording sets its own color using the same priority.</li>
-      <li>To skip custom colors and signal flicker, check <b>Settings → DISPLAY OPTIONS → Disable Custom Backlights</b> just below <b>Screen backlight off</b>. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.</li>
+      <li>To skip custom colors and signal flicker, check <b>Settings → DISPLAY OPTIONS → Disable custom backlights</b> just below <b>Backlight off</b>. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.</li>
       <li><b>Flicker signal color for 3 seconds</b> pulses four times per second, then fades to the talkgroup or normal color. Leave it off for a steady signal color.</li>
       <li>ScannerPro lists TRP’s saved signal matches first, then checks saved tone patterns against current signal rules. It cannot recover a missing pattern from audio.</li>
       <li>As in TRP v0.8.4 and later, an individual beep lasting at least 0.85 seconds can also match a long tone signal with the right frequency and talkgroup. Diagnostics explain the match. Repeated beeps are not added together.</li>
@@ -765,7 +767,7 @@
 
     <h3 id="g-playback">Search playback</h3>
     <ul>
-      <li>Play a Search result, then tap <b>S</b> or its timer below <b>Q</b>. They replace the system type until Search playback ends. <b>S</b> blinks during playback and stays steady on pause.</li>
+      <li>Play a Search result, then tap <b>S</b> or its timer below <b>Q</b>. They replace the system type until Search playback ends. <b>S</b> blinks by default during playback and stays steady on pause.</li>
       <li><b>S:3</b> means three playable results follow the current call. <b>S:0</b> means this is the last or only call. The timer estimates time left at your playback speed, including the rest of the current call. Only results loaded when you started playback count.</li>
       <li><b>Search playback</b> shows your position in the list, the current and last recording times, playback speed, Autoplay status and the number of remaining calls by talkgroup.</li>
       <li>Tap <b>PAUSE</b> or <b>RESUME</b> to control playback. <b>RETURN TO SEARCH</b> opens the original results at the current call. <b>CLOSE</b> dismisses the menu without changing playback.</li>
@@ -783,10 +785,12 @@
       <li>Open <b>Settings → DISPLAY OPTIONS</b> or tap the optional <b>DISPLAY OPTIONS</b> key. Close to return to Settings or, when opened with the key, to the scanner.</li>
       <li><b>Main display items</b> lists 23 controls in screen order, all checked by default. Uncheck an item to hide it. Hiding a name also hides its flag. Hiding TGID gives descriptions and transcripts more room. Group and Tag, REC Timestamp and Site can each appear alone.</li>
       <li><b>Queue</b> and <b>Search</b> control the Q and S counters. Hiding S leaves room for System Type. <b>Lower Labels</b> controls the status labels along the bottom, including PAUSED and EMERGENCY. <b>LIVE OFF</b>, <b>NO LINK</b> and <b>REC IDLE</b> still appear when applicable.</li>
-      <li>Enable <b>Audio Spectrum</b> to replace the top meter with 16 bars and floating peaks. Low frequencies are on the left. Tap the spectrum for Recording Quality. The compact spectrum remains visible even if Signal &amp; Quality is unchecked.</li>
-      <li>With Audio Spectrum enabled, check <b>Background view</b> to move the bars behind the text below the talkgroup name. The top meter returns if <b>Signal &amp; Quality</b> is checked. Both spectrum options start off.</li>
+      <li>Check <b>Disable blinking Q &amp; S</b> to keep the main display’s queue and Search counters steady during playback. The queue counter inside Search is unchanged. The option starts unchecked.</li>
+      <li>Enable <b>Audio spectrum</b> to replace the top meter with 16 bars and floating peaks. Low frequencies are on the left. Tap the spectrum for Recording Quality. The compact spectrum remains visible even if Signal &amp; Quality is unchecked.</li>
+      <li>With Audio spectrum enabled, check <b>Background view</b> to move the bars behind the text below the talkgroup name. The top meter returns if <b>Signal &amp; Quality</b> is checked. Both spectrum options start off.</li>
       <li>Signal Names take priority over the Sleep Countdown, then the second description or transcript line. Hiding either item frees that space. The transcript setting works even if Talkgroup Description is hidden.</li>
       <li>Check <b>Hide keys</b> to give History more room until you reload. On phones, History stays below the display in portrait and moves to its right in landscape. On desktop, choose <b>Left of History</b> or <b>Above History</b> under <b>Main display</b>.</li>
+      <li>Check <b>Remove key LEDs</b> to hide the red, green and yellow lights above the keys. Key actions and the lights in Select Talkgroups stay the same. This option starts unchecked.</li>
       <li>To generate transcripts, the recorder owner must install, configure and enable the <b>Transcribe plugin</b> in Trunk Recorder Pro for the talkgroups you want to follow. ScannerPro only displays transcripts supplied by TRP.</li>
       <li>Enable <b>Show transcripts on display</b> to replace the description with text supplied by TRP. Long transcripts advance in pages during playback. Fuller pages get more reading time. Without a transcript, the description appears only if Talkgroup Description is checked.</li>
       <li>Enable <b>Wait for transcripts before playback</b> to delay live and queued calls on talkgroups where ScannerPro has seen a transcript in the past week. Set <b>Maximum transcript wait</b> from 10 to 60 seconds (default 30). Both transcript options start off.</li>
@@ -794,9 +798,9 @@
       <li>Each call gets its own wait when it reaches the front of the queue and is ready to play. Calls stay in order. Playback starts immediately if the transcript is ready, otherwise when it arrives or the timer expires. Tap <b>SKIP NEXT</b> during the countdown to play immediately. History and Search play without waiting.</li>
       <li>After three confirmed misses on the same system and talkgroup, automatic checks and waits stop. A fresh transcript restarts them. Failed lookups and calls below the minimum do not count.</li>
       <li>With playback waiting off, even if transcripts are hidden, ScannerPro monitors up to three new calls per learned talkgroup. If no transcript arrives within 60 seconds, it checks each recording once without delaying playback. Learned status stays on this device and expires after a week without an update.</li>
-      <li><b>Backlight timeout</b> keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.</li>
-      <li><b>Screen backlight off</b> disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold <b>DAY/NIGHT</b> or, without that key, <b>HOLD SYS</b> to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.</li>
-      <li><b>Disable Custom Backlights</b> is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.</li>
+      <li><b>Backlight timeout</b> keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Backlight off overrides it.</li>
+      <li><b>Backlight off</b> disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold <b>DAY/NIGHT</b> or, without that key, <b>HOLD SYS</b> to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.</li>
+      <li><b>Disable custom backlights</b> is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.</li>
       <li><b>Night mode</b> gives the display a red-amber glow. Tap <b>DAY/NIGHT</b> or, without that key, hold <b>HOLD TG</b>.</li>
       <li><b>Key Beeps off</b>: unticked at first, so keys beep; tick it to silence them.</li>
       <li><b>Keep the screen on</b> (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.</li>
@@ -917,6 +921,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.7.0-1"></script>
+<script type="module" src="app.js?v=1.7.1-8"></script>
 </body>
 </html>

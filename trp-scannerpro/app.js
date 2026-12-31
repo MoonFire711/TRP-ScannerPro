@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.0-1";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.0-1";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.0-1";
-import { StreamPlayer } from "./player.js?v=1.7.0-1";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.1-8";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.1-8";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.1-8";
+import { StreamPlayer } from "./player.js?v=1.7.1-8";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.7.0-1";
+} from "./search.js?v=1.7.1-8";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.7.0-1";
+} from "./layout.js?v=1.7.1-8";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.7.0-1";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.0-1";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.0-1";
-import { initPerformance, beginRequest } from "./performance.js?v=1.7.0-1";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.0-1";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.0-1";
-import { duration, pref } from "./ui-helpers.js?v=1.7.0-1";
-import { initCodes, openCodes } from "./codes.js?v=1.7.0-1";
+} from "./lists.js?v=1.7.1-8";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.1-8";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.1-8";
+import { initPerformance, beginRequest } from "./performance.js?v=1.7.1-8";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.1-8";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.1-8";
+import { duration, pref } from "./ui-helpers.js?v=1.7.1-8";
+import { initCodes, openCodes } from "./codes.js?v=1.7.1-8";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.7.0-1";
+} from "./settings.js?v=1.7.1-8";
 
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -99,20 +99,15 @@ function setNight(on) {
   const box = document.getElementById("nightOpt");
   if (box) box.checked = on;
 }
-// Display look: "" (as set by Night mode), "green" or "amber". Kept in this browser.
-const RETRO = ["", "green", "amber"];
-let retro = RETRO.includes(pref.get("retroLcd", "")) ? pref.get("retroLcd", "") : "";
+const RETRO = ["green", "amber"];
+let retro = "";
+try { localStorage.removeItem("ts.retroLcd"); } catch { /* private mode */ }
 function applyRetro() {
   document.body.classList.toggle("retro", !!retro);
-  for (const c of RETRO.slice(1)) document.body.classList.toggle(`retro-${c}`, retro === c);
+  for (const c of RETRO) document.body.classList.toggle(`retro-${c}`, retro === c);
 }
-applyRetro();
 function toggleRetro(color) {
   retro = retro === color ? "" : color;
-  if (retro) pref.set("retroLcd", retro);
-  else {
-    try { localStorage.removeItem("ts.retroLcd"); } catch { /* private mode */ }
-  }
   applyRetro();
 }
 // Settings > Screen backlight off: the display doesn't light up while calls play.
@@ -907,61 +902,6 @@ function tapGlow(ev) {
   }, 350);
 }
 
-// Pick once per launch so redraws and orientation changes keep the same message.
-const startupMessages = [
-  "Listening for trouble...",
-  "Silence is suspicious...",
-  "All quiet... for now.",
-  "Waiting for the good stuff...",
-  "Ears on, mouths off.",
-  "Standing by for chaos...",
-  "10-8 and listening...",
-  "Somebody say something...",
-  "Monitoring the mayhem...",
-  "The calm before the call.",
-  "No news is good news...",
-  "Awaiting radio chatter...",
-  "Scanning for shenanigans...",
-  "Your neighbors are quiet.",
-  "Is this thing on?",
-  "Dispatch, you there?",
-  "Still quieter than a library.",
-  "Over. Over what?",
-  "One ping would be nice.",
-  "No gossip on this frequency.",
-  "My antenna is all ears.",
-  "Quiet shift. Who said that?",
-  "Don't jinx the quiet.",
-  "Squelch is doing its job.",
-  "Mic check. Anyone? Anyone?",
-  "Tuned in. Zoned out.",
-  "My scanner has stage fright.",
-  "I hear you thinking.",
-  "Go ahead, make my day.",
-  "The airwaves hit snooze.",
-  "Even the static is asleep.",
-  "Waiting on a hot mic...",
-  "You had me at 10-4.",
-  "Talkgroups on silent mode.",
-  "Calling all chatterboxes...",
-  "Did everyone switch channels?",
-  "I brake for radio traffic.",
-  "Dispatch is typing...",
-  "Psst... pass the scanner.",
-  "Radio silence. Literally.",
-  "All ears, no transmit button.",
-  "Just me and the squelch.",
-  "Please hold for excitement.",
-  "Somewhere, a mic awaits.",
-  "10-4, good buddy. Anyone?",
-  "The birds are louder.",
-  "Nothing but air on the air.",
-  "I spy with my little ear...",
-  "Too quiet. Who hit mute?",
-  "First caller wins!"
-];
-setText("startupMessage", startupMessages[Math.floor(Math.random() * startupMessages.length)]);
-
 function draw() {
   const e = scanner.display;
   const r = e?.record;
@@ -971,8 +911,7 @@ function draw() {
   $("when").classList.toggle("bookmarked", marked && $("displayBookmark").checked);
   setText("markLabel", marked ? "UNMARK" : "MARK");
   const showSleepTimer = sleepActive && $("displaySleep").checked;
-  $("startupMessage").hidden = !!r || showSleepTimer || !$("displayTgid").checked;
-  $("tgidLine").hidden = !r || !$("displayTgid").checked;
+  $("tgidLine").hidden = !$("displayTgid").checked;
   $("tgname").classList.toggle("avoided", !!e && scanner.avoided.has(entryKey(e)));
   const clearAvoid = $("sheetClearAvoid");
   if (clearAvoid) {
@@ -1048,9 +987,7 @@ function draw() {
     setText("freq", r.freq ? `${hz.format(r.freq)} Hz` : "—");
     const d = startOf(r);
     const today = ymd(d) === ymd(new Date());
-    const timestamp = $("displayTimestamp").checked ? `REC ${today ? "" : ymd(d) + " "}${hms(d)}` : "";
-    const site = $("displaySite").checked ? r.site : "";
-    setText("when", [timestamp, site].filter(Boolean).join(" · "));
+    drawWhen(`REC ${today ? "" : ymd(d) + " "}${hms(d)}`, r.site);
   } else {
     setText("system", `TRP ScannerPro v${VERSION}`);
     $("system").classList.add("app-name"); // the app's name keeps its own capitals
@@ -1058,15 +995,22 @@ function draw() {
     drawGroupTag(null);
     setText("tgname", "TALKGROUP");
     $("tgflag").hidden = true;
-    drawDesc("");
+    drawDesc($("displayDescription").checked ? "TG DESCRIPTION" : "");
     setText("tgid", "0");
     setText("freq", "0 Hz");
-    setText("when", "");
+    drawWhen("REC TIME", "SITE");
   }
   drawTick();
   drawFlags();
   drawHistory();
   drawKeys();
+}
+
+function drawWhen(timestamp, site) {
+  const parts = [];
+  if ($("displayTimestamp").checked) parts.push(timestamp);
+  if ($("displaySite").checked && site) parts.push(site);
+  setText("when", parts.join(" · "));
 }
 
 // Things that move while a call plays: clock, talk time, unit.
@@ -1081,7 +1025,7 @@ function drawTick() {
   if (!r) {
     setText("talk", "0:00");
     setText("uid", "0");
-    setText("unitname", "");
+    setText("unitname", "UNIT NAME");
     $("unitname").disabled = true;
     $("unitflag").hidden = true;
     fitFreqLabel();
@@ -3114,9 +3058,9 @@ $("tgGroupEdit").onclick = () => setGroupEdit(!editingTgs);
 $("tgEdit").onclick = () => {
   if (editingTgs?.size) editTgGroup([...editingTgs], () => setGroupEdit(false));
 };
-onHold($("tgList"), 'button[data-set^="tag:"]', button => {
-  const tag = talkgroupSet(button);
-  if (tag?.keys.length) editTgGroup(tag.keys, drawTalkgroups, tag.name);
+onHold($("tgList"), "button[data-set]", button => {
+  const set = talkgroupSet(button);
+  if (set?.keys.length) editTgGroup(set.keys, drawTalkgroups, set.name);
 }, $("tgList"));
 $("tgList").addEventListener("change", ev => {
   if (!editingTgs || !ev.target.matches('input[type="checkbox"]')) return;
@@ -3880,6 +3824,7 @@ $("history").addEventListener("click", (ev) => {
 // Back button / back swipe closes the panel that's open, instead of leaving the app.
 // ---------- Edit Keys (settings.js) ----------
 initButtonLayout();
+$("app").classList.remove("starting");
 // ---------- installable app (only on https://; plain http works as a home-screen shortcut) ----------
 if ("serviceWorker" in navigator && isSecureContext) {
   navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -192,3 +192,7 @@ Run `node --test dev/{long-audio,player-cleanup,speed-engine,silence-engine,tran
 ### v1.6.6 release checks
 
 Run `node --test dev/duplicates-engine-test.mjs` for the timing, preference, fallback and queue cases. With the mock recorder at `EVERY=9999999`, run `duplicates-test.mjs` for preferences, backup restore, History, Call Details, Search and App Performance. Use `search-playback-test.mjs` and `desktop-panel-keys-test.mjs` for desktop LIVE FEED and keyboard behavior. Use `landscape-display-test.mjs` to check upright desktop resizing and phone rotation.
+
+### v1.7.1 display and group editing
+
+With the mock recorder at `EVERY=9999999`, use `startup-layout-test.mjs` and `default-layouts-test.mjs` to check the first visible keypad, presets and saved layouts. Run `display-options-test.mjs`, `display-items-test.mjs` and `display-names-test.mjs` for startup labels, counter animation, key LEDs, ID sizes and backup settings. Use `tg-group-edit-test.mjs` to check group and tag holds, single taps and saved listening states.

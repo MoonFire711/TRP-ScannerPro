@@ -20,7 +20,7 @@ try {
       for(const [k,v] of Object.entries(values)) localStorage.setItem("ts."+k,JSON.stringify(v));
     },initial);
     await p.reload();
-    await p.waitForSelector("#ver:not(:empty)");
+    await p.waitForSelector("#ver:not(:empty)",{state:"attached"});
     await tap('[data-act="select"]');
     await p.waitForSelector(".tg-sets");
     const lights=()=>p.locator("#tgList .tg-btn .dot").evaluateAll(ds=>ds.map(d=>d.className));
@@ -118,6 +118,20 @@ try {
     assert.deepEqual(await stored("tgFlags"),{});
     assert.deepEqual(await stored("tgBacklights"),{});
     assert.deepEqual(await stored("alertTgs"),initial.alertTgs);
+    // Police includes two different tags and one disabled talkgroup.
+    await hold(p.locator('[data-set="group:Police"]'));
+    assert.equal(await p.textContent("#sheetTitle"),"Police · Edit 2 talkgroups");
+    await tap('#sheet [data-flag="green"]');
+    await tap("#sheet [data-save]");
+    await p.waitForFunction(()=>!history.state?.sheet);
+    assert.deepEqual(await stored("tgFlags"),{[a]:"green","metro:1002":"green"});
+    assert.deepEqual(await stored("disabled"),initial.disabled);
+    assert.deepEqual(await stored("tgNames"),initial.tgNames);
+    const fire = '[data-set="group:Fire"]';
+    await tap(fire);
+    assert.equal(await p.textContent(fire+" span"),"0/2 on");
+    await tap(fire);
+    assert.deepEqual(await lights(),before);
     await tap("#tgGroupEdit");await tap(tg(a));await tap("#tgGroupEdit");
     assert(await p.isVisible(".tg-sets"));
     assert(await p.isChecked("#playPatched"));

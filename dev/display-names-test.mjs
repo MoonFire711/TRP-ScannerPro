@@ -19,6 +19,15 @@ try {
     await p.waitForFunction(() => !history.state?.sheet);
   };
   assert.ok(await p.isDisabled("#tgname"));
+  await p.waitForFunction(async () => {
+    const {rec} = await import(document.querySelector('script[src*="app.js"]').src);
+    return rec.talkgroups("metro").has(1001);
+  });
+  await p.evaluate(async () => {
+    const {rec} = await import(document.querySelector('script[src*="app.js"]').src);
+    const original = rec.talkgroups.bind(rec);
+    rec.talkgroups = sys => sys === "metro" ? new Map(original(sys)).set(98001, {talkgroup:98001}) : original(sys);
+  });
   const groupTag = (group,tag) => p.evaluate(async ([group,tag])=>{
     const {scanner,draw} = await import(document.querySelector('script[src*="app.js"]').src);
     scanner.display = {path:"label",record:{short_name:"metro",talkgroup:98001,start_time:1770000000,
@@ -99,9 +108,10 @@ try {
       return {below: uid.top >= tg.bottom - 1, aligned: Math.abs(uid.right - tg.right) < 1,
         readable: visible("uid") && visible("tgid"), unitWidth: name.width, clear: name.right <= document.getElementById("uid").parentElement.getBoundingClientRect().left + 1 &&
           name.top < uid.bottom && name.bottom > uid.top,
-        larger: parseFloat(getComputedStyle(document.getElementById("uid")).fontSize) > 14};
+        sizes: ["tgidLine","tgid","uidLine","uid","unitname"].map(id=>getComputedStyle(document.getElementById(id)).fontSize)};
     });
-    assert.ok(result.aligned && result.larger && result.clear && result.below && result.readable && result.unitWidth > 80, JSON.stringify({width,result}));
+    assert.deepEqual(result.sizes,["14px","14px","14px","14px","16px"]);
+    assert.ok(result.aligned && result.clear && result.below && result.readable && result.unitWidth > 80, JSON.stringify({width,result}));
     // Tap the visible name at its actual position beside the UID, even when ellipsized.
     const nameBox = await p.locator("#unitname").boundingBox();
     await p.touchscreen.tap(nameBox.x + nameBox.width / 2, nameBox.y + nameBox.height / 2);

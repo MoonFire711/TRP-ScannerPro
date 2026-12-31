@@ -15,6 +15,20 @@ try {
   await ready();
   const version = await p.evaluate(()=>app.VERSION);
   assert.equal(await p.textContent("#system"), "TRP ScannerPro v"+version);
+  assert.equal(await p.innerText("#tgname"), "TALKGROUP");
+  assert.equal(await p.innerText("#tgdesc"), "TG DESCRIPTION");
+  assert.equal(await p.innerText("#tgidLine"), "TGID 0");
+  assert.equal(await p.innerText("#uidLine"), "UID 0");
+  assert.equal(await p.innerText("#unitname"), "UNIT NAME");
+  assert(await p.isDisabled("#unitname"));
+  assert.equal(await p.innerText("#when"), "REC TIME · SITE");
+  for (const [id, expected] of [["displaySite","REC TIME"], ["displayTimestamp",""],
+      ["displaySite","SITE"], ["displayTimestamp","REC TIME · SITE"]]) {
+    await p.evaluate(id => {document.getElementById(id).click(); app.draw()}, id);
+    assert.equal(await p.innerText("#when"), expected);
+  }
+  const [tg, uid] = await Promise.all(["#tgid","#uid"].map(id=>p.locator(id).boundingBox()));
+  assert(tg.y + tg.height <= uid.y && Math.abs(tg.x - uid.x) < 1);
   assert.equal(await p.textContent(".brand-name"), "TRP ScannerPro");
   assert.equal(await p.textContent("#ver"), "v"+version);
   assert(await p.$eval("#system", el=>el.scrollWidth<=el.clientWidth));
@@ -39,6 +53,34 @@ try {
   assert(!await p.isChecked("#startLive"));
   await p.check("#startLive");
   await p.tap("#displayOptionsBtn");
+  const indicators = () => p.evaluate(() => {
+    const animation = id => {
+      const el = document.getElementById(id);
+      const active = el.classList.contains("draining");
+      el.classList.add("draining");
+      const name = getComputedStyle(el).animationName;
+      el.classList.toggle("draining", active);
+      return name;
+    };
+    const leds = [...document.querySelectorAll("#app .key .led")];
+    return [animation("queue"), animation("searchCount"), animation("searchQueue"),
+      leds.length > 0 && leds.every(el => getComputedStyle(el).display !== "none"),
+      leds.length > 0 && leds.every(el => getComputedStyle(el).display === "none")];
+  });
+  const defaults = ["q-blink","q-blink","q-blink",true,false];
+  const disabled = ["none","none","q-blink",false,true];
+  assert(!await p.isChecked("#disableQueueBlink"));
+  assert(!await p.isChecked("#removeKeyLeds"));
+  assert.deepEqual(await indicators(),defaults);
+  await p.check("#disableQueueBlink");
+  assert.deepEqual(await indicators(),["none","none","q-blink",true,false]);
+  await p.check("#removeKeyLeds");
+  assert.deepEqual(await indicators(),disabled);
+  await p.uncheck("#disableQueueBlink");
+  await p.uncheck("#removeKeyLeds");
+  assert.deepEqual(await indicators(),defaults);
+  await p.check("#disableQueueBlink");
+  await p.check("#removeKeyLeds");
   assert(!await p.isChecked("#reverseHistory"));
   await p.check("#reverseHistory");
   await p.check("#audioSpectrum");
@@ -82,6 +124,8 @@ try {
   const [download] = await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
   await p.click("#sheet [data-cancel]");
   const {settings} = JSON.parse(fs.readFileSync(await download.path(),"utf8"));
+  assert.equal(settings.disableQueueBlink,true);
+  assert.equal(settings.removeKeyLeds,true);
   assert.equal(settings.startLive,true);
   assert.equal(settings.reverseHistory,true);
   assert.equal(settings.audioSpectrum,true);
@@ -110,6 +154,7 @@ try {
   await p.tap("#searchLive");
   await p.waitForSelector(mark);
   await p.reload(); await ready();
+  assert.deepEqual(await indicators(),disabled);
   assert(await p.evaluate(()=>app.scanner.liveFeed));
   assert(await p.isHidden(mark));
   assert(await p.isHidden("#clock"));

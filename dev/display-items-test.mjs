@@ -103,6 +103,7 @@ try {
   p.on("dialog",d=>d.accept());
   await Promise.all([p.waitForEvent("load"),p.setInputFiles("#restoreFile",{name:"test.json",mimeType:"application/json",buffer:data})]);
   await ready();
+  await p.waitForFunction(()=>document.getElementById("link").textContent === "");
   assert.equal(await p.locator(".display-fields input:checked").count(),0);
   assert.equal((await p.innerText("#lcd")).trim(),"LIVE OFF");
   assert.deepEqual(errors,[]);

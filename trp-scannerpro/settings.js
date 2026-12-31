@@ -1,19 +1,19 @@
-import { beginRequest } from "./performance.js?v=1.7.0-1";
+import { beginRequest } from "./performance.js?v=1.7.1-8";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.7.0-1";
+import { drawResults, search } from "./search.js?v=1.7.1-8";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.7.0-1";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.0-1";
+} from "./layout.js?v=1.7.1-8";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.1-8";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.7.0-1";
+} from "./app.js?v=1.7.1-8";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -58,6 +58,7 @@ const BACKUP_KEYS = {
   startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number", transcriptMin: "number",
   skipDuplicates: "boolean", preferredTgs: "array",
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
+  disableQueueBlink: "boolean", removeKeyLeds: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object", signalOrder: "object",
   codesSingle: "boolean", codesSection: "number", codesHidden: "array", codesOrder: "array", tgSystemOrder: "array", customLayoutIndex: "number",
   playPatched: "boolean", playUnknown: "boolean", showGroups: "boolean", showTags: "boolean", maxAge: "number", maxQueueSize: "number", savedSearches: "array",
@@ -65,7 +66,7 @@ const BACKUP_KEYS = {
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", tgFoldedSections: "array", tgSort: "string", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   "cols.history.priority": "array", "cols.still.priority": "array",
   "cols.desk.history.priority": "array", "cols.desk.still.priority": "array",
-  heard: "object", retroLcd: "string", alertTgs: "object", unitNames: "object", unitOrder: "array", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",
+  heard: "object", alertTgs: "object", unitNames: "object", unitOrder: "array", tgNames: "object", tgFlags: "object", tgBacklights: "object", autoplay: "boolean",
 };
 const typeOk = (v, t) => {
   if (t.endsWith("?") && v === null) return true;
@@ -741,6 +742,15 @@ function initMenu() {
   $("backlightOffOpt").checked = backlightOff;
   $("backlightTimeoutOpt").disabled = backlightOff;
   $("backlightOffOpt").addEventListener("change", (e) => setBacklightOff(e.target.checked));
+  for (const [id, cls] of [["disableQueueBlink", "steady-counts"], ["removeKeyLeds", "no-key-leds"]]) {
+    const box = $(id);
+    box.checked = pref.get(id, false) === true;
+    document.body.classList.toggle(cls, box.checked);
+    box.onchange = () => {
+      document.body.classList.toggle(cls, box.checked);
+      pref.set(id, box.checked);
+    };
+  }
   $("hideKeys").onchange = $("displayPosition").onchange = e => {
     if (e.target === $("hideKeys")) $("displayPosition").value = "left";
     layout();

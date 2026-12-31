@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.7.0 — User’s Guide
+# TRP ScannerPro v1.7.1 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -10,9 +10,10 @@ TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld 
 
 ## Display
 
-- **Tap the clock or a blank area once** to light the display for seven seconds. This works in every layout, even with **Screen backlight off** checked, and leaves your settings unchanged.
+- **Tap the clock or a blank area once** to light the display for seven seconds. This works in every layout, even with **Backlight off** checked, and leaves your settings unchanged.
 - Each launch picks one of 50 messages for the TGID line. The first recording replaces it with the talkgroup number.
 - The display shows the system, talkgroup name and description, TGID, unit name and UID, frequency, talk time and recording time. **FREQ** shortens to **F** on narrow screens.
+- At startup, the saved keypad appears first. **TG DESCRIPTION**, **TGID 0**, **UNIT NAME**, **UID 0** and **REC TIME · SITE** mark the fields that the first call will fill. Display options also apply to these placeholders.
 - Above the talkgroup name, **Group · Tag** scrolls if needed. A single name appears without a dot. Identical names appear once.
 - Tap the light beside Settings for Recorder Status. Check the connection and last recording seen. When available, the panel also shows warnings and up to 200 lost calls from the last 30 minutes of the current run. Tap REFRESH to update.
 - Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.
@@ -159,7 +160,7 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 | Key | Tap | Hold |
 | --- | --- | --- |
 | CODES | Open Codes. | Open Blotter if configured. |
-| DAY/NIGHT | Switch display modes. | Toggle Screen backlight off. |
+| DAY/NIGHT | Switch display modes. | Toggle Backlight off. |
 | DISPLAY OPTIONS | Open Display Options directly. | — |
 | EDIT UNITS | Open Unit Names/Flags. | — |
 | KEY BEEP | Toggle key sounds. | Mute or restore alert tones. |
@@ -219,7 +220,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - While selecting talkgroups in **GROUP EDIT**, tap **CANCEL** or use Back to leave Group Edit. Back again closes Select Talkgroups.
 - Open **SCAN LISTS** (**LISTS** on narrow phones) and use **SAVE AS** to name the talkgroups currently on. Tap a name to load the list. Newly heard talkgroups start off while a list is active. Drag the handles to change the list order without changing what you hear.
 - Manually changing which talkgroups are on switches to **No list**. Your current choices stay in place and newly heard talkgroups start on. Saved lists stay unchanged. To replace one with your current choices, tap **UPDATE** beside its name. This also loads it. Use **RENAME** or **DELETE** to manage lists.
-- Hold a **tag** to edit every talkgroup under it. Choose an alert tone, flag or backlight and tap **SAVE**. Each choice replaces existing values across the tag. Untouched fields and names stay unchanged. **CLEAR** followed by **SAVE** removes all three settings.
+- Hold a **group** or **tag** to edit all its talkgroups across systems, including disabled ones. Choose an alert tone, flag or backlight and tap **SAVE**. Names, listening states and unselected settings stay unchanged. **CLEAR** followed by **SAVE** removes all three settings.
 - **Groups and tags** keys at the top turn all of their talkgroups off when their light is green, and all on when it's yellow or red.
 - Groups appear when the recorder’s talkgroups.csv includes group names.
 - Each system has ON and OFF keys. Tap a system's bar anywhere else to fold its talkgroups away; it stays folded next time.
@@ -237,10 +238,10 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Drag the handles to reorder signals within a system. Search uses the same order. New signals appear last in a custom list. **RESET ORDER** restores that system’s TRP order. Sorting does not change matching or backlight priority.
 - Hold a signal name to start a fresh Search for that signal on its system. This replaces the current filters. Identical names on other systems stay separate.
 - History and Search outline each signal and talkgroup in its own color, regardless of which lights the display. Flags are independent.
-- **Backlight priority** starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. **Screen backlight off** keeps the display dim until you tap it.
+- **Backlight priority** starts with the first signal that has a color, then the talkgroup color, then the normal day or Night mode backlight. **Backlight off** keeps the display dim until you tap it.
 - The playing row in History follows the custom display color. The display and highlight stay steady while the next recording is checked for silence. When a signal flickers, the row stays steady. If the display switches to a talkgroup color, the row follows.
 - After a call ends, the display keeps its last custom color as it dims. Tap the clock to relight it in that color. The next recording sets its own color using the same priority.
-- To skip custom colors and signal flicker, check **Settings → DISPLAY OPTIONS → Disable Custom Backlights** just below **Screen backlight off**. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.
+- To skip custom colors and signal flicker, check **Settings → DISPLAY OPTIONS → Disable custom backlights** just below **Backlight off**. Your colors stay saved. Outlines remain visible in History, Search and Select Talkgroups.
 - **Flicker signal color for 3 seconds** pulses four times per second, then fades to the talkgroup or normal color. Leave it off for a steady signal color.
 - ScannerPro lists TRP’s saved signal matches first, then checks saved tone patterns against current signal rules. It cannot recover a missing pattern from audio.
 - As in TRP v0.8.4 and later, an individual beep lasting at least 0.85 seconds can also match a long tone signal with the right frequency and talkgroup. Diagnostics explain the match. Repeated beeps are not added together.
@@ -318,7 +319,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 
 ## Search playback
 
-- Play a Search result, then tap **S** or its timer below **Q**. They replace the system type until Search playback ends. **S** blinks during playback and stays steady on pause.
+- Play a Search result, then tap **S** or its timer below **Q**. They replace the system type until Search playback ends. **S** blinks by default during playback and stays steady on pause.
 - **S:3** means three playable results follow the current call. **S:0** means this is the last or only call. The timer estimates time left at your playback speed, including the rest of the current call. Only results loaded when you started playback count.
 - **Search playback** shows your position in the list, the current and last recording times, playback speed, Autoplay status and the number of remaining calls by talkgroup.
 - Tap **PAUSE** or **RESUME** to control playback. **RETURN TO SEARCH** opens the original results at the current call. **CLOSE** dismisses the menu without changing playback.
@@ -335,10 +336,12 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Open **Settings → DISPLAY OPTIONS** or tap the optional **DISPLAY OPTIONS** key. Close to return to Settings or, when opened with the key, to the scanner.
 - **Main display items** lists 23 controls in screen order, all checked by default. Uncheck an item to hide it. Hiding a name also hides its flag. Hiding TGID gives descriptions and transcripts more room. Group and Tag, REC Timestamp and Site can each appear alone.
 - **Queue** and **Search** control the Q and S counters. Hiding S leaves room for System Type. **Lower Labels** controls the status labels along the bottom, including PAUSED and EMERGENCY. **LIVE OFF**, **NO LINK** and **REC IDLE** still appear when applicable.
-- Enable **Audio Spectrum** to replace the top meter with 16 bars and floating peaks. Low frequencies are on the left. Tap the spectrum for Recording Quality. The compact spectrum remains visible even if Signal & Quality is unchecked.
-- With Audio Spectrum enabled, check **Background view** to move the bars behind the text below the talkgroup name. The top meter returns if **Signal & Quality** is checked. Both spectrum options start off.
+- Check **Disable blinking Q & S** to keep the main display’s queue and Search counters steady during playback. The queue counter inside Search is unchanged. The option starts unchecked.
+- Enable **Audio spectrum** to replace the top meter with 16 bars and floating peaks. Low frequencies are on the left. Tap the spectrum for Recording Quality. The compact spectrum remains visible even if Signal & Quality is unchecked.
+- With Audio spectrum enabled, check **Background view** to move the bars behind the text below the talkgroup name. The top meter returns if **Signal & Quality** is checked. Both spectrum options start off.
 - Signal Names take priority over the Sleep Countdown, then the second description or transcript line. Hiding either item frees that space. The transcript setting works even if Talkgroup Description is hidden.
 - Check **Hide keys** to give History more room until you reload. On phones, History stays below the display in portrait and moves to its right in landscape. On desktop, choose **Left of History** or **Above History** under **Main display**.
+- Check **Remove key LEDs** to hide the red, green and yellow lights above the keys. Key actions and the lights in Select Talkgroups stay the same. This option starts unchecked.
 - To generate transcripts, the recorder owner must install, configure and enable the **Transcribe plugin** in Trunk Recorder Pro for the talkgroups you want to follow. ScannerPro only displays transcripts supplied by TRP.
 - Enable **Show transcripts on display** to replace the description with text supplied by TRP. Long transcripts advance in pages during playback. Fuller pages get more reading time. Without a transcript, the description appears only if Talkgroup Description is checked.
 - Enable **Wait for transcripts before playback** to delay live and queued calls on talkgroups where ScannerPro has seen a transcript in the past week. Set **Maximum transcript wait** from 10 to 60 seconds (default 30). Both transcript options start off.
@@ -346,9 +349,9 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Each call gets its own wait when it reaches the front of the queue and is ready to play. Calls stay in order. Playback starts immediately if the transcript is ready, otherwise when it arrives or the timer expires. Tap **SKIP NEXT** during the countdown to play immediately. History and Search play without waiting.
 - After three confirmed misses on the same system and talkgroup, automatic checks and waits stop. A fresh transcript restarts them. Failed lookups and calls below the minimum do not count.
 - With playback waiting off, even if transcripts are hidden, ScannerPro monitors up to three new calls per learned talkgroup. If no transcript arrives within 60 seconds, it checks each recording once without delaying playback. Learned status stays on this device and expires after a week without an update.
-- **Backlight timeout** keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Screen backlight off overrides it.
-- **Screen backlight off** disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold **DAY/NIGHT** or, without that key, **HOLD SYS** to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.
-- **Disable Custom Backlights** is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.
+- **Backlight timeout** keeps the display lit for 0, 1, 3, 5 or 10 seconds after a call, or choose Always on. The default is 3 seconds. Backlight off overrides it.
+- **Backlight off** disables automatic lighting during calls. A single tap on the clock still lights the display for seven seconds. Hold **DAY/NIGHT** or, without that key, **HOLD SYS** to toggle the setting. History follows the dimmed custom color. Search uses the standard unlit color.
+- **Disable custom backlights** is unchecked by default. Check it to use the normal day or Night mode backlight for every call. Uncheck it to restore your saved colors and flicker preference. Settings backups include this choice.
 - **Night mode** gives the display a red-amber glow. Tap **DAY/NIGHT** or, without that key, hold **HOLD TG**.
 - **Key Beeps off**: unticked at first, so keys beep; tick it to silence them.
 - **Keep the screen on** (needs the app opened over https://).  It isn't available when the recorder serves the app over plain http://.
