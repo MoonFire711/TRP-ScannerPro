@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.0]
+
+- Choose among 23 **Main display items** in **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. All items start checked. LIVE OFF, NO LINK and REC IDLE remain visible when applicable.
+- Turn on **Audio Spectrum** for 16 animated frequency bars with peak markers. Tap the meter for Recording Quality. **Background view** puts the bars behind the text and restores the top meter if enabled.
+- In **SELECT TG**, hide Groups or Tags independently. Both sections hide when you focus the filter. Use **SEARCH ENABLED CALLS** to search your listening selection.
+- Search has more space between controls. AUTOPLAY and Refresh are beside the title. **SAVED SEARCHES** sits beside COLUMNS.
+- Empty bottom keypad rows now disappear after rearranging keys, down to 12 positions. In portrait, History expands into empty top rows without moving the remaining keys.
+- ScannerPro stops checking a talkgroup after three confirmed missing transcripts, even with playback waiting off. A new transcript restarts checks. Call Details shows **REFRESH** after one minute of automatic checks.
+- Backups include display and talkgroup visibility preferences. Learned transcription status stays on the device.
+
 ## [1.6.8]
 
 - Choose **AVOID Talkgroup** in Call Details for 5, 10 or 30 minutes, 1 hour or until the app closes. It targets the selected recording even when another call is playing. Cancel or press Esc to return to that recording’s details.

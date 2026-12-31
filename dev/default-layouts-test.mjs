@@ -16,7 +16,7 @@ try {
     const errors = [];
     p.on("pageerror",e=>errors.push(e.message));
     const click = selector => touch ? p.tap(selector) : p.click(selector);
-    const ready = () => p.waitForSelector("#ver:not(:empty)");
+    const ready = () => p.waitForSelector("#ver:not(:empty)", {state:"attached"});
     const options = id => p.locator(id+" option").allTextContents();
     const order = () => p.locator(".keys > .key").evaluateAll(keys=>keys.map(k=>k.dataset.act).join(" "));
     const done = () => p.waitForFunction(()=>!history.state?.panel);

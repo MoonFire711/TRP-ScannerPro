@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 // Retakes the store screenshots in trp-scannerpro/screenshots/ (412x915 at 2x, like a phone) against
 // the mock recorder started with EVERY=1000, so a queue builds up, and PATCHES=1, so there are
 // patched calls to find (1.2.0). Pass the folder to write to:
-//   CYCLE=1 EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
+//   SPECTRUM_DEMO=1 CYCLE=1 EVERY=1000 PATCHES=1 node dev/mock-recorder.mjs ./trp-scannerpro /path/to/client.js
 //   node dev/screenshots.mjs ./trp-scannerpro/screenshots
 const out = process.argv[2] ?? "./trp-scannerpro/screenshots";
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -84,6 +84,16 @@ await p.waitForSelector('#history .c-name [data-backlight="cyan"]');
 await p.waitForSelector('#history .c-signal [data-backlight="green"]');
 await p.screenshot({path:out+"/main.png"});
 if (process.env.DOC_SHOTS) {
+  for (const [id,name] of [["audioSpectrum","spectrum"],["spectrumBackground","spectrum-background"]]) {
+    await p.evaluate(id=>document.getElementById(id).click(),id);
+    await p.waitForFunction(()=>{
+      const canvas=document.querySelector("#lcd canvas");
+      return canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data.some(v=>v);
+    });
+    await p.waitForTimeout(200);
+    await p.screenshot({path:process.env.DOC_SHOTS+"/"+name+".png"});
+  }
+  await p.evaluate(()=>document.getElementById("audioSpectrum").click());
   await p.evaluate(()=>document.getElementById("hideKeys").click());
   await p.setViewportSize({width:915,height:412});
   await p.waitForSelector("body.landscape.hide-keys");
@@ -239,7 +249,11 @@ if (process.env.DOC_SHOTS) {
   await p.check("#waitTranscripts");
   await p.check("#reverseHistory");
   await p.selectOption("#transcriptMin","0.5");
+  await p.check("#audioSpectrum");
   await p.screenshot({path:process.env.DOC_SHOTS+"/display-options.png"});
+  await p.locator(".display-fields").evaluate(el=>el.scrollIntoView({block:"start"}));
+  await p.locator(".display-fields").screenshot({path:process.env.DOC_SHOTS+"/display-items.png"});
+  await p.uncheck("#audioSpectrum");
   await p.tap('[data-close="displayPanel"]');
   await p.tap("#performanceBtn");
   await p.waitForSelector("#perfView");

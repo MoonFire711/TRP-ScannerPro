@@ -74,7 +74,19 @@ try {
     details.openDetails(s.display);
     window.available="fourth";
   });
-  await p.tap("[data-refresh-transcript]");
+  const refresh = p.locator("[data-refresh-transcript]");
+  assert(await refresh.isHidden());
+  await p.evaluate(()=>{
+    const section = document.querySelector("#callTranscript");
+    section.retryUntil = Date.now();
+    details.refreshTranscript(() => true);
+  });
+  const status = p.locator("#callTranscript div");
+  assert.equal(await status.textContent(),"No transcript available yet.");
+  const msg = await status.boundingBox(), button = await refresh.boundingBox();
+  assert(button.x >= msg.x + msg.width && button.y < msg.y + msg.height && button.y + button.height > msg.y);
+  await refresh.tap();
+  assert(await refresh.isHidden());
   await p.waitForFunction(()=>document.querySelector("#callTranscript div").textContent==="Fallback text");
   assert.equal(await p.evaluate(()=>starts.length),4);
   await p.reload();

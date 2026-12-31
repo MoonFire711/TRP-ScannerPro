@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.6.8-4";
+import { decodeRecording } from "./recording.js?v=1.7.0-1";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -222,6 +222,7 @@ export class StreamPlayer extends EventTarget {
       try { source.stop(); } catch { /* not started or already stopped */ }
     }
     source.disconnect();
+    if (key === "src") this.dispatchEvent(new Event("sourcechange"));
   }
 
   /** Seconds into the call playing (or where it stopped), in the call's own time (1x). */
@@ -278,6 +279,7 @@ export class StreamPlayer extends EventTarget {
     this.startCtx = Math.max(this.ctx.currentTime, earliest);
     src.start(this.startCtx, Math.min(this.offset / rate, Math.max(0, src.buffer.duration - 0.05)));
     this.playing = true;
+    this.dispatchEvent(new Event("sourcechange"));
   }
 
   _releaseAudio() {

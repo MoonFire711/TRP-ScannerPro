@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {chromium} from "playwright";
+const browser=await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {});
+try {
+  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  p.setDefaultTimeout(5000);
+  const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  await p.addInitScript(()=>{
+    localStorage.setItem("ts.displayRecorderStatus","false");
+    localStorage.setItem("ts.displayUnitFlag","false");
+    localStorage.setItem("ts.tgFlags",JSON.stringify({"metro:1001":"blue"}));
+    localStorage.setItem("ts.unitNames",JSON.stringify({"metro:32":{name:"Engine",flag:"red"}}));
+  });
+  await p.goto(process.env.URL ?? "http://localhost:8099/");
+  const ready=()=>p.waitForFunction(async()=>{
+    window.app=await import(document.querySelector('script[src*="app.js"]').src);
+    return app.rec.connected && app.rec.history.length;
+  });
+  await ready();
+  const keys=await p.locator(".display-fields input").evaluateAll(list=>list.map(x=>x.id));
+  assert.equal(keys.length,23);
+  assert.equal(keys[keys.indexOf("displayQueue")+1],"displaySearch");
+  assert.equal(await p.locator(".display-fields input:not(:checked)").count(),0);
+  assert.equal(await p.textContent(".display-fields legend"),"Main display items");
+  const change=async (keys,checked)=>p.evaluate(([keys,checked])=>{
+    for(const id of keys){
+      const box=document.getElementById(id);
+      if(box.checked!==checked) box.click();
+    }
+    app.draw();
+  },[keys,checked]);
+  await p.evaluate(()=>{
+    const record={...app.rec.history[0].record,short_name:"metro",talkgroup:1001,talkgroup_group:"North",
+      talkgroup_group_tag:"Fire",talkgroup_description:"Dispatch",site:"Summit",srcList:[{src:32}],signals:["Dispatch tone"]};
+    const e={path:"test",record};
+    app.scanner.display=e;
+    app.bookmarks.set(e.path,e);
+    app.draw();
+  });
+  assert.equal(await p.textContent("#tag"),"North · Fire");
+  assert.match(await p.textContent("#when"),/^REC .* · Summit$/);
+  for(const id of ["tgflag","unitflag","signalLine","when.bookmarked"]) assert(await p.isVisible("#"+id),id);
+  await change(["displayGroup","displayTimestamp","displayUnitName","displayTgName","displaySignals"],false);
+  assert.equal(await p.textContent("#tag"),"Fire");
+  assert.equal(await p.textContent("#when"),"Summit");
+  assert(await p.isHidden("#tgflag") && await p.isHidden("#tgname"));
+  assert(await p.isHidden("#unitflag") && await p.isHidden("#unitname"));
+  assert(await p.isVisible("#uidLine"));
+  assert(await p.isHidden("#signalLine svg") && await p.isHidden("#signalNames"));
+  await change(keys,true);
+  assert(await p.isVisible("#unitflag") && await p.isVisible("#unitname"));
+  assert(await p.isVisible("#tgflag") && await p.isVisible("#signalLine svg"));
+  await change(["displayTag","displaySite","displayDescription","displayBookmark"],false);
+  assert.equal(await p.textContent("#tag"),"North");
+  assert(!await p.locator("#when.bookmarked").count());
+  assert.match(await p.textContent("#when"),/^REC [^·]*$/);
+  assert.equal(await p.textContent("#tgdesc"),"");
+  await change(keys,false);
+  assert.equal((await p.innerText("#lcd")).trim(),"LIVE OFF");
+  const warnings=await p.evaluate(()=>{
+    const {rec,draw}=app;
+    const phase=rec.phase;
+    const read=()=>{draw();return document.getElementById("lcd").innerText.trim().split(/\s+/).join(" ")};
+    rec.connected=false;
+    const disconnected=read();
+    rec.connected=true;
+    rec.phase={phase:"idle"};
+    const idle=read();
+    rec.phase=phase;
+    draw();
+    return [disconnected,idle];
+  });
+  assert.deepEqual(warnings,["LIVE OFF NO LINK","LIVE OFF REC IDLE"]);
+  await p.evaluate(()=>{app.scanner.toggleLiveFeed();app.draw()});
+  assert(await p.isHidden("#queueBtn"));
+  await p.evaluate(()=>{app.scanner.toggleLiveFeed();app.draw()});
+  assert(await p.isVisible("#queue.live-off"));
+  await change(["audioSpectrum"],true);
+  assert(await p.isVisible("#qualityBtn canvas"));
+  await change(["spectrumBackground"],true);
+  await p.waitForSelector(".spectrum-watermark");
+  assert(await p.isHidden("#qualityBtn"));
+  await change(["audioSpectrum"],false);
+  await p.evaluate(()=>{app.bookmarks.delete("test");app.scanner.current={from:"search",entry:app.scanner.display};app.draw()});
+  await change(["displaySystemType"],true);
+  assert(await p.isHidden("#searchProgress"));
+  assert(!await p.$eval("#systype",x=>x.hidden));
+  await change(["displaySearch"],true);
+  assert(await p.isVisible("#searchProgress") && await p.isHidden("#systype"));
+  await p.evaluate(()=>{app.scanner.current=null;app.draw()});
+  await change(keys,false);
+  await p.tap("#menuBtn");
+  await p.tap("#backupRestoreBtn");
+  const [file]=await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
+  const data=fs.readFileSync(await file.path());
+  const {settings}=JSON.parse(data);
+  for(const id of keys) assert.equal(settings[id],false,id);
+  assert(!("displayRecorderStatus" in settings || "displayUnitFlag" in settings));
+  await change(keys,true);
+  await p.click("#sheet [data-cancel]");
+  p.on("dialog",d=>d.accept());
+  await Promise.all([p.waitForEvent("load"),p.setInputFiles("#restoreFile",{name:"test.json",mimeType:"application/json",buffer:data})]);
+  await ready();
+  assert.equal(await p.locator(".display-fields input:checked").count(),0);
+  assert.equal((await p.innerText("#lcd")).trim(),"LIVE OFF");
+  assert.deepEqual(errors,[]);
+  console.log("PASS 23 display items, shared rows, LIVE OFF, spectrum, search, backup and restore");
+} finally {await browser.close()}

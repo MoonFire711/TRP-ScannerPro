@@ -51,7 +51,14 @@ if (process.env.PATCHES) {
   store.push(patchCall(65012, [1001, 2001], now - 30 * 60000), patchCall(65012, [1002, 3005], now - 20 * 60000), patchCall(65020, [1001, 3002], now - 5 * 3600000));
   store.sort((a, b) => b.record.start_time_ms - a.record.start_time_ms);
 }
-function wav(sec, f) { const sr=8000, n=sr*sec, b=Buffer.alloc(44+n*2); b.write("RIFF",0); b.writeUInt32LE(36+n*2,4); b.write("WAVEfmt ",8); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22); b.writeUInt32LE(sr,24); b.writeUInt32LE(sr*2,28); b.writeUInt16LE(2,32); b.writeUInt16LE(16,34); b.write("data",36); b.writeUInt32LE(n*2,40); for(let i=0;i<n;i++) b.writeInt16LE(Math.round(Math.sin(2*Math.PI*f*i/sr)*3000),44+i*2); return b; }
+function wav(sec, f) { const sr=8000, n=sr*sec, b=Buffer.alloc(44+n*2); b.write("RIFF",0); b.writeUInt32LE(36+n*2,4); b.write("WAVEfmt ",8); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22); b.writeUInt32LE(sr,24); b.writeUInt32LE(sr*2,28); b.writeUInt16LE(2,32); b.writeUInt16LE(16,34); b.write("data",36); b.writeUInt32LE(n*2,40); if (process.env.SPECTRUM_DEMO) {
+  // Vary the simulated call across speech bands for the screenshot gallery.
+  for (let i=0;i<n;i++) {
+    let sample=0;
+    for(let j=0;j<16;j++) sample+=Math.sin(2*Math.PI*125*(j+1)*i/sr)*(1+Math.cos(6*i/sr+j*2))*1800/(1+j*.24);
+    b.writeInt16LE(Math.round(sample),44+i*2);
+  }
+} else for(let i=0;i<n;i++) b.writeInt16LE(Math.round(Math.sin(2*Math.PI*f*i/sr)*3000),44+i*2); return b; }
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/api/client.js") { res.writeHead(200, {"content-type":"text/javascript"}); return res.end(fs.readFileSync(CLIENT)); }

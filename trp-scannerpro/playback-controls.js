@@ -1,10 +1,10 @@
 // Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.6.8-4";
-import { duration } from "./ui-helpers.js?v=1.6.8-4";
-import { entryKey } from "./engine.js?v=1.6.8-4";
-import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.6.8-4";
-import { openSheet, closeSheet } from "./lists.js?v=1.6.8-4";
+import { returnToSearch } from "./search.js?v=1.7.0-1";
+import { duration } from "./ui-helpers.js?v=1.7.0-1";
+import { entryKey } from "./engine.js?v=1.7.0-1";
+import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.7.0-1";
+import { openSheet, closeSheet } from "./lists.js?v=1.7.0-1";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -19,6 +19,7 @@ export function showQueueAge() {
   const oldest = scanner.oldestWaiting;
   const age = Number.isFinite(oldest) ? duration((Date.now() - oldest) / 1000) : "";
   setText("queueAge", scanner.liveFeed ? age : "");
+  $("queueBtn").hidden = scanner.liveFeed && !$("displayQueue").checked;
   $("queueBtn").disabled = !scanner.liveFeed;
   const label = !scanner.liveFeed ? "Live off" : "Playback queue, " + scanner.waitingCount +
     (age ? ", oldest waiting " + age : "");
@@ -126,8 +127,8 @@ let groupedFor;
 export function showSearchProgress() {
   const info = searchSummary();
   const button = $("searchProgress");
-  button.hidden = !info;
-  $("systype").hidden = !!info;
+  button.hidden = !info || !$("displaySearch").checked;
+  $("systype").hidden = !button.hidden || !$("displaySystemType").checked;
   if (!info) {
     groupedFor = null;
     if ($("searchTotals")) {

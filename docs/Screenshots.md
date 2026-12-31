@@ -22,6 +22,12 @@ All examples use simulated calls.
 |---|---|
 | ![Version and LIVE OFF at startup](startup.png) | ![Finding the Transcribe plugin requirement](guide-search.png) |
 
+### Display options
+
+| Audio Spectrum | Background view | Main display items |
+|---|---|---|
+| ![Frequency bars above the call](spectrum.png) | ![Spectrum behind the recording details](spectrum-background.png) | ![Main display checkboxes](display-items.png) |
+
 | Display and transcript options | Backup and restore |
 |---|---|
 | ![Display options](display-options.png) | ![Backup and restore choices](backup-restore.png) |

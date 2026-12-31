@@ -89,6 +89,19 @@ try {
     await click("#layoutCancel");
     await done();
     await check(20,20);
+    await editor();
+    // Empty four interior positions, then move the bottom row into them.
+    for (const name of extra.slice(0,4)) await remove(name);
+    await check(16,20);
+    for (const [i,name] of extra.slice(4).entries()) {
+      await click(key(name));
+      await click(".keys .empty-slot");
+      await check(16,i<3?20:16);
+    }
+    assert.deepEqual(await order(),original.concat(extra.slice(4)));
+    await click("#layoutCancel");
+    await done();
+    await check(20,20);
     await click("#menuBtn");
     await p.selectOption("#quickLayout","Default 12 key");
     await check(12,12);
@@ -108,6 +121,12 @@ try {
     await check(13,16);
     await click("#layoutSave");
     await done();
+    // Older builds could save a fifth row of gaps after rearranging keys.
+    await p.evaluate(()=>{
+      const layouts=JSON.parse(localStorage.getItem("ts.keyLayouts"));
+      layouts.find(item=>item.name==="All keys").order.push(null,null,null,null);
+      localStorage.setItem("ts.keyLayouts",JSON.stringify(layouts));
+    });
     await p.reload();
     await p.waitForSelector(".keys.wide-keys");
     await check(13,16);
@@ -121,6 +140,10 @@ try {
     await click('[data-close="guidePanel"]');
     await done();
     await editor();
+    await click("#layoutSaveAs");
+    await p.waitForSelector("#sheet [data-ok]");
+    assert.match(await p.textContent("#sheet"),/already saved as.*All keys/);
+    await click("#sheet [data-ok]");
     await remove(extra[0]);
     await check(12,12);
     assert.deepEqual(await order(),original);

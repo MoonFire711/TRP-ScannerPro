@@ -23,12 +23,19 @@ try {
       app.scanner.avoided.add("county:501");
     });
     await tap('[data-act="select"]');
+    const off = await p.locator("#tgAllOff").boundingBox();
+    const close = await p.locator('[data-close="selectPanel"]').boundingBox();
+    assert(off.x + off.width <= close.x);
     await tap("#tgGroupEdit");
     assert(await p.isHidden("#tgSearchEnabled"));
+    assert(await p.isHidden("#tgLists"));
     await tap("#tgGroupEdit");
-    const bounds = await p.locator("#tgSearchEnabled, #tgGroupEdit").evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().toJSON()));
-    assert(Math.abs(bounds[0].top-bounds[1].top) <= 2); // key depression
-    assert(bounds[1].right<=width);
+    const keys = p.locator("#tgSearchEnabled, #tgLists, #tgGroupEdit");
+    assert.deepEqual(await keys.allInnerTexts(),["SEARCH ENABLED CALLS","GROUP EDIT",width < 360 ? "LISTS" : "SCAN LISTS"]);
+    const bounds = await keys.evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().toJSON()));
+    assert(bounds.every(b=>Math.abs(bounds[0].top-b.top)<=2 && b.right<=width), JSON.stringify({width,bounds}));
+    await tap("#tgLists");
+    await tap("#sheet [data-done]");
     await p.fill("#tgFilter","Fire");
     await tap("#tgSearchEnabled");
     await p.waitForSelector("#results tr[data-i]");

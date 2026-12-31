@@ -130,7 +130,7 @@ ok("UNIT NAMES/FLAGS page: each radio's flag icon, no color name", ul.length ===
 await shot("unit-list");
 await p.click('[data-close="unitsPanel"]'); await p.waitForTimeout(300);
 const setOrder = await p.$$eval("#displayPanel label.check", labels => labels.map(l => l.querySelector("input").id).join());
-ok("Display options order", setOrder === "backlightOffOpt,disableCustomBacklights,nightOpt,reverseHistory,hideKeys,awakeOpt,fullscreenOpt,showTranscripts,waitTranscripts,displayClock,displayFrequency,displayTgid,displayUid,displayVolume", setOrder);
+ok("Display options order", setOrder === "backlightOffOpt,disableCustomBacklights,nightOpt,reverseHistory,audioSpectrum,spectrumBackground,hideKeys,awakeOpt,fullscreenOpt,showTranscripts,waitTranscripts,displayClock,displayQuality,displayQueue,displaySearch,displaySystem,displaySystemType,displayGroup,displayTag,displaySpeed,displayTgName,displayDescription,displaySignals,displaySleep,displayTgid,displayUnitName,displayUid,displayFrequency,displayDuration,displayBookmark,displayTimestamp,displaySite,displayVolume,displayLowerLabels", setOrder);
 await p.click("#backupRestoreBtn");
 const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#backupBtn")]);
 await p.click("#sheet [data-cancel]");

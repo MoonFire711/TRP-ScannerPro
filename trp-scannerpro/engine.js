@@ -239,16 +239,17 @@ export class Scanner {
     this.onChange();
   }
 
+  meetsTranscriptMinimum(entry) {
+    // Match TRP's audio_ms(): the audio length, not the time between grants.
+    const {call_length_ms: ms, call_length: seconds} = entry.record;
+    const length = Number.isFinite(ms) && ms > 0 ? ms :
+      Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : null;
+    return length == null || length >= this.transcriptMinMs;
+  }
+
   // Keep the head in the normal queue, subject to all the same filters and clear actions.
   _awaitTranscript(entry) {
-    if (!this.transcriptWaitMs || !this.needsTranscript?.(entry)) return false;
-    if (this.transcriptMinMs) {
-      // Match TRP's audio_ms(): the audio length, not the time between grants.
-      const {call_length_ms: ms, call_length: seconds} = entry.record;
-      const length = Number.isFinite(ms) && ms > 0 ? ms :
-        Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : null;
-      if (length != null && length < this.transcriptMinMs) return false;
-    }
+    if (!this.transcriptWaitMs || !this.needsTranscript?.(entry) || !this.meetsTranscriptMinimum(entry)) return false;
     const now = Date.now();
     // Start once at the first playback opportunity. Polls, pauses and
     // interruptions must not grant another full timeout to the same call.

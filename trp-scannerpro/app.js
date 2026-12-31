@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.6.8-4";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.6.8-4";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.6.8-4";
-import { StreamPlayer } from "./player.js?v=1.6.8-4";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.0-1";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.0-1";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.0-1";
+import { StreamPlayer } from "./player.js?v=1.7.0-1";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.6.8-4";
+} from "./search.js?v=1.7.0-1";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.6.8-4";
+} from "./layout.js?v=1.7.0-1";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.6.8-4";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.6.8-4";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.6.8-4";
-import { initPerformance, beginRequest } from "./performance.js?v=1.6.8-4";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.6.8-4";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.6.8-4";
-import { duration, pref } from "./ui-helpers.js?v=1.6.8-4";
-import { initCodes, openCodes } from "./codes.js?v=1.6.8-4";
+} from "./lists.js?v=1.7.0-1";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.0-1";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.0-1";
+import { initPerformance, beginRequest } from "./performance.js?v=1.7.0-1";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.0-1";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.0-1";
+import { duration, pref } from "./ui-helpers.js?v=1.7.0-1";
+import { initCodes, openCodes } from "./codes.js?v=1.7.0-1";
 import {
   resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.6.8-4";
+} from "./settings.js?v=1.7.0-1";
 
-const VERSION = "1.6.8";
+const VERSION = "1.7.0";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -504,7 +504,7 @@ export const lookupTranscript = connectTranscripts(rec, queryCalls, matches => {
   }
   if (matches(scanner.display)) scheduleDraw();
   if (matches(scanner.transcriptWait?.entry)) scanner.refreshTranscriptWait();
-}, pref);
+}, pref, scanner);
 scanner.needsTranscript = e => expectsTranscript(e) && !transcript(e);
 scanner.checkTranscript = lookupTranscript;
 scanner.onTranscriptTimeout = e => { if (rec.connected) transcriptTimedOut(e); };
@@ -968,9 +968,10 @@ function draw() {
   countStats();
   drawQuality(r);
   const marked = bookmarks.has(e?.path);
-  $("when").classList.toggle("bookmarked", marked);
+  $("when").classList.toggle("bookmarked", marked && $("displayBookmark").checked);
   setText("markLabel", marked ? "UNMARK" : "MARK");
-  $("startupMessage").hidden = !!r || sleepActive;
+  const showSleepTimer = sleepActive && $("displaySleep").checked;
+  $("startupMessage").hidden = !!r || showSleepTimer || !$("displayTgid").checked;
   $("tgidLine").hidden = !r || !$("displayTgid").checked;
   $("tgname").classList.toggle("avoided", !!e && scanner.avoided.has(entryKey(e)));
   const clearAvoid = $("sheetClearAvoid");
@@ -987,11 +988,12 @@ function draw() {
   const signals = callSignals(r);
   const tint = playbackTint(signals, e ? tgBacklight(entryKey(e)) : "");
   // Signals take the shared row first. The timer keeps ticking behind them.
-  const reserved = signals.length > 0 || sleepActive;
-  $("sleepLine").hidden = !sleepActive || signals.length > 0;
+  const visibleSignals = $("displaySignals").checked ? signals : [];
+  const reserved = visibleSignals.length > 0 || showSleepTimer;
+  $("sleepLine").hidden = !showSleepTimer || visibleSignals.length > 0;
   $("descNext").hidden = reserved;
   $("descRow").classList.toggle("single-line", reserved);
-  drawSignalLine(signals);
+  drawSignalLine(visibleSignals);
   // The signal can hand off to the talkgroup without changing the playing row.
   for (const target of [lcd, $("history")]) {
     if ((target.dataset.backlight || "") === tint) continue;
@@ -1036,17 +1038,19 @@ function draw() {
     setText("systype", displayType(r));
     drawGroupTag(r);
     setText("tgname", tgName(r));
-    $("tgflag").hidden = !tgFlag(r.short_name, r.talkgroup);
+    $("tgflag").hidden = !$("displayTgName").checked || !tgFlag(r.short_name, r.talkgroup);
     setText("tgid", String(r.talkgroup));
     const show = $("showTranscripts").checked;
     if (show && !scanner.transcriptWait && transcriptEntry !== e && scanner.current?.from !== "live") lookupTranscript(e);
     transcriptEntry = show ? e : null;
     const words = show && transcript(e);
-    if (!scanner.transcriptWait) drawDesc(words || tgDesc(r), !!words);
+    if (!scanner.transcriptWait) drawDesc(words || ($("displayDescription").checked ? tgDesc(r) : ""), !!words);
     setText("freq", r.freq ? `${hz.format(r.freq)} Hz` : "—");
     const d = startOf(r);
     const today = ymd(d) === ymd(new Date());
-    setText("when", `REC ${today ? "" : ymd(d) + " "}${hms(d)}${r.site ? " · " + r.site : ""}`);
+    const timestamp = $("displayTimestamp").checked ? `REC ${today ? "" : ymd(d) + " "}${hms(d)}` : "";
+    const site = $("displaySite").checked ? r.site : "";
+    setText("when", [timestamp, site].filter(Boolean).join(" · "));
   } else {
     setText("system", `TRP ScannerPro v${VERSION}`);
     $("system").classList.add("app-name"); // the app's name keeps its own capitals
@@ -1092,7 +1096,7 @@ function drawTick() {
   const canEdit = u?.src > 0;
   if ($("unitname").disabled === canEdit) $("unitname").disabled = !canEdit;
   setText("unitname", label || (canEdit ? `Unit ${u.src}` : ""));
-  $("unitflag").hidden = !(u && unitFlag(r.short_name, u.src));
+  $("unitflag").hidden = !$("displayUnitName").checked || !(u && unitFlag(r.short_name, u.src));
   updatePosition(t, total);
   fitFreqLabel();
 }
@@ -1102,7 +1106,7 @@ function drawTick() {
 let freqFitKey = "";
 function fitFreqLabel() {
   const row = $("freqLabel").closest(".lcd-row");
-  const key = `${$("freq").textContent}|${$("talk").textContent}|${row.clientWidth}`;
+  const key = `${$("freq").textContent}|${$("talk").textContent}|${$("talk").hidden}|${$("freqLine").hidden}|${row.clientWidth}`;
   if (key === freqFitKey) return;
   freqFitKey = key;
   const label = $("freqLabel");
@@ -1740,9 +1744,9 @@ function fitGroupTag() {
   ], { duration, iterations: Infinity, direction: "alternate" });
 }
 function drawGroupTag(record) {
-  const group = record ? tgGroup(record).trim() : "GROUP";
-  const tag = record ? tgTag(record).trim() : "TAG";
-  const text = record && scanner.isUnknown(record) ? "Unknown Talkgroup" :
+  const group = !$("displayGroup").checked ? "" : record ? tgGroup(record).trim() : "GROUP";
+  const tag = !$("displayTag").checked ? "" : record ? tgTag(record).trim() : "TAG";
+  const text = record && scanner.isUnknown(record) ? ($("displayGroup").checked ? "Unknown Talkgroup" : "") :
     group && tag && group.toUpperCase() !== tag.toUpperCase()
     ? group + " · " + tag : group || tag;
   if ($("tag").textContent === text) return;
@@ -2156,6 +2160,7 @@ const actions = {
   mark: () => toggleBookmark(scanner.display),
   stats: showTalkgroupStats,
   settings: () => panelKey("menuPanel"),
+  displayOptions: () => panelKey("displayPanel"),
   searchLive: () => scanner.toggleSearchLive(),
   live: () => {
     const collecting = !scanner.liveFeed && scanner.current?.from === "search";
@@ -2825,11 +2830,11 @@ function openPanel(id) {
   }
   if (id === "searchPanel") openSearch();
   dockSearch();
-  if (id === "menuPanel") drawMenu();
+  if (id === "menuPanel" || id === "displayPanel") drawMenu();
   if (id === "unitsPanel") prepareUnits();
   if (id === "signalsPanel") drawSignalSettings();
   if (id === "guidePanel") resetGuideSearch();
-  if (id === "signalsPanel" || id === "guidePanel") $(id).querySelector(".panel-body").scrollTop = 0;
+  if (id === "signalsPanel" || id === "guidePanel" || id === "displayPanel") $(id).querySelector(".panel-body").scrollTop = 0;
   return true;
 }
 // Only keypad actions and the settings cog toggle a docked panel. Internal navigation can still
@@ -3043,11 +3048,21 @@ function tagGroupSets(full) {
 function talkgroupSet(button) {
   return tagGroupSets(allTalkgroups(true)).get(button.dataset.set);
 }
+const categoryOptions = {group: $("showGroups"), tag: $("showTags")};
+for (const option of Object.values(categoryOptions)) {
+  option.checked = pref.get(option.id, true) !== false;
+  option.onchange = () => {
+    pref.set(option.id, option.checked);
+    drawTalkgroups();
+  };
+}
 function drawTagGroupKeys(full) {
+  if (!categoryOptions.group.checked && !categoryOptions.tag.checked) return "";
   const sets = tagGroupSets(full);
   if (!sets.size) return "";
   let html = '<div class="tg-sets">';
   for (const [kind, title] of [["group", "Groups"], ["tag", "Tags"]]) {
+    if (!categoryOptions[kind].checked) continue;
     const items = [...sets.values()].filter(v => v.kind === kind);
     if (!items.length) continue;
     items.sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));

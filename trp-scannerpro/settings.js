@@ -1,19 +1,19 @@
-import { beginRequest } from "./performance.js?v=1.6.8-4";
+import { beginRequest } from "./performance.js?v=1.7.0-1";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.6.8-4";
+import { drawResults, search } from "./search.js?v=1.7.0-1";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.6.8-4";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.6.8-4";
+} from "./layout.js?v=1.7.0-1";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.0-1";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.6.8-4";
+} from "./app.js?v=1.7.0-1";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -49,16 +49,18 @@ function drawMenu() {
 // ---- Settings backup (BACKUP SETTINGS / RESTORE SETTINGS) ----
 // One .json file with every setting kept in this browser (the ts.* entries), except the usage
 // stats. Restore takes only the settings it knows, each checked, and asks before replacing.
+// Each Main display item defaults on. Shared rows are composed during draw.
+const displayItems = document.querySelectorAll(".display-fields input[type=checkbox]");
 const BACKUP_KEYS = {
+  ...Object.fromEntries([...displayItems].map(box => [box.id, "boolean"])),
   reverseHistory: "boolean",
-  deskScanLeft: "number?", deskScanAbove: "number?", startLive: "boolean", displayClock: "boolean", displayFrequency: "boolean",
-  displayTgid: "boolean", displayUid: "boolean", displayVolume: "boolean",
+  deskScanLeft: "number?", deskScanAbove: "number?", startLive: "boolean", audioSpectrum: "boolean", spectrumBackground: "boolean",
   startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number", transcriptMin: "number",
   skipDuplicates: "boolean", preferredTgs: "array",
   awake: "boolean", backlightOff: "boolean", beeps: "boolean", alertsOn: "boolean", skipSilent: "boolean", fullscreen: "boolean", keysLocked: "boolean", night: "boolean",
   disableCustomBacklights: "boolean", swapCodesBlotter: "boolean", signalFlash: "boolean", signalDiagnostics: "boolean", signalBacklights: "object", signalOrder: "object",
   codesSingle: "boolean", codesSection: "number", codesHidden: "array", codesOrder: "array", tgSystemOrder: "array", customLayoutIndex: "number",
-  playPatched: "boolean", playUnknown: "boolean", maxAge: "number", maxQueueSize: "number", savedSearches: "array",
+  playPatched: "boolean", playUnknown: "boolean", showGroups: "boolean", showTags: "boolean", maxAge: "number", maxQueueSize: "number", savedSearches: "array",
   vol: "number", speed: "number", backlightTimeout: "string", keyStyle: "string", dimKeyColors: "boolean", keyMix: "object", orient2: "string", scrollSpeed: "string", blotterUrl: "string", scanListName: "string?", beforeScanList: "array?",
   keyOrder: "array", keyLayouts: "array", activeLayout: "string", tgCollapsed: "array", tgFoldedSections: "array", tgSort: "string", disabled: "array", only: "array?", scanLists: "array", "cols.still": "array", "cols.strip": "array", "cols.history": "array", "cols.desk.still": "array", "cols.desk.history": "array", deskScan: "number?",
   "cols.history.priority": "array", "cols.still.priority": "array",
@@ -115,6 +117,12 @@ function validOrder(order) {
   return new Set(used).size === used.length && used.every(a => buttons.has(a))
     && [...requiredKeys].every(a => used.includes(a));
 }
+// Preserve interior gaps, dropping only completely empty rows beyond the first 12 slots.
+function trimmedOrder(order) {
+  let end = order.length;
+  while (end > 12 && !order.slice(end - 4, end).some(Boolean)) end -= 4;
+  return order.slice(0, end);
+}
 function loadLayouts() {
   const saved = pref.get("keyLayouts", []);
   const layouts = Array.isArray(saved) ? saved : [];
@@ -139,13 +147,13 @@ function loadLayouts() {
       taken.add(name.toLowerCase());
       if (active === item.name) active = name;
     }
-    if (!favorites.has(name)) favorites.set(name, item.order);
+    if (!favorites.has(name)) favorites.set(name, trimmedOrder(item.order));
   }
   // Custom's keys live separately for compatibility with older backups.
   if (validOrder(legacy)) {
     const entries = [...favorites];
     const index = pref.get("customLayoutIndex", 0);
-    entries.splice(defaultLayouts.size + (Number.isInteger(index) && index > 0 ? index : 0), 0, [CUSTOM, legacy]);
+    entries.splice(defaultLayouts.size + (Number.isInteger(index) && index > 0 ? index : 0), 0, [CUSTOM, trimmedOrder(legacy)]);
     favorites = new Map(entries);
   }
   if (active === "Default") active = DEFAULT;
@@ -275,6 +283,12 @@ function applyKeyOrder(order) {
   sizeKeyGrids();
 }
 function sizeKeyGrids() {
+  // Preserve every slot for editing. Only complete leading rows can give space to History.
+  const slots = keyEls();
+  const columns = slots.length > 12 ? 4 : 3;
+  const first = slots.findIndex(key => key.dataset.act);
+  const leading = first - first % columns;
+  slots.forEach((key, i) => key.classList.toggle("leading-gap", i < leading));
   keysNav.classList.toggle("wide-keys", keysNav.childElementCount > 12);
   keysNav.classList.toggle("five-rows", keysNav.childElementCount === MAX_KEYS);
   $("addTarget").hidden = keysNav.childElementCount === MAX_KEYS && !keysNav.querySelector(".empty-slot");
@@ -418,12 +432,6 @@ function exchange(a, b) {
   if (b === $("emptyTarget")) {
     a.replaceWith(gap());
     extraKeys.insertBefore(a, b);
-    // Retire only empty trailing rows. Never pack away gaps between buttons.
-    while (keysNav.childElementCount > 12) {
-      const tail = keyEls().slice(-4);
-      if (tail.some(k => k.dataset.act)) break;
-      for (const slot of tail) slot.remove();
-    }
   } else if (!b.dataset.act && !inUse(a)) {
     b.replaceWith(a);
   } else {
@@ -432,6 +440,9 @@ function exchange(a, b) {
     b.replaceWith(a);
     mark.replaceWith(b);
   }
+  // A move into a gap can empty the last row just like a removal.
+  const slots = trimmedOrder(activeOrder()).length;
+  while (keysNav.childElementCount > slots) keysNav.lastElementChild.remove();
   sizeKeyGrids();
   navigator.vibrate?.(15);
 }
@@ -664,15 +675,13 @@ function initMenu() {
   };
   $("startLive").checked = pref.get("startLive", false) === true;
   $("startLive").onchange = ev => pref.set("startLive", ev.target.checked);
-  const fields = { displayClock: "clock", displayFrequency: "freqLine",
-    displayTgid: "tgidLine", displayUid: "uidLine", displayVolume: "vol" };
-  for (const [key, id] of Object.entries(fields)) {
-    const box = $(key);
-    box.checked = pref.get(key, true) !== false;
-    if (id !== "tgidLine") $(id).hidden = !box.checked;
+  for (const box of displayItems) {
+    const target = box.dataset.target && $(box.dataset.target);
+    box.checked = pref.get(box.id, true) !== false;
+    if (target) target.hidden = !box.checked;
     box.onchange = () => {
-      pref.set(key, box.checked);
-      if (id !== "tgidLine") $(id).hidden = !box.checked;
+      pref.set(box.id, box.checked);
+      if (target) target.hidden = !box.checked;
       scheduleDraw();
     };
   }

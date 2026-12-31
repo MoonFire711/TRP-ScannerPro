@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.6.8** — Avoid a talkgroup directly from Call Details. The action buttons now sit below the timestamp. The lock-screen audio loop no longer produces a faint high-pitched tone between calls.
+**New in v1.7.0** — Choose what appears on the LCD, watch speech and tones on a live audio spectrum, and give History more room by clearing the top keypad rows. [See the new display options](docs/Screenshots.md#display-options).
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  After 3 weeks of working on it, it's now at v1.6.8 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.0 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.6.8, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.0, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.6.8 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.7.0 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -38,7 +38,7 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 ## Quick start
 
 - Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting. **CATCH UP** temporarily raises slower speeds to 1.4×. **LIVE OFF** replaces Q when the feed is off.
-- Open **SELECT TG** to choose talkgroups or save scan lists. Tap **SEARCH CALLS FOR ENABLED** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight.
+- Open **SELECT TG** to choose talkgroups or save scan lists. Use **Show Groups** and **Show Tags** to hide either section. Tap **SEARCH ENABLED CALLS** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight.
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
 - In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
 - Tap the clock for seven seconds of light. Double-tap it to expand or restore the display. Desktop windows stay upright even when narrow.
@@ -47,6 +47,7 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - In **Settings → USER’S GUIDE**, type in **Find in guide** and use the arrows to step through matches. You can also [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
 - Hold **SIGNALS** to find all calls with a signal. During Search playback, **REPLAY LAST** goes to the previous result.
 - Hold **SCAN LISTS** to cycle saved lists and **No list**, which restores the selection you used before loading a list.
+- Open **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. Choose from 23 **Main display items**. **Audio Spectrum** replaces the meter or appears behind the text with **Background view**.
 - In **Settings → DISPLAY OPTIONS**, check **Hide keys** for more History until reload. On phones, History stays below in portrait and moves to the right in landscape.
 
 ## Skip duplicate recordings
@@ -97,7 +98,7 @@ Lock-screen and headset buttons pause, resume, skip and replay. While active in 
 ## Startup, transcripts and backups
 
 - **Settings → Startup History** loads up to 100 recent calls from enabled talkgroups without playing them. **Start with LIVE FEED on** starts collecting calls after the recorder connects. If your browser requires a tap for audio, incoming calls queue until you tap. Both options default to off.
-- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. The recorder needs the TRP **Transcribe plugin** configured and enabled for those talkgroups. Read the full text in Call Details or add **Transcript** to History and Search. Each wait starts at the front of the queue. After three full waits with successful checks but no transcript for a talkgroup, waits stop until a new transcript appears. Set **Minimum recording length** to match your plugin so shorter calls play immediately. Tap **SKIP NEXT** while waiting to hear that call immediately.
+- **Settings → DISPLAY OPTIONS** controls screen fields and transcript playback. The recorder needs the TRP **Transcribe plugin** configured and enabled for those talkgroups. Read the full text in Call Details or add **Transcript** to History and Search. Each wait starts at the front of the queue. After three confirmed misses on a talkgroup, checks stop until a new transcript arrives. This works even with display and playback waiting turned off. Set **Minimum recording length** to match your plugin so shorter calls play immediately. Tap **SKIP NEXT** while waiting to hear that call immediately.
 - Hold **AVOID** for timed options or choose **AVOID Talkgroup** in Call Details. Check remaining time under **AVOIDED TALKGROUPS** in SELECT TG. Tap a duplicate there to clear the avoid. Closing the app clears avoids.
 - **Settings → BACKUP/RESTORE** downloads JSON or shares the same data as text. To offer a backup to other devices, place `scannerpro-backup.json` or `scannerpro-backup.txt` beside `index.html` on the recorder. **LOAD FROM SERVER** tries JSON first and uses text only when JSON is missing. Confirm to replace settings and merge bookmarks. Changes do not sync automatically.
 - **Privacy** — Anyone who can read the server file can see the full backup, including bookmark details and any Blotter URL. Only host it where everyone with access is trusted.
@@ -106,9 +107,9 @@ Lock-screen and headset buttons pause, resume, skip and replay. While active in 
 
 [View all screenshots](docs/Screenshots.md) · Examples use simulated calls.
 
-| Call Details | Night mode with 20 keys |
+| Audio Spectrum in Background view | Night mode with 20 keys |
 |---|---|
-| ![Call Details with talkgroup and recording actions](docs/call-details.png) | ![Night mode and mixed key colors](trp-scannerpro/screenshots/night-mode.png) |
+| ![Spectrum behind the recording details](docs/spectrum-background.png) | ![Night mode and mixed key colors](trp-scannerpro/screenshots/night-mode.png) |
 
 ![Desktop scanner with Search open](trp-scannerpro/screenshots/desktop.png)
 
@@ -136,7 +137,7 @@ Other things to know:
 - The same tag or group name on more than one system makes one key that covers all of them.
 - Tag and group names must match exactly (letters, spaces and punctuation) to be counted as the
   same, though upper and lower case only change the sort order.
-- With TRP’s `recordUnknown` enabled, ScannerPro lists unlisted IDs it hears under **UNKNOWN TALKGROUPS**. Use **Unknown Talkgroups Included** or the optional **UNKNOWN** key to toggle live and queued playback. Hold the key to search the archive. Saved scan lists still require manual updates.
+- With TRP’s `recordUnknown` enabled, ScannerPro lists unlisted IDs it hears under **UNKNOWN TALKGROUPS**. Use **Include Unknown Talkgroups** or the optional **UNKNOWN** key to toggle live and queued playback. Hold the key to search the archive. Saved scan lists still require manual updates.
 - **PATCHED TALKGROUPS** shows temporary patch IDs even when `recordUnknown` is off. ScannerPro requests active patches only while SELECT TG is open. Without live patch reports it uses the last 30 minutes of recorder traffic.
 - Tap a section heading to collapse or expand it. Filtering reveals matches without changing saved folds.
 - Search lists configured systems, including disabled systems that may still have recordings.

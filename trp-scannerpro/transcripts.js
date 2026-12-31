@@ -1,6 +1,6 @@
-import { beginRequest } from "./performance.js?v=1.6.8-4";
+import { beginRequest } from "./performance.js?v=1.7.0-1";
 // TRP sends transcripts separately after a call concludes. Keep text in memory only.
-import { completedMs, tgKey } from "./engine.js?v=1.6.8-4";
+import { completedMs, tgKey } from "./engine.js?v=1.7.0-1";
 
 const recent = new Map();
 const pending = new Set();
@@ -8,6 +8,38 @@ const lastCheck = new Map();
 const learned = new Map();
 const checked = new WeakSet();
 const MISS_LIMIT = 3;
+const probes = new Map();
+const keyOf = e => tgKey(e.record.short_name, e.record.talkgroup);
+
+function cancelProbes(key) {
+  const group = probes.get(key);
+  if (!group) return;
+  for (const timer of group.values()) clearTimeout(timer);
+  probes.delete(key);
+}
+
+// Without playback waits, watch only new concluded calls. A live transcript
+// cancels the whole batch before any request is needed.
+function monitor(rec, scanner, lookup, e) {
+  const eligible = () => rec.connected && !scanner.transcriptWaitMs && e?.path &&
+    expectsTranscript(e) && !transcript(e) && scanner.meetsTranscriptMinimum(e);
+  if (!eligible()) return;
+  const key = keyOf(e);
+  const group = probes.get(key) || new Map();
+  if (group.has(e.path) || group.size >= MISS_LIMIT - learned.get(key).misses) return;
+  probes.set(key, group);
+  group.set(e.path, setTimeout(async () => {
+    try {
+      if (!eligible()) return;
+      const verified = await lookup(e);
+      if (verified && probes.get(key) === group && eligible()) transcriptTimedOut(e);
+    } finally {
+      group.delete(e.path);
+      if (!group.size && probes.get(key) === group) probes.delete(key);
+    }
+  }, 60000));
+}
+
 const WEEK = 7 * 86400000;
 let saveTimer, saveLearned;
 const textOf = p => p?.kind === "transcript" && typeof p.data?.text === "string" ? p.data.text.trim() : "";
@@ -43,6 +75,7 @@ function learn(record, live = false) {
   const seen = live ? now : Math.min(completedMs({record}), now);
   if (!Number.isFinite(seen) || now - seen >= WEEK) return;
   if (!live && state && seen <= state.time) return;
+  cancelProbes(key);
   if (state && !state.misses && seen - state.time < 3600000) return;
   saveState(key, {time: seen, misses: 0});
 }
@@ -54,7 +87,12 @@ export function transcriptTimedOut(e) {
   const key = tgKey(e.record.short_name, e.record.talkgroup);
   const state = learned.get(key);
   if (!state || state.misses >= MISS_LIMIT) return;
-  saveState(key, {time: Date.now(), misses: state.misses + 1});
+  const misses = state.misses + 1;
+  saveState(key, {time: Date.now(), misses});
+  if (misses === MISS_LIMIT) {
+    cancelProbes(key);
+    notify?.(entry => !!entry?.record && keyOf(entry) === key);
+  }
 }
 
 export function expectsTranscript(e) {
@@ -91,7 +129,7 @@ export function learnTranscripts(entries) {
   notify?.(e => !!e && found.has(e.path));
 }
 
-export function connectTranscripts(rec, query, changed, pref) {
+export function connectTranscripts(rec, query, changed, pref, scanner) {
   notify = changed;
   for (const [key, value] of Object.entries(pref.get("transcribedTgs", {}) || {})) {
     // Earlier builds stored just the last learned timestamp.
@@ -105,8 +143,16 @@ export function connectTranscripts(rec, query, changed, pref) {
     remember(p.transmission_id, p.call?.path, textOf(p), record, true);
   });
   rec.subscribe?.(["product"]);
-  return async (e, manual = false) => {
+  if (scanner) {
+    rec.on("concluded", ({entry}) => monitor(rec, scanner, lookup, entry));
+    rec.on("connection", up => {
+      if (!up) for (const key of probes.keys()) cancelProbes(key);
+    });
+  }
+  return lookup;
+  async function lookup(e, manual = false) {
     if (!e?.path || transcript(e) || !rec.connected || pending.has(e.path)) return;
+    if (!manual && !expectsTranscript(e)) return;
     if (!manual && Date.now() - (lastCheck.get(e.path) || 0) < 4000) return;
     bounded(lastCheck, e.path, Date.now(), 100);
     pending.add(e.path);
@@ -126,10 +172,11 @@ export function connectTranscripts(rec, query, changed, pref) {
       }
       if (data) checked.add(e);
       if (!transcript(e)) remember(e.record.transmission_id, e.path, embedded(data), e.record);
+      return !!data;
     } catch { /* Older recorders can lack transcript metadata. */ }
     finally {
       clearTimeout(timer);
       pending.delete(e.path);
     }
-  };
+  }
 }

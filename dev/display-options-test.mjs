@@ -41,6 +41,8 @@ try {
   await p.tap("#displayOptionsBtn");
   assert(!await p.isChecked("#reverseHistory"));
   await p.check("#reverseHistory");
+  await p.check("#audioSpectrum");
+  await p.check("#spectrumBackground");
   await p.check("#showTranscripts");
   await p.check("#waitTranscripts");
   await p.selectOption("#transcriptMin","0.5");
@@ -82,6 +84,8 @@ try {
   const {settings} = JSON.parse(fs.readFileSync(await download.path(),"utf8"));
   assert.equal(settings.startLive,true);
   assert.equal(settings.reverseHistory,true);
+  assert.equal(settings.audioSpectrum,true);
+  assert.equal(settings.spectrumBackground,true);
   assert.equal(settings.transcriptMin,0.5);
   for (const id of ["displayTgid","displayClock","displayVolume","displayFrequency","displayUid"]) {
     assert.equal(settings[id],false);

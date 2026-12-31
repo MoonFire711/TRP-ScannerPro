@@ -2,21 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.6.8-4";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.6.8-4";
+import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.0-1";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.0-1";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.6.8-4";
-import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.6.8-4";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.0-1";
+import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.0-1";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
-  scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
+  pref, scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.6.8-4";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.6.8-4";
-import { signalDetails } from "./signals.js?v=1.6.8-4";
-import { tgKey } from "./engine.js?v=1.6.8-4";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.6.8-4";
-import { searchFor } from "./search.js?v=1.6.8-4";
+} from "./app.js?v=1.7.0-1";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.0-1";
+import { signalDetails } from "./signals.js?v=1.7.0-1";
+import { tgKey } from "./engine.js?v=1.7.0-1";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.0-1";
+import { searchFor } from "./search.js?v=1.7.0-1";
 
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
@@ -54,7 +54,7 @@ export function quality(r) {
 
 function drawQuality(r) {
   const btn = $("qualityBtn");
-  btn.hidden = !r;
+  btn.toggleAttribute("hidden", !r || (!$("displayQuality").checked && !btn.classList.contains("spectrum")));
   if (!r) return;
   const { snr, clean } = quality(r);
   const bars = Number.isFinite(snr) ? 1 + Number(snr >= 5) + Number(snr >= 10) + Number(snr >= 20) : 0;
@@ -261,13 +261,13 @@ export function refreshTranscript(matches) {
   const section = $("callTranscript");
   if (!section?.entry || !matches(section.entry)) return;
   const text = transcript(section.entry);
+  clearTimeout(section.timer);
   section.hidden = !text && !expectsTranscript(section.entry);
   if (section.hidden) return;
-  if (!section.firstChild) section.innerHTML = '<h4 class="dt-head">TRANSCRIPT</h4><div style="overflow-wrap:anywhere"></div><button class="small-key" data-refresh-transcript>REFRESH</button>';
+  if (!section.firstChild) section.innerHTML = '<h4 class="dt-head">TRANSCRIPT</h4><div style="overflow-wrap:anywhere"></div><button class="small-key" data-refresh-transcript hidden>REFRESH</button>';
   const timedOut = Date.now() >= section.retryUntil;
   section.querySelector("div").textContent = text || (timedOut ? "No transcript available yet." : "Waiting for transcription…");
-  section.querySelector("button").hidden = !!text;
-  clearTimeout(section.timer);
+  section.querySelector("button").hidden = !!text || !timedOut;
   if (!text && !timedOut) section.timer = setTimeout(() => {
     if (!section.isConnected) return;
     lookupTranscript(section.entry);
@@ -345,7 +345,135 @@ function openDetails(e) {
   });
 }
 
+// A parallel tap on the recording source excludes alerts, key sounds and the
+// media-session loop. Never insert the analyser into the playback path.
+function initSpectrum(player) {
+  const option = $("audioSpectrum"), button = $("qualityBtn");
+  const background = $("spectrumBackground"), lcd = $("lcd");
+  let dispose;
+  function enable() {
+    const watermark = background.checked;
+    const host = watermark ? lcd : button;
+    const canvas = document.createElement("canvas");
+    canvas.width = 158;
+    const steps = watermark ? 20 : 7, bottom = steps * 3;
+    canvas.height = bottom + 2;
+    canvas.setAttribute("aria-hidden", "true");
+    const ink = canvas.getContext("2d");
+    if (!ink) return;
+    let resize, fit;
+    if (watermark) {
+      canvas.className = "spectrum-watermark";
+      lcd.classList.add("spectrum-background");
+      // Use local coordinates even when fullscreen zooms or rotates the LCD.
+      const row = $("tgname").parentElement;
+      resize = new ResizeObserver(schedule);
+      resize.observe(lcd);
+      for (const line of lcd.querySelectorAll(".lcd-row")) resize.observe(line);
+      fit = () => {
+        canvas.style.height = Math.max(0, lcd.clientHeight - row.offsetTop - row.offsetHeight - 2) + "px";
+      };
+    } else button.classList.add("spectrum");
+    host.append(canvas);
+    const peaks = new Uint8Array(16), hold = new Uint8Array(16);
+    let analyser, bins, edges, source, timer, frame;
+
+    function paint() {
+      if (player.ctx.currentTime < player.startCtx) return;
+      analyser.getByteFrequencyData(bins);
+      ink.clearRect(0, 0, canvas.width, canvas.height);
+      ink.fillStyle = getComputedStyle(button).color;
+      for (let i = 0; i < peaks.length; i++) {
+        let level = 0;
+        for (let j = edges[i]; j < edges[i+1]; j++) level = Math.max(level, bins[j]);
+        const bars = Math.round(level * steps / 255);
+        if (bars >= peaks[i]) {
+          peaks[i] = bars;
+          hold[i] = 3;
+        } else if (hold[i]) hold[i]--;
+        else peaks[i]--;
+        const x = i * 10;
+        for (let n = 0; n < bars; n++) ink.fillRect(x, bottom - n * 3, 8, 2);
+        if (peaks[i]) ink.fillRect(x + 1, bottom - peaks[i] * 3, 6, 1);
+      }
+    }
+
+    function stop() {
+      clearInterval(timer);
+      // StreamPlayer already disconnects completed or replaced sources.
+      if (source && player.src === source) source.disconnect(analyser);
+      source = null;
+      peaks.fill(0);
+      hold.fill(0);
+      ink.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function sync() {
+      frame = 0;
+      fit?.();
+      const box = canvas.getBoundingClientRect();
+      const visible = !document.hidden && box.width && box.height && host.contains(
+        document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      const next = visible && player.playing ? player.src : null;
+      if (source === next) return;
+      stop();
+      if (!next) return;
+      if (!analyser) {
+        analyser = player.ctx.createAnalyser();
+        analyser.fftSize = player.ctx.sampleRate > 64000 ? 4096 : 2048;
+        analyser.minDecibels = -78;
+        analyser.maxDecibels = -18;
+        analyser.smoothingTimeConstant = 0.35;
+        bins = new Uint8Array(analyser.frequencyBinCount);
+        // Logarithmic bands from 100 Hz to 4 kHz, adjusted to the device sample rate.
+        edges = Array.from({length: 17}, (_, i) =>
+          Math.round(100 * 40 ** (i / 16) * analyser.fftSize / player.ctx.sampleRate));
+      }
+      next.connect(analyser);
+      source = next;
+      timer = setInterval(paint, 50);
+    }
+    function schedule() {
+      if (document.hidden) stop();
+      else if (!frame) frame = requestAnimationFrame(sync);
+    }
+    const observer = new MutationObserver(schedule);
+    for (const el of document.querySelectorAll(".overlay, #sheet, #qualityBtn"))
+      observer.observe(el, {attributes: true, attributeFilter: ["hidden"]});
+    player.addEventListener("sourcechange", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      observer.disconnect();
+      resize?.disconnect();
+      player.removeEventListener("sourcechange", schedule);
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+      stop();
+      canvas.remove();
+      lcd.classList.remove("spectrum-background");
+      button.classList.remove("spectrum");
+    };
+  }
+  option.checked = pref.get("audioSpectrum", false) === true;
+  background.checked = pref.get("spectrumBackground", false) === true;
+  function update() {
+    $("spectrumBackgroundRow").hidden = !option.checked;
+    dispose?.();
+    dispose = option.checked ? enable() : null;
+    drawQuality(scanner.display?.record);
+  }
+  for (const box of [option, background]) box.onchange = () => {
+    pref.set(box.id, box.checked);
+    update();
+  };
+  update();
+}
+
 function initDetails() {
+  initSpectrum(scanner.player);
   $("qualityBtn").addEventListener("click", showQuality);
   const box = $("history");
   // The history can redraw during a hold. Keep the original call only with its row.
