@@ -28,6 +28,7 @@ try {
   assert.equal(await p.locator("#preferTg").count(),0);
   await done("cancel");
   await p.tap("#menuBtn");
+  assert.equal(await p.locator("label:has(#skipDuplicatesOpt)").innerText(),"Skip Duplicate Recordings");
   assert(!await p.isChecked("#skipDuplicatesOpt"));
   await p.check("#skipDuplicatesOpt");
   assert(await p.locator(".silent-setting:has(#skipDuplicatesOpt)").evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -51,7 +52,7 @@ try {
     const s=app.scanner;
     s.player.play=()=>s.player.dispatchEvent(new Event("playing"));
     for (const tg of [2001,1001]) s.offer({path:"metro/test"+tg,record:{...app.rec.history[0].record,
-      short_name:"metro",talkgroup:tg,srcList:[{src:1234}],patched_talkgroups:[],start_time_ms:Date.now()-6000,
+      short_name:"metro",site:"North <East>",site_id:1,talkgroup:tg,srcList:[{src:1234}],patched_talkgroups:[],start_time_ms:Date.now()-6000,
       call_length_ms:tg===2001?5500:5000,encrypted:0}});
   });
   await p.waitForSelector("#history tr.duplicate");
@@ -62,17 +63,32 @@ try {
   await p.evaluate(()=>history.back());
   await p.waitForSelector("#sheet",{state:"hidden"});
   await p.tap("#menuBtn");
+  await p.tap('[data-close="menuPanel"]');
+  await p.evaluate(()=>{
+    const s=app.scanner;
+    s.offer({path:"metro/south",record:{...s.current.entry.record,site_id:2,site:"South",
+      start_time_ms:s.current.entry.record.start_time_ms+50}});
+  });
+  await p.waitForFunction(()=>document.querySelectorAll("#history tr.duplicate").length===2);
+  assert.equal(await p.locator("#history tr.duplicate").count(),2);
+  await p.click('#history tr.duplicate[data-i="1"]',{delay:800});
+  await p.waitForSelector("#sheet");
+  assert.match(await p.innerText("#sheet"),/Same talkgroup recorded at multiple sites/);
+  assert.match(await p.innerText("#sheet"),/North <East>/);
+  await p.evaluate(()=>history.back());
+  await p.waitForSelector("#sheet",{state:"hidden"});
+  await p.tap("#menuBtn");
   await p.tap("#performanceBtn");
   await p.waitForSelector("#perf-duplicates");
-  assert.equal(await p.innerText("#perf-duplicates"),"1");
+  assert.equal(await p.innerText("#perf-duplicates"),"2");
   await p.evaluate(()=>history.back());
   await p.waitForSelector("#sheet",{state:"hidden"});
   await p.tap("#duplicateSearchBtn");
   await p.waitForSelector("#results .play-btn");
-  assert.equal(await p.locator("#results tr[data-i]").count(),1);
-  assert.equal(await p.locator("#results tr[data-i]").first().getAttribute("data-path"),"metro/test2001");
-  await p.tap("#results .play-btn");
-  await p.waitForFunction(()=>app.scanner.current?.entry.path==="metro/test2001");
+  assert.equal(await p.locator("#results tr[data-i]").count(),2);
+  assert.equal(await p.locator('#results tr[data-path="metro/test2001"]').count(),1);
+  await p.tap('#results tr[data-path="metro/south"] .play-btn');
+  await p.waitForFunction(()=>app.scanner.current?.entry.path==="metro/south");
   assert.deepEqual(errors,[]);
   console.log("PASS duplicate settings, preferred TG, restore, History, Call Details, diagnostics and Search");
 } finally {await browser.close()}

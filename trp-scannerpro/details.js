@@ -2,21 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.2-8";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.2-8";
+import { quality, frameTotals, callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.3-2";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.3-2";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.2-8";
-import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.2-8";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.3-2";
+import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.3-2";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   pref, scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.7.2-8";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.2-8";
-import { signalDetails } from "./signals.js?v=1.7.2-8";
-import { tgKey } from "./engine.js?v=1.7.2-8";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.2-8";
-import { searchFor } from "./search.js?v=1.7.2-8";
+} from "./app.js?v=1.7.3-2";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.3-2";
+import { signalDetails } from "./signals.js?v=1.7.3-2";
+import { tgKey } from "./engine.js?v=1.7.3-2";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.3-2";
+import { searchFor } from "./search.js?v=1.7.3-2";
 
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
@@ -34,22 +34,6 @@ function talkers(r) {
     by.set(s.src, u);
   }
   return [...by.values()];
-}
-
-// Use the recorded site's copy, even when another site ranked first.
-export function quality(r) {
-  const copies = Array.isArray(r.copies) ? r.copies.filter(Boolean) : [];
-  const only = copies.length === 1 ? copies[0] : null;
-  const copy = copies.find(c => r.site_id != null && c.site_id === r.site_id)
-    ?? copies.find(c => r.site && c.site === r.site && (r.site_id == null || c.site_id == null))
-    ?? (only && (r.site_id == null || only.site_id == null) &&
-        (!r.site || !only.site || r.site === only.site) ? only : null);
-  const snr = r.snr ?? copy?.snr;
-  const pct = r.clean_voice_pct;
-  const clean = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : null;
-  const grade = clean == null ? "" : clean >= 99 ? "Excellent" : clean >= 95 ? "Good"
-    : clean >= 90 ? "Fair" : clean >= 80 ? "Poor" : "Very poor";
-  return { copy, snr, clean, grade };
 }
 
 function drawQuality(r) {
@@ -70,15 +54,6 @@ function radioSource(id) {
   const configured = rec.config?.sources?.find(s => s.id === id);
   const active = rec.sources?.find(s => s.id === id);
   return configured?.name?.trim() || active?.label?.trim() || "Unknown";
-}
-
-export function frameTotals(r, copy = quality(r).copy) {
-  // Prefer the saved audio's intervals. Analog copies use zero placeholders.
-  const intervals = Array.isArray(r.errorList) ? r.errorList.filter(x => x?.frames > 0) : [];
-  const frames = intervals.length ? intervals : copy?.frames > 0 ? [copy] : [];
-  const total = key => frames.length && frames.every(x => Number.isFinite(x[key]))
-    ? frames.reduce((sum, x) => sum + x[key], 0) : "";
-  return { frames: total("frames"), bad: total("bad_frames"), errors: total("error_count") };
 }
 
 function qualityHtml(r) {
@@ -193,6 +168,7 @@ function detailsHtml(e) {
     </button>`;
   }).join("");
   const site = r.site || "";
+  const skipped = scanner.duplicateCalls.get(e.path);
   const type = r.system_type ? SYSTYPE[r.system_type] ?? String(r.system_type).toUpperCase() : "";
   return `<p class="dt-talkgroup">${esc(tgName(r))}<span id="dtAvoid">${avoidStatus(key)}</span></p>
     <p class="sub">${esc(ymd(start))} ${esc(hms(start))} · tap a radio to search its calls</p>
@@ -207,7 +183,9 @@ function detailsHtml(e) {
     </div>
     <h4 class="dt-head">CALL</h4>
     ${row("Call number", callNumber(r))}
-    ${scanner.duplicateCalls.has(e.path) ? row("Live Feed", "⧉ Skipped duplicate") : ""}
+    ${skipped ? row("Live Feed", "⧉ Skipped duplicate") : ""}
+    ${skipped?.playedSite ? row("Reason", "Same talkgroup recorded at multiple sites")
+      + row("Played recording from", esc(skipped.playedSite)) : ""}
     ${row("Date", esc(day))}
     ${r.clock_off === true || r.clock_off === 1 ? '<p class="dt-clock-warning">Recorder clock warning. Call times may be inaccurate.</p>' : ""}
     ${row("Start", esc(hms(start)))}

@@ -1,4 +1,4 @@
-import { beginRequest } from "./performance.js?v=1.7.2-8";
+import { beginRequest } from "./performance.js?v=1.7.3-2";
 export const callNumber = r => Number.isSafeInteger(r.call_num) && r.call_num >= 0 ? String(r.call_num) : "";
 
 // The system that routed the call and the voice on it are separate fields.
@@ -209,6 +209,31 @@ export function refreshRowSize(row) {
   const observer = row.parentElement?.sizeObserver;
   observer?.unobserve(row);
   observer?.observe(row);
+}
+
+// Use the recorded site's copy, even when another site ranked first.
+export function quality(r) {
+  const copies = Array.isArray(r.copies) ? r.copies.filter(Boolean) : [];
+  const only = copies.length === 1 ? copies[0] : null;
+  const copy = copies.find(c => r.site_id != null && c.site_id === r.site_id)
+    ?? copies.find(c => r.site && c.site === r.site && (r.site_id == null || c.site_id == null))
+    ?? (only && (r.site_id == null || only.site_id == null) &&
+        (!r.site || !only.site || r.site === only.site) ? only : null);
+  const snr = r.snr ?? copy?.snr;
+  const pct = r.clean_voice_pct;
+  const clean = Number.isFinite(pct) && pct >= 0 && pct <= 100 ? pct : null;
+  const grade = clean == null ? "" : clean >= 99 ? "Excellent" : clean >= 95 ? "Good"
+    : clean >= 90 ? "Fair" : clean >= 80 ? "Poor" : "Very poor";
+  return { copy, snr, clean, grade };
+}
+
+export function frameTotals(r, copy = quality(r).copy) {
+  // Prefer the saved audio's intervals. Analog copies use zero placeholders.
+  const intervals = Array.isArray(r.errorList) ? r.errorList.filter(x => x?.frames > 0) : [];
+  const frames = intervals.length ? intervals : copy?.frames > 0 ? [copy] : [];
+  const total = key => frames.length && frames.every(x => Number.isFinite(x[key]))
+    ? frames.reduce((sum, x) => sum + x[key], 0) : "";
+  return { frames: total("frames"), bad: total("bad_frames"), errors: total("error_count") };
 }
 
 // A missing count on older recordings is unknown. Never add duplicate sites.

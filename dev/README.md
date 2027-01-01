@@ -202,3 +202,9 @@ With the mock recorder at `EVERY=9999999`, use `startup-layout-test.mjs` and `de
 `StreamPlayer` routes call audio through enabled Web Audio filters before the volume control. The spectrum reads the source directly. Alert tones bypass both filters. Signal matching uses recorder metadata. Settings and backups store `highPass`, `highPassHz`, `lowPass`, `lowPassHz` and `heldAudioFilters`. A manual selection or reset clears the filters remembered by the hold action.
 
 With the mock recorder at `EVERY=9999999`, run `audio-options-test.mjs` for cutoff controls, live routing, alert bypass, reset and backup restoration. Use `display-key-test.mjs` for both optional keys and off/restore behavior. Use `keyboard-test.mjs` and `desktop-panel-keys-test.mjs` for A (Audio Filters), D (Display Options), X (AVOID), Esc and keyboard focus. Run `guide-test.mjs` for navigation, search and table sizing.
+
+### v1.7.3 multisite duplicates
+
+`engine.js` compares each candidate with every group member. Same-TG matches require distinct sites (prefer IDs, otherwise compare names), millisecond starts within 250 ms and overlapping audio. Length differences over 1 s require 95% coverage of the shorter recording. Site selection precedes talkgroup preference. `recording.js` shares quality and frame totals with Call Details and Search. Skipped same-TG entries in `duplicateCalls` carry the played site for display, including late matches.
+
+Run `node --test dev/duplicates-engine-test.mjs dev/recording-test.mjs` for overlap boundaries, incomplete metadata, quality ranking and replay. Run `dev/duplicates-test.mjs` against the mock with `EVERY=9999999` to check the Settings label, late site copies, History, Call Details, session count and replay from filtered Search.

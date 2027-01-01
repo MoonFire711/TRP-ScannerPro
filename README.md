@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.7.2** — [Audio Filters](docs/Users-Guide.md#audio-filters) let you reduce booming bass and soften hiss during playback. On desktop, **A** opens Audio Filters, **D** opens Display Options and **X** takes over AVOID from **A**.
+**New in v1.7.3** — [Skip Duplicate Recordings](#skip-duplicate-recordings) now recognizes the same talkgroup recorded at multiple sites. ScannerPro uses available reception data to choose which copy to play.
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.2 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.3 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.2, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.3, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.7.2 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.7.3 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -56,13 +56,13 @@ Open **Settings → AUDIO FILTERS** while a call plays. Both filters start off. 
 
 Add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Tap it to adjust the sound. Hold it to turn the active filters off, then hold again to restore the same filters and cutoffs. The app saves these choices in backups. Filtering leaves recordings, downloads, signal matching and alert tones unchanged.
 
-## Skip duplicate recordings
+## Skip Duplicate Recordings
 
-Enable **Settings → Skip duplicate recordings** to compare incoming Live Feed calls for three seconds. Time already spent in the queue counts. Matching uses recording details and can occasionally group unrelated calls. ScannerPro never deletes recordings.
+Enable **Settings → Skip Duplicate Recordings** to play one copy when a dispatch goes out on several talkgroups or several sites record the same talkgroup. Live Feed waits three seconds for copies. Time in the queue counts. Matching uses recording details and can occasionally group unrelated calls. ScannerPro never deletes recordings.
 
-Hold a talkgroup in **SELECT TG**, check **Prefer when duplicate recordings are detected** and save. The longest preferred copy wins. With no preferred match, the longest copy wins. Ties go to the first received.
+For each talkgroup, ScannerPro compares clean audio duration, bad and lost frames, then signal-to-noise ratio when available. To favor a talkgroup, hold it in **SELECT TG**, check **Prefer when duplicate recordings are detected** and save. After site selection, the longest preferred recording wins, or the longest recording if none are preferred. Ties go to the first received.
 
-Look for **⧉** in History or Call Details. Tap **SEARCH** beside the setting to review the last 100 skipped copies this session. See the [User’s Guide](docs/Users-Guide.md) for matching rules and fallback playback.
+Hold a **⧉** row in History to see Call Details, including which site played for a same-talkgroup match. Tap **SEARCH** beside the setting to review or replay the last 100 skipped copies from both types of match this session. See the [User’s Guide](docs/Users-Guide.md#settings) for matching rules and fallback playback.
 
 ## Desktop keyboard shortcuts
 

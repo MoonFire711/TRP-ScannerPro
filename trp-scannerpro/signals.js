@@ -1,10 +1,10 @@
 // TRP signal definitions belong to one system. Recordings refer to them by ID.
-import { diagnosticHtml } from "./signal-diagnostics.js?v=1.7.2-8";
-import { signalMatches } from "./signal-matches.js?v=1.7.2-8";
+import { diagnosticHtml } from "./signal-diagnostics.js?v=1.7.3-2";
+import { signalMatches } from "./signal-matches.js?v=1.7.3-2";
 import { escapeHtml as esc } from "/api/client.js";
-import { onHold, enableRowOrder, applySavedOrder } from "./lists.js?v=1.7.2-8";
-import { searchFor } from "./search.js?v=1.7.2-8";
-import { $, beep, openPanel, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, toast, unitLabel } from "./app.js?v=1.7.2-8";
+import { onHold, enableRowOrder, applySavedOrder } from "./lists.js?v=1.7.3-2";
+import { searchFor } from "./search.js?v=1.7.3-2";
+import { $, beep, openPanel, dur, FLAGS, flagOf, pref, rec, scanner, scheduleDraw, systemConfig, toast, unitLabel } from "./app.js?v=1.7.3-2";
 
 let colors, flashOnly;
 export const signalKey = (sys, id) => JSON.stringify([sys, id]);

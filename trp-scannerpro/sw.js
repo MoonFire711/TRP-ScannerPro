@@ -1,8 +1,8 @@
 // TRP ScannerPro service worker. Runs only when the app is opened over https://.
 // Keeps the app's own files so it opens without a network; always tries the network
 // first so a new version is picked up. Recordings, the recorder's API, scannerpro-backup.json, scannerpro-backup.txt and radio-codes.txt are never cached.
-const CACHE = "trp-scannerpro-v1.7.2-8";
-const SHELL = ["./", "index.html", "sleep.html", "codes.html", "ui-helpers.js?v=1.7.2-8", "style.css?v=1.7.2-8", "app.js?v=1.7.2-8", "transcripts.js?v=1.7.2-8", "search.js?v=1.7.2-8", "talkgroup-filter.js?v=1.7.2-8", "downloads.js?v=1.7.2-8", "recording.js?v=1.7.2-8", "silent-scan.js?v=1.7.2-8", "layout.js?v=1.7.2-8", "lists.js?v=1.7.2-8", "settings.js?v=1.7.2-8", "performance.js?v=1.7.2-8", "details.js?v=1.7.2-8", "codes.js?v=1.7.2-8", "signals.js?v=1.7.2-8", "signal-matches.js?v=1.7.2-8", "signal-diagnostics.js?v=1.7.2-8", "engine.js?v=1.7.2-8", "playback-controls.js?v=1.7.2-8", "player.js?v=1.7.2-8", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "/api/client.js"];
+const CACHE = "trp-scannerpro-v1.7.3-2";
+const SHELL = ["./", "index.html", "sleep.html", "codes.html", "ui-helpers.js?v=1.7.3-2", "style.css?v=1.7.3-2", "app.js?v=1.7.3-2", "transcripts.js?v=1.7.3-2", "search.js?v=1.7.3-2", "talkgroup-filter.js?v=1.7.3-2", "downloads.js?v=1.7.3-2", "recording.js?v=1.7.3-2", "silent-scan.js?v=1.7.3-2", "layout.js?v=1.7.3-2", "lists.js?v=1.7.3-2", "settings.js?v=1.7.3-2", "performance.js?v=1.7.3-2", "details.js?v=1.7.3-2", "codes.js?v=1.7.3-2", "signals.js?v=1.7.3-2", "signal-matches.js?v=1.7.3-2", "signal-diagnostics.js?v=1.7.3-2", "engine.js?v=1.7.3-2", "playback-controls.js?v=1.7.3-2", "player.js?v=1.7.3-2", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "/api/client.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.2-8";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.2-8";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.2-8";
-import { StreamPlayer } from "./player.js?v=1.7.2-8";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.3-2";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.3-2";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.3-2";
+import { StreamPlayer } from "./player.js?v=1.7.3-2";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.7.2-8";
+} from "./search.js?v=1.7.3-2";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.7.2-8";
+} from "./layout.js?v=1.7.3-2";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.7.2-8";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.2-8";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.2-8";
-import { initPerformance, beginRequest } from "./performance.js?v=1.7.2-8";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.2-8";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.2-8";
-import { duration, pref } from "./ui-helpers.js?v=1.7.2-8";
-import { initCodes, openCodes } from "./codes.js?v=1.7.2-8";
+} from "./lists.js?v=1.7.3-2";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.3-2";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.3-2";
+import { initPerformance, beginRequest } from "./performance.js?v=1.7.3-2";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.3-2";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.3-2";
+import { duration, pref } from "./ui-helpers.js?v=1.7.3-2";
+import { initCodes, openCodes } from "./codes.js?v=1.7.3-2";
 import {
   resetGuideSearch, drawMenu, toggleAudioFilters, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.7.2-8";
+} from "./settings.js?v=1.7.3-2";
 
-const VERSION = "1.7.2";
+const VERSION = "1.7.3";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history

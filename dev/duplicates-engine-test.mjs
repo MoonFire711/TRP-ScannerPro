@@ -139,3 +139,65 @@ test("no transitive merging, and turning off restores waiting copies",t=>{
   assert.equal(s.current.entry.path,"1");
   assert.deepEqual(s.queue.map(e=>e.path),["2","3"]);
 });
+
+test("multisite copies use the recorded site's clean audio and keep both History rows",t=>{
+  const {s,offer,starts,tick,emit}=setup(t);
+  const copies=[
+    {site_id:1,clean_ms:8960,frames:448,bad_frames:0},
+    {site_id:2,clean_ms:8960,frames:452,bad_frames:4}
+  ];
+  offer(1,9040,50,{site_id:2,site:"South",copies},"south");
+  offer(1,8960,0,{site_id:1,site:"North",copies},"north");
+  tick(3000);
+  assert.deepEqual(starts,["north"]);
+  assert.equal(s.duplicateCount,0);
+  emit("playing");
+  assert.deepEqual(s.historyRows.map(e=>e.path),["north","south"]);
+  assert.equal(s.duplicateCalls.get("south").playedSite,"North");
+  emit("ended");
+  s.playHistory(1,{run:false});
+  assert.equal(starts.at(-1),"south");
+});
+
+test("longer partial recording wins before playback, late site joins History",t=>{
+  const {s,offer,starts,tick,emit}=setup(t);
+  offer(1,4920,50,{site_id:2},"short");
+  offer(1,8160,0,{site_id:1},"long");
+  tick(3000);emit("playing");
+  offer(1,8000,100,{site_id:3},"late");
+  assert.deepEqual(starts,["long"]);
+  assert.equal(s.duplicateCount,2);
+  assert.equal(s.duplicateCalls.get("late").playedSite,"Site 1");
+  assert.deepEqual(s.historyRows.map(e=>e.path),["long","late","short"]);
+});
+
+test("site and timing safeguards apply only to same-TG matches",t=>{
+  const {s,offer}=setup(t);
+  for(const [i,[offset,extra,count]] of [
+    [250,{site_id:2},1], [251,{site_id:2},2], [0,{site_id:1,site:"Renamed"},2],
+    [0,{},2], [0,{site_id:2,srcList:[{src:22}]},2],
+    [0,{site_id:2,start_time_ms:null,start_time:990},2],
+    [0,{site_id:2,short_name:"other"},2], [0,{site_id:2,patched_talkgroups:[1,2]},2],
+    [0,{site_id:2,stop_time_ms:994749},2], [0,{site_id:2,stop_time_ms:994750},1]
+  ].entries()){
+    const before=s.waitingCount;
+    offer(1,8000,0,{site_id:1,site:"North",src:i+1,srcList:[]},"a"+i);
+    offer(1,5000,offset,{src:i+1,srcList:[],...extra},"b"+i);
+    assert.equal(s.waitingCount-before,count,"case "+i);
+  }
+});
+
+test("site quality respects clean duration, losses, SNR, length and arrival order",t=>{
+  const {s,offer}=setup(t);
+  for(const [i,[a,b,len,winner]] of [
+    [{clean_voice_pct:90},{clean_voice_pct:100},4900,"b"],
+    [{lost_frames:1,snr:30},{lost_frames:0,snr:10},5000,"b"],
+    [{snr:5},{snr:10},4900,"b"],
+    [{},{snr:10},4900,"a"],
+    [{},{},5100,"b"], [{},{},5000,"a"]
+  ].entries()){
+    offer(1,5000,i*10000,{site:"North",...a},"a"+i);
+    offer(1,len,i*10000,{site:"South",...b},"b"+i);
+    assert.equal(s.queue[i].path,winner+i);
+  }
+});

@@ -1,19 +1,19 @@
-import { beginRequest } from "./performance.js?v=1.7.2-8";
+import { beginRequest } from "./performance.js?v=1.7.3-2";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.7.2-8";
+import { drawResults, search } from "./search.js?v=1.7.3-2";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.7.2-8";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.2-8";
+} from "./layout.js?v=1.7.3-2";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.3-2";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.7.2-8";
+} from "./app.js?v=1.7.3-2";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;

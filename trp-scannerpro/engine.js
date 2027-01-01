@@ -4,6 +4,8 @@
 // get played, in what order, and keeps the queue, holds, avoids and talkgroup
 // selection. It never sends anything to the recorder, so it can't affect recording.
 
+import { quality, frameTotals, lostFrames } from "./recording.js?v=1.7.3-2";
+
 export const isPatched = (r) => (r?.patched_talkgroups?.length ?? 0) >= 2;
 export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
 export const entryKey = (e) => tgKey(e.record.short_name ?? "", e.record.talkgroup);
@@ -36,13 +38,53 @@ function signature(e) {
       !Number.isFinite(length) || length <= 0 || e.patched || r.patched_talkgroups?.length) return null;
   // A precise stop may precede the nominal audio end (e.g. padded audio).
   const end = r.stop_time_ms > start ? Math.min(start + length, r.stop_time_ms) : start + length;
-  return {system:r.short_name, tg:r.talkgroup, unit, start, end, length};
+  const siteId = Number.isSafeInteger(r.site_id) && r.site_id > 0 ? r.site_id : null;
+  const site = typeof r.site === "string" ? r.site.trim() : "";
+  return {system:r.short_name, tg:r.talkgroup, unit, start, end, length, siteId, site,
+    precise:Number.isSafeInteger(r.start_time_ms)};
 }
 
 function sameDispatch(a,b) {
-  return a && b && a.system === b.system && a.unit === b.unit && a.tg !== b.tg &&
-    Math.abs(a.start - b.start) <= 1500 && Math.abs(a.length - b.length) <= 1000 &&
-    a.start < b.end && b.start < a.end;
+  if (!a || !b || a.system !== b.system || a.unit !== b.unit) return false;
+  const overlap = Math.min(a.end,b.end) - Math.max(a.start,b.start);
+  if (overlap <= 0) return false;
+  const delta = Math.abs(a.start - b.start);
+  const similar = Math.abs(a.length - b.length) <= 1000;
+  if (a.tg !== b.tg) return delta <= 1500 && similar;
+
+  // Whole-second timestamps cannot establish a close multisite match.
+  if (!a.precise || !b.precise || delta > 250) return false;
+  const different = a.siteId && b.siteId ? a.siteId !== b.siteId :
+    a.site && b.site && a.site.toLowerCase() !== b.site.toLowerCase();
+  return different && (similar || overlap >= 0.95 * Math.min(a.length,b.length));
+}
+
+function siteMetrics(e) {
+  const r = e.record;
+  const {copy,clean,snr} = quality(r);
+  const length = signature(e).length;
+  const cleanMs = Number.isFinite(copy?.clean_ms) && copy.clean_ms >= 0 ? copy.clean_ms :
+    clean == null ? undefined : Math.round(length * clean / 100);
+  return {e, cleanMs, bad:frameTotals(r,copy).bad, lost:lostFrames(r,copy), snr, length};
+}
+
+function bestSite(entries) {
+  if (entries.length === 1) return entries[0];
+  let pool = entries.map(siteMetrics);
+  // Compare only readings shared by all remaining candidates. Unknown loss isn't zero.
+  function prefer(score) {
+    const values = pool.map(score);
+    if (!values.every(Number.isFinite)) return;
+    const best = Math.max(...values);
+    pool = pool.filter((_,i) => values[i] === best);
+  }
+  prefer(m => m.cleanMs);
+  const bad = pool.every(m => Number.isFinite(m.bad));
+  const lost = pool.every(m => Number.isFinite(m.lost));
+  prefer(m => -((bad ? m.bad : 0) + (lost ? m.lost : 0)));
+  prefer(m => m.snr);
+  prefer(m => m.length);
+  return pool[0].e;
 }
 
 export class Scanner {
@@ -364,13 +406,23 @@ export class Scanner {
 
   _choose(copies) {
     // Never sort the source array: its order breaks exact ties.
-    const winner = copies.reduce((best,e) => {
+    if (copies.length === 1) {
+      this._groups.delete(copies[0]);
+      return copies[0];
+    }
+    const byTg = new Map();
+    for (const e of copies) {
+      const key = entryKey(e);
+      if (!byTg.has(key)) byTg.set(key, []);
+      byTg.get(key).push(e);
+    }
+    const finalists = new Set(Array.from(byTg.values(), bestSite));
+    const winner = copies.filter(e => finalists.has(e)).reduce((best,e) => {
       const preferred = this.preferredTgs.has(entryKey(e));
       if (preferred !== this.preferredTgs.has(entryKey(best))) return preferred ? e : best;
       return signature(e).length > signature(best).length ? e : best;
     });
-    if (copies.length > 1) this._groups.set(winner, copies);
-    else this._groups.delete(winner);
+    this._groups.set(winner, copies);
     return winner;
   }
 
@@ -423,10 +475,11 @@ export class Scanner {
     return true;
   }
 
-  _rememberDuplicates(entries) {
+  _rememberDuplicates(entries, winner) {
     for (const e of entries) {
       this.duplicateCount++;
-      this.duplicateCalls.set(e.path, e);
+      const playedSite = winner.tg === e.record.talkgroup ? winner.site || "Site " + winner.siteId : "";
+      this.duplicateCalls.set(e.path, playedSite ? {...e, playedSite} : e);
       if (this.duplicateCalls.size > PLAYED_KEEP) this.duplicateCalls.delete(this.duplicateCalls.keys().next().value);
     }
   }
@@ -436,12 +489,13 @@ export class Scanner {
   _commitDispatch(e) {
     const copies = this._copies(e);
     this._groups.delete(e);
-    if (signature(e)) {
-      this._recentDispatches.unshift({path:e.path, signatures:copies.map(signature)});
+    const winner = signature(e);
+    if (winner) {
+      this._recentDispatches.unshift({path:e.path, winner, signatures:copies.map(signature)});
       this._recentDispatches.length = Math.min(PLAYED_KEEP, this._recentDispatches.length);
     }
     const skipped = copies.filter(other => other !== e && this._eligible(other));
-    this._rememberDuplicates(skipped);
+    this._rememberDuplicates(skipped, winner);
     return skipped;
   }
 
@@ -454,7 +508,7 @@ export class Scanner {
     if (!group) return false;
     group.signatures.push(...signatures);
     this._groups.delete(e);
-    this._rememberDuplicates(copies);
+    this._rememberDuplicates(copies, group.winner);
     const rows = this.played.slice();
     const i = rows.findIndex(row => row.path === group.path);
     rows.splice(i < 0 ? 1 : i + 1, 0, ...copies);

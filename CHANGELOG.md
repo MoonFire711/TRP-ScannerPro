@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.3]
+
+- **Settings → Skip Duplicate Recordings** now covers the same talkgroup recorded at different sites on one system. Calls need the same first radio ID and start times within 250 milliseconds. If lengths differ by more than a second, at least 95% of the shorter recording must overlap the longer one.
+- ScannerPro compares clean audio duration, bad and lost frames and signal-to-noise ratio when available to choose a site. The three-second wait and preferred talkgroup settings stay the same.
+- Hold a **⧉** History row to see which site played for a same-talkgroup match. **SEARCH** beside the setting includes both multisite and multi-talkgroup duplicates for individual replay.
+
 ## [1.7.2]
 
 - Open **Settings → AUDIO FILTERS** to reduce bass with a high-pass filter or soften treble with a low-pass filter. Both start off and adjust as you listen. Recordings and signal matching stay unchanged.
