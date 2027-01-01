@@ -1,10 +1,10 @@
 // Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.7.3-2";
-import { duration } from "./ui-helpers.js?v=1.7.3-2";
-import { entryKey } from "./engine.js?v=1.7.3-2";
-import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.7.3-2";
-import { openSheet, closeSheet } from "./lists.js?v=1.7.3-2";
+import { returnToSearch } from "./search.js?v=1.7.4-5";
+import { duration } from "./ui-helpers.js?v=1.7.4-5";
+import { entryKey } from "./engine.js?v=1.7.4-5";
+import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.7.4-5";
+import { openSheet, closeSheet } from "./lists.js?v=1.7.4-5";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -56,7 +56,7 @@ function openQueue(event) {
 
 function showQueueSheet() {
   openSheet("Playback queue", `<div id="queueTotals"></div><div class="queue-groups" id="queueGroups"></div>
-    <p class="panel-note">Catch Up exits replay or Search and plays the queue at 1.4× or your selected speed, whichever is faster. Clear Queue leaves the current call playing.</p>
+    <p class="panel-note">Catch Up exits replay or Search and plays the queue at 1.4× or your selected speed, whichever is faster. Changing speed ends Catch Up and restores the delay between calls. Clear Queue leaves the current call playing.</p>
     <div class="choices">
       <button id="catchQueue" class="small-key">CATCH UP</button>
       <button id="recentQueue" class="small-key">SKIP TO LAST 30 SEC</button>

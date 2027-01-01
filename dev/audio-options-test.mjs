@@ -41,6 +41,14 @@ try {
     window.analyser=player.ctx.createAnalyser();
     original.connect(analyser);
   });
+  assert.equal(await p.innerText("#recordingDelayValue"),"500 ms");
+  await p.press("#recordingDelay","Home");
+  assert.equal(await p.innerText("#recordingDelayValue"),"0 ms");
+  await p.press("#recordingDelay","ArrowRight");
+  assert.equal(await p.innerText("#recordingDelayValue"),"50 ms");
+  await p.press("#recordingDelay","End");
+  assert.equal(await p.innerText("#recordingDelayValue"),"1000 ms");
+  await p.fill("#recordingDelay","300");
   await p.check("#highPass");
   await p.press("#highPassHz","ArrowRight");
   await p.check("#lowPass");
@@ -66,13 +74,16 @@ try {
   const [file]=await Promise.all([p.waitForEvent("download"),p.click("#backupBtn")]);
   const data=fs.readFileSync(await file.path());
   const {settings}=JSON.parse(data);
+  assert.equal(settings.recordingDelay,300);
   assert.deepEqual([settings.highPass,settings.highPassHz,settings.lowPass,settings.lowPassHz],[true,175,true,2400]);
   await p.reload();
   await ready();
   await open();
   assert.deepEqual(await state(),enabled);
   assert(await p.evaluate(()=>player.callInput===player.filters.highpass));
+  assert.equal(await p.inputValue("#recordingDelay"),"300");
   await p.tap("#resetAudioFilters");
+  assert.equal(await p.inputValue("#recordingDelay"),"500");
   assert.deepEqual(await state(),defaults);
   assert(await p.evaluate(()=>player.callInput===player.gain));
   await p.goBack();
@@ -82,6 +93,7 @@ try {
   await Promise.all([p.waitForEvent("load"),p.setInputFiles("#restoreFile",{name:"audio.json",mimeType:"application/json",buffer:data})]);
   await ready();
   assert.deepEqual(await state(),enabled);
+  assert.equal(await p.inputValue("#recordingDelay"),"300");
   // Render a short alert and a call containing identical tones without playing them out loud.
   const levels=await p.evaluate(async()=>{
     const results=[];

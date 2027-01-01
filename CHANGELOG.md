@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.4]
+
+- Choose **Settings → AUDIO FILTERS → Delay Between Recordings** to set a minimum gap of 0 to 1,000 ms in 50 ms steps. The default is 500 ms. Loading time counts toward the gap. Backups include your setting.
+- ScannerPro automatically prepares one recording ahead during continuous playback for calls up to 30 seconds long. **APP PERFORMANCE** shows how many preloads were used, discarded or failed.
+- **CATCH UP** skips the gap and uses at least 1.4× speed. Adjust the speed slider, use **SPD + / SPD −** or press **↑ / ↓** on desktop to leave Catch Up, save the new speed and restore the gap without losing your place.
+- Both spectrum views reflect the high-pass and low-pass filters. Volume changes leave the spectrum unchanged.
+- Desktop browser tabs show the current talkgroup, including custom names, and return to **TRP ScannerPro** when paused or between calls.
+
 ## [1.7.3]
 
 - **Settings → Skip Duplicate Recordings** now covers the same talkgroup recorded at different sites on one system. Calls need the same first radio ID and start times within 250 milliseconds. If lengths differ by more than a second, at least 95% of the shorter recording must overlap the longer one.

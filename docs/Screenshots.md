@@ -8,9 +8,9 @@ All examples use simulated calls.
 |---|---|---|
 | ![Default 12 keys with unlit key faces](../trp-scannerpro/screenshots/main.png) | ![Recording actions above CALL](call-details.png) | ![Timed and session options](avoid-talkgroup.png) |
 
-| Audio filters | [Desktop shortcuts](Users-Guide.md#desktop-keyboard-shortcuts) |
-|---|---|
-| ![High-pass and low-pass filters enabled](audio-filters.png) | ![Desktop keyboard shortcuts in the User’s Guide](shortcuts.png) |
+| [Audio filters and delay](Users-Guide.md#audio-filters) | Playback queue | [Desktop shortcuts](Users-Guide.md#desktop-keyboard-shortcuts) |
+|---|---|---|
+| ![Both filters enabled with a 500 ms gap between calls](audio-filters.png) | ![Waiting calls by talkgroup and Catch Up controls](playback-queue.png) | ![Desktop keyboard shortcuts in the User’s Guide](shortcuts.png) |
 
 | Recorder status | Recording quality | Key colors |
 |---|---|---|
@@ -34,7 +34,7 @@ All examples use simulated calls.
 |---|---|
 | ![Display options](display-options.png) | ![Backup and restore choices](backup-restore.png) |
 
-| Skip duplicate recordings | Select Talkgroups | Preferred talkgroup |
+| Skip Duplicate Recordings | Select Talkgroups | Preferred talkgroup |
 |---|---|---|
 | ![Duplicate setting and Search shortcut](duplicates.png) | ![Select Talkgroups](../trp-scannerpro/screenshots/select.png) | ![Preferred copy in the talkgroup editor](../trp-scannerpro/screenshots/talkgroup.png) |
 

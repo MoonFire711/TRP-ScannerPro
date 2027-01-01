@@ -69,6 +69,26 @@ try {
   await p.waitForFunction(()=>bars()[5]>3);
   await p.evaluate(()=>tone(2400));
   await p.waitForFunction(()=>bars()[13]>3 && bars()[5]===0);
+  // Measure the drawn bars while muted. Moving the cutoff or bypassing the
+  // filters must reuse both the playing source and the existing analyser.
+  await p.evaluate(()=>{
+    window.original=player.src;
+    window.meter=player.spectrumAnalyser;
+    player.setCallFilters(0,500);
+  });
+  await p.waitForFunction(()=>bars()[13]<=4);
+  await p.evaluate(()=>player.setCallFilters(500,4000));
+  await p.waitForFunction(()=>bars()[13]>3);
+  await p.evaluate(()=>{
+    for (let i=0;i<20;i++) {
+      player.setCallFilters(0,0);
+      player.setCallFilters(500,500);
+    }
+    player.setCallFilters(0,0);
+  });
+  await p.waitForFunction(()=>bars()[13]>3);
+  assert(await p.evaluate(()=>player.src===original && player.spectrumAnalyser===meter &&
+    player.spectrumTap===original && player.gain.gain.value<0.001));
   await p.evaluate(()=>{player.rate=1.4});
   await p.waitForFunction(()=>bars()[13]>3);
   await p.tap("#qualityBtn");
@@ -96,6 +116,19 @@ try {
     const c=document.querySelector(".spectrum-watermark");
     return c.getContext("2d").getImageData(52,c.height-2,1,1).data[3]>0;
   });
+  await p.evaluate(()=>{
+    tone(125);
+    window.heightAtBass=()=>{
+      const c=document.querySelector(".spectrum-watermark");
+      const data=c.getContext("2d").getImageData(12,0,1,c.height).data;
+      return Array.from({length:20},(_,i)=>data[(c.height-2-3*i)*4+3]).filter(Boolean).length;
+    };
+  });
+  await p.waitForFunction(()=>heightAtBass()>=15);
+  await p.evaluate(()=>player.setCallFilters(500,0));
+  await p.waitForFunction(()=>heightAtBass()<=11);
+  await p.evaluate(()=>player.setCallFilters(50,0));
+  await p.waitForFunction(()=>heightAtBass()>=15);
   for(const width of [320,390,844]) {
     await p.setViewportSize({width,height:844});
     await p.waitForFunction(()=>{
@@ -113,6 +146,7 @@ try {
   await p.uncheck("#audioSpectrum");
   assert(await p.isHidden("#spectrumBackground"));
   assert.equal(await p.locator(".spectrum-watermark").count(),0);
+  assert(await p.evaluate(()=>!player.spectrumTap && !player.spectrumAnalyser));
   await close();
   assert.equal(await p.locator("#qualityBtn canvas").count(),0);
   assert(await p.isVisible("#qualityPct"));

@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.3-2";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.3-2";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.3-2";
-import { StreamPlayer } from "./player.js?v=1.7.3-2";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.4-5";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.4-5";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.4-5";
+import { StreamPlayer } from "./player.js?v=1.7.4-5";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.7.3-2";
+} from "./search.js?v=1.7.4-5";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.7.3-2";
+} from "./layout.js?v=1.7.4-5";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.7.3-2";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.3-2";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.3-2";
-import { initPerformance, beginRequest } from "./performance.js?v=1.7.3-2";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.3-2";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.3-2";
-import { duration, pref } from "./ui-helpers.js?v=1.7.3-2";
-import { initCodes, openCodes } from "./codes.js?v=1.7.3-2";
+} from "./lists.js?v=1.7.4-5";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.4-5";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.4-5";
+import { initPerformance, beginRequest } from "./performance.js?v=1.7.4-5";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.4-5";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.4-5";
+import { duration, pref } from "./ui-helpers.js?v=1.7.4-5";
+import { initCodes, openCodes } from "./codes.js?v=1.7.4-5";
 import {
   resetGuideSearch, drawMenu, toggleAudioFilters, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.7.3-2";
+} from "./settings.js?v=1.7.4-5";
 
-const VERSION = "1.7.3";
+const VERSION = "1.7.4";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -38,6 +38,9 @@ const VERSION = "1.7.3";
 // installed Android app never match (no fine pointer that hovers), so they keep their layout.
 const DESKTOP_MQ = matchMedia("(min-width: 1000px) and (hover: hover) and (pointer: fine)");
 DESKTOP_MQ.addEventListener?.("change", () => remeasure());
+// A narrow desktop window still has browser tabs.
+const tabPointer = matchMedia("(hover: hover) and (pointer: fine)");
+const appTitle = document.title;
 // Shared order for KEY COLORS, Key colors and the Edit Keys color picker.
 const KEY_STYLES = ["unlit", "orange", "green", "blue", "cyan", "red", "purple", "yellow", "mixed"];
 // New installs start with Backlight off keys (1.1.0; it was glowing orange). Someone who already used
@@ -277,6 +280,7 @@ function setTgName(k, name) {
   else delete tgNames[k];
   historyRevision++;
   pref.set("tgNames", tgNames);
+  syncTabTitle();
   scheduleDraw();
 }
 function setTgAlert(keys, tone) {
@@ -364,6 +368,7 @@ const scanner = new Scanner({
       applyPlaybackSpeed();
     }
     scheduleDraw();
+    syncTabTitle();
     syncMsState(); // the lock screen's play/pause (1.2.1), drawn or not
     if (scanner.idle || document.visibilityState === "hidden") checkIdle();
   },
@@ -376,6 +381,7 @@ const scanner = new Scanner({
   },
 });
 
+scanner.isCatchingUp = () => catchingUp;
 scanner.silentCalls = readStoredCalls("silentCalls");
 scanner.skipDuplicates = pref.get("skipDuplicates", false) === true;
 const preferred = pref.get("preferredTgs", []);
@@ -1869,19 +1875,20 @@ const savedSpeed = pref.get("speed", 1);
 let speed = speedStep(savedSpeed);
 if (speed !== savedSpeed) pref.set("speed", speed);
 function stepSpeed(direction) {
-  setSpeed(speed + direction / 5);
+  setSpeed(playbackSpeed() + direction / 5);
   toast(speed === 1 ? "1.0x normal" : `Playback speed ${fmtSpeed(speed)}`);
 }
 function setSpeed(s) {
+  // Manual input takes over from the temporary queue speed and restores normal gaps.
+  const override = catchingUp;
+  catchingUp = false;
   s = speedStep(s);
   speed = s;
   pref.set("speed", s);
-  $("speedSlider").value = s;
-  rangeFill($("speedSlider"));
-  $("speedVal").textContent = s === 1 ? "1.0x normal" : fmtSpeed(s);
   // A call playing now carries on at the new speed. Wait a moment while the slider is moving,
   // so a drag doesn't restart the call at every step.
   clearTimeout(setSpeed.t);
+  if (override) return applyPlaybackSpeed();
   setSpeed.t = setTimeout(applyPlaybackSpeed, 350);
   drawSpeed();
 }
@@ -1900,12 +1907,12 @@ export function catchUpFaster() {
 function drawSpeed() {
   const rate = playbackSpeed();
   setText("spd", rate === 1 ? "" : `SPD ${fmtSpeed(rate)}`);
+  $("speedSlider").value = rate;
+  rangeFill($("speedSlider"));
+  $("speedVal").textContent = rate === 1 ? "1.0x normal" : fmtSpeed(rate);
 }
 player.rate = speed;
 drawSpeed();
-$("speedVal").textContent = speed === 1 ? "1.0x normal" : fmtSpeed(speed);
-$("speedSlider").value = speed;
-rangeFill($("speedSlider"));
 {
   const sl = $("speedSlider");
   sl.addEventListener("input", (e) => setSpeed(Number(e.target.value)));
@@ -3395,6 +3402,17 @@ function updateMediaSession() {
 // Wait for actual playback, including when a paused call resumes asynchronously.
 // Only PAUSE pauses the anchor: with it paused during a call, Chrome drops the lock screen's Pause.
 player.addEventListener("playing", syncMsState);
+
+// Hidden tabs may suspend display redraws. Use playback events and the actual
+// playing entry so a preload, transcript wait or previous LCD row cannot label a tab.
+function syncTabTitle() {
+  const record = tabPointer.matches && player.playing && scanner.current?.entry.record;
+  const title = record ? tgName(record) + " — " + appTitle : appTitle;
+  if (document.title !== title) document.title = title;
+}
+player.addEventListener("playing", syncTabTitle);
+tabPointer.addEventListener?.("change", syncTabTitle);
+
 function syncMsState() {
   if (!scanner.idle) player.syncAnchor(scanner.paused);
   if (!("mediaSession" in navigator) || !player.unlocked || player.asleep) return;

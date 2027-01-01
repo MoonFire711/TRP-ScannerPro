@@ -199,7 +199,7 @@ With the mock recorder at `EVERY=9999999`, use `startup-layout-test.mjs` and `de
 
 ### v1.7.2 audio filters and desktop shortcuts
 
-`StreamPlayer` routes call audio through enabled Web Audio filters before the volume control. The spectrum reads the source directly. Alert tones bypass both filters. Signal matching uses recorder metadata. Settings and backups store `highPass`, `highPassHz`, `lowPass`, `lowPassHz` and `heldAudioFilters`. A manual selection or reset clears the filters remembered by the hold action.
+`StreamPlayer` routes call audio through enabled Web Audio filters before the volume control. Since v1.7.4, the spectrum reads the last active filter or the source when both filters are off. Alert tones bypass both filters. Signal matching uses recorder metadata. Settings and backups store `highPass`, `highPassHz`, `lowPass`, `lowPassHz` and `heldAudioFilters`. A manual selection or reset clears the filters remembered by the hold action.
 
 With the mock recorder at `EVERY=9999999`, run `audio-options-test.mjs` for cutoff controls, live routing, alert bypass, reset and backup restoration. Use `display-key-test.mjs` for both optional keys and off/restore behavior. Use `keyboard-test.mjs` and `desktop-panel-keys-test.mjs` for A (Audio Filters), D (Display Options), X (AVOID), Esc and keyboard focus. Run `guide-test.mjs` for navigation, search and table sizing.
 
@@ -208,3 +208,13 @@ With the mock recorder at `EVERY=9999999`, run `audio-options-test.mjs` for cuto
 `engine.js` compares each candidate with every group member. Same-TG matches require distinct sites (prefer IDs, otherwise compare names), millisecond starts within 250 ms and overlapping audio. Length differences over 1 s require 95% coverage of the shorter recording. Site selection precedes talkgroup preference. `recording.js` shares quality and frame totals with Call Details and Search. Skipped same-TG entries in `duplicateCalls` carry the played site for display, including late matches.
 
 Run `node --test dev/duplicates-engine-test.mjs dev/recording-test.mjs` for overlap boundaries, incomplete metadata, quality ranking and replay. Run `dev/duplicates-test.mjs` against the mock with `EVERY=9999999` to check the Settings label, late site copies, History, Call Details, session count and replay from filtered Search.
+
+### v1.7.4 playback and display
+
+`Scanner._nextRecording()` previews History, Search and Live Feed without advancing a run. `StreamPlayer` keeps one speculative download or decoded buffer for calls up to 30 seconds. The 8 MiB limit applies to retained decoded preloads. Promotion reuses a pending transfer. A failed preload falls back to normal loading. App Performance counts used, discarded and failed preloads and includes the buffer in memory estimates.
+
+`ts.recordingDelay` is backed up. The Audio Filters slider defaults to 500 ms and accepts 0–1,000 ms in 50 ms steps. Automatic playback measures from the previous end event. Preparation counts toward the gap. Catch Up bypasses the gap until manual speed input, interruption or completion. Speed keys step from the active rate.
+
+The analyser taps the call before volume, separate from alerts. Both displays use the same 50 ms sampling interval. Desktop tab titles follow playback events independently of redraws, using hover and fine pointer detection without a minimum width.
+
+Run `node --test dev/preload-test.mjs dev/player-cleanup-test.mjs dev/queue-actions-engine-test.mjs` for timing, fallback and cleanup. With the local mock at `EVERY=9999999`, use `recording-delay-test.mjs`, `audio-download-test.mjs`, `audio-options-test.mjs`, `catch-up-speed-test.mjs`, `audio-spectrum-test.mjs` and `tab-title-test.mjs` for browser checks.

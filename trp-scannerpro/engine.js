@@ -4,7 +4,7 @@
 // get played, in what order, and keeps the queue, holds, avoids and talkgroup
 // selection. It never sends anything to the recorder, so it can't affect recording.
 
-import { quality, frameTotals, lostFrames } from "./recording.js?v=1.7.3-2";
+import { quality, frameTotals, lostFrames } from "./recording.js?v=1.7.4-5";
 
 export const isPatched = (r) => (r?.patched_talkgroups?.length ?? 0) >= 2;
 export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
@@ -104,7 +104,10 @@ export class Scanner {
     Object.assign(this, { player, urlFor, store, onError, fetchBatch, leadFor, linked });
     // Every change: when there's something to play again, the stream is woken first (1.2.0), so
     // it happens inside the tap that asked (LIVE FEED, PAUSE, a replay or a search line).
+    this.recordingDelay = 0;
+    this.lastEnd = null;
     this.onChange = () => {
+      this._syncPreload();
       if (!this.idle && this.player.asleep) this.player.wake();
       onChange();
     };
@@ -163,7 +166,10 @@ export class Scanner {
     this.search = null; // search playback: { list (oldest first), next (index to play next) }
     this.history = false; // playing on through `played` toward the newest (after going back with REPLAY LAST or a history line)
 
-    player.addEventListener("ended", () => this._finished());
+    player.addEventListener("ended", () => {
+      this.lastEnd = Date.now();
+      this._finished();
+    });
     player.addEventListener("silent", () => {
       const cur = this.current;
       if (!cur?.pending || this.paused) return;
@@ -182,6 +188,7 @@ export class Scanner {
         if (event.silent === true) this._rememberSilence(cur.entry);
         if (event.silent === false) this.forgetSilence(cur.entry.path);
       }
+      if (!cur?.pending && !this.blocked) this._syncPreload();
       if (cur?.pending || this.blocked) {
         this.blocked = false;
         if (cur?.pending) this._present(cur);
@@ -645,6 +652,7 @@ export class Scanner {
 
   // Stop all runs and invalidate pending refills. Jump to live waits for the next call.
   stopListening(live = false) {
+    this.lastEnd = null;
     this._stop();
     this.blocked = this.paused = this.history = false;
     this.search = null;
@@ -654,6 +662,8 @@ export class Scanner {
 
   // Leave replay or Search and play the waiting queue at the user's selected speed.
   catchUpQueue(recentOnly = false) {
+    this.lastEnd = null;
+    this.player.endDelay?.();
     const cutoff = Date.now() - 30000;
     if (recentOnly) this._keepWaiting(e => completedMs(e) >= cutoff);
     this.history = false;
@@ -717,6 +727,7 @@ export class Scanner {
   togglePause() {
     if (!this.canPause) return false;
     if (this.paused) {
+      this.lastEnd = null;
       this.paused = false;
       if (this.current) this._play(this.current);
       else this._kick();
@@ -729,6 +740,7 @@ export class Scanner {
   }
 
   skip() {
+    this.lastEnd = null;
     if (this.transcriptWait) {
       this.paused = false;
       this._kick(true);
@@ -744,7 +756,7 @@ export class Scanner {
       this.onChange();
       return true;
     }
-    this._stop();
+    this._stop({ keepAhead:true });
     this._kick();
     this.onChange();
     return true;
@@ -1036,6 +1048,34 @@ export class Scanner {
 
   // ---- inside ----
 
+  // Peek without consuming rows, starting timers, or committing duplicate groups.
+  _nextRecording() {
+    if (this.history) {
+      const rows = this.historyRows;
+      for (let i = this._replayIdx - 1; i >= 0; i--)
+        if (rows[i] && this.allowed(rows[i], false)) return rows[i];
+    }
+    if (this.search) {
+      const {list, next} = this.search;
+      for (let i = next; i < list.length; i++) {
+        const r = list[i].record;
+        if (!r.encrypted || r.decrypted) return list[i];
+      }
+    }
+    if (this.liveFeed && !this.waitingForAudio) return this.queue.find(e => this._eligible(e));
+  }
+
+  _syncPreload() {
+    const p = this.player;
+    if (!p.preload) return;
+    // Keep an existing request during the duplicate or transcript wait.
+    const active = !this.paused && !this.blocked && (p.playing || (!this.current && p.ahead));
+    const next = active && this._nextRecording();
+    const r = next?.record;
+    const ms = r && (r.call_length_ms ?? r.call_length * 1000);
+    p.preload(ms > 0 && ms <= 30000 ? this.urlFor(next) : null);
+  }
+
   _kick(bypassTranscript = false) {
     if (this.paused || this.current) return;
     // A run through the history comes first: the next newer call heard, until the newest.
@@ -1048,7 +1088,7 @@ export class Scanner {
       this._replayIdx = next;
       const e = this.historyRows[next];
       if (!this.allowed(e, false)) continue; // avoided, encrypted or outside a hold
-      this._start(e, "replay");
+      this._start(e, "replay", true);
       return;
     }
     // A run through search results comes first: the next newer result, until the newest.
@@ -1215,7 +1255,12 @@ export class Scanner {
     }
     // Only automatically advanced calls wait for the silence decision. A tap
     // always plays, including the first Search selection with AUTOPLAY on.
-    this.current = { entry: e, from, pending: automatic && (this.skipSilent || (from === "live" && this.skipDuplicates)) };
+    if (!automatic) this.lastEnd = null;
+    const now = Date.now();
+    const earliest = this.lastEnd == null || (from === "live" && this.isCatchingUp?.())
+      ? 0 : Math.min(now, this.lastEnd) + this.recordingDelay;
+    const check = automatic && from !== "replay" && (this.skipSilent || (from === "live" && this.skipDuplicates));
+    this.current = { entry:e, from, earliest, pending:check || earliest > now };
     if (from === "live") this.current.queued = !this._fresh.delete(e);
     if (!this.current.pending) this._present(this.current);
     this._play(this.current);
@@ -1244,12 +1289,15 @@ export class Scanner {
     // An alert tone (flagged talkgroup or unit) plays just before a call that starts from the top.
     const lead = at === 0 && this.leadFor ? this.leadFor(cur.entry) : null;
     if (lead) cur.alert = true;
-    this.player.play(this.urlFor(cur.entry), at, lead, cur.pending && (this.skipSilent || this._groups.has(cur.entry)));
+    const earliest = cur.earliest;
+    cur.earliest = 0;
+    this.player.play(this.urlFor(cur.entry), at, lead,
+      cur.from !== "replay" && cur.pending && (this.skipSilent || this._groups.has(cur.entry)), earliest);
   }
 
-  _stop() {
+  _stop(options) {
     if (!this.current) return;
-    const at = this.player.stop();
+    const at = this.player.stop(options);
     if (!this.current.pending) this.endedAt = at;
     this.current = null;
     if (!this.liveFeed) this.paused = false;

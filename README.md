@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.7.3** — [Skip Duplicate Recordings](#skip-duplicate-recordings) now recognizes the same talkgroup recorded at multiple sites. ScannerPro uses available reception data to choose which copy to play.
+**New in v1.7.4** — [Set the gap between calls](#audio-filters), adjust speed during Catch Up and see the current talkgroup in your desktop browser tab. ScannerPro prepares the next recording automatically, and both spectrum views follow the audio filters.
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.3 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.4 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.3, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.4, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.7.3 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.7.4 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -37,7 +37,7 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 
 ## Quick start
 
-- Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting. **CATCH UP** temporarily raises slower speeds to 1.4×. **LIVE OFF** replaces Q when the feed is off.
+- Tap **LIVE FEED** for new calls. **PAUSE** queues incoming calls. Tap **Q** to see what’s waiting. **CATCH UP** temporarily raises slower speeds to 1.4× and skips the gap between calls. Change speed to leave Catch Up and keep listening in queue order. **LIVE OFF** replaces Q when the feed is off.
 - Open **SELECT TG** to choose talkgroups or save scan lists. Use **Show Groups** and **Show Tags** to hide either section. Tap **SEARCH ENABLED CALLS** to search recordings for that selection. Hold a talkgroup to edit its name, flag, tone or backlight. Hold a group or tag to set flags, tones or backlights in bulk.
 - Double-tap a History row to replay it. Hold it for Call Details, bookmarks and downloads.
 - In **SEARCH → FILTER**, choose a time range and narrow by system, site, voice mode, talkgroup, radio, group, tag or signal. Hold a result to bookmark it, open Call Details, or include or exclude its talkgroup.
@@ -52,9 +52,13 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 
 ## Audio filters
 
+Open **Settings → AUDIO FILTERS → Delay Between Recordings** to choose a minimum gap from 0 to 1,000 ms in 50 ms steps. The default is half a second. Loading time counts toward the gap. Manual playback, skipping and resuming add no delay. Holding **AUDIO FILTERS** leaves the gap unchanged. Backups include this setting.
+
+ScannerPro automatically preloads one call ahead during continuous playback when the next recording has a known length of 30 seconds or less. This can reduce gaps on slow connections. Skipping or changing selections may use data for a recording you never hear. Check **Settings → APP PERFORMANCE** for preloads used, discarded and failed.
+
 Open **Settings → AUDIO FILTERS** while a call plays. Both filters start off. For booming voices, enable **High-pass filter** and try 150 Hz. For hiss, enable **Low-pass filter** and try 2,500 Hz. Raise the high-pass cutoff to reduce more bass or lower the low-pass cutoff to soften more treble.
 
-Add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Tap it to adjust the sound. Hold it to turn the active filters off, then hold again to restore the same filters and cutoffs. The app saves these choices in backups. Filtering leaves recordings, downloads, signal matching and alert tones unchanged.
+Add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Tap it to adjust the sound. Hold it to turn the active filters off, then hold again to restore the same filters and cutoffs. The app saves these choices in backups. Both spectrum views reflect your filter changes, even at low volume. Recordings, downloads, signal matching and alert tones stay unchanged.
 
 ## Skip Duplicate Recordings
 
@@ -66,7 +70,9 @@ Hold a **⧉** row in History to see Call Details, including which site played f
 
 ## Desktop keyboard shortcuts
 
-Use a mouse and a window at least 1000 pixels wide. Shortcuts leave typing and focused controls alone.
+The desktop browser tab shows the current talkgroup, including any custom name, even in narrow windows. It returns to **TRP ScannerPro** when playback pauses or ends.
+
+For keyboard shortcuts, use a mouse and a window at least 1000 pixels wide. Shortcuts leave typing and focused controls alone.
 
 | Key | Action |
 | --- | --- |

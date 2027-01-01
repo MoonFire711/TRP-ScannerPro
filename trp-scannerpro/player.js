@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.7.3-2";
+import { decodeRecording } from "./recording.js?v=1.7.4-5";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -61,6 +61,8 @@ export class StreamPlayer extends EventTarget {
     this._rate = 1; // playback speed
     this.speedNow = 1; // the speed the call playing now started at
     this.audio = null; // only the current call, including a download paused before playback
+    this.ahead = null;
+    this.preloads = { used: 0, discarded: 0, failed: 0 };
     this.buf = null; // the call as decoded (1x)
     this.stretched = new Map(); // at most one converted speed for the current call
     this.processingBytes = 0;
@@ -120,6 +122,7 @@ export class StreamPlayer extends EventTarget {
 
   /** Release media while idle. Keep foreground key beeps and tone previews available. */
   sleep(suspend = true) {
+    this.preload(null);
     this.stopPauseLoop();
     this.anchorHeld = false;
     if (!this.ctx) return;
@@ -185,8 +188,20 @@ export class StreamPlayer extends EventTarget {
     }
   }
 
+  // Tap the last active call filter before volume and alerts. No extra processing
+  // node is needed, and moving a cutoff leaves the connection intact.
+  setSpectrumAnalyser(analyser) {
+    const output = this.cutoffs.lowpass ? this.filters.lowpass :
+      this.cutoffs.highpass ? this.filters.highpass : this.src;
+    if (this.spectrumTap) this.spectrumTap.disconnect(this.spectrumAnalyser);
+    this.spectrumAnalyser = analyser;
+    this.spectrumTap = analyser && this.src ? output : null;
+    this.spectrumTap?.connect(analyser);
+  }
+
   _routeCalls() {
-    // Disconnect only the playback path. The spectrum has its own source connection.
+    const analyser = this.spectrumAnalyser;
+    if (analyser) this.setSpectrumAnalyser(null);
     if (this.src) this.src.disconnect(this.callInput);
     for (const filter of Object.values(this.filters)) filter.disconnect();
     this.callInput = this.gain;
@@ -203,6 +218,7 @@ export class StreamPlayer extends EventTarget {
       this.callInput = filter;
     }
     if (this.src) this.src.connect(this.callInput);
+    if (analyser) this.setSpectrumAnalyser(analyser);
   }
 
   /** Wake the stream (after the system paused it, or the screen came back). */
@@ -251,6 +267,7 @@ export class StreamPlayer extends EventTarget {
   _releaseSource(key, ended = false) {
     const source = this[key];
     if (!source) return;
+    if (key === "src" && this.spectrumAnalyser) this.setSpectrumAnalyser(null);
     this[key] = null;
     source.onended = null;
     if (!ended) {
@@ -324,18 +341,56 @@ export class StreamPlayer extends EventTarget {
     this.stretched.clear();
   }
 
+  // A speculative request never owns a source or sends playback events.
+  // Keep a failed URL until the choice changes so redraws cannot retry it.
+  preload(url) {
+    if (this.ahead?.url === url) return;
+    const old = this.ahead;
+    this.ahead = null;
+    if (old && !old.failed) {
+      old.controller?.abort();
+      this.preloads.discarded++;
+    }
+    if (!url || !this.ctx || this.asleep || !this.playing) return;
+    const audio = this.ahead = { url, speculative:true, controller:new AbortController() };
+    audio.ready = this._loadAudio(audio).then(buf => {
+      if (!buf || (this.ahead !== audio && this.audio !== audio)) return null;
+      // Once promoted, the normal player owns the buffer. Otherwise bound
+      // retained memory even when recorder duration or channel data was wrong.
+      if (this.ahead === audio && (buf.duration > 30 || audio.decodedBytes > 8 * 1024 * 1024)) {
+        this.ahead = {url, failed:true};
+        this.preloads.discarded++;
+        return null;
+      }
+      audio.silent = digitallySilent(buf);
+      return buf;
+    }).catch(() => {
+      if (this.ahead === audio || this.audio === audio) {
+        audio.failed = true;
+        this.preloads.failed++;
+      }
+      return null;
+    });
+  }
+
+  // Stopping or skipping must release a pending wait as well as invalidate its token.
+  endDelay() {
+    this.earliestMs = 0;
+    this.finishDelay?.();
+  }
+
   async _loadAudio(audio) {
     const { signal } = audio.controller;
     try {
       const decoded = await decodeRecording(this.ctx, audio.url, signal);
-      if (decoded && this.audio === audio) {
+      if (decoded && (this.audio === audio || this.ahead === audio)) {
         audio.decodedBytes = decoded.length * decoded.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
         this.onBufferChange?.();
       }
       return decoded;
     } catch (err) {
       // A failed load during PAUSE must be retried on resume.
-      if (this.audio === audio) this.audio = null;
+      if (this.audio === audio && !audio.speculative) this.audio = null;
       throw err;
     } finally {
       audio.controller = null;
@@ -346,10 +401,14 @@ export class StreamPlayer extends EventTarget {
    * Fetch, decode and play `url` from `at` seconds. Fires "ended", "silent" or "error". `lead`: an alert
    * tone (AudioBuffer) played first, at the same volume; the call starts as it ends.
    */
-  async play(url, at = 0, lead = null, skipSilent = false) {
+  async play(url, at = 0, lead = null, skipSilent = false, earliestMs = 0) {
     if (this.asleep) this.wake(); // before any wait, so it's still inside the tap that asked
+    const next = this.ahead;
+    if (next?.url === url) this.ahead = null;
     this.stop({ keepAudio: this.audio?.url === url });
+    if (!this.audio && next?.url === url && !next.failed) this.audio = next;
     const token = ++this.token;
+    this.earliestMs = earliestMs;
     this.lastPos = at;
     if (!this.ctx) {
       this.dispatchEvent(new Event("blocked"));
@@ -357,11 +416,21 @@ export class StreamPlayer extends EventTarget {
     }
     try {
       // PAUSE and resume share one download and decode, even on a slow connection.
+      let buf;
+      if (this.audio?.speculative) {
+        const audio = this.audio;
+        buf = await audio.ready;
+        if (token !== this.token) return;
+        if (buf) {
+          audio.speculative = false;
+          this.preloads.used++;
+        } else this.audio = null; // retry once via the normal loading and error path
+      }
       if (!this.audio) {
         this.audio = { url, controller: new AbortController() };
         this.audio.ready = this._loadAudio(this.audio);
       }
-      const buf = await this.audio.ready;
+      buf ??= await this.audio.ready;
       if (token !== this.token) return;
       // Search also indexes manual plays and calls heard with skipping off.
       this.audio.silent ??= digitallySilent(buf);
@@ -369,6 +438,18 @@ export class StreamPlayer extends EventTarget {
         this._releaseAudio();
         this.dispatchEvent(new Event("silent"));
         return;
+      }
+      const remaining = this.earliestMs - Date.now();
+      if (remaining > 0) {
+        await new Promise(resolve => {
+          const timer = setTimeout(() => this.endDelay(), remaining);
+          this.finishDelay = () => {
+            clearTimeout(timer);
+            this.finishDelay = null;
+            resolve();
+          };
+        });
+        if (token !== this.token) return;
       }
       this.resume();
       this.buf = buf;
@@ -399,9 +480,11 @@ export class StreamPlayer extends EventTarget {
   }
 
   /** Stop the call playing; returns where it was. */
-  stop({ keepAudio = false } = {}) {
+  stop({ keepAudio = false, keepAhead = false } = {}) {
     const pos = this.position;
     this.token++;
+    this.endDelay();
+    if (!keepAhead) this.preload(null);
     this._releaseSource("leadSrc");
     this._releaseSource("src");
     this.playing = false;

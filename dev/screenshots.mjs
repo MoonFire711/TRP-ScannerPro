@@ -109,6 +109,11 @@ if (process.env.DOC_SHOTS) {
   await p.setViewportSize({width:412,height:915});
   await p.evaluate(()=>document.getElementById("hideKeys").click());
   await p.waitForSelector("body:not(.landscape):not(.hide-keys)");
+  await p.tap("#queueBtn");
+  await p.waitForSelector("#catchQueue");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/playback-queue.png"});
+  await p.tap("#closeQueue");
+  await p.waitForFunction(()=>!history.state?.sheet);
   await p.route("**/api/v1/problems", r=>r.fulfill({json:{problems:[]}}));
   await p.tap("#recorderStatusBtn");
   await p.waitForFunction(()=>document.getElementById("recWarnings")?.textContent==="None reported");

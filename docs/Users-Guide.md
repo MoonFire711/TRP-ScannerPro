@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.7.3 — User’s Guide
+# TRP ScannerPro v1.7.4 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -19,7 +19,8 @@ TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld 
 - Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.
 - **LIVE OFF** replaces **Q** when live collection is off. Tap **Q** to open the queue when Live Feed is on. Turning Live Feed off clears waiting calls.
 - The timer beside **Q** measures time since the oldest waiting call ended. Tap **Q** here or in Search for the count, estimated playback time at your speed, oldest finish, delay and totals by talkgroup, including calls beyond the first 100. ScannerPro skips unavailable calls and shows a notice.
-- **CATCH UP** ends replay or Search playback and plays the queue at 1.4× or your selected speed, whichever is faster. Your normal speed returns when caught up.
+- **CATCH UP** leaves replay or Search and plays the queue at 1.4× or your selected speed, whichever is faster. It skips the delay between recordings. Your previous speed and delay return when the queue empties.
+- To leave Catch Up without losing your place, adjust **PLAYBACK SPEED**, tap **SPD + / SPD −** or use **↑ / ↓** on a desktop. The controls start from the speed you hear. For example, **SPD −** at 1.4× selects 1.2×. ScannerPro saves the new speed and restores your delay for the next call. Queue and Search time estimates exclude gaps.
 - Queue and Search durations under an hour use minutes and seconds. Longer totals show days, hours, minutes and seconds. For example, **0:01:05:00** means one hour and five minutes.
 - **SKIP TO LAST 30 SEC** keeps the most recent 30 seconds of calls.
 - **CLEAR QUEUE** drops waiting calls and leaves the current recording alone.
@@ -332,10 +333,13 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Open **Settings → AUDIO FILTERS**, tap the optional **AUDIO FILTERS** key or press **A** on a desktop. Both filters start off. Check either filter to enable its slider. You can use both together.
 - For booming voices or low rumble, enable **High-pass filter**. Start at **150 Hz** and raise the cutoff to reduce more bass. If voices sound thin, lower it. The range is 50 to 500 Hz in 25 Hz steps.
 - For hiss or harsh voices, enable **Low-pass filter**. Start at **2,500 Hz** and lower the cutoff to soften high frequencies. If speech sounds muffled, raise it. The range is 500 to 4,000 Hz in 100 Hz steps.
-- Adjust the sliders while listening to Live Feed, queued calls, History or Search. Changes take effect immediately. Filters affect playback only. Original recordings, downloads, signal matching, the audio spectrum, alert tones and key beeps stay unchanged.
+- Adjust the filters during Live Feed, queue, History or Search playback. Both spectrum views show the filtered sound. Raise the high-pass cutoff to reduce bars on the left or lower the low-pass cutoff to reduce bars on the right. Volume changes leave the bars unchanged. Filters leave recordings, downloads, signal matching, alerts and key beeps unchanged.
+- Use **Delay Between Recordings** to separate calls during automatic playback. The default is **500 ms** (half a second). Choose 0 to 1,000 ms in 50 ms steps. Set it to **0 ms** for the shortest possible gap.
+- The gap starts when a recording ends. Time spent waiting for the next call or loading its audio counts toward the gap. Slow downloads, duplicate checks and transcript waits can take longer. Alert tones follow the gap. Manual play, skip, replay and resume add no delay.
+- ScannerPro automatically prepares one recording ahead during continuous playback, including History and Search Autoplay. It only preloads calls with a known length of 30 seconds or less. Changing what plays next can use data for a copy you never hear. If preparation fails, ScannerPro tries again when the call is due.
 - To compare the sound with and without filters, add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Hold the key until **Audio filters off** appears. Hold it again to see **Audio filters restored** and hear the same filters at the same cutoffs. If there is nothing to switch off or restore, the screen shows **No audio filters enabled**.
-- While the filters are off, both boxes are unchecked. Checking a filter replaces the remembered selection. **RESET TO DEFAULTS** turns both filters off, restores the starting cutoffs and clears the remembered selection.
-- The app remembers your filter choices and cutoffs across reloads and includes them in backups, even when you used the key to turn the filters off.
+- While the filters are off, both boxes are unchecked. Checking a filter replaces the remembered selection. Holding **AUDIO FILTERS** leaves the delay alone. **RESET TO DEFAULTS** turns both filters off, restores the starting cutoffs, clears the remembered selection and resets the delay to 500 ms.
+- ScannerPro remembers the delay, filter choices and cutoffs across reloads and includes them in backups, even when you used the key to turn the filters off.
 - Tap **✕**, use Back or press **Esc** on a desktop to close Audio Filters. If you opened it from Settings, you return there. Desktop shortcuts stay active in Audio Filters, including Left and Right for playback and Up and Down for speed. Click the panel heading to leave a slider.
 
 ## Settings
@@ -391,6 +395,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - **Maximum queue size** keeps the newest 250, 500, 1,000, 2,500 or 5,000 waiting calls. When full, the oldest waiting call drops out first. Lowering the limit asks for confirmation if calls would be dropped immediately.
 - Both limits default to **Unlimited**, apply only to waiting Live Feed calls and are included in settings backups.
 - **Settings → APP PERFORMANCE** graphs the last hour at 30-second intervals. Select the current session or up to five earlier sessions. Memory readings depend on the browser.
+- **Preloads used** counts recordings that used a prepared or already downloading copy. **Preloads discarded** counts canceled or oversized copies. **Preloads failed** counts unsuccessful attempts to prepare audio. A failed preload can still play on retry.
 - **EXPORT DIAGNOSTICS** saves session measurements without audio, transcripts or recording names. A missing exit record alone cannot confirm a crash.
 - **Sleep timer** accepts 1 to 1,440 minutes. Tap **START** to see **HH:MM:SS** remaining (90 minutes starts at 01:30:00). Tap **RESTART** to start over or **CANCEL** to stop the timer. Reloading cancels it.
 - At zero, playback and Live Feed stop, the queue clears and the scanner disconnects. If the browser prevents closing, a dark page appears. A suspended browser finishes shutdown when it wakes.
@@ -468,6 +473,7 @@ Clicking LIVE FEED while Search is open and playing results ends Search playback
 
 Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.
 
+- The desktop browser tab shows the current talkgroup followed by **TRP ScannerPro**, even in a narrow window. It uses your custom name when available. Pausing or waiting between calls restores **TRP ScannerPro**.
 - Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Audio Filters, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.
 - Desktop History and Search still lines have separate saved layouts with up to 25 fields each. Drag the divider to make room for long names.
 - A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.

@@ -1,19 +1,19 @@
-import { beginRequest } from "./performance.js?v=1.7.3-2";
+import { beginRequest } from "./performance.js?v=1.7.4-5";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.7.3-2";
+import { drawResults, search } from "./search.js?v=1.7.4-5";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.7.3-2";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.3-2";
+} from "./layout.js?v=1.7.4-5";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.4-5";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
-  discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.7.3-2";
+  discardPendingSaves, setVol, toast, updateWakeLock, VERSION, vol
+} from "./app.js?v=1.7.4-5";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -22,8 +22,6 @@ let keysNav, defaultLayouts;
 function drawMenu() {
   $("volSlider").value = vol;
   rangeFill($("volSlider"));
-  $("speedSlider").value = speed;
-  rangeFill($("speedSlider"));
   $("beepsOpt").checked = !beeps; // "Key Beeps off": ticked means no beeps
   $("alertsOpt").checked = !alertsOn; // the box is "Alert Tones off"
   $("skipDuplicatesOpt").checked = scanner.skipDuplicates;
@@ -53,7 +51,7 @@ function drawMenu() {
 const displayItems = document.querySelectorAll(".display-fields input[type=checkbox]");
 const BACKUP_KEYS = {
   ...Object.fromEntries([...displayItems].map(box => [box.id, "boolean"])),
-  highPass: "boolean", highPassHz: "number", lowPass: "boolean", lowPassHz: "number", heldAudioFilters: "array",
+  highPass: "boolean", highPassHz: "number", lowPass: "boolean", lowPassHz: "number", heldAudioFilters: "array", recordingDelay: "number",
   reverseHistory: "boolean",
   deskScanLeft: "number?", deskScanAbove: "number?", startLive: "boolean", audioSpectrum: "boolean", spectrumBackground: "boolean",
   startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number", transcriptMin: "number",
@@ -639,6 +637,20 @@ function saveDimKeys(on) {
 
 export let toggleAudioFilters;
 function initAudioOptions(player) {
+  const delay = $("recordingDelay");
+  const initial = pref.get(delay.id, Number(delay.defaultValue));
+  delay.value = initial;
+  if (delay.valueAsNumber !== initial) delay.value = delay.defaultValue;
+  function applyDelay() {
+    scanner.recordingDelay = delay.valueAsNumber;
+    const label = scanner.recordingDelay + " ms";
+    $("recordingDelayValue").textContent = label;
+    delay.setAttribute("aria-valuetext", label);
+    rangeFill(delay);
+  }
+  delay.oninput = applyDelay;
+  delay.onchange = () => pref.set(delay.id, delay.valueAsNumber);
+  applyDelay();
   const controls = ["highPass", "lowPass"].map(id => ({
     enabled: $(id), slider: $(id + "Hz"), value: $(id + "Value")
   }));
@@ -692,6 +704,9 @@ function initAudioOptions(player) {
   if (active().length) held = [];
   $("resetAudioFilters").onclick = () => {
     beep();
+    delay.value = delay.defaultValue;
+    applyDelay();
+    pref.set(delay.id, scanner.recordingDelay);
     for (const {enabled, slider} of controls) {
       enabled.checked = false;
       slider.value = slider.defaultValue;

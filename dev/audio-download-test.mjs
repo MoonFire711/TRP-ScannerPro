@@ -53,6 +53,7 @@ try {
   requests[0].end(wav.subarray(44));
   await p.evaluate(async()=>{ await s.player.audio.ready; s.togglePause(); });
   await p.waitForFunction(()=>s.player.playing && s.position>0.15);
+  await wait(()=>requests.length===2);
   await p.evaluate(()=>{
     s.togglePause();
     window.saved = {buf:s.player.buf,pos:s.position};
@@ -61,27 +62,28 @@ try {
   });
   await p.waitForFunction(()=>s.player.playing);
   assert(await p.evaluate(()=>s.player.buf===saved.buf && s.player.offset===saved.pos && s.player.speedNow===1.25));
-  assert.equal(requests.length,1);
-  await p.evaluate(()=>s.skip());
-  await wait(()=>requests.length===2);
-  await p.evaluate(()=>s.skip());
+  // Pause cancels the speculative second request. Resume reloads only that copy.
   await wait(()=>requests[1].destroyed && requests.length===3);
-  await p.evaluate(()=>run("replacement"));
+  await p.evaluate(()=>s.skip());
+  assert(await p.evaluate(()=>s.player.audio.url.endsWith("/two")));
+  await p.evaluate(()=>s.skip());
   await wait(()=>requests[2].destroyed && requests.length===4);
+  await p.evaluate(()=>run("replacement"));
+  await wait(()=>requests[3].destroyed && requests.length===5);
   await p.evaluate(()=>{s.togglePause(); s.stopSearchPlayback();});
-  await wait(()=>requests[3].destroyed);
-  assert.deepEqual(requests.map(r=>r.req.url),["/one","/two","/three","/replacement"]);
+  await wait(()=>requests[4].destroyed);
+  assert.deepEqual(requests.map(r=>r.req.url),["/one","/two","/two","/three","/replacement"]);
   assert.deepEqual(await p.evaluate(()=>plays),["one","one"]);
-  assert(await p.evaluate(()=>!s.current && !s.player.buf && !s.player.audio));
+  assert(await p.evaluate(()=>!s.current && !s.player.buf && !s.player.audio && !s.player.ahead));
   // A transfer lost while paused must be retried, with no stale error on resume.
   await p.evaluate(()=>run("retry"));
-  await wait(()=>requests.length===5);
+  await wait(()=>requests.length===6);
   await p.evaluate(()=>s.togglePause());
-  requests[4].destroy();
+  requests[5].destroy();
   await p.waitForFunction(()=>!s.player.audio);
   await p.evaluate(()=>s.togglePause());
-  await wait(()=>requests.length===6);
-  requests[5].end(wav.subarray(44));
+  await wait(()=>requests.length===7);
+  requests[6].end(wav.subarray(44));
   await p.waitForFunction(()=>!s.current);
   assert.deepEqual(await p.evaluate(()=>plays),["one","one","retry"]);
   assert(await p.evaluate(()=>!s.player.audio && !s.player.buf && !s.player.stretched.size));

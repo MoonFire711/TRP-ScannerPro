@@ -2,21 +2,21 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { quality, frameTotals, callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.3-2";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.3-2";
+import { quality, frameTotals, callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.4-5";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.4-5";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.3-2";
-import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.3-2";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.4-5";
+import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.4-5";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   pref, scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.7.3-2";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.3-2";
-import { signalDetails } from "./signals.js?v=1.7.3-2";
-import { tgKey } from "./engine.js?v=1.7.3-2";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.3-2";
-import { searchFor } from "./search.js?v=1.7.3-2";
+} from "./app.js?v=1.7.4-5";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.4-5";
+import { signalDetails } from "./signals.js?v=1.7.4-5";
+import { tgKey } from "./engine.js?v=1.7.4-5";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.4-5";
+import { searchFor } from "./search.js?v=1.7.4-5";
 
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
@@ -323,7 +323,7 @@ function openDetails(e) {
   });
 }
 
-// A parallel tap on the recording source excludes alerts, key sounds and the
+// A parallel tap after the call filters excludes alerts, key sounds and the
 // media-session loop. Never insert the analyser into the playback path.
 function initSpectrum(player) {
   const option = $("audioSpectrum"), button = $("qualityBtn");
@@ -378,8 +378,7 @@ function initSpectrum(player) {
 
     function stop() {
       clearInterval(timer);
-      // StreamPlayer already disconnects completed or replaced sources.
-      if (source && player.src === source) source.disconnect(analyser);
+      if (source) player.setSpectrumAnalyser(null);
       source = null;
       peaks.fill(0);
       hold.fill(0);
@@ -407,7 +406,7 @@ function initSpectrum(player) {
         edges = Array.from({length: 17}, (_, i) =>
           Math.round(100 * 40 ** (i / 16) * analyser.fftSize / player.ctx.sampleRate));
       }
-      next.connect(analyser);
+      player.setSpectrumAnalyser(analyser);
       source = next;
       timer = setInterval(paint, 50);
     }

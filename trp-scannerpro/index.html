@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.7.3-2">
+<link rel="stylesheet" href="style.css?v=1.7.4-5">
 </head>
 <body class="keys-unlit">
 <div id="app" class="starting">
@@ -354,6 +354,12 @@
       <input type="range" id="lowPassHz" aria-label="Low-pass cutoff" aria-describedby="lowPassNote" min="500" max="4000" step="100" value="2500" disabled>
       <div class="speed-marks" aria-hidden="true"><span>500 Hz</span><span>4,000 Hz</span></div>
     </div>
+    <div class="filter-row">
+      <label for="recordingDelay">Delay Between Recordings <b id="recordingDelayValue" class="speed-val"></b></label>
+      <p class="panel-note" id="recordingDelayNote">Set the minimum gap between calls during automatic playback. Catch Up skips this delay.</p>
+      <input type="range" id="recordingDelay" aria-describedby="recordingDelayNote" min="0" max="1000" step="50" value="500">
+      <div class="speed-marks" aria-hidden="true"><span>0 ms</span><span>1 sec</span></div>
+    </div>
     <button class="small-key" id="resetAudioFilters">RESET TO DEFAULTS</button>
   </div>
 </div>
@@ -506,7 +512,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.7.3</h2>
+    <h2>User's Guide v1.7.4</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -538,7 +544,8 @@
       <li>Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.</li>
       <li><b>LIVE OFF</b> replaces <b>Q</b> when live collection is off. Tap <b>Q</b> to open the queue when Live Feed is on. Turning Live Feed off clears waiting calls.</li>
       <li>The timer beside <b>Q</b> measures time since the oldest waiting call ended. Tap <b>Q</b> here or in Search for the count, estimated playback time at your speed, oldest finish, delay and totals by talkgroup, including calls beyond the first 100. ScannerPro skips unavailable calls and shows a notice.</li>
-      <li><b>CATCH UP</b> ends replay or Search playback and plays the queue at 1.4× or your selected speed, whichever is faster. Your normal speed returns when caught up.</li>
+      <li><b>CATCH UP</b> leaves replay or Search and plays the queue at 1.4× or your selected speed, whichever is faster. It skips the delay between recordings. Your previous speed and delay return when the queue empties.</li>
+      <li>To leave Catch Up without losing your place, adjust <b>PLAYBACK SPEED</b>, tap <b>SPD + / SPD −</b> or use <b>↑ / ↓</b> on a desktop. The controls start from the speed you hear. For example, <b>SPD −</b> at 1.4× selects 1.2×. ScannerPro saves the new speed and restores your delay for the next call. Queue and Search time estimates exclude gaps.</li>
       <li>Queue and Search durations under an hour use minutes and seconds. Longer totals show days, hours, minutes and seconds. For example, <b>0:01:05:00</b> means one hour and five minutes.</li>
       <li><b>SKIP TO LAST 30 SEC</b> keeps the most recent 30 seconds of calls.</li>
       <li><b>CLEAR QUEUE</b> drops waiting calls and leaves the current recording alone.</li>
@@ -808,10 +815,13 @@
       <li>Open <b>Settings → AUDIO FILTERS</b>, tap the optional <b>AUDIO FILTERS</b> key or press <b>A</b> on a desktop. Both filters start off. Check either filter to enable its slider. You can use both together.</li>
       <li>For booming voices or low rumble, enable <b>High-pass filter</b>. Start at <b>150 Hz</b> and raise the cutoff to reduce more bass. If voices sound thin, lower it. The range is 50 to 500 Hz in 25 Hz steps.</li>
       <li>For hiss or harsh voices, enable <b>Low-pass filter</b>. Start at <b>2,500 Hz</b> and lower the cutoff to soften high frequencies. If speech sounds muffled, raise it. The range is 500 to 4,000 Hz in 100 Hz steps.</li>
-      <li>Adjust the sliders while listening to Live Feed, queued calls, History or Search. Changes take effect immediately. Filters affect playback only. Original recordings, downloads, signal matching, the audio spectrum, alert tones and key beeps stay unchanged.</li>
+      <li>Adjust the filters during Live Feed, queue, History or Search playback. Both spectrum views show the filtered sound. Raise the high-pass cutoff to reduce bars on the left or lower the low-pass cutoff to reduce bars on the right. Volume changes leave the bars unchanged. Filters leave recordings, downloads, signal matching, alerts and key beeps unchanged.</li>
+      <li>Use <b>Delay Between Recordings</b> to separate calls during automatic playback. The default is <b>500 ms</b> (half a second). Choose 0 to 1,000 ms in 50 ms steps. Set it to <b>0 ms</b> for the shortest possible gap.</li>
+      <li>The gap starts when a recording ends. Time spent waiting for the next call or loading its audio counts toward the gap. Slow downloads, duplicate checks and transcript waits can take longer. Alert tones follow the gap. Manual play, skip, replay and resume add no delay.</li>
+      <li>ScannerPro automatically prepares one recording ahead during continuous playback, including History and Search Autoplay. It only preloads calls with a known length of 30 seconds or less. Changing what plays next can use data for a copy you never hear. If preparation fails, ScannerPro tries again when the call is due.</li>
       <li>To compare the sound with and without filters, add <b>AUDIO FILTERS</b> in <b>Settings → EDIT KEYS</b>. Hold the key until <b>Audio filters off</b> appears. Hold it again to see <b>Audio filters restored</b> and hear the same filters at the same cutoffs. If there is nothing to switch off or restore, the screen shows <b>No audio filters enabled</b>.</li>
-      <li>While the filters are off, both boxes are unchecked. Checking a filter replaces the remembered selection. <b>RESET TO DEFAULTS</b> turns both filters off, restores the starting cutoffs and clears the remembered selection.</li>
-      <li>The app remembers your filter choices and cutoffs across reloads and includes them in backups, even when you used the key to turn the filters off.</li>
+      <li>While the filters are off, both boxes are unchecked. Checking a filter replaces the remembered selection. Holding <b>AUDIO FILTERS</b> leaves the delay alone. <b>RESET TO DEFAULTS</b> turns both filters off, restores the starting cutoffs, clears the remembered selection and resets the delay to 500 ms.</li>
+      <li>ScannerPro remembers the delay, filter choices and cutoffs across reloads and includes them in backups, even when you used the key to turn the filters off.</li>
       <li>Tap <b>✕</b>, use Back or press <b>Esc</b> on a desktop to close Audio Filters. If you opened it from Settings, you return there. Desktop shortcuts stay active in Audio Filters, including Left and Right for playback and Up and Down for speed. Click the panel heading to leave a slider.</li>
     </ul>
 
@@ -868,6 +878,7 @@
       <li><b>Maximum queue size</b> keeps the newest 250, 500, 1,000, 2,500 or 5,000 waiting calls. When full, the oldest waiting call drops out first. Lowering the limit asks for confirmation if calls would be dropped immediately.</li>
       <li>Both limits default to <b>Unlimited</b>, apply only to waiting Live Feed calls and are included in settings backups.</li>
       <li><b>Settings → APP PERFORMANCE</b> graphs the last hour at 30-second intervals. Select the current session or up to five earlier sessions. Memory readings depend on the browser.</li>
+      <li><b>Preloads used</b> counts recordings that used a prepared or already downloading copy. <b>Preloads discarded</b> counts canceled or oversized copies. <b>Preloads failed</b> counts unsuccessful attempts to prepare audio. A failed preload can still play on retry.</li>
       <li><b>EXPORT DIAGNOSTICS</b> saves session measurements without audio, transcripts or recording names. A missing exit record alone cannot confirm a crash.</li>
 
       <li><b>Sleep timer</b> accepts 1 to 1,440 minutes. Tap <b>START</b> to see <b>HH:MM:SS</b> remaining (90 minutes starts at 01:30:00). Tap <b>RESTART</b> to start over or <b>CANCEL</b> to stop the timer. Reloading cancels it.</li>
@@ -942,6 +953,7 @@
     <p>Clicking LIVE FEED while Search is open and playing results ends Search playback and returns to the queue or live audio. With idle Search or another panel open, the first click returns to History without changing playback, pause or the queue.</p>
     <p>Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.</p>
     <ul>
+      <li>The desktop browser tab shows the current talkgroup followed by <b>TRP ScannerPro</b>, even in a narrow window. It uses your custom name when available. Pausing or waiting between calls restores <b>TRP ScannerPro</b>.</li>
       <li>Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Audio Filters, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.</li>
       <li>Desktop History and Search still lines have separate saved layouts with up to 25 fields each. Drag the divider to make room for long names.</li>
       <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.</li>
@@ -966,6 +978,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.7.3-2"></script>
+<script type="module" src="app.js?v=1.7.4-5"></script>
 </body>
 </html>

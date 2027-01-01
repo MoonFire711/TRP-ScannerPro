@@ -1,4 +1,4 @@
-import { duration } from "./ui-helpers.js?v=1.7.3-2";
+import { duration } from "./ui-helpers.js?v=1.7.4-5";
 // Keep numeric samples only. No recorder metadata or references to completed calls.
 const STORAGE = "ts.performance", ARCHIVE = STORAGE + ".older";
 let requests = 0, downloads = 0;
@@ -44,14 +44,17 @@ function audioUsage(player) {
   let speedBytes = 0;
   for (const buffer of player.stretched.values()) speedBytes += audioBytes(buffer);
   const decodedBytes = player.audio?.decodedBytes ?? audioBytes(player.buf);
-  const audioTotal = decodedBytes + speedBytes + (player.processingBytes || 0) + audioBytes(player.pauseLoop?.buffer) + audioBytes(player.leadSrc?.buffer);
+  const audioTotal = decodedBytes + (player.ahead?.decodedBytes || 0) + speedBytes + (player.processingBytes || 0) + audioBytes(player.pauseLoop?.buffer) + audioBytes(player.leadSrc?.buffer);
   const audioSources = Number(!!player.src) + Number(!!player.leadSrc) + Number(!!player.pauseLoop);
-  return {decodedBytes, speedBytes, audioTotal, audioSources};
+  return {decodedBytes, speedBytes, audioTotal, audioSources,
+    preloadUsed:player.preloads?.used ?? 0, preloadDiscarded:player.preloads?.discarded ?? 0,
+    preloadFailed:player.preloads?.failed ?? 0};
 }
 const LIMIT = 121, WINDOW = 3600;
 const metrics = {
   memory: "Memory", queue: "Queued calls", history: "History rows",
   results: "Search results", bookmarks: "Bookmarks", played: "Calls played", duplicates: "Skipped duplicates",
+  preloadUsed: "Preloads used", preloadDiscarded: "Preloads discarded", preloadFailed: "Preloads failed",
   decodedBytes: "Decoded call", speedBytes: "Speed conversion", audioTotal: "Player buffers",
   peakWorkspace: "Peak speed workspace", peakAudio: "Peak player buffers", audioSources: "Active player sources", elements: "Page elements",
   downloads: "Recording downloads", requests: "Network requests", longestMs: "Longest call played"
