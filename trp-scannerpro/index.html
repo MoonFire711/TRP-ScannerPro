@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="icons/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="style.css?v=1.7.1-8">
+<link rel="stylesheet" href="style.css?v=1.7.2-8">
 </head>
 <body class="keys-unlit">
 <div id="app" class="starting">
@@ -125,6 +125,7 @@
       <button class="key" data-act="dayNight">DAY/NIGHT<small class="hold">Backlight</small></button>
       <button class="key" data-act="keyColors">KEY COLORS<small class="hold">Edit Keys</small></button>
       <button class="key" data-act="settings">SETTINGS<small class="hold" hidden>User's Guide</small></button>
+      <button class="key" data-act="audioFilters" aria-label="Audio Filters"><span>AUDIO</span><span>FILTERS</span></button>
       <button class="key" data-act="displayOptions" aria-label="Display Options"><span>DISPLAY</span><span>OPTIONS</span></button>
       <button class="key" data-act="sleep">SLEEP<small class="hold">Cancel</small></button>
       <button class="key" data-act="scanLists">SCAN LISTS<small class="hold">Cycle Lists</small></button>
@@ -332,6 +333,31 @@
   </div>
 </div>
 
+<div id="audioPanel" class="overlay panel" hidden>
+  <div class="panel-head">
+    <h2>AUDIO FILTERS</h2>
+    <button class="icon-btn close" data-close="audioPanel" aria-label="Close">✕</button>
+  </div>
+  <div class="panel-body menu">
+    <p class="panel-note">Changes apply as you listen. Recordings and alert tones stay unchanged.</p>
+    <div class="filter-row">
+      <label class="check"><input type="checkbox" id="highPass"> High-pass filter</label>
+      <p class="panel-note" id="highPassNote">Raise the cutoff to reduce rumble and booming bass.</p>
+      <label for="highPassHz">Cutoff <b id="highPassValue" class="speed-val"></b></label>
+      <input type="range" id="highPassHz" aria-label="High-pass cutoff" aria-describedby="highPassNote" min="50" max="500" step="25" value="150" disabled>
+      <div class="speed-marks" aria-hidden="true"><span>50 Hz</span><span>500 Hz</span></div>
+    </div>
+    <div class="filter-row">
+      <label class="check"><input type="checkbox" id="lowPass"> Low-pass filter</label>
+      <p class="panel-note" id="lowPassNote">Lower the cutoff to soften hiss and harsh high frequencies.</p>
+      <label for="lowPassHz">Cutoff <b id="lowPassValue" class="speed-val"></b></label>
+      <input type="range" id="lowPassHz" aria-label="Low-pass cutoff" aria-describedby="lowPassNote" min="500" max="4000" step="100" value="2500" disabled>
+      <div class="speed-marks" aria-hidden="true"><span>500 Hz</span><span>4,000 Hz</span></div>
+    </div>
+    <button class="small-key" id="resetAudioFilters">RESET TO DEFAULTS</button>
+  </div>
+</div>
+
 <div id="displayPanel" class="overlay panel" hidden>
   <div class="panel-head">
     <h2>Display options</h2>
@@ -434,6 +460,7 @@
     </div>
     <p id="skipDuplicatesNote" class="panel-note">Adds a 3-second delay to compare incoming Live Feed calls. SEARCH shows copies skipped this session.</p>
     <div class="settings-buttons">
+      <button id="audioOptionsBtn" class="small-key guide-btn">AUDIO FILTERS</button>
       <button id="displayOptionsBtn" class="small-key guide-btn">DISPLAY OPTIONS</button>
       <button id="settingsSearchBtn" class="small-key guide-btn">SEARCH</button>
       <button id="settingsSelectBtn" class="small-key guide-btn">SELECT TALKGROUPS</button>
@@ -479,7 +506,7 @@
 <!-- User's Guide (opened from the Menu) -->
 <div id="guidePanel" class="overlay panel" hidden>
   <div class="panel-head">
-    <h2>User's Guide v1.7.1</h2>
+    <h2>User's Guide v1.7.2</h2>
     <button class="icon-btn close" data-close="guidePanel" aria-label="Close">✕</button>
   </div>
   <div class="guide-find" role="search">
@@ -491,7 +518,7 @@
   <div class="panel-body guide">
     <p>TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.</p>
     <nav class="guide-toc">
-      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-call-details">Call Details</a><a href="#g-bookmarks">Bookmarks</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Keyboard shortcuts</a><a href="#g-iphone">iPhone</a>
+      <a href="#g-getting-started">Getting started</a><a href="#g-display">Display</a><a href="#g-landscape">Full-screen landscape</a><a href="#g-history">History</a><a href="#g-call-details">Call Details</a><a href="#g-bookmarks">Bookmarks</a><a href="#g-keys">Keys</a><a href="#g-layout">Edit Keys</a><a href="#g-lights">Lights</a><a href="#g-select-talkgroups">Select Talkgroups</a><a href="#g-signals">Signals and backlights</a><a href="#g-search">Search</a><a href="#g-playback">Search playback</a><a href="#g-audio-filters">Audio filters</a><a href="#g-settings">Settings</a><a href="#g-codes">Codes</a><a href="#g-tips">Tips</a><a href="#g-computer">Keyboard shortcuts</a><a href="#g-iphone">iPhone</a>
     </nav>
     <h3 id="g-getting-started">Getting started</h3>
     <ul>
@@ -612,6 +639,7 @@
     <p><b>Additional Keys</b></p>
     <table class="guide-reference" aria-label="Additional keys">
       <tr><th scope="col">Key</th><th scope="col">Tap</th><th scope="col">Hold</th></tr>
+      <tr><th scope="row">AUDIO FILTERS</th><td>Open Audio Filters.</td><td>Turn active filters off or restore the same filters and cutoffs.</td></tr>
       <tr><th scope="row">CODES</th><td>Open Codes.</td><td>Open Blotter if configured.</td></tr>
       <tr><th scope="row">DAY/NIGHT</th><td>Switch display modes.</td><td>Toggle Backlight off.</td></tr>
       <tr><th scope="row">DISPLAY OPTIONS</th><td>Open Display Options directly.</td><td>—</td></tr>
@@ -660,7 +688,7 @@
       <li>Under <b>Sort by</b>, choose <b>A–Z</b> (default), <b>GROUPS</b> or <b>TAGS</b>. Shaded headings divide groups and tags. Unassigned talkgroups appear last. Tap any section heading to fold or expand it without changing playback. ScannerPro remembers folded sections for each system.</li>
       <li>With multiple systems, tap <b>REORDER SYSTEMS</b> below the sort controls. Drag the handles and tap <b>DONE</b>. This changes the display order only.</li>
       <li>Tap <b>SEARCH ENABLED CALLS</b> beside GROUP EDIT to open Search with the enabled talkgroups. It uses the full listening selection, including an active Scan List, even if you typed a filter here. Temporary HOLD and AVOID settings have no effect.</li>
-      <li>Beside <b>Search results</b>, <b>ON</b> and <b>OFF</b> affect only matches in that system. Its count and light still cover the whole system. <b>ALL ON</b> and <b>ALL OFF</b> affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.</li>
+      <li>Beside <b>Search results</b>, <b>ON</b> and <b>OFF</b> affect only matches in that system. Its count and light still cover the whole system. <b>ALL ON</b> and <b>ALL OFF</b> affect matches across systems. Clear the field or reopen Select Talkgroups to see everything. Desktop shortcuts stay active in Select Talkgroups, including Left and Right for playback and Up and Down for speed. Click the heading to leave the filter field and use the playback shortcuts.</li>
       <li>Tap <b>GROUP EDIT</b> to hide Groups and Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap <b>EDIT</b> to open the shared settings.</li>
       <li>Choose an alert tone, flag or backlight, then tap <b>SAVE</b>. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.</li>
       <li><b>CLEAR</b> resets tones, flags and backlights when you tap <b>SAVE</b>. <b>CANCEL</b> or Back closes the editor without saving.</li>
@@ -775,6 +803,18 @@
       <li>If you let Search finish with Live Feed on, queued calls play automatically. If the menu is still open when the queue starts, it switches to <b>Playback queue</b>. There, <b>JUMP TO LIVE</b> asks before clearing waiting calls.</li>
     </ul>
 
+    <h3 id="g-audio-filters">Audio filters</h3>
+    <ul>
+      <li>Open <b>Settings → AUDIO FILTERS</b>, tap the optional <b>AUDIO FILTERS</b> key or press <b>A</b> on a desktop. Both filters start off. Check either filter to enable its slider. You can use both together.</li>
+      <li>For booming voices or low rumble, enable <b>High-pass filter</b>. Start at <b>150 Hz</b> and raise the cutoff to reduce more bass. If voices sound thin, lower it. The range is 50 to 500 Hz in 25 Hz steps.</li>
+      <li>For hiss or harsh voices, enable <b>Low-pass filter</b>. Start at <b>2,500 Hz</b> and lower the cutoff to soften high frequencies. If speech sounds muffled, raise it. The range is 500 to 4,000 Hz in 100 Hz steps.</li>
+      <li>Adjust the sliders while listening to Live Feed, queued calls, History or Search. Changes take effect immediately. Filters affect playback only. Original recordings, downloads, signal matching, the audio spectrum, alert tones and key beeps stay unchanged.</li>
+      <li>To compare the sound with and without filters, add <b>AUDIO FILTERS</b> in <b>Settings → EDIT KEYS</b>. Hold the key until <b>Audio filters off</b> appears. Hold it again to see <b>Audio filters restored</b> and hear the same filters at the same cutoffs. If there is nothing to switch off or restore, the screen shows <b>No audio filters enabled</b>.</li>
+      <li>While the filters are off, both boxes are unchecked. Checking a filter replaces the remembered selection. <b>RESET TO DEFAULTS</b> turns both filters off, restores the starting cutoffs and clears the remembered selection.</li>
+      <li>The app remembers your filter choices and cutoffs across reloads and includes them in backups, even when you used the key to turn the filters off.</li>
+      <li>Tap <b>✕</b>, use Back or press <b>Esc</b> on a desktop to close Audio Filters. If you opened it from Settings, you return there. Desktop shortcuts stay active in Audio Filters, including Left and Right for playback and Up and Down for speed. Click the panel heading to leave a slider.</li>
+    </ul>
+
     <h3 id="g-settings">Settings</h3>
     <ul>
       <li><b>Volume</b> adjusts the sound from 0 (mute) to 15 (full volume).</li>
@@ -832,7 +872,7 @@
       <li>Enter a web address under <b>BLOTTER URL</b>. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows <b>OPEN BLOTTER</b>, tap it within five seconds.</li>
       <li><b>Swap Codes and Blotter shortcuts</b> exchanges the long-press labels and actions on <b>LIVE FEED</b> (Codes) and <b>ROTATE</b> (Blotter). Adding the dedicated <b>CODES</b> key disables both holds. The checkbox then swaps tap and hold on that key.</li>
       <li><b>USER'S GUIDE</b> opens this guide. Tap a section in the contents or type in <b>Find in guide</b> to jump to highlighted text. Use the left and right arrows for previous and next matches, or press Shift+Enter and Enter. Navigation wraps at either end.</li>
-      <li>Open <b>BACKUP/RESTORE</b> in Settings to save, share or load settings. Backups include display and startup options. They exclude active avoids and timers.</li>
+      <li>Open <b>BACKUP/RESTORE</b> in Settings to save, share or load settings. Backups include audio filters, display options and startup settings. They exclude active avoids and timers.</li>
       <li><b>BACKUP SETTINGS</b> saves preferences, colors, layouts, columns, names, scan lists, saved searches, bookmarks and custom ordering. It includes display choices but excludes learned transcription status, audio, listening stats, silent detections and the codes file. Keep the JSON private because it includes call details and any Blotter URL.</li>
       <li><b>SHARE SETTINGS</b> sends the same backup as a .txt file. If your browser cannot share files, download it and attach it manually. <b>RESTORE SETTINGS</b> accepts both .txt and .json backups.</li>
       <li><b>RESTORE SETTINGS</b> accepts backups up to 20 MB. Check the bookmark count before confirming. The app replaces settings and merges bookmarks by recording path, keeping existing copies. Older backups leave bookmarks untouched. Connect to the same recorder so paths match.</li>
@@ -871,17 +911,18 @@
       <li>Your talkgroup choices, volume, playback speed, key colors and settings are saved on this phone only.</li>
     </ul>
     <h3 id="g-computer">Desktop keyboard shortcuts</h3>
-    <p>Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text fields and focused controls keep their usual keys. Use S, T and C to switch directly between panels.</p>
+    <p>Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text fields and focused controls keep their usual keys. Use A, C, D, S and T to switch directly between panels. Press the same key again to close its panel.</p>
     <table class="guide-reference" aria-label="Desktop keyboard shortcuts">
       <tr><th scope="col">Key</th><th scope="col">Action</th></tr>
       <tr><th scope="row">Enter / Return</th><td>Toggle Live Feed. In Search, keep results playing. Turning Live Feed off clears the queue.</td></tr>
       <tr><th scope="row">P or Space</th><td>Pause or resume playback.</td></tr>
-      <tr><th scope="row">←</th><td>Replay the previous Search result during Search playback, otherwise the previous History call.</td></tr>
+      <tr><th scope="row">←</th><td>Restart the History call. Press again within 1.5 seconds to go back one call. In Search, play the previous result.</td></tr>
       <tr><th scope="row">→</th><td>Skip to the next call.</td></tr>
       <tr><th scope="row">↑</th><td>Increase playback speed by 0.2×.</td></tr>
       <tr><th scope="row">↓</th><td>Decrease playback speed by 0.2×.</td></tr>
-      <tr><th scope="row">A</th><td>Avoid the displayed talkgroup or clear its avoid.</td></tr>
+      <tr><th scope="row">A</th><td>Open or close Audio Filters.</td></tr>
       <tr><th scope="row">C</th><td>Open or close Codes.</td></tr>
+      <tr><th scope="row">D</th><td>Open or close Display Options.</td></tr>
       <tr><th scope="row">F</th><td>Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode.</td></tr>
       <tr><th scope="row">H</th><td>Return to History without interrupting playback.</td></tr>
       <tr><th scope="row">K</th><td>Hide or show the on-screen keys.</td></tr>
@@ -891,13 +932,14 @@
       <tr><th scope="row">R</th><td>With keys hidden, move the display above History or back to the left.</td></tr>
       <tr><th scope="row">S</th><td>Open or close Search.</td></tr>
       <tr><th scope="row">T</th><td>Open or close Select Talkgroups.</td></tr>
+      <tr><th scope="row">X</th><td>Avoid the displayed talkgroup or clear its avoid.</td></tr>
       <tr><th scope="row">Esc</th><td>Go back one level. From AVOID Talkgroup, return to Call Details if you opened it there.</td></tr>
     </table>
 
     <p>Clicking LIVE FEED while Search is open and playing results ends Search playback and returns to the queue or live audio. With idle Search or another panel open, the first click returns to History without changing playback, pause or the queue.</p>
     <p>Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.</p>
     <ul>
-      <li>Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.</li>
+      <li>Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Audio Filters, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.</li>
       <li>Desktop History and Search still lines have separate saved layouts with up to 25 fields each. Drag the divider to make room for long names.</li>
       <li>A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.</li>
     </ul>
@@ -921,6 +963,6 @@
 <div id="toast" class="toast" role="status"></div>
 <a id="blotterGo" class="blotter-go" target="_blank" rel="noopener noreferrer" hidden>OPEN BLOTTER ↗</a>
 <audio id="player" preload="auto"></audio>
-<script type="module" src="app.js?v=1.7.1-8"></script>
+<script type="module" src="app.js?v=1.7.2-8"></script>
 </body>
 </html>

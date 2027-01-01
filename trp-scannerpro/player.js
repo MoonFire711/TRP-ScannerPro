@@ -1,4 +1,4 @@
-import { decodeRecording } from "./recording.js?v=1.7.1-8";
+import { decodeRecording } from "./recording.js?v=1.7.2-8";
 
 // TRP ScannerPro: one long-lived audio stream for every call.
 //
@@ -46,6 +46,9 @@ export class StreamPlayer extends EventTarget {
     this.anchorSrc = anchorSrc;
     this.ctx = null;
     this.gain = null;
+    this.cutoffs = { highpass: 0, lowpass: 0 };
+    this.filters = {};
+    this.callInput = null;
     this.leadSrc = null;
     this.src = null; // the AudioBufferSourceNode playing now
     this.token = 0; // bumps on every play/stop, so a late fetch can't start an old call
@@ -163,11 +166,43 @@ export class StreamPlayer extends EventTarget {
       this.gain = this.ctx.createGain();
       this.gain.gain.value = this._volume;
       this.gain.connect(this.ctx.destination);
+      this._routeCalls();
       this.el.loop = true;
       if (idle) this.sleep(false);
       else this.el.src = this.anchorSrc;
     }
     return this.resume();
+  }
+
+  // Zero bypasses a filter. Changing the cutoff keeps the current source and its playback position.
+  setCallFilters(highpass, lowpass) {
+    const reroute = !!highpass !== !!this.cutoffs.highpass || !!lowpass !== !!this.cutoffs.lowpass;
+    this.cutoffs = { highpass, lowpass };
+    if (!this.ctx) return;
+    if (reroute) return this._routeCalls();
+    for (const [type, hz] of Object.entries(this.cutoffs)) {
+      if (hz) this.filters[type].frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.01);
+    }
+  }
+
+  _routeCalls() {
+    // Disconnect only the playback path. The spectrum has its own source connection.
+    if (this.src) this.src.disconnect(this.callInput);
+    for (const filter of Object.values(this.filters)) filter.disconnect();
+    this.callInput = this.gain;
+    // Build backwards from the volume control. Alerts connect directly to gain.
+    for (const type of ["lowpass", "highpass"]) {
+      const hz = this.cutoffs[type];
+      if (!hz) continue;
+      const filter = this.filters[type] ??= this.ctx.createBiquadFilter();
+      filter.type = type;
+      filter.Q.value = -3.0103; // Butterworth response, Web Audio uses dB for these filter types.
+      filter.frequency.cancelScheduledValues(0);
+      filter.frequency.value = hz;
+      filter.connect(this.callInput);
+      this.callInput = filter;
+    }
+    if (this.src) this.src.connect(this.callInput);
   }
 
   /** Wake the stream (after the system paused it, or the screen came back). */
@@ -264,7 +299,7 @@ export class StreamPlayer extends EventTarget {
     src.buffer = this._bufferFor(rate);
     this.src = src;
     this.onBufferChange?.();
-    src.connect(this.gain);
+    src.connect(this.callInput ?? this.gain);
     src.onended = () => {
       if (token !== this.token || this.src !== src) return; // stopped or replaced
       this.playing = false;

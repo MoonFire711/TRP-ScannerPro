@@ -5,32 +5,32 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.1-8";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.1-8";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.1-8";
-import { StreamPlayer } from "./player.js?v=1.7.1-8";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.2-8";
+import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.2-8";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.2-8";
+import { StreamPlayer } from "./player.js?v=1.7.2-8";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.7.1-8";
+} from "./search.js?v=1.7.2-8";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.7.1-8";
+} from "./layout.js?v=1.7.2-8";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.7.1-8";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.1-8";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.1-8";
-import { initPerformance, beginRequest } from "./performance.js?v=1.7.1-8";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.1-8";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.1-8";
-import { duration, pref } from "./ui-helpers.js?v=1.7.1-8";
-import { initCodes, openCodes } from "./codes.js?v=1.7.1-8";
+} from "./lists.js?v=1.7.2-8";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.2-8";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.2-8";
+import { initPerformance, beginRequest } from "./performance.js?v=1.7.2-8";
+import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.2-8";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.2-8";
+import { duration, pref } from "./ui-helpers.js?v=1.7.2-8";
+import { initCodes, openCodes } from "./codes.js?v=1.7.2-8";
 import {
-  resetGuideSearch, drawMenu, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.7.1-8";
+  resetGuideSearch, drawMenu, toggleAudioFilters, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
+} from "./settings.js?v=1.7.2-8";
 
-const VERSION = "1.7.1";
+const VERSION = "1.7.2";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -2104,6 +2104,7 @@ const actions = {
   mark: () => toggleBookmark(scanner.display),
   stats: showTalkgroupStats,
   settings: () => panelKey("menuPanel"),
+  audioFilters: () => panelKey("audioPanel"),
   displayOptions: () => panelKey("displayPanel"),
   searchLive: () => scanner.toggleSearchLive(),
   live: () => {
@@ -2225,6 +2226,7 @@ const holdActions = {
     if (r === "end") toast(scanner.current?.from === "search" ? "Already at the last result" : "Already at the newest call");
     return r !== "end";
   },
+  audioFilters: () => toggleAudioFilters(),
   keyColors: startLayout,
   sleep: () => cancelSleep(),
   scanLists: cycleLists,
@@ -2514,19 +2516,26 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
 
 const desktopShortcuts = new Map([
   ["Enter", "live"], ["p", "pause"], [" ", "pause"],
-  ["m", "mark"], ["n", "dayNight"], ["c", "openCodes"], ["h", "history"], ["k", "hideKeys"], ["r", "displayPosition"], ["a", "avoid"],
+  ["m", "mark"], ["n", "dayNight"], ["c", "openCodes"], ["h", "history"], ["k", "hideKeys"], ["r", "displayPosition"], ["x", "avoid"],
+  ["a", "audioFilters"], ["d", "displayOptions"],
   ["l", "cycleLists"], ["t", "select"], ["s", "search"], ["f", "filtersOrDisplay"],
   ["ArrowUp", "speedUp"], ["ArrowDown", "speedDown"],
   ["ArrowLeft", "replay"], ["ArrowRight", "skip"],
 ]);
 const playbackShortcuts = new Set(["live", "pause", "dayNight", "mark"]);
-const panelShortcuts = new Set(["search", "openCodes", "select"]);
-// A mouse click leaves buttons focused in Chrome. Don't let Enter or Space
-// repeat that click. Tab-focused controls keep native keyboard activation.
-let clickedButton = false;
-document.addEventListener("focusin", () => { clickedButton = false; });
-document.addEventListener("click", ev => {
-  clickedButton = ev.detail > 0 && ev.target.closest("button") === document.activeElement;
+const scannerShortcutPanels = new Set(["searchPanel", "audioPanel", "selectPanel"]);
+const panelShortcuts = new Set(["search", "openCodes", "select", "audioFilters", "displayOptions"]);
+// Track the pointer target before focus changes. A button can trigger a second
+// programmatic click on a different control without moving keyboard focus.
+let pointerButton = null;
+document.addEventListener("pointerdown", ev => {
+  pointerButton = ev.target.closest("button");
+}, true);
+document.addEventListener("focusin", ev => {
+  if (ev.target !== pointerButton) pointerButton = null;
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Tab") pointerButton = null;
 }, true);
 
 // Let each overlay's normal Back handler clean up before dismissing the next.
@@ -2596,11 +2605,13 @@ document.addEventListener("keydown", ev => {
   if (target.isContentEditable || target.closest("textarea, select, input:not([type=checkbox],[type=radio],[type=range])")) return;
   if (ev.key === "Enter" || ev.key === " ") {
     if (target.closest("input, summary, a, [role=button], [role=slider], #deskSplit")) return;
-    if (target.closest("button") && (!clickedButton || target.closest("#sheet, #layoutEditor, form"))) return;
+    const button = target.closest("button");
+    if (button && (button !== pointerButton || button.closest("#sheet, #layoutEditor"))) return;
+    if (ev.key === "Enter" && button?.closest("form")) return;
   }
   if (!playback && !panelShortcuts.has(act)) {
     if (target.closest("input, summary, #deskSplit, .order-handle, [role=slider]")) return;
-    if (act !== "filtersOrDisplay" && panels.some(id => id !== "searchPanel" && !$(id).hidden)) return;
+    if (act !== "filtersOrDisplay" && panels.some(id => !scannerShortcutPanels.has(id) && !$(id).hidden)) return;
   }
   ev.preventDefault();
   if (ev.repeat || returningToHistory || keysLocked) return;
@@ -2778,7 +2789,7 @@ function openPanel(id) {
   if (id === "unitsPanel") prepareUnits();
   if (id === "signalsPanel") drawSignalSettings();
   if (id === "guidePanel") resetGuideSearch();
-  if (id === "signalsPanel" || id === "guidePanel" || id === "displayPanel") $(id).querySelector(".panel-body").scrollTop = 0;
+  if (id === "signalsPanel" || id === "guidePanel" || id === "displayPanel" || id === "audioPanel") $(id).querySelector(".panel-body").scrollTop = 0;
   return true;
 }
 // Only keypad actions and the settings cog toggle a docked panel. Internal navigation can still
@@ -3408,7 +3419,7 @@ initSignals();
 $("signalList").addEventListener("change", () => {
   if (cols.history.includes("signal")) historyRevision++;
 });
-initMenu();
+initMenu(player);
 
 // These screens rebuild from saved state on open. Keep the wrappers and
 // delegated handlers, and leave temporarily covered panels intact.

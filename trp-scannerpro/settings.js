@@ -1,19 +1,19 @@
-import { beginRequest } from "./performance.js?v=1.7.1-8";
+import { beginRequest } from "./performance.js?v=1.7.2-8";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.7.1-8";
+import { drawResults, search } from "./search.js?v=1.7.2-8";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.7.1-8";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.1-8";
+} from "./layout.js?v=1.7.2-8";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.2-8";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, speed, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.7.1-8";
+} from "./app.js?v=1.7.2-8";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -53,6 +53,7 @@ function drawMenu() {
 const displayItems = document.querySelectorAll(".display-fields input[type=checkbox]");
 const BACKUP_KEYS = {
   ...Object.fromEntries([...displayItems].map(box => [box.id, "boolean"])),
+  highPass: "boolean", highPassHz: "number", lowPass: "boolean", lowPassHz: "number", heldAudioFilters: "array",
   reverseHistory: "boolean",
   deskScanLeft: "number?", deskScanAbove: "number?", startLive: "boolean", audioSpectrum: "boolean", spectrumBackground: "boolean",
   startupHistoryMin: "number", showTranscripts: "boolean", waitTranscripts: "boolean", transcriptTimeout: "number", transcriptMin: "number",
@@ -560,7 +561,7 @@ function dropDrag(swap = true) {
 // but the touch carries on. A mouse or pen uses pointer events.
 const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar, #keyPaint, .dim-preview");
 
-const panels = ["displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
+const panels = ["audioPanel", "displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 let guideHits = [], guideIndex = -1;
@@ -636,7 +637,75 @@ function saveDimKeys(on) {
   previewDimKeys(on);
 }
 
-function initMenu() {
+export let toggleAudioFilters;
+function initAudioOptions(player) {
+  const controls = ["highPass", "lowPass"].map(id => ({
+    enabled: $(id), slider: $(id + "Hz"), value: $(id + "Value")
+  }));
+  const saved = pref.get("heldAudioFilters", []);
+  let held = controls.filter(({enabled}) => Array.isArray(saved) && saved.includes(enabled.id));
+  const active = () => controls.filter(({enabled}) => enabled.checked);
+  function saveSelection() {
+    for (const {enabled} of controls) pref.set(enabled.id, enabled.checked);
+    pref.set("heldAudioFilters", held.map(({enabled}) => enabled.id));
+    apply();
+  }
+  toggleAudioFilters = () => {
+    if (held.length) {
+      for (const {enabled} of held) enabled.checked = true;
+      held = [];
+      toast("Audio filters restored");
+    } else {
+      held = active();
+      if (!held.length) {
+        toast("No audio filters enabled");
+        return false;
+      }
+      for (const {enabled} of held) enabled.checked = false;
+      toast("Audio filters off");
+    }
+    saveSelection();
+    return true;
+  };
+  function apply() {
+    for (const {enabled, slider, value} of controls) {
+      slider.disabled = !enabled.checked;
+      value.textContent = slider.valueAsNumber.toLocaleString("en-US") + " Hz";
+      slider.setAttribute("aria-valuetext", value.textContent);
+    }
+    player.setCallFilters(...controls.map(({enabled, slider}) => enabled.checked ? slider.valueAsNumber : 0));
+  }
+  for (const {enabled, slider} of controls) {
+    enabled.checked = pref.get(enabled.id, false) === true;
+    const hz = pref.get(slider.id, null);
+    // Validate restored values against the range and step defined by the slider.
+    slider.value = hz;
+    if (slider.valueAsNumber !== hz) slider.value = slider.defaultValue;
+    rangeFill(slider);
+    enabled.onchange = () => {
+      held = [];
+      saveSelection();
+    };
+    slider.oninput = apply;
+    slider.onchange = () => pref.set(slider.id, slider.valueAsNumber);
+  }
+  if (active().length) held = [];
+  $("resetAudioFilters").onclick = () => {
+    beep();
+    for (const {enabled, slider} of controls) {
+      enabled.checked = false;
+      slider.value = slider.defaultValue;
+      rangeFill(slider);
+      pref.set(slider.id, slider.valueAsNumber);
+    }
+    held = [];
+    saveSelection();
+  };
+  apply();
+}
+
+function initMenu(player) {
+  initAudioOptions(player);
   $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
   const dim = $("dimKeyColors");
   dim.checked = pref.get("dimKeyColors", false) === true;
@@ -665,15 +734,18 @@ function initMenu() {
     $("sheetBody").querySelector('[aria-pressed="true"]').focus();
   };
   $("beepsOpt").addEventListener("change", (e) => setBeeps(!e.target.checked));
-  $("displayOptionsBtn").onclick = () => {
-    beep();
-    drawMenu();
-    history.replaceState({ panel: "menuPanel", displayOptions: true }, "");
-    history.pushState({ panel: "displayPanel" }, "");
-    $("menuPanel").hidden = true;
-    $("displayPanel").hidden = false;
-    $("displayPanel").querySelector(".panel-body").scrollTop = 0;
-  };
+  for (const kind of ["display", "audio"]) {
+    $(kind + "OptionsBtn").onclick = () => {
+      beep();
+      drawMenu();
+      const panel = $(kind + "Panel");
+      history.replaceState({ panel: "menuPanel", options: true }, "");
+      history.pushState({ panel: panel.id }, "");
+      $("menuPanel").hidden = true;
+      panel.hidden = false;
+      panel.querySelector(".panel-body").scrollTop = 0;
+    };
+  }
   $("startLive").checked = pref.get("startLive", false) === true;
   $("startLive").onchange = ev => pref.set("startLive", ev.target.checked);
   for (const box of displayItems) {
@@ -1201,7 +1273,7 @@ function initButtonLayout() {
       return;
     }
     // Back from the User's Guide returns to the Menu it was opened from.
-    if (history.state?.panel === "menuPanel" && (history.state.displayOptions || history.state.guide || history.state.histCols || history.state.units || history.state.signals)) {
+    if (history.state?.panel === "menuPanel" && (history.state.options || history.state.guide || history.state.histCols || history.state.units || history.state.signals)) {
       history.replaceState({ panel: "menuPanel" }, "");
       $("menuPanel").hidden = false;
       drawMenu();

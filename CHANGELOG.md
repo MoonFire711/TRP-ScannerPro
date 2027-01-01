@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.2]
+
+- Open **Settings → AUDIO FILTERS** to reduce bass with a high-pass filter or soften treble with a low-pass filter. Both start off and adjust as you listen. Recordings and signal matching stay unchanged.
+- Add the optional **AUDIO FILTERS** key to open the controls directly. Hold it to turn off the active filters. Hold again to restore the same filters and cutoffs. Backups include the filter settings and remembered selection.
+- On desktop, **A** now opens or closes Audio Filters, **D** opens or closes Display Options and **X** replaces **A** for AVOID. **Esc** closes the current panel. Desktop shortcuts stay active in Audio Filters and Select Talkgroups, including all four playback and speed arrows. Focused inputs keep their usual keys. Space pauses or resumes without repeating the last keypad click.
+
 ## [1.7.1]
 
 - The saved keypad now appears without a flash of the 12-key layout. Startup labels show where the talkgroup description, IDs, unit name, recording time and site will appear.

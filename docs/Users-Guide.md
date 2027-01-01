@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.7.1 — User’s Guide
+# TRP ScannerPro v1.7.2 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -159,6 +159,7 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 
 | Key | Tap | Hold |
 | --- | --- | --- |
+| AUDIO FILTERS | Open Audio Filters. | Turn active filters off or restore the same filters and cutoffs. |
 | CODES | Open Codes. | Open Blotter if configured. |
 | DAY/NIGHT | Switch display modes. | Toggle Backlight off. |
 | DISPLAY OPTIONS | Open Display Options directly. | — |
@@ -213,7 +214,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Under **Sort by**, choose **A–Z** (default), **GROUPS** or **TAGS**. Shaded headings divide groups and tags. Unassigned talkgroups appear last. Tap any section heading to fold or expand it without changing playback. ScannerPro remembers folded sections for each system.
 - With multiple systems, tap **REORDER SYSTEMS** below the sort controls. Drag the handles and tap **DONE**. This changes the display order only.
 - Tap **SEARCH ENABLED CALLS** beside GROUP EDIT to open Search with the enabled talkgroups. It uses the full listening selection, including an active Scan List, even if you typed a filter here. Temporary HOLD and AVOID settings have no effect.
-- Beside **Search results**, **ON** and **OFF** affect only matches in that system. Its count and light still cover the whole system. **ALL ON** and **ALL OFF** affect matches across systems. Clear the field or reopen Select Talkgroups to see everything.
+- Beside **Search results**, **ON** and **OFF** affect only matches in that system. Its count and light still cover the whole system. **ALL ON** and **ALL OFF** affect matches across systems. Clear the field or reopen Select Talkgroups to see everything. Desktop shortcuts stay active in Select Talkgroups, including Left and Right for playback and Up and Down for speed. Click the heading to leave the filter field and use the playback shortcuts.
 - Tap **GROUP EDIT** to hide Groups and Tags. Tap talkgroups to check them without changing what you hear. Selections stay checked across filters and systems. Tap **EDIT** to open the shared settings.
 - Choose an alert tone, flag or backlight, then tap **SAVE**. Only highlighted choices change. Tap a choice again to leave that setting alone. Names stay intact.
 - **CLEAR** resets tones, flags and backlights when you tap **SAVE**. **CANCEL** or Back closes the editor without saving.
@@ -326,6 +327,17 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - With Live Feed on, new calls wait in **Q**. **JUMP TO QUEUE** ends Search and plays the oldest waiting call first. If the queue is empty, **JUMP TO LIVE** turns on Live Feed and waits for the next call. The button updates as calls arrive.
 - If you let Search finish with Live Feed on, queued calls play automatically. If the menu is still open when the queue starts, it switches to **Playback queue**. There, **JUMP TO LIVE** asks before clearing waiting calls.
 
+## Audio filters
+
+- Open **Settings → AUDIO FILTERS**, tap the optional **AUDIO FILTERS** key or press **A** on a desktop. Both filters start off. Check either filter to enable its slider. You can use both together.
+- For booming voices or low rumble, enable **High-pass filter**. Start at **150 Hz** and raise the cutoff to reduce more bass. If voices sound thin, lower it. The range is 50 to 500 Hz in 25 Hz steps.
+- For hiss or harsh voices, enable **Low-pass filter**. Start at **2,500 Hz** and lower the cutoff to soften high frequencies. If speech sounds muffled, raise it. The range is 500 to 4,000 Hz in 100 Hz steps.
+- Adjust the sliders while listening to Live Feed, queued calls, History or Search. Changes take effect immediately. Filters affect playback only. Original recordings, downloads, signal matching, the audio spectrum, alert tones and key beeps stay unchanged.
+- To compare the sound with and without filters, add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Hold the key until **Audio filters off** appears. Hold it again to see **Audio filters restored** and hear the same filters at the same cutoffs. If there is nothing to switch off or restore, the screen shows **No audio filters enabled**.
+- While the filters are off, both boxes are unchecked. Checking a filter replaces the remembered selection. **RESET TO DEFAULTS** turns both filters off, restores the starting cutoffs and clears the remembered selection.
+- The app remembers your filter choices and cutoffs across reloads and includes them in backups, even when you used the key to turn the filters off.
+- Tap **✕**, use Back or press **Esc** on a desktop to close Audio Filters. If you opened it from Settings, you return there. Desktop shortcuts stay active in Audio Filters, including Left and Right for playback and Up and Down for speed. Click the panel heading to leave a slider.
+
 ## Settings
 
 - **Volume** adjusts the sound from 0 (mute) to 15 (full volume).
@@ -382,7 +394,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - Enter a web address under **BLOTTER URL**. The app adds https:// if omitted. Clear the field to turn off the link. If a hold on iPhone or iPad shows **OPEN BLOTTER**, tap it within five seconds.
 - **Swap Codes and Blotter shortcuts** exchanges the long-press labels and actions on **LIVE FEED** (Codes) and **ROTATE** (Blotter). Adding the dedicated **CODES** key disables both holds. The checkbox then swaps tap and hold on that key.
 - **USER'S GUIDE** opens this guide. Tap a section in the contents or type in **Find in guide** to jump to highlighted text. Use the left and right arrows for previous and next matches, or press Shift+Enter and Enter. Navigation wraps at either end.
-- Open **BACKUP/RESTORE** in Settings to save, share or load settings. Backups include display and startup options. They exclude active avoids and timers.
+- Open **BACKUP/RESTORE** in Settings to save, share or load settings. Backups include audio filters, display options and startup settings. They exclude active avoids and timers.
 - **BACKUP SETTINGS** saves preferences, colors, layouts, columns, names, scan lists, saved searches, bookmarks and custom ordering. It includes display choices but excludes learned transcription status, audio, listening stats, silent detections and the codes file. Keep the JSON private because it includes call details and any Blotter URL.
 - **SHARE SETTINGS** sends the same backup as a .txt file. If your browser cannot share files, download it and attach it manually. **RESTORE SETTINGS** accepts both .txt and .json backups.
 - **RESTORE SETTINGS** accepts backups up to 20 MB. Check the bookmark count before confirming. The app replaces settings and merges bookmarks by recording path, keeping existing copies. Older backups leave bookmarks untouched. Connect to the same recorder so paths match.
@@ -424,18 +436,19 @@ The file is read fresh each time the screen opens, isn't kept on the phone, and 
 
 ## Desktop keyboard shortcuts
 
-Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text fields and focused controls keep their usual keys. Use S, T and C to switch directly between panels.
+Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text fields and focused controls keep their usual keys. Use A, C, D, S and T to switch directly between panels. Press the same key again to close its panel.
 
 | Key | Action |
 | --- | --- |
 | Enter / Return | Toggle Live Feed. In Search, keep results playing. Turning Live Feed off clears the queue. |
 | P or Space | Pause or resume playback. |
-| ← | Replay the previous Search result during Search playback, otherwise the previous History call. |
+| ← | Restart the History call. Press again within 1.5 seconds to go back one call. In Search, play the previous result. |
 | → | Skip to the next call. |
 | ↑ | Increase playback speed by 0.2×. |
 | ↓ | Decrease playback speed by 0.2×. |
-| A | Avoid the displayed talkgroup or clear its avoid. |
+| A | Open or close Audio Filters. |
 | C | Open or close Codes. |
+| D | Open or close Display Options. |
 | F | Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode. |
 | H | Return to History without interrupting playback. |
 | K | Hide or show the on-screen keys. |
@@ -445,13 +458,14 @@ Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text f
 | R | With keys hidden, move the display above History or back to the left. |
 | S | Open or close Search. |
 | T | Open or close Select Talkgroups. |
+| X | Avoid the displayed talkgroup or clear its avoid. |
 | Esc | Go back one level. From AVOID Talkgroup, return to Call Details if you opened it there. |
 
 Clicking LIVE FEED while Search is open and playing results ends Search playback and returns to the queue or live audio. With idle Search or another panel open, the first click returns to History without changing playback, pause or the queue.
 
 Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.
 
-- Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.
+- Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Audio Filters, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.
 - Desktop History and Search still lines have separate saved layouts with up to 25 fields each. Drag the divider to make room for long names.
 - A narrower window goes back to the phone layout. Phones and tablets always keep it. Tapping ROTATE does nothing on a computer.
 

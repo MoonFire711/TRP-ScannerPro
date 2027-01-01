@@ -67,7 +67,7 @@ const useLayout = async count => {
   await p.waitForFunction(n => !history.state?.panel && document.querySelectorAll(".keys > .key").length === n, count);
 };
 await useLayout(20);
-// Reserve mixed colors for Night mode and the Edit Keys preview.
+// Reserve mixed colors for Night mode only.
 const keyStyle = style => p.evaluate(async style => {
   const {applyKeyStyle} = await import(document.querySelector('script[src*="app.js"]').src);
   applyKeyStyle(style);
@@ -181,12 +181,12 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#menuBtn");
   await p.tap("#layoutBtn");
   await p.selectOption("#layoutChoice","Default 16 key");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});
   await p.tap("#keyPaint");
   await p.screenshot({path:process.env.DOC_SHOTS+"/key-colors.png"});
   await p.tap('.paint-options button[value="cyan"]');
   await p.waitForFunction(()=>!history.state?.sheet);
   await p.waitForFunction(() => getComputedStyle(document.getElementById("toast")).opacity === "0");
-  await p.screenshot({path:process.env.DOC_SHOTS+"/button-layout.png"});
   await p.tap("#layoutCancel");
   await p.waitForFunction(()=>!history.state?.panel);
   await p.tap('[data-act="search"]');
@@ -243,14 +243,26 @@ if (process.env.DOC_SHOTS) {
   await p.locator("#skipDuplicatesOpt").evaluate(el => el.scrollIntoView({block:"center"}));
   await p.screenshot({path:process.env.DOC_SHOTS+"/duplicates.png"});
   await p.tap("#guideBtn");
+  // Fit the entire shortcut table, including X and Esc.
+  const shortcutTable = p.locator('#g-computer ~ table').first();
+  const height = await shortcutTable.evaluate(t => Math.ceil(t.getBoundingClientRect().bottom - document.getElementById("g-computer").getBoundingClientRect().top + 140));
+  await p.setViewportSize({width:412,height});
   await p.click('a[href="#g-computer"]');
   await p.waitForFunction(()=>document.getElementById("g-computer").getBoundingClientRect().top < 118);
   await p.waitForTimeout(300);
   await p.screenshot({path:process.env.DOC_SHOTS+"/shortcuts.png"});
+  await p.setViewportSize({width:412,height:915});
   await p.fill("#guideFind","Transcribe plugin");
   await p.waitForSelector(".guide mark");
   await p.screenshot({path:process.env.DOC_SHOTS+"/guide-search.png"});
   await p.tap('[data-close="guidePanel"]');
+  await p.tap("#audioOptionsBtn");
+  await p.check("#highPass");
+  await p.check("#lowPass");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/audio-filters.png"});
+  await p.uncheck("#lowPass");
+  await p.uncheck("#highPass");
+  await p.tap('[data-close="audioPanel"]');
   await p.tap("#displayOptionsBtn");
   await p.check("#showTranscripts");
   await p.check("#waitTranscripts");

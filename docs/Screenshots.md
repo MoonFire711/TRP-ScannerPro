@@ -8,7 +8,9 @@ All examples use simulated calls.
 |---|---|---|
 | ![Default 12 keys with unlit key faces](../trp-scannerpro/screenshots/main.png) | ![Recording actions above CALL](call-details.png) | ![Timed and session options](avoid-talkgroup.png) |
 
-<img src="shortcuts.png" width="340" alt="Desktop keyboard shortcuts in the User’s Guide">
+| Audio filters | [Desktop shortcuts](Users-Guide.md#desktop-keyboard-shortcuts) |
+|---|---|
+| ![High-pass and low-pass filters enabled](audio-filters.png) | ![Desktop keyboard shortcuts in the User’s Guide](shortcuts.png) |
 
 | Recorder status | Recording quality | Key colors |
 |---|---|---|

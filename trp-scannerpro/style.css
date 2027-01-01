@@ -487,9 +487,9 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .menu label { display: flex; align-items: center; gap: 10px; margin: 14px 0; }
 .menu input[type="range"] { flex: 1; }
 /* PLAYBACK SPEED (Settings): its own row under Volume, 1.0x marked as normal */
-.menu .speed-row { margin: 14px 0; }
-.menu .speed-row label { margin: 0 0 6px; }
-.menu .speed-row input[type="range"] { width: 100%; touch-action: manipulation; }
+.menu :is(.speed-row, .filter-row) { margin: 14px 0; }
+.menu :is(.speed-row, .filter-row) label { margin: 0 0 6px; }
+.menu :is(.speed-row, .filter-row) input[type="range"] { width: 100%; touch-action: manipulation; }
 .menu .speed-val { margin-left: auto; font-variant-numeric: tabular-nums; }
 .menu .speed-marks { position: relative; height: 1.2em; font-size: 11px; opacity: .75; }
 .menu .speed-marks span { position: absolute; top: 0; }
@@ -497,7 +497,12 @@ input, select { font: inherit; background: #1d2025; color: #e8e8e8; border: 1px 
 .menu .speed-marks span:last-child { right: 0; }
 /* Normal speed is two of seven steps above the minimum. */
 .menu .speed-marks .speed-normal { left: calc(200% / 7); transform: translateX(-50%); font-weight: 800; }
-.menu .speed-row .panel-note { margin: 4px 0 0; }
+.menu :is(.speed-row, .filter-row) .panel-note { margin: 4px 0 0; }
+#audioPanel .filter-row { padding: 16px 0; border-top: 1px solid #343840; }
+#audioPanel .panel-note { line-height: 1.5; margin-bottom: 14px; }
+#audioPanel .filter-row input[type="range"] { height: 36px; }
+#audioPanel input[type="range"]:disabled { opacity: .45; }
+#audioPanel input[type="range"]:focus-visible { outline: 2px solid #9fd0ff; }
 .about { margin-top: 24px; line-height: 1.6; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: #23272d; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 13px; transition: .25s; z-index: 50; max-width: 90vw; }

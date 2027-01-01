@@ -1,9 +1,9 @@
-import { beginRequest } from "./performance.js?v=1.7.1-8";
+import { beginRequest } from "./performance.js?v=1.7.2-8";
 // TRP ScannerPro: a full-screen reference card, ✕ or back closes it. Its contents come from an
 // optional radio-codes.txt beside index.html, read fresh on each opening (never cached) and shown
 // as text only. Without the file, the card says how to add one.
 import { escapeHtml as esc } from "/api/client.js";
-import { pref, onHold, savedOrder } from "./ui-helpers.js?v=1.7.1-8";
+import { pref, onHold, savedOrder } from "./ui-helpers.js?v=1.7.2-8";
 const $ = id => document.getElementById(id);
 let scannerUI;
 

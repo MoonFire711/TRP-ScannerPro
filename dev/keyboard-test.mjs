@@ -96,7 +96,7 @@ try {
 
   }
   for (const expected of [1,0]) {
-    await press("a");
+    await press("x");
     assert.equal(await p.evaluate(()=>app.scanner.avoided.size),expected);
   }
   await p.evaluate(()=>app.scanner.setEnabled(["metro:1002"],false));
@@ -105,7 +105,7 @@ try {
     assert.equal(await p.textContent("#listName"),expected);
     if (!expected) assert.deepEqual(await p.evaluate(()=>[app.scanner.only,...app.scanner.disabled]),[null,"metro:1002"]);
   }
-  for (const [key,id] of [["c","#codesPanel"],["t","#selectPanel"],["s","#searchPanel"]]) {
+  for (const [key,id] of [["a","#audioPanel"],["d","#displayPanel"],["c","#codesPanel"],["t","#selectPanel"],["s","#searchPanel"]]) {
     await press(key);
     await p.waitForSelector(id);
     await press(key);
@@ -119,6 +119,11 @@ try {
   await press("Escape");
   await p.waitForSelector("#selectPanel",{state:"hidden"});
   await p.click("#menuBtn");
+  await p.click("#audioOptionsBtn");
+  await p.waitForSelector("#audioPanel");
+  await p.focus("#highPass");
+  await press("Escape");
+  await p.waitForSelector("#menuPanel");
   await p.click("#displayOptionsBtn");
   await press("Escape");
   await p.waitForSelector("#menuPanel");
@@ -136,7 +141,8 @@ try {
   await press("s");
   await press("f");
   await press("h"); await press("k"); await press("n");
-  assert.equal(await unit.inputValue(),"sfhkn");
+  await p.keyboard.type("adx");
+  assert.equal(await unit.inputValue(),"sfhknadx");
   assert(await unit.isVisible());
   assert(await p.isVisible("#searchPanel"));
   await unit.fill("");

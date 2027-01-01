@@ -25,7 +25,7 @@ Not needed on the server. These let you try the app without a real recorder.
   Set `CHROME=/path/to/chrome` to use an installed Chrome, or `URL=` to point at another address.
 - `screenshots.mjs` (set `SPECTRUM_DEMO=1` for simulated speech-band frequencies and run the mock with `PATCHES=1` too since 1.2.0, for desktop.png's patched calls): retakes `main.png`, `signals.png`, `night-mode.png`, `desktop.png`, `select.png` and `talkgroup.png`
   against the mock (run it with `EVERY=1000 CYCLE=1` so a queue builds):
-  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`. The main and night images show 12 and 20 keys. The docs folder gets the mixed-color 16-key editor, group editing, saved searches, result options, Search selection, downloads, landscape display, the voice mode picker and the silence scan warning.
+  `DOC_SHOTS=./docs node dev/screenshots.mjs ./trp-scannerpro/screenshots`. The main and night images show 12 and 20 keys. Only Night mode uses mixed key colors. The docs folder gets the unlit 16-key editor, Audio Filters, group editing, saved searches, result options, Search selection, downloads, landscape display, the voice mode picker and the silence scan warning.
 - `make_icons.py`: draws the app icons (needs Python with Pillow).
 - `queue-cap-engine-test.mjs`: the queue cap in the playback engine alone, no browser or mock:
   `node dev/queue-cap-engine-test.mjs`.
@@ -196,3 +196,9 @@ Run `node --test dev/duplicates-engine-test.mjs` for the timing, preference, fal
 ### v1.7.1 display and group editing
 
 With the mock recorder at `EVERY=9999999`, use `startup-layout-test.mjs` and `default-layouts-test.mjs` to check the first visible keypad, presets and saved layouts. Run `display-options-test.mjs`, `display-items-test.mjs` and `display-names-test.mjs` for startup labels, counter animation, key LEDs, ID sizes and backup settings. Use `tg-group-edit-test.mjs` to check group and tag holds, single taps and saved listening states.
+
+### v1.7.2 audio filters and desktop shortcuts
+
+`StreamPlayer` routes call audio through enabled Web Audio filters before the volume control. The spectrum reads the source directly. Alert tones bypass both filters. Signal matching uses recorder metadata. Settings and backups store `highPass`, `highPassHz`, `lowPass`, `lowPassHz` and `heldAudioFilters`. A manual selection or reset clears the filters remembered by the hold action.
+
+With the mock recorder at `EVERY=9999999`, run `audio-options-test.mjs` for cutoff controls, live routing, alert bypass, reset and backup restoration. Use `display-key-test.mjs` for both optional keys and off/restore behavior. Use `keyboard-test.mjs` and `desktop-panel-keys-test.mjs` for A (Audio Filters), D (Display Options), X (AVOID), Esc and keyboard focus. Run `guide-test.mjs` for navigation, search and table sizing.

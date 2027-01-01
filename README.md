@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.7.1** — Start with your saved keypad, keep Q and S steady, or hide the key LEDs. Hold a group in **SELECT TG** to edit its talkgroups together. [See Display Options](docs/Screenshots.md#display-options).
+**New in v1.7.2** — [Audio Filters](docs/Users-Guide.md#audio-filters) let you reduce booming bass and soften hiss during playback. On desktop, **A** opens Audio Filters, **D** opens Display Options and **X** takes over AVOID from **A**.
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.1 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.2 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.1, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.2, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.7.1 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.7.2 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -50,6 +50,12 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - Open **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. Choose from 23 **Main display items**. **Audio spectrum** replaces the meter or appears behind the text with **Background view**.
 - In **Settings → DISPLAY OPTIONS**, check **Hide keys** for more History until reload. On phones, History stays below in portrait and moves to the right in landscape.
 
+## Audio filters
+
+Open **Settings → AUDIO FILTERS** while a call plays. Both filters start off. For booming voices, enable **High-pass filter** and try 150 Hz. For hiss, enable **Low-pass filter** and try 2,500 Hz. Raise the high-pass cutoff to reduce more bass or lower the low-pass cutoff to soften more treble.
+
+Add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Tap it to adjust the sound. Hold it to turn the active filters off, then hold again to restore the same filters and cutoffs. The app saves these choices in backups. Filtering leaves recordings, downloads, signal matching and alert tones unchanged.
+
 ## Skip duplicate recordings
 
 Enable **Settings → Skip duplicate recordings** to compare incoming Live Feed calls for three seconds. Time already spent in the queue counts. Matching uses recording details and can occasionally group unrelated calls. ScannerPro never deletes recordings.
@@ -66,12 +72,13 @@ Use a mouse and a window at least 1000 pixels wide. Shortcuts leave typing and f
 | --- | --- |
 | Enter / Return | Toggle Live Feed. In Search, keep results playing. Turning Live Feed off clears the queue. |
 | P or Space | Pause or resume playback. |
-| ← | Replay the previous Search result during Search playback, otherwise the previous History call. |
+| ← | Restart the History call. Press again within 1.5 seconds to go back one call. In Search, play the previous result. |
 | → | Skip to the next call. |
 | ↑ | Increase playback speed by 0.2×. |
 | ↓ | Decrease playback speed by 0.2×. |
-| A | Avoid the displayed talkgroup or clear its avoid. |
+| A | Open or close Audio Filters. |
 | C | Open or close Codes. |
+| D | Open or close Display Options. |
 | F | Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode. |
 | H | Return to History without interrupting playback. |
 | K | Hide or show the on-screen keys. |
@@ -81,6 +88,7 @@ Use a mouse and a window at least 1000 pixels wide. Shortcuts leave typing and f
 | R | With keys hidden, move the display above History or back to the left. |
 | S | Open or close Search. |
 | T | Open or close Select Talkgroups. |
+| X | Avoid the displayed talkgroup or clear its avoid. |
 | Esc | Go back one level. From AVOID Talkgroup, return to Call Details if you opened it there. |
 
 Click the on-screen **LIVE FEED** key while Search is open and playing results to end Search playback and go to queued calls, then live audio. With idle Search or any other panel open, the first click returns to History without changing playback, pause or the queue. Click a panel’s own key again to close it.
