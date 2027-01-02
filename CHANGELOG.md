@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.5]
+
+- Open **RF MONITOR** from Display Options, hold the **DISPLAY** key or press **R** on desktop. Choose a receiver to see its live spectrum and waterfall, read dBFS levels and freeze the view. On desktop, **EXPAND** gives the spectrum more room. **K** hides the keys and places the display above full-width History.
+- **Settings → ENCRYPTED CALLS** lets you choose whether to play decrypted recordings and available clear audio. You can show skipped calls and calls without audio in History, limit those entries and control talkgroup visibility and badges. Use the Search buttons in these settings for an Encryption filter. Backups include your choices, saved filters and columns.
+- Tap the connection light for live **Recorder Status**. See recording uptime, calls saved this run, active and recording counts by system, site decode rates and receiver health. **REFRESH** rechecks archive details and warnings.
+- Open **SITE ACTIVITY** in TG Stats, Call Details or the talkgroup editor to compare calls and airtime by site over an hour, a day or a week. **UNITS** in Call Details shows GPS coordinates when TRP supplies them. Available receiver and radio data depend on your TRP setup.
+- **Skip Duplicate Recordings** uses transmission IDs when available to match recordings from multiple sites. In History and Search, green **⧉** marks the copy chosen for playback and gray **⧉** marks skipped copies.
+- Fixed a subscription conflict so live transcripts, patch updates and RF Monitor can work together.
+
 ## [1.7.4]
 
 - Choose **Settings → AUDIO FILTERS → Delay Between Recordings** to set a minimum gap of 0 to 1,000 ms in 50 ms steps. The default is 500 ms. Loading time counts toward the gap. Backups include your setting.

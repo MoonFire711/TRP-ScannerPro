@@ -31,7 +31,7 @@ function setup(t) {
 test("Search prepares only the next playable row, then waits before the alert",async t=>{
   const {s,player,loads,starts,end,tick}=setup(t);
   s.leadFor=e=>e.path==="b"?{duration:0.2}:null;
-  s.playSearchFrom([entry("a"),entry("secret",{encrypted:true}),entry("b"),entry("c")],0);
+  s.playSearchFrom([entry("a"),entry("secret",{encrypted:true,call_length_ms:0}),entry("b"),entry("c")],0);
   await flush();
   assert.deepEqual(loads,["a","b"]);
   assert.deepEqual(s.played.map(e=>e.path),["a"]);
@@ -97,7 +97,7 @@ test("history walks eligible rows without consuming them or skipping manual sile
   const {s,player,load,loads,end,tick}=setup(t);
   s.skipSilent=true;
   load(a=>a.url==="a"?{...sample,getChannelData:()=>[0]}:sample);
-  s.played=[entry("a"),entry("b",{encrypted:true}),entry("c")];
+  s.played=[entry("a"),entry("b",{encrypted:true,call_length_ms:0}),entry("c")];
   s.playHistory(2);await flush();
   assert.deepEqual(loads,["c","a"]);
   await end();await tick(300);

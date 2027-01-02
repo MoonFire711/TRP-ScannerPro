@@ -1,10 +1,10 @@
 // Playback queue and one-shot sleep timer.
 import { escapeHtml as esc } from "/api/client.js";
-import { returnToSearch } from "./search.js?v=1.7.4-5";
-import { duration } from "./ui-helpers.js?v=1.7.4-5";
-import { entryKey } from "./engine.js?v=1.7.4-5";
-import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.7.4-5";
-import { openSheet, closeSheet } from "./lists.js?v=1.7.4-5";
+import { returnToSearch } from "./search.js?v=1.7.5-11";
+import { duration } from "./ui-helpers.js?v=1.7.5-11";
+import { entryKey } from "./engine.js?v=1.7.5-11";
+import { $, catchUpFaster, playbackSpeed, beep, hms, keysLocked, pref, scanner, scheduleDraw, speed, startOf, mmdd, ymd, systemLabel, tgName, toast } from "./app.js?v=1.7.5-11";
+import { openSheet, closeSheet } from "./lists.js?v=1.7.5-11";
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -90,11 +90,13 @@ function showQueueSheet() {
 
 // Search playback uses a fixed list, even if more results are loaded later.
 // Index playable calls once so updating the clock never scans the result list.
-let indexedRun, upcoming, secondsLeft, playable;
+let indexedRun, indexedEncryption, upcoming, secondsLeft, playable;
 function searchSummary() {
   const current = scanner.current;
   const run = scanner.search;
-  if (indexedRun !== run) {
+  if (indexedRun !== run || indexedEncryption !== scanner.encryption) {
+    indexedEncryption = scanner.encryption;
+    groupedFor = null;
     indexedRun = run;
     upcoming = secondsLeft = null;
     if (run) {
@@ -103,7 +105,7 @@ function searchSummary() {
       playable = [];
       for (let i = run.list.length - 1; i >= 0; i--) {
         const e = run.list[i], r = e.record;
-        const audible = !r.encrypted || r.decrypted;
+        const audible = scanner.autoPlayable(e) || e === current?.entry;
         if (audible) playable.push(e);
         upcoming[i] = playable.length;
         secondsLeft[i] = secondsLeft[i + 1] + (audible ? Number(r.call_length) || 0 : 0);

@@ -2,7 +2,15 @@
 
 [README](../README.md) · [User’s Guide](Users-Guide.md)
 
-All examples use simulated calls.
+All examples use simulated calls and receiver data.
+
+### RF Monitor and encrypted calls
+
+![Receiver spectrum with dBFS levels, control channel, active call and waterfall](rf-monitor.png)
+
+| Encrypted calls | Display and transcript options | Backup and restore |
+|---|---|---|
+| ![Automatic playback, History and badge controls](encrypted-calls.png) | ![Display options and RF Monitor](display-options.png) | ![Backup and restore choices](backup-restore.png) |
 
 | Live Feed | Call Details | Avoid a talkgroup |
 |---|---|---|
@@ -29,10 +37,6 @@ All examples use simulated calls.
 | Audio spectrum | Background view | Main display items |
 |---|---|---|
 | ![Frequency bars above the call](spectrum.png) | ![Spectrum behind the recording details](spectrum-background.png) | ![Main display checkboxes](display-items.png) |
-
-| Display and transcript options | Backup and restore |
-|---|---|
-| ![Display options](display-options.png) | ![Backup and restore choices](backup-restore.png) |
 
 | Skip Duplicate Recordings | Select Talkgroups | Preferred talkgroup |
 |---|---|---|

@@ -56,6 +56,9 @@ try {
       call_length_ms:tg===2001?5500:5000,encrypted:0}});
   });
   await p.waitForSelector("#history tr.duplicate");
+  const iconColors = () => p.locator("#history tr[data-i]").evaluateAll(rows =>
+    rows.map(row=>getComputedStyle(row.cells[0],"::before").color));
+  assert.deepEqual(await iconColors(),["rgb(101, 227, 151)","rgb(180, 186, 194)"]);
   assert.equal(await p.evaluate(()=>app.scanner.current.entry.record.talkgroup),1001);
   await p.click("#history tr.duplicate",{delay:800});
   await p.waitForSelector("#sheet");
@@ -71,6 +74,7 @@ try {
   });
   await p.waitForFunction(()=>document.querySelectorAll("#history tr.duplicate").length===2);
   assert.equal(await p.locator("#history tr.duplicate").count(),2);
+  assert.deepEqual(await iconColors(),["rgb(101, 227, 151)","rgb(180, 186, 194)","rgb(180, 186, 194)"]);
   await p.click('#history tr.duplicate[data-i="1"]',{delay:800});
   await p.waitForSelector("#sheet");
   assert.match(await p.innerText("#sheet"),/Same talkgroup recorded at multiple sites/);
@@ -87,8 +91,32 @@ try {
   await p.waitForSelector("#results .play-btn");
   assert.equal(await p.locator("#results tr[data-i]").count(),2);
   assert.equal(await p.locator('#results tr[data-path="metro/test2001"]').count(),1);
+  const badge = path => p.locator('#results tr[data-path="'+path+'"] td:first-child').evaluate(cell=>{
+    const style = getComputedStyle(cell,"::before");
+    return [style.content,style.color];
+  });
+  const gray = ['"⧉"',"rgb(180, 186, 194)"];
+  assert.deepEqual(await badge("metro/south"),gray);
+  assert.equal(await p.locator("#results .duplicate-winner").count(),0);
+  await p.evaluate(()=>{
+    const s=app.scanner;
+    const winner=s.current.entry;
+    window.late={path:"metro/late",record:{...winner.record,site:"West",site_id:3}};
+    app.rec.queryCalls=async()=>({entries:[winner,s.duplicateCalls.get("metro/south"),late]});
+  });
+  await p.tap("#filterToggle");
+  await p.tap("#searchReset");
+  await p.waitForSelector('#results tr[data-path="metro/late"]');
+  assert.deepEqual(await badge("metro/test1001"),['"⧉"',"rgb(101, 227, 151)"]);
+  assert.deepEqual(await badge("metro/south"),gray);
+  assert.equal((await badge("metro/late"))[0],"none");
+  await p.evaluate(()=>app.scanner.offer(late));
+  await p.waitForSelector('#results tr.duplicate[data-path="metro/late"]');
+  assert.deepEqual(await badge("metro/late"),gray);
+  await p.tap("#filterToggle");
   await p.tap('#results tr[data-path="metro/south"] .play-btn');
   await p.waitForFunction(()=>app.scanner.current?.entry.path==="metro/south");
+  assert.deepEqual(await badge("metro/south"),gray);
   assert.deepEqual(errors,[]);
   console.log("PASS duplicate settings, preferred TG, restore, History, Call Details, diagnostics and Search");
 } finally {await browser.close()}

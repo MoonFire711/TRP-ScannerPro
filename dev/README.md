@@ -218,3 +218,13 @@ Run `node --test dev/duplicates-engine-test.mjs dev/recording-test.mjs` for over
 The analyser taps the call before volume, separate from alerts. Both displays use the same 50 ms sampling interval. Desktop tab titles follow playback events independently of redraws, using hover and fine pointer detection without a minimum width.
 
 Run `node --test dev/preload-test.mjs dev/player-cleanup-test.mjs dev/queue-actions-engine-test.mjs` for timing, fallback and cleanup. With the local mock at `EVERY=9999999`, use `recording-delay-test.mjs`, `audio-download-test.mjs`, `audio-options-test.mjs`, `catch-up-speed-test.mjs`, `audio-spectrum-test.mjs` and `tab-title-test.mjs` for browser checks.
+
+### v1.7.5 receiver data and playback
+
+TRP replaces the complete subscription list on each subscribe call. Keep product, active patch and optional spectrum topics together in `app.js`. The spectrum topic uses the running source index. `radio.js` releases the subscription on close, freeze or tab hide. The RF spectrum comes from the receiver. The audio spectrum still uses the Web Audio analyser.
+
+Recorder Status listens for live status messages while open. Use TRP's `nowS` for elapsed recording time. Archive and warning requests run on open, reconnection or manual refresh. Site Activity pairs radio queries with the selected time range and ignores stale results.
+
+`ts.encryption` stores seven controls. The same defaults and validation apply during startup, export and restore. Saved searches retain the encryption field even when regular Search hides the dropdown. For same-talkgroup copies on distinct sites, two transmission IDs require equality and 95% overlap of the longer audio span. If either ID is missing, use the v1.7.3 timing rules.
+
+Run `node --test dev/encryption-engine-test.mjs dev/duplicates-engine-test.mjs` for playback and duplicate matching. With the v0.9.1 client and mock at `EVERY=9999999`, use `encryption-test.mjs`, `active-patches-test.mjs`, `radio-monitor-test.mjs`, `recorder-status-test.mjs`, `duplicates-test.mjs` and `hide-keys-test.mjs` for the related browser checks.

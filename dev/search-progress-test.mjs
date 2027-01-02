@@ -22,7 +22,7 @@ try {
     window.run = () => {
       const e = rec.history[0];
       scanner.playSearchFrom([10,100,20,30].map((call_length,i) => ({
-        ...e, path:"result"+i, record:{...e.record,call_length,encrypted:i===1,decrypted:false}
+        ...e, path:"result"+i, audio:i!==1, record:{...e.record,call_length,encrypted:i===1,decrypted:false}
       })),0);
     };
   });

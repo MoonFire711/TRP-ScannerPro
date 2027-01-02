@@ -5,32 +5,33 @@
 // loaded is in an init function that this file calls where that part used to be, so everything still
 // runs in the same order.
 import { TrunkClient, escapeHtml as esc } from "/api/client.js";
-import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.4-5";
-import { Scanner, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.4-5";
-import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.4-5";
-import { StreamPlayer } from "./player.js?v=1.7.4-5";
+import { showSleep, cancelSleep, sleepActive, initPlaybackControls, showQueueAge, showSearchProgress } from "./playback-controls.js?v=1.7.5-11";
+import { siteActivity, openMonitor, recorderDetails, archiveInfo } from "./radio.js?v=1.7.5-11";
+import { Scanner, encryption, droppedEncrypted, noAudio, tgKey, entryKey, isPatched } from "./engine.js?v=1.7.5-11";
+import { recordedVoice, RecordingMissing, recordingExpired, watchSizes } from "./recording.js?v=1.7.5-11";
+import { StreamPlayer } from "./player.js?v=1.7.5-11";
 import {
   queryCalls, searchFor, refreshBookmarks, queuedCalls, cellHtml, COL, cols, sizeColumns, fillSites, initSearch, markSearchPlaying, openSearch, releaseFinishedSearch, startMs
-} from "./search.js?v=1.7.4-5";
+} from "./search.js?v=1.7.5-11";
 import {
   applyOrientation, cycleOrientation, dockSearch, expandDisplay, leaveDisplay, initLayout, IS_IOS, layout, needsTapForLock,
   orient, remeasure
-} from "./layout.js?v=1.7.4-5";
+} from "./layout.js?v=1.7.5-11";
 import {
   pickScanList, cycleLists, openSheet, closeSheet, sheetEscape, orderSheet, savedOrder, drawListName, setTalkgroupsEnabled, initLists, editTgGroup, onHold, prepareUnits, loadedList, saveLists, setScanListName, talkgroupsOff
-} from "./lists.js?v=1.7.4-5";
-import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.4-5";
-import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.4-5";
-import { initPerformance, beginRequest } from "./performance.js?v=1.7.4-5";
-import { refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.4-5";
-import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.4-5";
-import { duration, pref } from "./ui-helpers.js?v=1.7.4-5";
-import { initCodes, openCodes } from "./codes.js?v=1.7.4-5";
+} from "./lists.js?v=1.7.5-11";
+import { drawQuality, initDetails, openDetails, refreshTranscript } from "./details.js?v=1.7.5-11";
+import { transcript, connectTranscripts, transcriptTimedOut, expectsTranscript, learnTranscripts } from "./transcripts.js?v=1.7.5-11";
+import { initPerformance, beginRequest } from "./performance.js?v=1.7.5-11";
+import { markDuplicate, encryptionBadge, refreshSearchTranscript, search, stepSearch, toggleFilters } from "./search.js?v=1.7.5-11";
+import { callSignals, initSignals, drawSignalSettings, playbackTint } from "./signals.js?v=1.7.5-11";
+import { duration, pref } from "./ui-helpers.js?v=1.7.5-11";
+import { initCodes, openCodes } from "./codes.js?v=1.7.5-11";
 import {
   resetGuideSearch, drawMenu, toggleAudioFilters, initBackup, initButtonLayout, initMenu, layoutEditing, panels, startLayout
-} from "./settings.js?v=1.7.4-5";
+} from "./settings.js?v=1.7.5-11";
 
-const VERSION = "1.7.4";
+const VERSION = "1.7.5";
 // Key style preference: a backlight color (orange is the default) or "unlit" (shown as "Backlight
 // off": the same keys with no color).
 // Desktop layout (a window 1000px or wider, driven by a mouse): the scanner on the left, the history
@@ -181,7 +182,7 @@ export function toggleBookmark(e) {
   if (!e?.path || !e.record) return false;
   const next = new Map(bookmarks);
   const remove = next.delete(e.path);
-  if (!remove) next.set(e.path, { path: e.path, record: e.record });
+  if (!remove) next.set(e.path, { path: e.path, record: e.record, ...(e.audio === false ? { audio:false } : {}) });
   if (saveBookmarks(next)) toast(remove ? "Bookmark removed" : "Recording bookmarked");
   return true;
 }
@@ -204,7 +205,7 @@ export async function checkBookmarks() {
     // Check one at a time, then update storage and both lists just once.
     for (const entry of [...bookmarks.values()]) {
       if (!rec.connected) return;
-      if (bookmarks.get(entry.path) === entry && await recordingExpired(recordingUrl(entry))) expired.push(entry);
+      if (!noAudio(entry) && bookmarks.get(entry.path) === entry && await recordingExpired(recordingUrl(entry))) expired.push(entry);
     }
     if (!rec.connected) return;
     removeExpired(expired);
@@ -462,18 +463,20 @@ rec.on("connection", (up) => {
 });
 rec.on("history", (m) => {
   learnTranscripts(m.entries);
+  const dropped = (m.dropped ?? []).map(droppedEncrypted).filter(Boolean);
   listed = null;
   if (!primed) {
-    scanner.prime(m.entries);
+    scanner.prime([...m.entries, ...dropped]);
     const minutes = pref.get("startupHistoryMin", 0);
     if ([5, 10, 15, 30, 45, 60].includes(minutes)) {
       const to = Date.now(), from = to - minutes * 60000;
-      if (!scanner.addStartup(m.entries, from, to) && (m.next || m.entries.length >= 300) &&
+      if (!scanner.addStartup([...m.entries, ...dropped], from, to) && (m.next || m.entries.length >= 300) &&
           m.entries.every(e => startMs(e) >= from)) startupWindow = { from, to };
       scheduleDraw();
     }
     primed = true;
   } else {
+    if (scanner.liveFeed && scanner.encryption.showNoAudio && dropped.length) scanner.catchUp(dropped);
     if (!scanner.liveFeed) gapFrom = 0;
     else if (newestAt && scanner.allNew(m.entries)) gapFrom ||= newestAt;
     if (gapFrom && m.entries.length && !rec.connected) listed = m.entries;
@@ -575,10 +578,17 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 // doesn't record unknown talkgroups, as it records a supergroup while a listed talkgroup is in it.
 // `onlyPatched`: calls read from the call store (Search, its look through recent calls) teach only
 // supergroups, so a search doesn't fill Select TG with every talkgroup it comes across.
+const observedEncryption = new Map();
 function learnTalkgroup(e, onlyPatched = false) {
   const r = e.record;
   const k = entryKey(e);
   if (!r.short_name) return;
+  const kind = encryption(e);
+  if (kind && !onlyPatched && (!observedEncryption.has(k) || startMs(e) > observedEncryption.get(k).time)) {
+    observedEncryption.set(k, { kind, time: startMs(e) });
+    if (observedEncryption.size > 3000) observedEncryption.delete(observedEncryption.keys().next().value);
+    refreshOpenTalkgroups();
+  }
   const patched = isPatched(r);
   if (heard[k]) {
     if (patched && !heard[k].patched) {
@@ -614,6 +624,19 @@ const currentPatches = new Map();
 const patchReports = new Map();
 const patchFallbackMs = 30 * 60_000;
 let patchTopics = [], watchingSince = 0;
+let spectrumSource = null;
+// TRP replaces the entire subscription on every request, including reconnects.
+function syncTopics() {
+  const topics = ["product", ...patchTopics];
+  if (spectrumSource != null) topics.push("spectrum:" + spectrumSource);
+  rec.subscribe?.(topics);
+}
+syncTopics();
+function watchSpectrum(index) {
+  if (index === spectrumSource) return;
+  spectrumSource = index;
+  syncTopics();
+}
 scanner.isTemporaryPatch = key => currentPatches.has(key);
 
 function clearPatchChoice(key) {
@@ -653,7 +676,7 @@ function watchPatches() {
   patchTopics = topics;
   watchingSince = Date.now();
   patchReports.clear();
-  rec.subscribe?.(topics);
+  syncTopics();
 }
 new MutationObserver(watchPatches).observe($("selectPanel"), {attributes:true, attributeFilter:["hidden"]});
 rec.on("config", watchPatches);
@@ -1079,7 +1102,10 @@ function drawFlags() {
   if (scanner.current?.queued) f.push(["QUEUE"]);
   if (scanner.current?.alert && !scanner.current.pending) f.push(["ALERT", "alert"]);
   if (r?.emergency) f.push(["EMERGENCY", "alert"]);
-  if (r?.encrypted) f.push(["ENC"]);
+  if (r && scanner.encryption.indicators && (r.encrypted || r.decrypted)) {
+    const kind = encryption(scanner.display);
+    f.push([kind, "enc-" + kind]);
+  }
   if (r?.patched_talkgroups?.length) f.push(["PATCH"]);
   const html = f.map(([t, c]) => `<span class="flag ${c ?? ""}">${esc(t)}</span>`).join("");
   if ($("flags").innerHTML !== html) $("flags").innerHTML = html;
@@ -1112,7 +1138,7 @@ function drawHistory() {
     historyEntries = null;
     if (!reverse) historyWrap.scrollTop = 0;
   }
-  const inputs = [cols.history.join(","), historyRevision, rec.talkgroupRows,
+  const inputs = [cols.history.join(","), historyRevision, scanner.encryption.indicators, rec.talkgroupRows,
     rec.talkgroupEdits, rec.unitNameRows, cols.history.includes("signal") && rec.config];
   if (!historyView || inputs.some((value, i) => value !== historyView[i])) {
     historyView = inputs;
@@ -1160,13 +1186,11 @@ function syncHistoryRows(body, ids) {
       const d = startOf(e.record);
       row = document.createElement("tr");
       row.classList.toggle("marked", bookmarks.has(e.path) && !ids.includes("bookmark"));
-      row.innerHTML = ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], e.record, d, e)}</td>`).join("");
+      row.innerHTML = ids.map((id) => `<td class="c-${id}">${cellHtml(COL[id], e.record, d, e, ids)}</td>`).join("");
     }
     historyRows.set(e, row);
-    const duplicate = scanner.duplicateCalls.has(e.path);
-    row.classList.toggle("duplicate", duplicate);
-    if (duplicate) row.title = "Skipped duplicate";
-    else row.removeAttribute("title");
+    markDuplicate(row, e.path);
+    row.classList.toggle("encryption-skip", !!e.skippedEncryption);
     row.classList.toggle("avoided", scanner.avoided.has(entryKey(e)));
     row.dataset.i = i;
     return row;
@@ -1345,11 +1369,14 @@ function showListening(r) {
   }
   const heading = r ? `<h4 class="dt-head">${esc(tgName(r))}</h4>
     <p class="sub">${esc(systemLabel(r.short_name))} · TGID ${esc(String(r.talkgroup))} · Last 24 hours</p>
-    <div id="tgRecorded">Checking recorder…</div><h4 class="dt-head">Your listening</h4>` : "";
+    <div id="tgRecorded">Checking recorder…</div><div id="tgCoverage"></div><h4 class="dt-head">Your listening</h4>` : "";
   openSheet(r ? "Talkgroup Stats" : "Today's Stats", heading + statsRows(rows) +
     '<p class="sub">History replays add listening time without increasing the call count.</p><div class="row-btns"><button class="small-key" data-done>CLOSE</button></div>',
     ev => { if (ev.target.closest("[data-done]")) closeSheet(); });
-  if (r) recordedStats($("tgRecorded"), r, since, now);
+  if (r) {
+    recordedStats($("tgRecorded"), r, since, now);
+    siteActivity($("tgCoverage"),rec,r.short_name,r.talkgroup);
+  }
 }
 function showTalkgroupStats() {
   const r = scanner.display?.record;
@@ -2234,6 +2261,7 @@ const holdActions = {
     return r !== "end";
   },
   audioFilters: () => toggleAudioFilters(),
+  displayOptions: () => openMonitor(rec, watchSpectrum),
   keyColors: startLayout,
   sleep: () => cancelSleep(),
   scanLists: cycleLists,
@@ -2523,7 +2551,7 @@ document.querySelector(".keys").addEventListener("click", (ev) => {
 
 const desktopShortcuts = new Map([
   ["Enter", "live"], ["p", "pause"], [" ", "pause"],
-  ["m", "mark"], ["n", "dayNight"], ["c", "openCodes"], ["h", "history"], ["k", "hideKeys"], ["r", "displayPosition"], ["x", "avoid"],
+  ["m", "mark"], ["n", "dayNight"], ["c", "openCodes"], ["h", "history"], ["k", "hideKeys"], ["r", "rfMonitor"], ["x", "avoid"],
   ["a", "audioFilters"], ["d", "displayOptions"],
   ["l", "cycleLists"], ["t", "select"], ["s", "search"], ["f", "filtersOrDisplay"],
   ["ArrowUp", "speedUp"], ["ArrowDown", "speedDown"],
@@ -2587,8 +2615,7 @@ document.addEventListener("keydown", ev => {
   }
   const act = desktopShortcuts.get(ev.key.length === 1 ? ev.key.toLowerCase() : ev.key);
   if (!act) return;
-  if (act === "displayPosition" && (!$("hideKeys").checked || !document.body.classList.contains("desktop"))) return;
-  if (act === "history" || act === "hideKeys" || act === "displayPosition") {
+  if (act === "history" || act === "hideKeys" || act === "rfMonitor") {
     if (ev.target.isContentEditable || ev.target.closest("textarea, select, input:not([type=checkbox],[type=radio],[type=range])")) return;
     ev.preventDefault();
     if (ev.repeat || returningToHistory || keysLocked) return;
@@ -2596,11 +2623,13 @@ document.addEventListener("keydown", ev => {
       if (ev.target.closest(".panel, #sheet, #layoutEditor")) ev.target.blur();
       returnToHistory();
     } else if (!layoutEditing && $("sheet").hidden) {
-      if (act === "hideKeys") $("hideKeys").click();
+      if (act === "rfMonitor") openMonitor(rec, watchSpectrum);
+      else if ($("hideKeys").checked) $("hideKeys").click();
       else {
-        const position = $("displayPosition");
-        position.value = position.value === "left" ? "above" : "left";
-        position.dispatchEvent(new Event("change"));
+        // K selects the stacked layout in one pass. The Settings checkbox still defaults to left.
+        $("hideKeys").checked = true;
+        $("displayPosition").value = "above";
+        $("displayPosition").dispatchEvent(new Event("change"));
       }
     }
     return;
@@ -2824,12 +2853,15 @@ document.addEventListener("click", (ev) => {
 });
 // Keep only the timestamps TRP supplies, capped like its greeting. A missing
 // dropped list on older recorders is different from a reported empty list.
+$("rfMonitorBtn").onclick = () => openMonitor(rec, watchSpectrum);
 let recentLosses = null;
 rec.on("history", m => {
-  recentLosses = Array.isArray(m.dropped) ? m.dropped.slice(0, 200).map(d => d.startTime) : null;
+  recentLosses = Array.isArray(m.dropped) ? m.dropped.slice(0, 200) : null;
 });
 rec.on("callDropped", m => {
-  (recentLosses ??= []).unshift(m.startTime);
+  const entry = droppedEncrypted(m);
+  if (entry) scanner.offer(entry);
+  (recentLosses ??= []).unshift(m);
   if (recentLosses.length > 200) recentLosses.pop();
 });
 
@@ -2865,28 +2897,62 @@ async function recorderWarnings(target) {
 }
 
 function showRecorderStatus() {
-  const row = (label,value) => `<div class="dt-row"><span>${label}</span><b>${esc(String(value))}</b></div>`;
-  const now = Date.now(), last = new Date(newestAt);
-  const age = Math.floor((now - newestAt) / 1000);
-  const lost = recentLosses?.filter(t => t >= now / 1000 - 1800).length;
-  const phase = rec.phase?.phase || "unknown";
-  const online = rec.connected;
-  openSheet("RECORDER STATUS", [
-    row("Connection", online ? "Connected" : "Disconnected"),
-    rec.version && row("TRP version", rec.version),
-    row("Recorder", online ? phase[0].toUpperCase() + phase.slice(1) : "Unknown"),
-    online && rec.phase?.error && row("Error", rec.phase.error),
-    online && rec.phase?.restartNeeded && row("Restart required", "Yes"),
-    row("Last recording seen", newestAt ? ymd(last) + " " + hms(last) : "None"),
-    newestAt > 0 && age >= 0 && row("Time since start", duration(age)),
-    online && lost != null && row("Lost calls (30 min)", lost === 200 ? "200+" : lost),
-    online && '<h4 class="dt-head">RECORDER WARNINGS</h4><div id="recWarnings" class="dt-dim">Checking…</div>',
-    '<div class="row-btns"><button class="small-key" data-refresh>REFRESH</button><button class="small-key" data-done>CLOSE</button></div>'
-  ].filter(Boolean).join(""), ev => {
+  openSheet("RECORDER STATUS", `
+    <div id="recSummary"></div>
+    <section id="warningSection"><h4 class="dt-head">RECORDER WARNINGS</h4><div id="recWarnings" class="dt-dim"></div></section>
+    <div id="runStats"></div>
+    <section id="archiveSection"><h4 class="dt-head">RECORDING ARCHIVE</h4><div id="archiveInfo"></div></section>
+    <div class="row-btns"><button class="small-key" data-refresh>REFRESH</button><button class="small-key" data-done>CLOSE</button></div>`, ev => {
     if (ev.target.closest("[data-done]")) closeSheet();
-    if (ev.target.closest("[data-refresh]")) showRecorderStatus();
+    if (ev.target.closest("[data-refresh]")) refreshReports();
   });
-  if (online) recorderWarnings($("recWarnings"));
+  const summary = $("recSummary"), stats = $("runStats");
+  const warnings = $("warningSection"), archive = $("archiveSection");
+  const row = (label,value) => `<div class="dt-row"><span>${label}</span><b>${esc(String(value))}</b></div>`;
+  // Replace only the report targets so an older request cannot overwrite a refresh.
+  function refreshReports() {
+    if (!summary.isConnected || !rec.connected) return;
+    for (const [section,load] of [[warnings,recorderWarnings],[archive,archiveInfo]]) {
+      if (section.hidden) continue;
+      const target = section.lastElementChild.cloneNode(false);
+      target.textContent = "Checking…";
+      section.lastElementChild.replaceWith(target);
+      load(target);
+    }
+  }
+  let previousSummary, previousStats, connected = false;
+  function update() {
+    if (!summary.isConnected) return;
+    const now = Date.now(), last = new Date(newestAt);
+    const losses = recentLosses?.filter(m => m.startTime >= now / 1000 - 1800);
+    const phase = rec.phase?.phase || "unknown";
+    const online = rec.connected;
+    const top = [
+      row("Connection", online ? "Connected" : "Disconnected"),
+      rec.version && row("TRP version", rec.version),
+      row("Recorder", online ? phase[0].toUpperCase() + phase.slice(1) : "Unknown"),
+      online && rec.phase?.error && row("Error", rec.phase.error),
+      online && rec.phase?.restartNeeded && row("Restart required", "Yes"),
+      row("Last recording seen", newestAt ? ymd(last) + " " + hms(last) : "None"),
+      newestAt > 0 && row("Last call started", duration((now-newestAt)/1000) + " ago"),
+      online && losses && row("Lost calls (30 min)", losses.length === 200 ? "200+" : losses.length)
+    ].filter(Boolean).join("");
+    const details = online ? recorderDetails(rec, losses) : "";
+    if (top !== previousSummary) summary.innerHTML = previousSummary = top;
+    if (details !== previousStats) stats.innerHTML = previousStats = details;
+    warnings.hidden = !online;
+    archive.hidden = !online || !rec.capabilities.includes("calls");
+    if (online && !connected) refreshReports();
+    connected = online;
+  }
+  const off = ["status","state","connection","callDropped","concluded","history"].map(type => rec.on(type,update));
+  const observer = new MutationObserver(()=>{
+    if (summary.isConnected) return;
+    observer.disconnect();
+    off.forEach(remove=>remove());
+  });
+  observer.observe($("sheetBody"),{childList:true});
+  update();
 }
 $("recorderStatusBtn").onclick = () => (beep(), showRecorderStatus());
 
@@ -2895,6 +2961,8 @@ $("menuBtn").onclick = () => (beep(), actions.settings());
 for (const [id, action] of [
   ["settingsSearchBtn", actions.search], ["settingsSelectBtn", actions.select],
   ["duplicateSearchBtn", () => searchFor({ duplicates: true }) && actions.search()],
+  ["encryptionSearchBtn", () => searchFor({ encryptedCalls: true }) && actions.search()],
+  ["panelEncryptionSearch", () => searchFor({ encryptedCalls: true }) && actions.search()],
   ["silentSearchBtn", () => searchFor({ silent: true }) && actions.search()]
 ]) {
   $(id).onclick = () => {
@@ -2907,7 +2975,7 @@ for (const [id, action] of [
 // ---------- Select Talkgroups ----------
 // What TRP is set to record, from the config it sends (listen access includes these):
 // a system switched off records nothing; a talkgroup marked Ignore (priority -1) isn't recorded;
-// an encrypted-mode talkgroup only with recordEncrypted; ones not in the file only with recordUnknown.
+// Encrypted-mode talkgroups can have decrypted recordings even with recordEncrypted off.
 function systemConfig(sys) {
   return rec.config?.systems?.find((x) => x.shortName === sys) ?? rec.config?.conventional?.find((x) => x.shortName === sys) ?? null;
 }
@@ -2919,7 +2987,7 @@ function systemRecords(sys) {
 }
 function talkgroupRecorded(sys, t) {
   if (t.ignore) return false;
-  if (/E/.test(t.mode ?? "") && !recordingRule(sys, "recordEncrypted", false)) return false;
+  if (/E/.test(t.mode ?? "") && !scanner.encryption.showTalkgroups) return false;
   return true;
 }
 
@@ -2971,6 +3039,7 @@ function allTalkgroups(recordedOnly = false, systems = systemShortNames(), archi
     const list = [];
     for (const t of systemTalkgroups(sys, recordedOnly, archive)) {
       list.push(named({ key: tgKey(sys, t.talkgroup), talkgroup: t.talkgroup, alphaTag: t.alphaTag, tag: t.tag, group: t.group,
+        encryption: observedEncryption.get(tgKey(sys, t.talkgroup))?.kind || (/E/.test(t.mode ?? "") ? "ENC" : ""),
         ...(t.heardOnly ? { heardOnly: true, patched: t.patched } : {}) }));
     }
     list.sort((a, b) => (a.tag || "~").localeCompare(b.tag || "~") || (a.alphaTag || "").localeCompare(b.alphaTag || "") || a.talkgroup - b.talkgroup);
@@ -3190,7 +3259,7 @@ function drawTalkgroups() {
       const backlight = tint ? ` data-backlight="${tint}" aria-description="Backlight: ${FLAGS[tint]}"` : "";
       const tag = editingTgs ? "label" : "button";
       const check = editingTgs ? `<input type="checkbox"${editingTgs.has(t.key) ? " checked" : ""}>` : "";
-      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || (t.patched ? `Patch ${t.talkgroup}` : `TG ${t.talkgroup}`))}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? (enabled ? " · avoided" : " · off · avoided") : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
+      return `<${tag} class="tg-btn" data-tg="${esc(t.key)}"${backlight}><i class="dot ${state}"></i><b>${esc(t.alphaTag || (t.patched ? `Patch ${t.talkgroup}` : `TG ${t.talkgroup}`))}</b>${showTime ? `<span class="avoid-time">${avoidTime(t.key)}</span>` : ""}<span>${scanner.encryption.indicators ? encryptionBadge(t.encryption) : ""}${t.talkgroup}${t.heardOnly ? " · heard" : ""}${state === "avoid" ? (enabled ? " · avoided" : " · off · avoided") : ""}${t.alphaTag !== t.recorderTag ? ` · <i class="renamed" title="${esc(t.recorderTag ? `Recorder's name: ${t.recorderTag}` : "Your name")}">renamed</i>` : ""}${alertTgs[t.key] ? ` · <i class="bell" role="img" title="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}" aria-label="Alert tone: ${esc(TONES[alertTgs[t.key]] ?? "")}">🔔</i>` : ""}${flagOf(tgFlags[t.key]) ? ` · <i class="flagmark" title="${FLAGS[tgFlags[t.key]]} flag">${flagHtml(tgFlags[t.key])}</i>` : ""}</span>${check}</${tag}>`;
     }
     function heading(kind, title, category = "") {
       const key = JSON.stringify([sys, kind, category]);
@@ -3837,17 +3906,19 @@ player.addEventListener("wake", () => {
 });
 
 // History: slide to scroll; double-tap a line to play it.
-let lastTap = { i: -1, t: 0 };
+let lastTap = { entry: null, t: 0 };
 $("history").addEventListener("click", (ev) => {
   const tr = ev.target.closest("tr[data-i]");
   if (!tr) return;
   const i = Number(tr.dataset.i);
   const now = Date.now();
-  if (lastTap.i === i && now - lastTap.t < 450) {
+  const entry = scanner.historyRows[i];
+  if (entry && lastTap.entry === entry && now - lastTap.t < 450) {
     // LIVE FEED on: then on through the newer lines, the queue and live. Off: that one call only.
-    if (scanner.playHistory(i, { run: scanner.liveFeed })) beep();
-    lastTap = { i: -1, t: 0 };
-  } else lastTap = { i, t: now };
+    if (noAudio(entry)) toast("No audio available for this call");
+    else if (scanner.playHistory(i, { run: scanner.liveFeed })) beep();
+    lastTap = { entry: null, t: 0 };
+  } else lastTap = { entry, t: now };
 });
 
 // Back button / back swipe closes the panel that's open, instead of leaving the app.

@@ -195,8 +195,16 @@ tr.now .outlined-name { box-shadow: 0 0 0 1px #15171a99; }
 .history .c-len { width: 4.2em; text-align: right; }
 .history .c-freq { width: 6.6em; }
 .history tr.now td { background: rgba(150, 210, 250, .85); color: var(--lcd-on-ink); font-weight: 700; }
-#history tr.duplicate td:first-child { position: relative; padding-left: 16px; }
-#history tr.duplicate td:first-child::before { content: "⧉"; position: absolute; left: 1px; }
+#history tr:is(.duplicate, .duplicate-winner) td:first-child { position: relative; padding-left: 16px; }
+:is(#history, #results) tr:is(.duplicate, .duplicate-winner) td:first-child::before {
+  content: "⧉"; position: absolute; left: 1px; color: #b4bac2; text-shadow: none;
+  background: #15191e; border-radius: 2px; width: 14px; text-align: center;
+}
+#results tr:is(.duplicate, .duplicate-winner) td:first-child { position: relative; }
+#results tr:is(.duplicate, .duplicate-winner) td:first-child::before {
+  left: auto; right: 0; bottom: 1px; font: bold 13px/15px sans-serif; pointer-events: none;
+}
+:is(#history, #results) tr.duplicate-winner td:first-child::before { color: #65e397; }
 .history tr.empty td { color: transparent; border-top-color: transparent; } /* placeholder rows before calls arrive: no lines */
 
 /* ---- keys: backlit black faces with a glowing rim, raised. Color set by the Key style menu ---- */
@@ -1469,3 +1477,59 @@ html.system-bars-overlay body.landscape #app .keys .key { max-height: 100%; }
   #perfNote { margin: 5px 0; }
   #perfView .row-btns { margin-top: 6px; }
 }
+
+#encryptionPanel h3 { font-size: 14px; color: #b6c9dc; margin: 18px 0 8px; }
+#encryptionPanel h3:first-child { margin-top: 0; }
+#encryptionPanel .panel-note { line-height: 1.5; }
+#encryptionPanel select { margin-left: auto; }
+#encryptionPanel .small-key { white-space: normal; }
+#encryptionOptionsBtn { width: 190px; }
+#encryptionFilter select { min-width: 0; }
+.enc-ENC { color: #ff8989; }
+.enc-DEC { color: #65e397; }
+.enc-MIX { color: #ffca64; }
+.enc-badge { font: bold 11px monospace; margin-right: 4px; }
+tr.encryption-skip:not(.now) td { opacity: .76; }
+tr.now .enc-badge, .flag:is(.enc-ENC, .enc-DEC, .enc-MIX) { background: #171a1f; border-radius: 3px; }
+.dt-gps { grid-column: 1/-1; color: #94d9ee; font: 12px monospace; }
+.sheet-wrap:has(#rfView) { align-items: center; padding-block: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-bottom)); }
+.sheet:has(#rfView) { max-width: 900px; max-height: 100%; }
+.rf-tools, #rfScale, .rf-legend { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rf-tools select { flex: 1; min-width: 0; padding: 7px; background: #101820; color: white; border-radius: 7px; border: 1px solid #475665; }
+.rf-tools .small-key { font-size: 12px; padding: 8px; }
+#rfView { font: 12px monospace; color: #b9cad8; }
+#rfReadout { color: #81e8da; margin: 10px 0; }
+#rfView canvas { display: block; width: 100%; background: #060c19; }
+#rfTrace { height: clamp(90px, 20vh, 200px); }
+#rfFall { height: clamp(120px, 32vh, 320px); }
+#rfScale, .rf-legend { font-size: clamp(10px, 2.8vw, 12px); padding: 5px 0; }
+#rfLevels { height: 4px; margin-top: 8px; }
+.rf-legend b:first-of-type { color: #ffcb58; }
+.rf-legend b:last-of-type { color: #ff84bb; }
+#rfChannels { display: flex; gap: 6px 14px; flex-wrap: wrap; overflow-wrap: anywhere; max-height: 80px; overflow: auto; }
+.coverage { margin: 8px 0; font-size: 13px; }
+.coverage summary { cursor: pointer; padding: 8px 0; color: #badeff; font-weight: 700; letter-spacing: .05em; }
+.coverage label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.coverage select { padding: 6px; background: #15191e; color: #fff; border-radius: 6px; }
+.coverage meter { display: block; width: 100%; }
+.coverage-results > div { margin: 10px 0; }
+
+.rf-plot { display: grid; grid-template-columns: 4ch minmax(0, 1fr); column-gap: 6px; font: 11px monospace; margin-top: 16px; }
+#rfDb { position: relative; text-align: right; }
+#rfDb span { position: absolute; right: 0; transform: translateY(-50%); }
+.rf-unit { text-align: right; align-self: center; }
+#rfFall { grid-column: 2; }
+.rf-plot #rfScale { padding-block: 10px; }
+
+#rfView [data-expand] { display: none; }
+body.desktop .sheet-wrap:has(#rfView) { zoom: 1; padding: 12px 2vw; }
+body.desktop .sheet:has(#rfView) { max-width: none; }
+body.desktop #rfView [data-expand] { display: inline-block; }
+body.desktop #rfView { font-size: 14px; }
+body.desktop #rfView :is(.rf-plot, #rfScale, .rf-legend) { font-size: 13px; }
+body.desktop #rfView { --plot-height: max(320px, 100dvh - 310px); }
+body.desktop #rfTrace { height: calc(var(--plot-height) * .55); }
+body.desktop #rfFall { height: calc(var(--plot-height) * .45); }
+body.desktop #rfView.expanded #rfTrace { height: calc(var(--plot-height) * .8); }
+body.desktop #rfView.expanded #rfFall { height: calc(var(--plot-height) * .2); }
+#recSummary, #runStats { font-variant-numeric: tabular-nums; }

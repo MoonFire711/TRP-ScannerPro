@@ -1,21 +1,22 @@
 // TRP ScannerPro: alert tones, flags and your own talkgroup names (the hold boxes), scan lists
 // (Select TG > LISTS) and unit names (Settings > UNIT NAMES/FLAGS). Moved out of app.js with the code
 // unchanged.
-import { entryKey } from "./engine.js?v=1.7.4-5";
+import { entryKey } from "./engine.js?v=1.7.5-11";
+import { siteActivity } from "./radio.js?v=1.7.5-11";
 import { escapeHtml as esc } from "/api/client.js";
 import {
   $, alertTgs, allTalkgroups, beep, centerRow, drawTalkgroups, egg,
   flagHtml, flagOf, FLAGS, keysLocked, myTgName, myUnit, playTone, pref, rec, scanner, setAlertsOn,
   tgDesc, tgInfo, tgBacklight, setTgBacklight, setTgAlert, setTgFlag, setTgName, setUnit, systemLabel, systemShortNames, tapGlow, tgFlags,
   toast, TONES, unitKey, units
-} from "./app.js?v=1.7.4-5";
+} from "./app.js?v=1.7.5-11";
 
 // Set when app.js calls the init function below.
 let scanLists, scanListName, beforeScanList;
 
 // ---------- 1.1.0: alert tones, scan lists, unit names, settings backup ----------
-import { onHold, savedOrder } from "./ui-helpers.js?v=1.7.4-5";
-export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.7.4-5";
+import { onHold, savedOrder } from "./ui-helpers.js?v=1.7.5-11";
+export { savedOrder, applySavedOrder } from "./ui-helpers.js?v=1.7.5-11";
 
 // The small box: one at a time, over whatever is open. ✕-less: its own buttons close it, and so do
 // a tap outside it and the back gesture (which leaves the screen under it open).
@@ -99,6 +100,8 @@ function pickTgAlert(k, record) {
     ${clearAvoidButton(k)}
     <label class="field" for="tgNameBox">NAME</label><input type="text" id="tgNameBox" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(myTgName(k))}" placeholder="${esc(theirs || "Name this talkgroup")}">`;
   editTgPreferences([k], name, header);
+  siteActivity($("tgNameBox").parentElement.insertBefore(document.createElement("div"), $("tgNameBox").nextSibling),
+    rec, sys, Number(k.split(":").pop()));
 }
 
 function editTgGroup(keys, onSaved, name = "") {

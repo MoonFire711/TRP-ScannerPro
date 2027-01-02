@@ -4,9 +4,9 @@ Listen to live and recorded calls from [Trunk Recorder Pro](https://github.com/T
 
 **[User’s Guide](docs/Users-Guide.md)** · [Install](#install) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Release notes](CHANGELOG.md)
 
-**New in v1.7.4** — [Set the gap between calls](#audio-filters), adjust speed during Catch Up and see the current talkgroup in your desktop browser tab. ScannerPro prepares the next recording automatically, and both spectrum views follow the audio filters.
+**New in v1.7.5** — Watch a live receiver spectrum and waterfall in RF Monitor. Choose which encrypted calls play or appear in History, compare site activity and see which duplicate recording played. [Read the release notes](CHANGELOG.md#175).
 
-This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.4 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
+This progressive web app has been fun to build by nothing more than vibe coding.  I'm not a programmer, so this has been a fun learning project.  It's now at v1.7.5 and pretty feature rich with many bugs squashed!  Please report any obvious bugs and reproducible steps in an issue report and I'll do my best to fix things.  If there's some major feature you can't live without, send those my way as well for me to consider.  Thanks for your support!
 
 <img src="trp-scannerpro/screenshots/main.png" width="310" alt="Default 12 key layout with a bookmarked Fire Dispatch call and green Station 7 backlight">
 
@@ -23,10 +23,10 @@ Choose one method in TRP’s **Interfaces** page. Keep access set to **Listen**.
 
 1. **Store** — Under **Find interfaces**, choose **TRP ScannerPro → Install**.
 2. **GitHub** — For a release awaiting store review, choose **Install from GitHub** and enter `MoonFire711/TRP-ScannerPro`.
-3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.4, run the following from the directory containing the extracted folder.
+3. **Manual** — Unzip the [latest release](https://github.com/MoonFire711/TRP-ScannerPro/releases/latest), copy the folder containing `interface.json` to the server and use **Add a folder**. For v1.7.5, run the following from the directory containing the extracted folder.
 
    ```sh
-   scp -r trp-scannerpro-1.7.4 you@your-server:~/trp-scannerpro
+   scp -r trp-scannerpro-1.7.5 you@your-server:~/trp-scannerpro
    ```
 
    Alternatively, register the folder with `trunk-pro interface add ~/trp-scannerpro --port 8081` and restart TRP.
@@ -47,7 +47,7 @@ Open the address shown by TRP, typically `http://<server-address>:8081/`. Restri
 - In **Settings → USER’S GUIDE**, type in **Find in guide** and use the arrows to step through matches. You can also [search the full guide](docs/Users-Guide.md) with Ctrl+F or ⌘F.
 - Hold **SIGNALS** to find all calls with a signal. During Search playback, **REPLAY LAST** goes to the previous result.
 - Hold **SCAN LISTS** to cycle saved lists and **No list**, which restores the selection you used before loading a list.
-- Open **Settings → DISPLAY OPTIONS** or add the **DISPLAY OPTIONS** key. Choose from 23 **Main display items**. **Audio spectrum** replaces the meter or appears behind the text with **Background view**.
+- Open **Settings → DISPLAY OPTIONS** or add the **DISPLAY** key. Choose from 23 **Main display items**. **Audio spectrum** replaces the meter or appears behind the text with **Background view**.
 - In **Settings → DISPLAY OPTIONS**, check **Hide keys** for more History until reload. On phones, History stays below in portrait and moves to the right in landscape.
 
 ## Audio filters
@@ -60,13 +60,19 @@ Open **Settings → AUDIO FILTERS** while a call plays. Both filters start off. 
 
 Add **AUDIO FILTERS** in **Settings → EDIT KEYS**. Tap it to adjust the sound. Hold it to turn the active filters off, then hold again to restore the same filters and cutoffs. The app saves these choices in backups. Both spectrum views reflect your filter changes, even at low volume. Recordings, downloads, signal matching and alert tones stay unchanged.
 
+## Receiver and call activity
+
+- Hold **DISPLAY**, press **R** on desktop or choose **Settings → DISPLAY OPTIONS → RF MONITOR** to see the receiver spectrum and waterfall. Tap **EXPAND** on desktop for a larger graph.
+- Tap the connection light for live Recorder Status. Open **SITE ACTIVITY** in TG Stats or Call Details to compare sites. **UNITS** shows radio GPS coordinates when supplied. These features depend on the data available from TRP.
+- In **Settings → ENCRYPTED CALLS**, choose automatic playback and History visibility. Tap **SEARCH** beside it for the Encryption filter. ScannerPro uses audio already available from TRP.
+
 ## Skip Duplicate Recordings
 
 Enable **Settings → Skip Duplicate Recordings** to play one copy when a dispatch goes out on several talkgroups or several sites record the same talkgroup. Live Feed waits three seconds for copies. Time in the queue counts. Matching uses recording details and can occasionally group unrelated calls. ScannerPro never deletes recordings.
 
 For each talkgroup, ScannerPro compares clean audio duration, bad and lost frames, then signal-to-noise ratio when available. To favor a talkgroup, hold it in **SELECT TG**, check **Prefer when duplicate recordings are detected** and save. After site selection, the longest preferred recording wins, or the longest recording if none are preferred. Ties go to the first received.
 
-Hold a **⧉** row in History to see Call Details, including which site played for a same-talkgroup match. Tap **SEARCH** beside the setting to review or replay the last 100 skipped copies from both types of match this session. See the [User’s Guide](docs/Users-Guide.md#settings) for matching rules and fallback playback.
+For multisite copies of a talkgroup, ScannerPro checks transmission IDs when available. Green **⧉** marks the selected copy and gray **⧉** marks skipped copies in History and Search. Hold a **⧉** row in History to see Call Details, including which site played for a same-talkgroup match. Tap **SEARCH** beside the setting to review or replay the last 100 skipped copies from both types of match this session. See the [User’s Guide](docs/Users-Guide.md#settings) for matching rules and fallback playback.
 
 ## Desktop keyboard shortcuts
 
@@ -87,11 +93,11 @@ For keyboard shortcuts, use a mouse and a window at least 1000 pixels wide. Shor
 | D | Open or close Display Options. |
 | F | Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode. |
 | H | Return to History without interrupting playback. |
-| K | Hide or show the on-screen keys. |
+| K | Hide the keys and place the display above full-width History. Press again to restore the keys. |
 | L | Cycle through scan lists, including No list. |
 | M | Mark or unmark the displayed recording. |
 | N | Switch between day and night modes. |
-| R | With keys hidden, move the display above History or back to the left. |
+| R | Open RF Monitor. |
 | S | Open or close Search. |
 | T | Open or close Select Talkgroups. |
 | X | Avoid the displayed talkgroup or clear its avoid. |
@@ -99,7 +105,7 @@ For keyboard shortcuts, use a mouse and a window at least 1000 pixels wide. Shor
 
 Click the on-screen **LIVE FEED** key while Search is open and playing results to end Search playback and go to queued calls, then live audio. With idle Search or any other panel open, the first click returns to History without changing playback, pause or the queue. Click a panel’s own key again to close it.
 
-Each time you hide keys, the display starts on the left. Drag the divider to resize, use arrow keys when it has focus or double-click to reset. Backups include both divider sizes.
+Hiding keys in Display Options starts with the display on the left. Pressing K to hide keys starts with the display above History. Drag the divider to resize, use arrow keys when it has focus or double-click to reset. Backups include both divider sizes.
 
 ### Background playback
 
@@ -141,7 +147,7 @@ from RadioReference). The app never changes that file. These are the columns it 
 | `Tag` | **Tag** follows Group on the display. Select Talkgroups and the Groups/Tags/Signals filter use it for tag choices. |
 | `Priority` | `-1` (or any negative number) means TRP ignores the talkgroup, so the app leaves it out of Select Talkgroups, the tag and group keys and the Search lists. |
 | `Ignore` | TRP's own column (`x`, `yes`, `1`…): same as `Priority -1`. |
-| `Mode` | A mode with a capital `E` (`E`, `DE`, `TE`) is encrypted, which TRP doesn't record unless `recordEncrypted` is on. Unless it is, the app leaves those talkgroups out too. `De` and `Te` (encrypted only sometimes) are recorded and listed. Search skips encrypted calls unless TRP marks them decrypted. |
+| `Mode` | Capital `E` flags an encrypted talkgroup. **Show Encrypted Talkgroups** controls visibility in Select TG. Playback depends on the audio TRP saved and your Encrypted Calls settings. |
 | `Description` | Shown on the main display and in Call Details. A description stored with the call takes priority. |
 | `Hex`, `Preferred Site`, `Preferred NAC` | Not used by the app. |
 

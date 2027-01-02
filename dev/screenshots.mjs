@@ -13,7 +13,7 @@ await p.routeWebSocket(/.*/, socket => {
   server.onMessage(raw => {
     if (typeof raw !== "string") return socket.send(raw);
     const msg = JSON.parse(raw);
-    if (msg.type === "hello") msg.version = "0.9.0";
+    if (msg.type === "hello") msg.version = "0.9.1";
     if (msg.type === "history") msg.dropped = [];
     if (msg.type === "config") msg.config.systems[0].signals = [
       {id:"s7",name:"Station 7",pattern:"two_tone",tonesHz:[788.5,879]},
@@ -115,6 +115,13 @@ if (process.env.DOC_SHOTS) {
   await p.tap("#closeQueue");
   await p.waitForFunction(()=>!history.state?.sheet);
   await p.route("**/api/v1/problems", r=>r.fulfill({json:{problems:[]}}));
+  await p.route("**/api/v1/storage",r=>r.fulfill({json:{calls:2864,retentionDays:30}}));
+  await p.evaluate(async()=>{
+    const {rec}=await import(document.querySelector('script[src*="app.js"]').src);
+    rec.status={nowS:12862,callsConcluded:438,systems:[{shortName:"metro",activeCalls:2,recording:1,
+      callsConcluded:348,sites:[{name:"North",controlChannelHz:851250000,good:985,bad:15}]}]};
+    rec.sources=[{index:0,id:1,label:"Metro SDR",centerHz:851000000,rateHz:2000000,dropped:0}];
+  });
   await p.tap("#recorderStatusBtn");
   await p.waitForFunction(()=>document.getElementById("recWarnings")?.textContent==="None reported");
   await p.screenshot({path:process.env.DOC_SHOTS+"/recorder-status.png"});
@@ -268,6 +275,9 @@ if (process.env.DOC_SHOTS) {
   await p.uncheck("#lowPass");
   await p.uncheck("#highPass");
   await p.tap('[data-close="audioPanel"]');
+  await p.tap("#encryptionOptionsBtn");
+  await p.screenshot({path:process.env.DOC_SHOTS+"/encrypted-calls.png"});
+  await p.tap('[data-close="encryptionPanel"]');
   await p.tap("#displayOptionsBtn");
   await p.check("#showTranscripts");
   await p.check("#waitTranscripts");
@@ -336,9 +346,30 @@ if (process.env.DOC_SHOTS) {
   await d.keyboard.press("h");
   await d.waitForSelector("#searchPanel",{state:"hidden"});
   await d.keyboard.press("k");
-  await d.keyboard.press("r");
   await d.waitForSelector("body.display-above");
   await d.waitForTimeout(400);
   await d.screenshot({path:process.env.DOC_SHOTS+"/desktop-history.png"});
+  await d.evaluate(async()=>{
+    const {rec}=await import(document.querySelector('script[src*="app.js"]').src);
+    rec.sources=[{index:0,id:1,label:"Metro SDR"}];
+    rec.status={systems:[{sites:[{name:"North",controlChannelHz:850750000}]}]};
+    rec.calls=[{freqHz:851250000,alphaTag:"Fire Dispatch"}];
+  });
+  await d.keyboard.press("r");
+  await d.waitForSelector("#rfView");
+  await d.evaluate(async()=>{
+    const {rec}=await import(document.querySelector('script[src*="app.js"]').src);
+    let seed=75;
+    for(let t=0;t<240;t++){
+      const bins=Array.from({length:512},(_,i)=>{
+        seed=(seed*16807)%2147483647;
+        const peak=x=>Math.exp(-((i-x)**2)/6);
+        return -104+6*seed/2147483647+33*peak(192)+(t>156?45*peak(320):0)
+          +(t<85?29*peak(104):0)+(t>66&&t<137?37*peak(404):0)+18*peak(60);
+      });
+      rec._emit("spectrum",{source:0,centerHz:851000000,rateHz:2000000,bins});
+    }
+  });
+  await d.screenshot({path:process.env.DOC_SHOTS+"/rf-monitor.png"});
 }
 await b.close();

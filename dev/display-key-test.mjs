@@ -29,7 +29,9 @@ try {
     await p.waitForSelector(".keys "+key);
     assert(await p.locator(key).evaluate(btn=>{
       const [a,c]=btn.children;
-      return a.offsetTop<c.offsetTop && btn.scrollHeight<=btn.clientHeight && btn.scrollWidth<=btn.clientWidth;
+      return a.textContent==="DISPLAY" && c.matches("small.hold") && c.textContent==="RF Monitor" &&
+        parseFloat(getComputedStyle(c).fontSize)<parseFloat(getComputedStyle(a).fontSize) &&
+        a.offsetTop<c.offsetTop && btn.scrollHeight<=btn.clientHeight && btn.scrollWidth<=btn.clientWidth;
     }));
     await press(key);
     await p.waitForSelector("#displayPanel");

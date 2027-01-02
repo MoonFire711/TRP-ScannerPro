@@ -1,6 +1,6 @@
-import { beginRequest } from "./performance.js?v=1.7.4-5";
+import { beginRequest } from "./performance.js?v=1.7.5-11";
 // TRP sends transcripts separately after a call concludes. Keep text in memory only.
-import { completedMs, tgKey } from "./engine.js?v=1.7.4-5";
+import { completedMs, tgKey } from "./engine.js?v=1.7.5-11";
 
 const recent = new Map();
 const pending = new Set();
@@ -142,7 +142,6 @@ export function connectTranscripts(rec, query, changed, pref, scanner) {
     const record = p.call ?? rec.history.find(e => e.record.transmission_id === p.transmission_id)?.record;
     remember(p.transmission_id, p.call?.path, textOf(p), record, true);
   });
-  rec.subscribe?.(["product"]);
   if (scanner) {
     rec.on("concluded", ({entry}) => monitor(rec, scanner, lookup, entry));
     rec.on("connection", up => {

@@ -79,7 +79,10 @@ test("paused calls age concurrently and changed selections promote eligible copi
 });
 test("late copy is skipped, unchecking flushes the wait and clear cancels it",t=>{
   const {s,offer,starts,emit,tick}=setup(t);
-  offer(1);tick(3000);emit("playing");offer(2);emit("ended");
+  offer(1);tick(3000);emit("playing");
+  assert.equal(s.duplicateWinners.size,0);
+  offer(2);emit("ended");
+  assert.deepEqual([...s.duplicateWinners],["1"]);
   assert.equal(s.duplicateCount,1);
   offer(3,5000,20000);s.setSkipDuplicates(false);emit("playing");emit("ended");
   s.setSkipDuplicates(true);offer(4);s.stopListening();tick(5000);
@@ -93,6 +96,7 @@ test("skip count keeps growing while retained session rows stay bounded",t=>{
   }
   assert.equal(s.duplicateCount,120);
   assert.equal(s.duplicateCalls.size,100);
+  assert.equal(s.duplicateWinners.size,100);
   assert.equal(s.historyRows.length,100);
 });
 
@@ -200,4 +204,19 @@ test("site quality respects clean duration, losses, SNR, length and arrival orde
     offer(1,len,i*10000,{site:"South",...b},"b"+i);
     assert.equal(s.queue[i].path,winner+i);
   }
+});
+
+test("TRP transmission IDs distinguish multisite copies, missing radios and unique audio",t=>{
+  const {s,offer}=setup(t);
+  const pair=(tg,extra={},offset=0)=>{
+    const transmission_id="metro-"+tg+"-11-990000";
+    offer(tg,10000,0,{srcList:[{src:tg}],site:"A",transmission_id},tg+"a");
+    offer(tg,10000,offset,{srcList:[{src:tg}],site:"B",transmission_id,...extra},tg+"b");
+  };
+  pair(1,{srcList:[]},350);
+  assert.equal(s.waitingCount,1);
+  pair(2,{transmission_id:"different"});
+  pair(3,{},4000);
+  pair(4,{copies:[{site:"B",fate:"ownAudio"}]});
+  assert.equal(s.waitingCount,7);
 });

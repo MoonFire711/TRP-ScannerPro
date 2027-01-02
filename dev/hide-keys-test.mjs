@@ -17,7 +17,27 @@ try {
     await p.goto(process.env.URL ?? "http://localhost:8099/");
     await p.waitForSelector("#app .keys");
     const before = await box(".history-wrap");
-    await p.keyboard.press("r");
+    const monitor=async()=>{
+      await p.keyboard.press("r");
+      await p.waitForSelector("#rfView");
+      await p.keyboard.press("Escape");
+      await p.waitForSelector("#rfView",{state:"detached"});
+    };
+    if (desktop) {
+      await monitor();
+      await p.keyboard.press("k");
+      await p.waitForSelector("body.display-above");
+      assert(await p.isHidden("#app .keys"));
+      const history=await box(".history-wrap"), display=await box("#lcd");
+      assert(history.width>1300 && history.y>=display.y+display.height);
+      await monitor();
+      assert.equal(await p.inputValue("#displayPosition"),"above");
+      await p.keyboard.press("k");
+      assert(await p.isVisible("#app .keys"));
+    } else {
+      await p.keyboard.press("r");
+      assert(await p.isHidden("#rfView"));
+    }
     assert.equal(await p.inputValue("#displayPosition"),"left");
     await options();
     assert(!await p.isChecked("#hideKeys"));
@@ -30,8 +50,7 @@ try {
       const split = p.locator("#deskSplit");
       await split.press("ArrowRight");
       const left = await box("#lcd");
-      await p.keyboard.press("r");
-      assert.equal(await p.inputValue("#displayPosition"),"above");
+      await p.selectOption("#displayPosition","above");
       assert.equal(await split.getAttribute("aria-orientation"),"horizontal");
       const bar = await split.boundingBox();
       const top = await box("#lcd");
@@ -48,10 +67,9 @@ try {
       await split.press("ArrowUp");
       assert((await box("#lcd")).height<resized.height);
       await split.press("ArrowDown");
-      await p.keyboard.press("r");
-      assert.equal(await p.inputValue("#displayPosition"),"left");
+      await p.selectOption("#displayPosition","left");
       assert.equal((await box("#lcd")).width,left.width);
-      await p.keyboard.press("r");
+      await p.selectOption("#displayPosition","above");
       assert(Math.abs((await box("#lcd")).height-resized.height)<3);
       await p.reload();
       await p.waitForSelector("#app .keys");
@@ -71,8 +89,8 @@ try {
           await p.check("#hideKeys");
         }
         assert(await p.isChecked("#hideKeys"));
-        assert.equal(await p.inputValue("#displayPosition"),"left");
-        assert.equal(await split.getAttribute("aria-orientation"),"vertical");
+        assert.equal(await p.inputValue("#displayPosition"),shortcut?"above":"left");
+        assert.equal(await split.getAttribute("aria-orientation"),shortcut?"horizontal":"vertical");
       }
       await p.selectOption("#displayPosition","above");
       await p.waitForSelector("body.display-above");

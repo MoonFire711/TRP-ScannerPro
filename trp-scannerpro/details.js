@@ -2,21 +2,23 @@
 // recording: the call, the talkgroup, the radios that talked and the system. A radio in it searches
 // that radio's calls; SEARCH THIS TALKGROUP searches the talkgroup's; DOWNLOAD saves the
 // audio (when the recorder still has it).
-import { quality, frameTotals, callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.4-5";
-import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.4-5";
+import { encryption, noAudio } from "./engine.js?v=1.7.5-11";
+import { quality, frameTotals, callNumber, lostFrames, lostDuration, radioFields, recordingFile, recordingMetadata } from "./recording.js?v=1.7.5-11";
+import { canShareAudio, saveFile, shareFiles } from "./downloads.js?v=1.7.5-11";
+import { siteActivity } from "./radio.js?v=1.7.5-11";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.4-5";
-import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.4-5";
+import { transcript, expectsTranscript } from "./transcripts.js?v=1.7.5-11";
+import { avoidStatus, openAvoidOptions, lookupTranscript } from "./app.js?v=1.7.5-11";
 import {
   $, bookmarks, toggleBookmark, alertTgs, beep, dur, flagHtml, FLAGS, hms, isPatched, myTgName, myUnit, openPanel, rec, recordingInfo, recordingUrl,
   pref, scanner, startOf, systemLabel, SYSTYPE, tgDesc, tgFlag, tgGroup, tgInfo, tgName, tgTag, toast,
   TONES, unitFlag, ymd
-} from "./app.js?v=1.7.4-5";
-import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.4-5";
-import { signalDetails } from "./signals.js?v=1.7.4-5";
-import { tgKey } from "./engine.js?v=1.7.4-5";
-import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.4-5";
-import { searchFor } from "./search.js?v=1.7.4-5";
+} from "./app.js?v=1.7.5-11";
+import { copyDiagnostics } from "./signal-diagnostics.js?v=1.7.5-11";
+import { signalDetails } from "./signals.js?v=1.7.5-11";
+import { tgKey } from "./engine.js?v=1.7.5-11";
+import { clearAvoidButton, closeSheet, onHold, openSheet } from "./lists.js?v=1.7.5-11";
+import { searchFor } from "./search.js?v=1.7.5-11";
 
 const row = (label, value) => (value === "" || value == null ? "" : `<div class="dt-row"><span>${esc(label)}</span><b>${value}</b></div>`);
 const yesNo = (v) => (v ? "Yes" : "No");
@@ -30,6 +32,9 @@ function talkers(r) {
     if (!(s.src > 0)) continue;
     const u = by.get(s.src) ?? { src: s.src, tag: "", at: [] };
     if (s.tag && !u.tag) u.tag = s.tag;
+    // Keep the last valid fix reported for this radio in this call.
+    if (Number.isFinite(s.lat) && Math.abs(s.lat) <= 90 && Number.isFinite(s.lon) && Math.abs(s.lon) <= 180)
+      u.gps = s.lat.toFixed(6) + ", " + s.lon.toFixed(6);
     u.at.push(dur(Math.max(0, Math.floor(s.pos ?? 0))));
     by.set(s.src, u);
   }
@@ -143,6 +148,24 @@ function copiesHtml(r) {
     </tbody></table></div></details>`;
 }
 
+function encryptionDetails(e) {
+  const r = e.record;
+  if (!encryption(e)) return "";
+  const history = scanner.historyRows.find(item => item.path === e.path);
+  const status = scanner.current?.entry.path === e.path ? (scanner.paused ? "Paused" : "Playing")
+    : history?.skippedEncryption || scanner.duplicateCalls.has(e.path) ? "Skipped"
+    : scanner.played.some(item => item.path === e.path) ? "Played"
+    : noAudio(e) ? "Unavailable" : scanner.autoPlayable(e) ? "Available" : "Manual only";
+  const id = value => Number.isSafeInteger(value) && value >= 0 ? String(value) : "";
+  return `<h4 class="dt-head">ENCRYPTION</h4>
+    ${row("Encrypted", yesNo(r.encrypted))}
+    ${row("Decrypted", yesNo(r.decrypted))}
+    ${row("Audio available", yesNo(!noAudio(e)))}
+    ${row("Playback", status)}
+    ${row("Algorithm ID", id(r.algid))}
+    ${row("Key ID", id(r.key_id))}`;
+}
+
 function detailsHtml(e) {
   const r = e.record;
   const sys = r.short_name;
@@ -165,6 +188,7 @@ function detailsHtml(e) {
       <span class="dt-unit-id">${flagHtml(f)}${u.src}</span>
       <span class="dt-unit-names">${mine?.name ? `<b>${esc(mine.name)}</b> (your name)<br>` : ""}${theirs ? esc(theirs) : mine?.name ? "" : "No name from the recorder"}</span>
       <span class="dt-unit-at">${esc(u.at.join(", "))}</span>
+      ${u.gps ? `<span class="dt-gps">GPS · ${u.gps}</span>` : ""}
     </button>`;
   }).join("");
   const site = r.site || "";
@@ -176,9 +200,9 @@ function detailsHtml(e) {
       <button type="button" class="small-key" data-avoid-options>AVOID Talkgroup</button>
       ${clearAvoidButton(key)}
       <button type="button" class="small-key" data-search-tg>SEARCH THIS TALKGROUP</button>
-      <button type="button" class="small-key" data-bookmark="${esc(e.path)}">${bookmarks.has(e.path) ? "UNMARK" : "MARK"}</button>
-      <button type="button" class="small-key" data-download>DOWNLOAD</button>
-      ${canShareAudio() ? '<button type="button" class="small-key" data-share>SHARE</button>' : ""}
+      ${e.dropped ? "" : `<button type="button" class="small-key" data-bookmark="${esc(e.path)}">${bookmarks.has(e.path) ? "UNMARK" : "MARK"}</button>`}
+      ${noAudio(e) ? "" : '<button type="button" class="small-key" data-download>DOWNLOAD</button>'}
+      ${!noAudio(e) && canShareAudio() ? '<button type="button" class="small-key" data-share>SHARE</button>' : ""}
       <button type="button" class="small-key" data-close-details>CLOSE</button>
     </div>
     <h4 class="dt-head">CALL</h4>
@@ -194,10 +218,11 @@ function detailsHtml(e) {
     ${row("End reason", typeof r.end_reason === "string" ? esc(endReasons.get(r.end_reason) ?? r.end_reason) : "")}
     ${row("Frequency", r.freq ? esc(mhz(r.freq)) : "")}
     ${row("Emergency", yesNo(r.emergency))}
-    ${row("Encrypted", yesNo(r.encrypted))}
+    ${!encryption(e) ? row("Encrypted", "No") : ""}
     ${(scanner.silentCalls.has(e.path) || scanner.lastSilentScan?.has(e.path)) ? row("Audio", "Digital Silence") : ""}
     ${row("Audio file", '<span id="callFilename">…</span>')}
     ${row("File size", '<span id="callFilesize">…</span>')}
+    ${encryptionDetails(e)}
     <section id="callTranscript" hidden></section>
     <h4 class="dt-head">TALKGROUP</h4>
     ${row("Number", `${esc(String(r.talkgroup))} <span class="dt-dim">(hex ${Number(r.talkgroup).toString(16).toUpperCase()})</span>`)}
@@ -205,6 +230,7 @@ function detailsHtml(e) {
     ${row("Description", esc(tgDesc(r)))}
     ${row("Tag", esc(tgTag(r)))}
     ${row("Group", esc(tgGroup(r)))}
+    <div id="callCoverage"></div>
     ${row("Patched with", patched)}
     ${row("Your name", esc(myTgName(key) || ""))}
     ${row("Alert tone", tone ? esc(TONES[tone] ?? tone) : "")}
@@ -305,7 +331,13 @@ function openDetails(e) {
     }
   });
   $("sheetBody").closest(".sheet").scrollTop = 0;
+  siteActivity($("callCoverage"),rec,e.record.short_name,e.record.talkgroup);
   const filename = $("callFilename"), filesize = $("callFilesize");
+  if (noAudio(e)) {
+    filename.textContent = e.dropped ? "Not saved" : "Unavailable";
+    filesize.textContent = "—";
+    return;
+  }
   $("callTranscript").entry = e;
   $("callTranscript").retryUntil = Date.now() + 60000;
   refreshTranscript(() => true);

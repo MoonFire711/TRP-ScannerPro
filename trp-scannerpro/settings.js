@@ -1,19 +1,20 @@
-import { beginRequest } from "./performance.js?v=1.7.4-5";
+import { encryptionDefaults } from "./engine.js?v=1.7.5-11";
+import { beginRequest } from "./performance.js?v=1.7.5-11";
 // TRP ScannerPro: Settings (the menu), BACKUP SETTINGS / RESTORE SETTINGS and EDIT KEYS.
 // Moved out of app.js with the code unchanged.
 import { escapeHtml as esc } from "/api/client.js";
-import { drawResults, search } from "./search.js?v=1.7.4-5";
+import { drawResults, search } from "./search.js?v=1.7.5-11";
 import {
   appFull, applyOrientation, CAN_FULL, dockSearch, dropAuto, fitHeight, followPhone, fullscreenOn,
   IS_PHONE, layout, lockNow, orient, setFullscreenOn, setNeedsTapForLock
-} from "./layout.js?v=1.7.4-5";
-import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.4-5";
+} from "./layout.js?v=1.7.5-11";
+import { closeSheet, openSheet, orderSheet } from "./lists.js?v=1.7.5-11";
 import {
   $, bookmarks, clearBookmarks, cancelGroupEdit, alertsOn, applyKeyStyle, awake, backlightOff, backlightTimeout, beep, beeps, blotterUrl,
   blotterUrlOf, closeEgg, DEFAULT_KEY_STYLE, DESKTOP_MQ, draw, drawBlotterField, refreshKeyShortcuts, egg, KEY_STYLES, keyStyleLabel, keyStyleOf,
   pref, rangeFill, rec, scanner, scheduleDraw, setAwake, setBacklightOff, setBeeps, setNight,
   discardPendingSaves, setVol, toast, updateWakeLock, VERSION, vol
-} from "./app.js?v=1.7.4-5";
+} from "./app.js?v=1.7.5-11";
 
 // Set when app.js calls the init function below.
 let keysNav, defaultLayouts;
@@ -50,6 +51,7 @@ function drawMenu() {
 // Each Main display item defaults on. Shared rows are composed during draw.
 const displayItems = document.querySelectorAll(".display-fields input[type=checkbox]");
 const BACKUP_KEYS = {
+  encryption: "object",
   ...Object.fromEntries([...displayItems].map(box => [box.id, "boolean"])),
   highPass: "boolean", highPassHz: "number", lowPass: "boolean", lowPassHz: "number", heldAudioFilters: "array", recordingDelay: "number",
   reverseHistory: "boolean",
@@ -559,7 +561,7 @@ function dropDrag(swap = true) {
 // but the touch carries on. A mouse or pen uses pointer events.
 const inBar = (ev) => ev.target !== $("addTarget") && !!ev.target.closest?.("#layoutBar, #keyPaint, .dim-preview");
 
-const panels = ["audioPanel", "displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
+const panels = ["encryptionPanel", "audioPanel", "displayPanel", "searchPanel", "selectPanel", "menuPanel", "guidePanel", "columnsPanel", "historyColsPanel", "unitsPanel", "signalsPanel"];
 
 // What ran here as app.js loaded, in the same order; app.js calls it at the same point.
 let guideHits = [], guideIndex = -1;
@@ -719,7 +721,39 @@ function initAudioOptions(player) {
   apply();
 }
 
+function encryptionOptions(saved) {
+  const options = { ...encryptionDefaults };
+  for (const key of Object.keys(options)) {
+    const value = saved?.[key];
+    if (key === "limit" ? [0, 10, 25, 50].includes(value) : typeof value === "boolean") options[key] = value;
+  }
+  return options;
+}
+
+function initEncryption() {
+  const controls = [...$("encryptionPanel").querySelectorAll("[data-encryption]")];
+  scanner.encryption = encryptionOptions(pref.get("encryption", {}));
+  function sync() {
+    for (const input of controls) {
+      const value = scanner.encryption[input.dataset.encryption];
+      if (input.type === "checkbox") input.checked = value;
+      else input.value = String(value);
+    }
+  }
+  function apply(next) {
+    scanner.setEncryption(next);
+    pref.set("encryption", next);
+    sync();
+  }
+  for (const input of controls) input.onchange = () => apply({
+    ...scanner.encryption, [input.dataset.encryption]: input.type === "checkbox" ? input.checked : Number(input.value)
+  });
+  $("resetEncryption").onclick = () => apply({ ...encryptionDefaults });
+  sync();
+}
+
 function initMenu(player) {
+  initEncryption();
   initAudioOptions(player);
   $("volSlider").addEventListener("input", (e) => setVol(Number(e.target.value)));
   const dim = $("dimKeyColors");
@@ -749,7 +783,7 @@ function initMenu(player) {
     $("sheetBody").querySelector('[aria-pressed="true"]').focus();
   };
   $("beepsOpt").addEventListener("change", (e) => setBeeps(!e.target.checked));
-  for (const kind of ["display", "audio"]) {
+  for (const kind of ["display", "audio", "encryption"]) {
     $(kind + "OptionsBtn").onclick = () => {
       beep();
       drawMenu();
@@ -897,7 +931,7 @@ function backupBookmarks(rows) {
         || !["string", "number"].includes(typeof record.talkgroup)
         || !(Number(record.start_time_ms) > 0 || Number(record.start_time) > 0)
         || (record.srcList != null && !Array.isArray(record.srcList))) continue;
-    unique.set(path, { path, record });
+    unique.set(path, { path, record, ...(row.audio === false ? { audio:false } : {}) });
   }
   return unique;
 }
@@ -949,6 +983,8 @@ async function exportSettings(share) {
       /* unreadable: left out */
     }
   }
+  // Include defaults even when the stored preferences came from a partial backup.
+  settings.encryption = encryptionOptions(settings.encryption ?? scanner.encryption);
   const d = new Date();
   const two = (n) => String(n).padStart(2, "0");
   const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`; // local time, no colons
@@ -1044,7 +1080,7 @@ async function reviewBackup(f, filename = "") {
       const u = blotterUrlOf(v);
       if (v && !u) continue; // the same check as the Settings box
       take[k] = u;
-    } else take[k] = v;
+    } else take[k] = k === "encryption" ? encryptionOptions(v) : v;
   }
   const incoming = backupBookmarks(data.settings.bookmarks);
   const n = Object.keys(take).length;

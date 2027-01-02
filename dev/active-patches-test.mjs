@@ -25,10 +25,12 @@ try {
   const open = () => p.tap('.keys [data-act="select"]');
   const close = () => p.tap('[data-close="selectPanel"]');
   const row = p.locator('.patched-head + .tg-grid [data-tg="metro:65001"]');
-  assert.deepEqual(subscriptions,[]);
+  for (let n=0; n<60 && subscriptions.at(-1)?.join() !== "product"; n++) await p.waitForTimeout(25);
+  assert.deepEqual(subscriptions.at(-1),["product"]);
   await open();
-  await p.waitForTimeout(100);
+  for (let n=0; n<60 && !subscriptions.at(-1)?.includes("decode:metro"); n++) await p.waitForTimeout(25);
   assert(subscriptions.at(-1).includes("decode:metro"));
+  assert(subscriptions.at(-1).includes("product"));
   const report = members => send({type:"decodeDetail",system:"metro",patches:members ?
     [{supergroup:{talkgroup:65001},members:members.map(talkgroup=>({talkgroup}))}] : []});
   report([1001,2001]);
@@ -70,7 +72,8 @@ try {
   assert(await row.isVisible());
   await close();
   await p.waitForTimeout(200);
-  assert.deepEqual(subscriptions.at(-1),[]);
+  for (let n=0; n<60 && subscriptions.at(-1)?.join() !== "product"; n++) await p.waitForTimeout(25);
+  assert.deepEqual(subscriptions.at(-1),["product"]);
   await p.evaluate(()=>advance(45000));
   await open();
   await row.waitFor();

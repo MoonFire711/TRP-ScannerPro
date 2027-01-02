@@ -1,23 +1,23 @@
-import { beginRequest } from "./performance.js?v=1.7.4-5";
+import { beginRequest } from "./performance.js?v=1.7.5-11";
 // TRP ScannerPro: Search (its filters, results and playing them) and Search > COLUMNS.
 // Moved out of app.js with the code unchanged. What ran as app.js loaded is in initSearch() at the
 // end, in the same order, and app.js calls it at the same point as before.
-import { scanDay, scanState } from "./silent-scan.js?v=1.7.4-5";
-import { quality, frameTotals, callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.7.4-5";
-import { openDetails } from "./details.js?v=1.7.4-5";
-import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.7.4-5";
-import { tgKey } from "./engine.js?v=1.7.4-5";
-import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.7.4-5";
-import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.7.4-5";
-import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.7.4-5";
+import { scanDay, scanState } from "./silent-scan.js?v=1.7.5-11";
+import { quality, frameTotals, callNumber, lostFrames, recordedVoice, watchSizes, refreshRowSize } from "./recording.js?v=1.7.5-11";
+import { openDetails } from "./details.js?v=1.7.5-11";
+import { ANY_SIGNAL, createLocations, createCategories, createTalkgroupFilter, splitTalkgroup } from "./talkgroup-filter.js?v=1.7.5-11";
+import { tgKey, encryption, noAudio } from "./engine.js?v=1.7.5-11";
+import { callSignals, signalKey, signalName, orderedSignals } from "./signals.js?v=1.7.5-11";
+import { canShareAudio, prepareCalls, prepareShare, saveFile, shareFiles } from "./downloads.js?v=1.7.5-11";
+import { openSheet, closeSheet, onHold, enableRowOrder } from "./lists.js?v=1.7.5-11";
 import { escapeHtml as esc } from "/api/client.js";
-import { transcript, learnTranscripts } from "./transcripts.js?v=1.7.4-5";
+import { transcript, learnTranscripts } from "./transcripts.js?v=1.7.5-11";
 import {
   $, bookmarks, checkBookmarks, toggleBookmark, allTalkgroups, beep, centerRow, DESKTOP_MQ, dockSearch, drawHistory, dur, flagHtml, hm, hms,
   isPatched, learnPatches, learnUnits, mmdd, openPanel, pref, rec, recordingInfo, recordingUrl, saveUnitDir, scanner, SCROLL_FAST_MS,
   SCROLL_NEXT_MS, startOf, supergroupsOf, systemConfig, systemLabel, systemShortNames, displayType, tgBacklight, tgDesc, tgFlag,
   tgGroup, tgInfo, tgName, tgTag, toast, unitDir, unitFlag, unitKey, unitLabel, units, ymd
-} from "./app.js?v=1.7.4-5";
+} from "./app.js?v=1.7.5-11";
 
 // Set in initSearch().
 let form, locations, categories, tgFilter, scrollSpeed, autoplay, DESK_COLS, COL_MAX, cols;
@@ -108,7 +108,16 @@ function closeResults() {
   releaseFinishedSearch();
 }
 
+// Only the two encryption shortcuts opt the next opening into the extra row.
+// A saved search can still apply its saved value, named in the result summary.
+let encryptionOpening = false, returningToResults = false;
 function openSearch() {
+  $("encryptionFilter").hidden = !encryptionOpening;
+  if (!encryptionOpening && !returningToResults && form.encryption.value) {
+    form.encryption.value = "";
+    fresh = true;
+  }
+  encryptionOpening = returningToResults = false;
   if (form.bookmarks.checked) checkBookmarks();
   showFilters(false); // Search opens with its filters folded away, so more lines fit
   fillSearchSelects();
@@ -126,7 +135,7 @@ function openSearch() {
 // From a history line's details box (1.2.3): Search set to one system and one talkgroup or one
 // radio. The other filters reset and Search loads afresh when it opens.
 let fresh = false;
-function searchFor({ system, signal = null, anySignal = false, unknownOnly = false, talkgroup = null, unit = "", bookmarks = false, duplicates = false, silent = false }) {
+function searchFor({ system, signal = null, anySignal = false, unknownOnly = false, talkgroup = null, unit = "", bookmarks = false, duplicates = false, silent = false, encryptedCalls = false }) {
   if (system && !searchSystems().includes(system)) {
     toast("This system is no longer configured.");
     return false;
@@ -148,6 +157,8 @@ function searchFor({ system, signal = null, anySignal = false, unknownOnly = fal
   if (bookmarks) form.bookmarks.checked = true;
   if (duplicates) form.duplicates.checked = true;
   if (silent) form.silent.checked = true;
+  encryptionOpening = encryptedCalls;
+  if (encryptedCalls) form.encryption.value = "encrypted";
   if (unit) form.unit.value = String(unit);
   countFilters();
   fresh = true;
@@ -224,6 +235,7 @@ function savedSearches() {
 function snapshotFields() {
   const values = new FormData(form);
   values.delete("excludePatched");
+  if (!form.encryption.value) values.delete("encryption");
   if (!form.excludePatched.checked) values.set("patched", "on");
   return [...values];
 }
@@ -377,6 +389,7 @@ function readFilters() {
     signals: new Set(fd.getAll("signal")),
     tags: fd.getAll("tag"),
     groups: fd.getAll("group"),
+    encryption: f.encryption,
     voiceMode: f.voiceMode,
     minLen: f.minLen ? Number(f.minLen) : 0,
     unknownOnly: !!f.unknownOnly,
@@ -391,7 +404,7 @@ function readFilters() {
 }
 // Only use existing detections. Normal searches never fetch audio to test it.
 function hideSilent(f, path) {
-  return scanner.skipSilent && !f.silent &&
+  return scanner.skipSilent && !f.silent && !f.encryption &&
     (scanner.silentCalls.has(path) || scanner.lastSilentScan?.has(path));
 }
 function matches(f, e) {
@@ -417,7 +430,15 @@ function matches(f, e) {
   }
   if (f.minLen && (r.call_length ?? 0) < f.minLen) return false;
   if (f.emergency && !r.emergency) return false;
-  if (r.encrypted && !r.decrypted) return false;
+  const kind = encryption(e);
+  switch (f.encryption) {
+    case "all": break;
+    case "clear": if (kind) return false; break;
+    case "encrypted": if (!kind) return false; break;
+    case "unavailable": if (!kind || !noAudio(e)) return false; break;
+    case "DEC": case "MIX": if (kind !== f.encryption) return false; break;
+    default: if (noAudio(e)) return false;
+  }
   if (f.signals.size) {
     const matches = callSignals(r);
     if (!matches.length || (!f.signals.has(ANY_SIGNAL) &&
@@ -774,6 +795,10 @@ export function refreshBookmarks(expired) {
 function showResultCount(s) {
   const noun = s.f.duplicates ? "skipped duplicate" : s.f.silent ? "confirmed silent call" : s.f.bookmarks ? "bookmark" : "result";
   $("searchStatus").textContent = `${s.rows.length} ${noun}${s.rows.length === 1 ? "" : "s"}${s.done ? "" : " so far"}${s.local ? " · Recording archive unavailable. Showing recent calls only." : ""}${s.note}`;
+  if (s.f.encryption) {
+    const option = [...form.encryption.options].find(o => o.value === s.f.encryption);
+    if (option) $("searchStatus").textContent += " · " + option.textContent;
+  }
 }
 
 async function fetchMatches(f, state, maxPages) {
@@ -1054,7 +1079,7 @@ function pruneSilentRows() {
 }
 function stripHtml(e, r, d) {
   return cols.strip.map(id => COL[id])
-    .map(c => c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d, e))
+    .map(c => c.strip ? esc(c.strip(r, d) ?? "") : cellHtml(c, r, d, e, cols.strip))
     .filter(Boolean).join("  ");
 }
 export function refreshSearchTranscript(matches) {
@@ -1089,32 +1114,49 @@ function drawResults() {
     .map((e, i) => {
       const r = e.record;
       const d = startOf(r);
-      const btn = dl
+      const btn = noAudio(e)
+        ? `<button class="play-btn no-audio" data-i="${i}" aria-label="No audio, open Call Details">ⓘ</button>`
+        : dl
         ? `<button type="button" class="play-btn download-pick" title="Hold to mark or unmark" data-i="${i}" aria-label="Select recording" aria-pressed="${selectedCalls.has(e.path)}">${selectedCalls.has(e.path) ? "✓" : "⬇︎"}</button>`
         : `<button class="play-btn" title="Hold to mark or unmark" data-i="${i}" aria-label="Play">▶</button>`;
       // The still line and the playing line's scrolling text each show the fields picked under COLUMNS.
       // The strip is HTML since 1.2.2 (its flags); each field escaped.
       const strip = stripHtml(e, r, d);
-      const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d, e)}</td>`).join("");
+      const cells = cols.still.map((id) => `<td>${cellHtml(COL[id], r, d, e, cols.still)}</td>`).join("");
       return `<tr class="${bookmarks.has(e.path) ? "marked" : ""}" data-i="${i}" data-path="${esc(e.path)}" data-strip="${esc(strip)}"><td>${btn}</td>${cells}</tr>`;
     })
     .join("");
   $("resultsHead").innerHTML = `<tr><th></th>${cols.still.map((id) => `<th class="c-${id}">${esc(COL[id].head)}</th>`).join("")}</tr>`;
   sizeColumns("still");
   $("searchMore").hidden = !search.cursor;
-  markSearchPlaying();
+  markSearchPlaying(true);
   watchSizes($("results"), search.rows, recordingUrl, cols.still.includes("size") || cols.strip.includes("size"));
 }
 let lastMarked = null;
 let searchStarted = false; // set when a line is started by hand, until it's been scrolled to
 let checkSilence = false;
-function markSearchPlaying() {
+export function markDuplicate(row, path) {
+  const skipped = scanner.duplicateCalls.has(path);
+  const winner = scanner.duplicateWinners.has(path);
+  row.classList.toggle("duplicate", skipped);
+  row.classList.toggle("duplicate-winner", winner);
+  if (winner) row.title = "Selected for playback";
+  else if (skipped) row.title = "Skipped duplicate";
+  else row.removeAttribute("title");
+}
+
+// A late copy can change an existing result without changing playback.
+let markedDuplicateCount = -1;
+function markSearchPlaying(redrawn = false) {
+  const updateDuplicates = redrawn || markedDuplicateCount !== scanner.duplicateCount;
+  markedDuplicateCount = scanner.duplicateCount;
   const now = scanner.current?.from === "search" && !scanner.current.pending ? scanner.current.entry.path : null;
   if (checkSilence || (lastMarked && lastMarked !== now && search && hideSilent(search.f, lastMarked))) {
     checkSilence = false;
     if (pruneSilentRows()) return drawResults();
   }
   for (const tr of $("results").rows) {
+    if (updateDuplicates) markDuplicate(tr, tr.dataset.path);
     const on = tr.dataset.path === now;
     if (on) search.lastPlayed = now;
     // Each search call that starts is scrolled to the middle of the results, as the history does.
@@ -1123,7 +1165,7 @@ function markSearchPlaying() {
     tr.classList.toggle("now", on);
     if (on) startRowScroll(tr);
     else stopRowScroll(tr);
-    const b = tr.querySelector("button.play-btn:not(.download-pick)");
+    const b = tr.querySelector("button.play-btn:not(.download-pick, .no-audio)");
     if (b) {
       const symbol = on ? "■" : "▶";
       if (b.textContent !== symbol) {
@@ -1201,6 +1243,7 @@ export function returnToSearch() {
     } else $("searchStatus").textContent = saved.status;
     $("searchMore").disabled = false;
   }
+  returningToResults = !!saved;
   openPanel("searchPanel");
 }
 
@@ -1226,15 +1269,23 @@ function playSearchRow(i, delta = 0, origin = null) {
   if (!e) return;
   const list = [...results.rows].sort((a, b) => startMs(a) - startMs(b) || a.path.localeCompare(b.path));
   const here = list.indexOf(e);
-  const start = Math.max(0, Math.min(list.length - 1, here + delta));
+  let start = here;
+  for (let i = here, left = Math.abs(delta); left > 0;) {
+    i += Math.sign(delta);
+    if (!list[i]) break;
+    if (scanner.autoPlayable(list[i])) {
+      start = i;
+      left--;
+    }
+  }
   if (delta && start === here) {
     beep(false);
     toast(delta < 0 ? "Already at the oldest loaded result" : "Already at the newest loaded result");
     return;
   }
-  if (list[start].record.encrypted && !list[start].record.decrypted) {
+  if (noAudio(list[start])) {
     beep(false);
-    toast("Encrypted call: there's no audio to play");
+    toast("No audio available for this call");
     return;
   }
   searchStarted = true;
@@ -1417,6 +1468,8 @@ const COLUMNS = [
     } },
   { id: "size", label: "Audio Size", head: "Size", html: () => '<span class="audio-size">—</span>' },
   { id: "bookmark", label: "Bookmark", head: "Mark", html: (r,d,e) => bookmarks.has(e.path) ? '<span class="bookmark-icon" role="img" aria-label="Bookmarked"></span>' : "" },
+  { id: "encryption", label: "Encryption", head: "Enc", get: (r,d,e) => encryption(e) || "Clear",
+    html: (r,d,e) => encryptionBadge(encryption(e)) || "Clear" },
   { id: "timeSec", label: "Time (hh:mm:ss)", head: "Time", get: (r, d) => hms(d) },
 ];
 const columnIds = COLUMNS.map(c => c.id);
@@ -1424,12 +1477,22 @@ const defaultFields = ["date", "time", "name", "unitNames", "len"];
 const COL_DEFAULTS = { still: defaultFields, strip: columnIds.slice(0, 6), history: defaultFields };
 const COL = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
 // A cell's HTML: html() where a field has one (flags), else its text, escaped.
-const cellHtml = (c, r, d, e) => (c.html ? c.html(r, d, e) : esc(String(c.get(r, d, e) ?? "")));
+export function encryptionBadge(kind) {
+  if (!kind) return "";
+  return `<b class="enc-badge enc-${kind}">${kind}</b>`;
+}
+const cellHtml = (c, r, d, e, ids = []) => {
+  if (c.id === "size" && noAudio(e)) return "—";
+  const text = c.html ? c.html(r, d, e) : esc(String(c.get(r, d, e) ?? ""));
+  if (scanner.encryption.indicators && c.id === (ids.includes("name") ? "name" : ids[0]) && !ids.includes("encryption"))
+    return encryptionBadge(encryption(e)) + text;
+  return text;
+};
 // A computer keeps its own history and still-line choices (ts.cols.desk.*), apart from the phone's,
 // so picking 8 there never touches the 5 on a phone using the same backup. The strip is shared.
 const colKey = (list) => (DESK_COLS && list !== "strip" ? `cols.desk.${list}` : `cols.${list}`);
 // Keep compact fields and the playback button readable. Text fields share the rest.
-const fixedWidths = { bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, lostFrames: 41, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 58, voice: 72, tg: 47, callNum: 57 };
+const fixedWidths = { encryption: 51, bookmark: 45, emergency: 51, quality: 63, size: 65, badFrames: 36, lostFrames: 41, date: 51, time: 51, timeSec: 72, len: 47, freq: 74, type: 58, voice: 72, tg: 47, callNum: 57 };
 const priorities = {};
 const priorityKey = list => colKey(list) + ".priority";
 function loadPriority(list) {
@@ -1795,6 +1858,7 @@ function initSearch() {
     const b = ev.target.closest("button.play-btn");
     if (b) {
       const e = search.rows[Number(b.dataset.i)];
+      if (noAudio(e)) return openDetails(e);
       if (form.download.checked) {
         if (downloading) return;
         preparedFiles = null;

@@ -1,4 +1,4 @@
-# TRP ScannerPro v1.7.4 — User’s Guide
+# TRP ScannerPro v1.7.5 — User’s Guide
 
 TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld scanner. It only listens: nothing you do here changes what the recorder records.
 
@@ -15,7 +15,8 @@ TRP ScannerPro plays the calls your Trunk Recorder Pro records, like a handheld 
 - The display shows the system, talkgroup name and description, TGID, unit name and UID, frequency, talk time and recording time. **FREQ** shortens to **F** on narrow screens.
 - At startup, the saved keypad appears first. **TG DESCRIPTION**, **TGID 0**, **UNIT NAME**, **UID 0** and **REC TIME · SITE** mark the fields that the first call will fill. Display options also apply to these placeholders.
 - Above the talkgroup name, **Group · Tag** scrolls if needed. A single name appears without a dot. Identical names appear once.
-- Tap the light beside Settings for Recorder Status. Check the connection and last recording seen. When available, the panel also shows warnings and up to 200 lost calls from the last 30 minutes of the current run. Tap REFRESH to update.
+- Tap the light beside Settings to open **Recorder Status**. While it is open, TRP updates active calls and recordings by system, receiver health and site decode rates. **Recording uptime** starts when TRP begins recording. **Calls saved this run** counts recordings since that start, even if you opened ScannerPro later.
+- Lost calls cover up to 200 reports from the last 30 minutes of this run. Tap **REFRESH** to recheck warnings and archive information. Available details depend on your recorder.
 - Tap the signal meter for Recording Quality. The bars show the recording’s signal-to-noise ratio. The percentage shows how many digital voice frames decoded cleanly. Empty bars or a dash mean the corresponding measurement is unavailable.
 - **LIVE OFF** replaces **Q** when live collection is off. Tap **Q** to open the queue when Live Feed is on. Turning Live Feed off clears waiting calls.
 - The timer beside **Q** measures time since the oldest waiting call ended. Tap **Q** here or in Search for the count, estimated playback time at your speed, oldest finish, delay and totals by talkgroup, including calls beyond the first 100. ScannerPro skips unavailable calls and shows a notice.
@@ -52,6 +53,7 @@ If the recorder stops answering, the scanner waits between retries, up to 30 sec
 - Colored outlines show assigned backlights. A line through a talkgroup name means **AVOID** is active. If only the TGID is shown, the line crosses the number instead.
 - **Double-tap** a row to play that call. With Live Feed on, playback continues through newer History entries, the queue and live calls. With Live Feed off, only the selected call plays. History includes talkgroups switched off in **SELECT TG**, including calls heard in Search. Holds and AVOID still apply.
 - Hold a History row to open **Call Details**. Check the call number, timing, end reason, frequency, patches, unit IDs and when each radio keyed up. A recorder clock warning means the timestamps may be inaccurate.
+- When TRP reports a location, **UNITS** lists GPS coordinates under the radio that sent them. Open **SITE ACTIVITY** in Call Details, **TG STATS** or the talkgroup editor to compare the last hour, 24 hours or 7 days. Check calls, airtime, encrypted percentage and current affiliations when available. Site share is based on airtime. A call may appear at multiple sites, including calls TRP heard without recording.
 - **Call Details** shows the full transcript when TRP supplies one. For an expected transcript, the app checks every five seconds for one minute. If none arrives, tap **REFRESH** to start another minute of checks. To see transcript text in lists, enable **Transcript** in **HISTORY COLUMNS** or Search’s **⚙ COLUMNS**. These columns work independently of the main display setting.
 - At the bottom of **CALL**, **Audio file** shows the recorder’s filename with the extension when known. **File size** shows KB or MB, or a dash if unavailable.
 - Under **SYSTEM**, look for system and site IDs, voice mode, audio type and radio details such as P25 NAC, DMR color code, NXDN RAN, analog CTCSS or DCS and conventional over-the-air TGID. Recorder TDMA slots start at 0. DMR and TETRA radio slots start at 1.
@@ -163,7 +165,7 @@ The installed Android app starts in portrait. Tap **ROTATE** for landscape or po
 | AUDIO FILTERS | Open Audio Filters. | Turn active filters off or restore the same filters and cutoffs. |
 | CODES | Open Codes. | Open Blotter if configured. |
 | DAY/NIGHT | Switch display modes. | Toggle Backlight off. |
-| DISPLAY OPTIONS | Open Display Options directly. | — |
+| DISPLAY | Open Display Options. | Open RF Monitor. |
 | EDIT UNITS | Open Unit Names/Flags. | — |
 | KEY BEEP | Toggle key sounds. | Mute or restore alert tones. |
 | KEY COLORS | Cycle through Key colors in menu order. | Open Edit Keys. |
@@ -290,7 +292,8 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - With the find box empty, **INCLUDE → USE ENABLED** copies your listening selection. Like **SEARCH ENABLED CALLS**, it replaces both talkgroup tabs within System / Site and keeps other filters. Empty selections change nothing. This snapshot neither follows later edits nor saves a search.
 - In **Unit ID or name**, enter an ID or part of a local or recorded name. Separate entries with commas, such as *Medic 1, 1234567*. Use quotes around names containing commas, such as *"Smith, J"*. Digits alone mean an ID. Names can match up to 20 radios.
 - **Min length (s)** sets the shortest call to show. **Sort** sets the direction. With both dates blank, **Oldest first** starts at the earliest available match and **Newest first** starts at the latest.
-- **Emergency only** limits results to emergency calls. Search excludes encrypted calls without decoded audio.
+- **Emergency only** limits results to emergency calls. Regular searches omit calls without playable audio.
+- Open **SEARCH** beside **Settings → ENCRYPTED CALLS** or tap **SEARCH ENCRYPTED CALLS** inside that panel to show the **Encryption** filter. Choose clear, decrypted, mixed or unavailable calls, all encrypted calls or all calls. Saved searches retain this filter and show it in the results summary even when the control is hidden.
 - Check **Bookmarks only** to filter marked calls by date, system or other criteria. Use **Download mode** to save selected files before the recorder deletes them.
 - **Exclude patched calls** starts unchecked. Check it to hide all patched recordings. The label turns green. When unchecked, a search for a talkgroup also finds calls filed under its patches. ScannerPro remembers patches it sees and checks the newest 5,000 calls on the first talkgroup search in a system. Older patches can be missed. Unnamed patches appear as **Patch (number)**.
 - Open **SAVED SEARCHES** or **SAVE SEARCH** to name and save your filters, including exclusions. Tap a saved name to run it. If a saved filter is unavailable, the current search stays unchanged.
@@ -310,7 +313,7 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 
 **Results**
 
-- Tap **▶** or double-tap a row to play. With Live Feed on, new calls queue. Live Feed, the queue and Search skip encrypted calls unless TRP marks them decrypted. Expired calls can still show details.
+- Tap **▶** or double-tap a row to play. With Live Feed on, new calls queue. You can manually play a recording skipped by your encryption settings if it has audio. Calls without audio can still show details.
 - During Search playback, LIVE FEED blinks yellow even if collection is off. When paused, PAUSE turns green and LIVE FEED shows solid yellow (on) or red (off).
 - Tap **■** to stop. With Live Feed on, incoming calls queue until you resume. Tap **PAUSE** or play another row to resume. The active row centers and scrolls through your chosen fields.
 - Hold a row away from its action button to open **Search result options**. **MARK** or **UNMARK** saves immediately and keeps the dialog open. Tap **CANCEL** or outside to close it without undoing the change.
@@ -349,7 +352,9 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - **Startup History** defaults to Off. Choose the last 5, 10, 15, 30, 45 or 60 minutes to load up to 100 recent calls from enabled talkgroups on the next launch. They do not play automatically. Double-tap a row to listen.
 - **PLAYBACK SPEED** and **SPD + / SPD −** adjust playback from 0.6× to 2.0× in 0.2× steps without changing pitch. The display shows speeds other than 1.0×. Older settings round to the nearest step.
 - **Key colors** below **Key Layouts** defaults to **Unlit**. Tap the color name to choose one color for the keypad or **Mixed** for individual colors. Use **EDIT KEYS** to set those colors. Turn on Dim key colors to reduce brightness across all layouts and Edit Keys previews. Unlit keys and indicator lights stay unchanged. In Edit Keys, preview the same setting below Additional Keys. SAVE applies it to all layouts. CANCEL or Back discards the preview.
-- Open **Settings → DISPLAY OPTIONS** or tap the optional **DISPLAY OPTIONS** key. Close to return to Settings or, when opened with the key, to the scanner.
+- Open **Settings → DISPLAY OPTIONS** or tap the optional **DISPLAY** key. Close to return to Settings or, when opened with the key, to the scanner.
+- Tap **RF MONITOR** at the top of Display Options, hold **DISPLAY** or press **R** on desktop. Choose a receiver that supplies spectrum data. The graph shows signal level in dBFS at each frequency in MHz. Read the scale on the left. The waterfall puts the newest readings at the top. The legend identifies control channels and active calls.
+- Tap **FREEZE** to inspect a signal and **RESUME** to continue. On desktop, **EXPAND** gives the spectrum more height while keeping the waterfall visible. **RESTORE** returns to the original split. Closing RF Monitor stops spectrum updates. Listening continues throughout.
 - **Main display items** lists 23 controls in screen order, all checked by default. Uncheck an item to hide it. Hiding a name also hides its flag. Hiding TGID gives descriptions and transcripts more room. Group and Tag, REC Timestamp and Site can each appear alone.
 - **Queue** and **Search** control the Q and S counters. Hiding S leaves room for System Type. **Lower Labels** controls the status labels along the bottom, including PAUSED and EMERGENCY. **LIVE OFF**, **NO LINK** and **REC IDLE** still appear when applicable.
 - Check **Disable blinking Q & S** to keep the main display’s queue and Search counters steady during playback. The queue counter inside Search is unchanged. The option starts unchecked.
@@ -378,14 +383,17 @@ In the Select Talkgroups screen, each talkgroup's dot is green (on), red (off) o
 - **SIGNALS** sets signal colors, flicker and diagnostics. See Signals and backlights above.
 - **Skip Silent Recordings** starts on. Automatic playback skips completely silent audio. Regular searches hide calls already confirmed silent on this device. Recordings the app hasn’t checked yet can still appear. Quiet speech still plays.
 - Tap **SEARCH** beside **Skip Silent Recordings** to see up to 100 recent detections with **Confirmed silent only** selected. Tap a result to play it manually. Autoplay is disabled for these results while skipping is on. **Call Details** labels them **Digital Silence**. Detection continues when skipping is off.
+- Open **Settings → ENCRYPTED CALLS** to choose what plays automatically. **DEC** means TRP reported decryption. **MIX** means TRP flagged encryption and saved some audio without reporting decryption. **ENC** marks encrypted calls without playable audio. ScannerPro plays the audio TRP provides.
+- **Play Decrypted Recordings** and **Play Available Clear Audio** start on. Turn either off to skip that type in Live Feed and the queue. Turn on **Show Skipped Encrypted Calls** or **Show Encrypted Calls Without Audio** to include those entries in History when TRP reports them. Both start off. The default limit is 25 skipped entries. **Unlimited** still respects the overall History limit.
+- Use **Show Encrypted Talkgroups** for the Select TG list and **Show Encryption Indicators** for badges. Both start on. You can also add the **Encryption** column to History or Search. Backups include these settings, your columns and saved searches.
 - Enable **Settings → Skip Duplicate Recordings** if you hear one dispatch on several talkgroups or the same talkgroup from multiple sites. It starts off. Live Feed waits **3 seconds** from the first eligible copy’s arrival. Time already spent in the queue counts.
-- ScannerPro compares recording details without downloading every copy. Calls must overlap, belong to the same system and have the same first radio ID. Patched calls and calls missing required details stay separate. Matching is an estimate, so unrelated calls can occasionally match.
+- ScannerPro compares overlapping calls on the same system. Patched calls stay separate. When both sites report a transmission ID for the same talkgroup, the IDs must match and at least 95% of the longer recording must overlap. This works even without a radio ID. For the following timing checks, both calls need the same first radio ID. Timing matches are estimates.
 - **Different talkgroups** can match if they start within 1.5 seconds of each other and their lengths differ by at most 1 second.
-- **Same talkgroup, different sites** — ScannerPro needs distinct site identifiers and precise start times within 250 milliseconds of each other. Lengths can differ by up to 1 second. For a larger difference, at least 95% of the shorter recording must overlap the longer one. This allows a partial copy to match.
+- **Same talkgroup, different sites** — If either transmission ID is missing, ScannerPro needs distinct sites and precise start times within 250 milliseconds of each other. Lengths can differ by up to 1 second. For a larger difference, at least 95% of the shorter recording must overlap the longer one.
 - For each talkgroup, ScannerPro favors the site with the most clean audio, then the fewest bad and lost frames, then the highest signal-to-noise ratio. It compares only measurements available for all remaining copies. If still tied, the longer recording wins, then the first received.
 - To favor a talkgroup, hold it in **SELECT TG**, check **Prefer when duplicate recordings are detected** and tap **SAVE**. This option appears only while skipping is enabled. Turning skipping off keeps preferences. Backups include both settings.
 - After site selection, the longest preferred talkgroup recording wins. If none are preferred, the longest wins. Ties go to the first received. Holds, avoids and scan lists still apply. If the selected copy is silent and silence skipping is on, or the audio is unavailable, ScannerPro tries another eligible copy. Late copies cannot replace audio already playing.
-- **⧉** marks skipped copies in History and Call Details. Hold a skipped History row to see which site played for a same-talkgroup match. You can replay individual copies in History and Search. Only the played copy triggers alerts and counts toward listening statistics.
+- In History and Search, a green **⧉** marks the copy chosen for playback. A gray **⧉** marks a skipped copy. These marks reflect matches ScannerPro detected this session. Hold a skipped History row for Call Details to see which site played. You can replay individual copies. Only the played copy triggers alerts and counts toward listening statistics.
 - Tap **SEARCH** beside the setting to review the last 100 skipped copies from both types of match. Uncheck **Skipped duplicates only** to return to regular results. **APP PERFORMANCE → Skipped duplicates** shows the session total. Restarting clears the review list and starts a new count.
 - For calls missed while the app was closed, tap **SCAN LAST 24 HOURS**. Set Search filters first to narrow the scan. **QUICK SCAN** checks unusually small files and can miss WAV files or unknown sizes. **FULL SCAN** downloads every matching recording and can use hundreds of MB or more. Use Wi-Fi and keep ScannerPro open.
 - The scan shows progress and data downloaded. **CANCEL** keeps matches found so far. Tap **RECENT** for recent detections or **LAST SCAN** to reopen the latest scan in this session without downloading audio again. Only recording information is kept.
@@ -459,11 +467,11 @@ Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text f
 | D | Open or close Display Options. |
 | F | Show or hide filters in Search. Elsewhere, enter or leave full-screen display mode. |
 | H | Return to History without interrupting playback. |
-| K | Hide or show the on-screen keys. |
+| K | Hide the keys and place the display above full-width History. Press again to restore the keys. |
 | L | Cycle through scan lists, including No list. |
 | M | Mark or unmark the displayed recording. |
 | N | Switch between day and night modes. |
-| R | With keys hidden, move the display above History or back to the left. |
+| R | Open RF Monitor. |
 | S | Open or close Search. |
 | T | Open or close Select Talkgroups. |
 | X | Avoid the displayed talkgroup or clear its avoid. |
@@ -471,7 +479,7 @@ Desktop shortcuts work with a mouse in windows at least 1000 pixels wide. Text f
 
 Clicking LIVE FEED while Search is open and playing results ends Search playback and returns to the queue or live audio. With idle Search or another panel open, the first click returns to History without changing playback, pause or the queue.
 
-Hiding keys starts with the display on the left. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.
+Hiding keys in Display Options starts with the display on the left. Pressing K to hide keys starts with the display above History. Drag the divider, use its arrow keys or double-click to reset. Backups include both divider sizes.
 
 - The desktop browser tab shows the current talkgroup followed by **TRP ScannerPro**, even in a narrow window. It uses your custom name when available. Pausing or waiting between calls restores **TRP ScannerPro**.
 - Click the matching on-screen key again to close Search, Select Talkgroups, Signals, Codes, Settings, Audio Filters, Display Options, Unit Names/Flags or the guide. The gear also toggles Settings.

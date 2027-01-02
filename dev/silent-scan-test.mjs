@@ -27,7 +27,7 @@ try {
   await p.evaluate(()=>{
     const make=(id,offset=1000,encrypted=0)=>({path:"metro/"+id,record:{
       ...app.rec.history[0].record,short_name:"metro",talkgroup:1001,encrypted,decrypted:0,
-      call_length_ms:3060,call_length:3,start_time_ms:Date.now()-offset}});
+      call_length_ms:encrypted?0:3060,call_length:encrypted?0:3,start_time_ms:Date.now()-offset}});
     window.qs=[];
     app.rec.queryCalls=async q=>{
       qs.push(q);

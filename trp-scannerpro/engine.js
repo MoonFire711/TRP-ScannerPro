@@ -4,13 +4,37 @@
 // get played, in what order, and keeps the queue, holds, avoids and talkgroup
 // selection. It never sends anything to the recorder, so it can't affect recording.
 
-import { quality, frameTotals, lostFrames } from "./recording.js?v=1.7.4-5";
+import { quality, frameTotals, lostFrames } from "./recording.js?v=1.7.5-11";
 
 export const isPatched = (r) => (r?.patched_talkgroups?.length ?? 0) >= 2;
 export const tgKey = (system, talkgroup) => `${system}:${talkgroup}`;
 export const entryKey = (e) => tgKey(e.record.short_name ?? "", e.record.talkgroup);
 
 const PLAYED_KEEP = 100;
+export const encryptionDefaults = {
+  playDecrypted: true, playMixed: true, showSkipped: false, showNoAudio: false,
+  showTalkgroups: true, indicators: true, limit: 25
+};
+
+// TRP measures saved audio after dropping encrypted transmissions. An audio
+// flag alone only describes file retention. Prefer unrounded milliseconds.
+export function encryption(e) {
+  const r = e.record;
+  if (r.decrypted) return "DEC";
+  if (!r.encrypted) return "";
+  return e.audio !== false && (r.call_length_ms ?? r.call_length) > 0 ? "MIX" : "ENC";
+}
+export function noAudio(e) {
+  return e.audio === false || encryption(e) === "ENC" ||
+    (!!e.record.decrypted && (e.record.call_length_ms ?? e.record.call_length) === 0);
+}
+export function droppedEncrypted(m) {
+  if (m.stage !== "notSaved" || m.why !== "encrypted") return null;
+  return { path: "dropped:" + [m.system, m.startTime, m.callNum].join(":"), dropped: true, audio: false,
+    record: { short_name: m.system, site: m.site, talkgroup: m.talkgroup, talkgroup_tag: m.alphaTag,
+      call_num: m.callNum, start_time: m.startTime, stop_time: m.startTime + m.lengthS,
+      freq: m.freqHz, encrypted: 1, call_length: 0, signal: m.signal, noise: m.noise } };
+}
 // Only the first 100 waiting calls need full playback records. Fetch the next
 // batch when 25 slots are free, not after each call.
 export const QUEUE_MAX = 100;
@@ -31,32 +55,42 @@ const COPY_WAIT_MS = 3000;
 function signature(e) {
   const r = e.record;
   const unit = r.srcList?.length ? r.srcList[0]?.src : r.src;
+  const transmission = typeof r.transmission_id === "string" ? r.transmission_id.trim() : "";
+  const knownUnit = Number.isSafeInteger(unit) && unit > 0;
   const start = startMs(e);
   const length = r.call_length_ms ?? Math.round(r.call_length * 1000);
   if (!r.short_name || !Number.isSafeInteger(r.talkgroup) || r.talkgroup <= 0 ||
-      !Number.isSafeInteger(unit) || unit <= 0 || !Number.isFinite(start) || start <= 0 ||
+      (!knownUnit && !transmission) || !Number.isFinite(start) || start <= 0 ||
       !Number.isFinite(length) || length <= 0 || e.patched || r.patched_talkgroups?.length) return null;
   // A precise stop may precede the nominal audio end (e.g. padded audio).
   const end = r.stop_time_ms > start ? Math.min(start + length, r.stop_time_ms) : start + length;
   const siteId = Number.isSafeInteger(r.site_id) && r.site_id > 0 ? r.site_id : null;
   const site = typeof r.site === "string" ? r.site.trim() : "";
-  return {system:r.short_name, tg:r.talkgroup, unit, start, end, length, siteId, site,
+  if (r.copies?.length && quality(r).copy?.fate === "ownAudio") return null;
+  return {system:r.short_name, tg:r.talkgroup, unit:knownUnit ? unit : null, transmission, start, end, length, siteId, site,
     precise:Number.isSafeInteger(r.start_time_ms)};
 }
 
 function sameDispatch(a,b) {
-  if (!a || !b || a.system !== b.system || a.unit !== b.unit) return false;
+  if (!a || !b || a.system !== b.system) return false;
   const overlap = Math.min(a.end,b.end) - Math.max(a.start,b.start);
   if (overlap <= 0) return false;
   const delta = Math.abs(a.start - b.start);
   const similar = Math.abs(a.length - b.length) <= 1000;
-  if (a.tg !== b.tg) return delta <= 1500 && similar;
+  const sameUnit = a.unit != null && a.unit === b.unit;
+  // Cross-talkgroup dispatches have distinct TRP transmission IDs.
+  if (a.tg !== b.tg) return sameUnit && delta <= 1500 && similar;
 
-  // Whole-second timestamps cannot establish a close multisite match.
-  if (!a.precise || !b.precise || delta > 250) return false;
   const different = a.siteId && b.siteId ? a.siteId !== b.siteId :
     a.site && b.site && a.site.toLowerCase() !== b.site.toLowerCase();
-  return different && (similar || overlap >= 0.95 * Math.min(a.length,b.length));
+  if (!different) return false;
+  if (a.transmission && b.transmission) {
+    // The ID identifies the transmission, not necessarily the audio span.
+    // Keep distinct sections even when they share the same ID.
+    return a.transmission === b.transmission && overlap >= 0.95 * Math.max(a.length,b.length);
+  }
+  return sameUnit && a.precise && b.precise && delta <= 250 &&
+    (similar || overlap >= 0.95 * Math.min(a.length,b.length));
 }
 
 function siteMetrics(e) {
@@ -120,10 +154,12 @@ export class Scanner {
     this.playPatched = true;
     this.playUnknown = true;
     this.isUnknown = () => false; // Supplied by the recorder directory in app.js.
+    this.encryption = { ...encryptionDefaults };
     this.skipSilent = false;
     this.skipDuplicates = false;
     this.preferredTgs = new Set();
     this.duplicateCalls = new Map();
+    this.duplicateWinners = new Set();
     this.duplicateCount = 0;
     this._groups = new WeakMap(); // queue representative -> copies in arrival order
     this._arrivals = new WeakMap();
@@ -251,14 +287,66 @@ export class Scanner {
     this.onChange();
   }
 
+  autoPlayable(e) {
+    if (noAudio(e)) return false;
+    const kind = encryption(e);
+    return kind === "DEC" ? this.encryption.playDecrypted : kind !== "MIX" || this.encryption.playMixed;
+  }
+
+  setEncryption(options) {
+    const previous = this.encryption;
+    this.encryption = options;
+    if (previous.playDecrypted !== options.playDecrypted || previous.playMixed !== options.playMixed) {
+      // Keep the current call playing. Move newly excluded waiting calls
+      // into History in arrival order, including compact overflow entries.
+      const skipped = [];
+      this._keepWaiting(e => {
+        if (this.autoPlayable(e)) return true;
+        const row = this._activity(e);
+        if (row && this._selected(e)) {
+          skipped.push(row);
+          if (skipped.length > PLAYED_KEEP) skipped.shift();
+        }
+        return false;
+      });
+      if (skipped.length) this.played = skipped.reverse().concat(this.played);
+      this._refill();
+    }
+    this._trimEncryptedHistory();
+    this.onChange();
+  }
+
+  // These rows are activity only. Never make them queue entries or change
+  // which recording an in-progress replay will continue from.
+  _activity(e) {
+    if (!encryption(e)) return null;
+    const reason = noAudio(e) ? "showNoAudio" : "showSkipped";
+    return this.encryption[reason] ? { ...e, skippedEncryption: reason } : null;
+  }
+
+  _trimEncryptedHistory() {
+    const anchor = this.current?.from === "replay" ? this.current.entry : null;
+    let left = this.encryption.limit || PLAYED_KEEP;
+    const keep = e => !e.skippedEncryption || (this.encryption[e.skippedEncryption] && left-- > 0);
+    this.played = this.played.filter(keep).slice(0, PLAYED_KEEP);
+    this.startupRows = this.startupRows.filter(keep);
+    if (anchor) {
+      const index = this.historyRows.indexOf(anchor);
+      this._replayIdx = index < 0 ? this.historyRows.length : index;
+    }
+  }
+
   allowed(e, live = true) {
+    return !e.skippedEncryption && this.autoPlayable(e) && this._selected(e, live);
+  }
+
+  _selected(e, live = true) {
     if (live) {
       if (e.patched || isPatched(e.record)) {
         if (!this.playPatched) return false;
       } else if (!this.playUnknown && this.isUnknown(e.record)) return false;
     }
     const r = e.record;
-    if (r.encrypted && !r.decrypted) return false;
     const k = entryKey(e);
     // History may include calls heard through Search outside the live selection.
     if (live && !this.isEnabled(k)) return false;
@@ -361,12 +449,15 @@ export class Scanner {
 
   addStartup(entries, cutoff, until) {
     const paths = new Set(this.historyRows.map(e => e.path));
+    let left = (this.encryption.limit || PLAYED_KEEP) - this.historyRows.filter(e => e.skippedEncryption).length;
     for (const e of entries.slice().sort((a,b) => startMs(b) - startMs(a))) {
       if (paths.size >= PLAYED_KEEP) break;
       if (!e.path || paths.has(e.path) || !(startMs(e) >= cutoff && startMs(e) <= until) ||
-          e.audio === false || !this.allowed(e) || (this.skipSilent && this.silentCalls.has(e.path))) continue;
+          !this._selected(e) || (this.skipSilent && this.silentCalls.has(e.path))) continue;
+      const row = this.autoPlayable(e) ? e : this._activity(e);
+      if (!row || (row.skippedEncryption && left-- <= 0)) continue;
       paths.add(e.path);
-      this.startupRows.push(e);
+      this.startupRows.push(row);
       this._mergedPlayed = null;
     }
     return paths.size >= PLAYED_KEEP;
@@ -482,7 +573,12 @@ export class Scanner {
     return true;
   }
 
-  _rememberDuplicates(entries, winner) {
+  _rememberDuplicates(entries, winner, playedPath) {
+    if (!entries.length) return;
+    // Track the original choice independently of later manual playback.
+    this.duplicateWinners.add(playedPath);
+    if (this.duplicateWinners.size > PLAYED_KEEP)
+      this.duplicateWinners.delete(this.duplicateWinners.values().next().value);
     for (const e of entries) {
       this.duplicateCount++;
       const playedSite = winner.tg === e.record.talkgroup ? winner.site || "Site " + winner.siteId : "";
@@ -502,7 +598,7 @@ export class Scanner {
       this._recentDispatches.length = Math.min(PLAYED_KEEP, this._recentDispatches.length);
     }
     const skipped = copies.filter(other => other !== e && this._eligible(other));
-    this._rememberDuplicates(skipped, winner);
+    this._rememberDuplicates(skipped, winner, e.path);
     return skipped;
   }
 
@@ -515,7 +611,7 @@ export class Scanner {
     if (!group) return false;
     group.signatures.push(...signatures);
     this._groups.delete(e);
-    this._rememberDuplicates(copies, group.winner);
+    this._rememberDuplicates(copies, group.winner, group.path);
     const rows = this.played.slice();
     const i = rows.findIndex(row => row.path === group.path);
     rows.splice(i < 0 ? 1 : i + 1, 0, ...copies);
@@ -528,7 +624,16 @@ export class Scanner {
     if (this._seen.has(e.path) || this._overflow.has(e.path)) return;
     this._remember(e.path);
     if (!this.liveFeed) return;
-    if (!this.allowed(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
+    if (!this._selected(e) || (this.maxAge && completedMs(e) < Date.now() - this.maxAge * 1000)) return;
+    if (!this.autoPlayable(e)) {
+      const activity = this._activity(e);
+      if (activity && !this.played.some(p => p.path === e.path)) {
+        this.played = [activity, ...this.played];
+        this._trimEncryptedHistory();
+        if (kick) this.onChange();
+      }
+      return;
+    }
     // A long pause or a large search can outlast the rolling cache.
     if (this._recent.length === SEEN_MAX && (this.current?.entry.path === e.path ||
         this.queue.some(q => this._copies(q).some(copy => copy.path === e.path)) || this.played.some((q) => q.path === e.path))) return;
@@ -590,7 +695,8 @@ export class Scanner {
     const { short_name, talkgroup, talkgroup_tag, call_length } = e.record;
     const stop_time_ms = completedMs(e);
     this._overflow.set(e.path, { received: this._arrivals.get(e) ?? Date.now(), path: e.path, patched: isPatched(e.record), record: {
-      short_name, talkgroup, talkgroup_tag, call_length, start_time_ms: startMs(e), stop_time_ms
+      short_name, talkgroup, talkgroup_tag, call_length, encrypted: e.record.encrypted,
+      decrypted: e.record.decrypted, call_length_ms: e.record.call_length_ms, start_time_ms: startMs(e), stop_time_ms
     } });
     if (this._overflow.size === 1 || this._oldestOverflow !== Infinity) {
       this._oldestOverflow = Math.min(this._oldestOverflow, stop_time_ms);
@@ -771,7 +877,8 @@ export class Scanner {
     let idx = stepping ? this._replayIdx + 1 : here;
     const rows = this.current?.from === "replay" ? this.historyRows : this.played;
     if (idx >= rows.length) idx = rows.length - 1;
-    if (idx < 0) return false;
+    while (idx < rows.length && idx >= 0 && (rows[idx].skippedEncryption || noAudio(rows[idx]))) idx++;
+    if (idx < 0 || idx >= rows.length) return false;
     this.playHistory(idx);
     return true;
   }
@@ -781,7 +888,12 @@ export class Scanner {
     const rows = this.current?.from === "replay" ? this.historyRows : this.played;
     if (!rows.length) return false;
     const base = this.current?.from === "replay" ? this._replayIdx : 0;
-    const idx = Math.min(base + n, rows.length - 1);
+    const targets = [];
+    for (let i = base; i < rows.length; i++) {
+      if (!rows[i].skippedEncryption && !noAudio(rows[i])) targets.push(i);
+    }
+    if (!targets.length) return false;
+    const idx = targets[Math.min(n, targets.length - 1)];
     this._replayAt = Date.now();
     this.playHistory(idx);
     return true;
@@ -800,13 +912,18 @@ export class Scanner {
     if (cur?.from === "replay") {
       if (this._replayIdx <= 0) return "end";
       this._replayAt = 0; // a REPLAY LAST tap right after isn't a step further back
-      this.playHistory(Math.max(this._replayIdx - n, 0));
+      const targets = [];
+      for (let i = 0; i < this._replayIdx; i++) {
+        if (this.allowed(this.historyRows[i], false)) targets.push(i);
+      }
+      if (!targets.length) return "end";
+      this.playHistory(targets[Math.max(targets.length - n, 0)]);
       return "history";
     }
     if (cur?.from === "search" && this.search) {
       const { list } = this.search;
       const here = this.search.next - 1;
-      const ok = (i) => !(list[i].record.encrypted && !list[i].record.decrypted);
+      const ok = (i) => this.autoPlayable(list[i]);
       let to = Math.min(here + n, list.length - 1);
       while (to > here && !ok(to)) to--; // encrypted results are passed over, as when results play on
       if (to <= here) return "end";
@@ -827,7 +944,7 @@ export class Scanner {
    */
   playHistory(idx, { run = true } = {}) {
     const e = this.historyRows[idx];
-    if (!e) return false;
+    if (!e || noAudio(e)) return false;
     // During the silence check the call isn't in history yet. Resume it
     // after replay, or return to that search result when the run continues.
     if (this.current?.pending && this.current.from === "live") this._requeueLive();
@@ -1014,6 +1131,7 @@ export class Scanner {
    * playback stops after them. Starting from another line keeps the queue as it is.
    */
   playSearchFrom(list, start, { autoplay = true } = {}) {
+    if (!list[start] || noAudio(list[start])) return false;
     this.paused = false; // starting a line ends a PAUSE (such as the one ■ turns on)
     this.history = false;
     if (this.current?.from === "live" && this.current.entry.path !== list[start].path) this._requeueLive();
@@ -1058,8 +1176,7 @@ export class Scanner {
     if (this.search) {
       const {list, next} = this.search;
       for (let i = next; i < list.length; i++) {
-        const r = list[i].record;
-        if (!r.encrypted || r.decrypted) return list[i];
+        if (this.autoPlayable(list[i])) return list[i];
       }
     }
     if (this.liveFeed && !this.waitingForAudio) return this.queue.find(e => this._eligible(e));
@@ -1099,8 +1216,7 @@ export class Scanner {
         break;
       }
       this.search.next = next + 1;
-      const r = list[next].record;
-      if (r.encrypted && !r.decrypted) continue;
+      if (!this.autoPlayable(list[next])) continue;
       this._start(list[next], "search", true);
       return;
     }
@@ -1273,6 +1389,10 @@ export class Scanner {
     const { entry: e, from } = cur;
     this.display = e;
     this.endedAt = null;
+    if (from === "replay" && e.skippedEncryption) {
+      delete e.skippedEncryption;
+      this.played = this.played.slice();
+    }
     if (from !== "replay") {
       const skipped = from === "live" && this.skipDuplicates ? this._commitDispatch(e) : [];
       const paths = skipped.length ? new Set(skipped.map(item => item.path)) : null;
